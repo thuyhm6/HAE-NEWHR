@@ -7,35 +7,21 @@ export interface ManageEvsResultEmpDto {
   localName?: string;
   deptNo?: string;
   deptName?: string;
-  orderNo?: string;
-  dateStarted?: string;
-  postFamily?: string;
-  empTypeCode?: string;
-  empOffice?: string;
   evsYear?: string;
-  evsMonth1?: string;
-  evsMonth2?: string;
-  evsMonth3?: string;
-  evsMonth4?: string;
-  evsMonth5?: string;
+  /** Nửa năm đầu */
   evsMonth6?: string;
-  evsMonth7?: string;
-  evsMonth8?: string;
-  evsMonth9?: string;
-  evsMonth10?: string;
-  evsMonth11?: string;
+  /** Nửa năm sau */
   evsMonth12?: string;
+  /** Đánh giá thành tích năm */
+  evsYearEv?: string;
+  /** Năng lực */
   evsMonth13?: string;
 }
 
 export interface ManageEvsResultEmpFilter {
   keyword?: string;
-  deptNos?: string;
-  fromDate?: string;
-  toDate?: string;
+  deptNo?: string;
   year?: string;
-  postFamily?: string;
-  empTypeCode?: string;
   empOffice?: string;
 }
 
@@ -56,10 +42,8 @@ const CODE_LIST_URL = '/sys/api/getCode/list';
 const AUTHORIZED_DEPTS_URL = '/ar/attendanceSettings/api/arSupervisor/authorized-departments';
 
 /**
- * Gọi lại nguyên vẹn API JSON sẵn có của trang viewManageEvsResultEmpList
- * (không đổi backend) - port lại từ
- * ess/viewDept/viewManageEvsResultEmpList.html (Thymeleaf, đã xoá) sang
- * Angular + NG-ZORRO.
+ * Service màn hình Kết quả đánh giá nhân viên phòng ban (viewManageEvsResultEmpList) -
+ * port từ viewDeptPerCtroller#viewManageEvsResultEmpList (dự án cũ).
  */
 @Injectable({ providedIn: 'root' })
 export class ManageEvsResultEmpListService {

@@ -1,27 +1,159 @@
-1. Ngôn ngữ: Bạn BẮT BUỘC phải trả lời, giải thích, và bình luận code bằng TIẾNG VIỆT.
-2. Phong cách: Trả lời ngắn gọn, tập trung vào giải pháp kỹ thuật.
-3. Code: Giữ nguyên thuật ngữ tiếng Anh chuyên ngành (ví dụ: function, class, variable). Khi tạo một file giao diện mới thì cần tránh việc trùng lặp id của các phần tử trong file đã có. sử dụng tên viết tắt của file đó để làm tiền tố cho id.  Nếu cần thiết phải trùng id thì phải giải thích rõ lý do tại sao lại cần trùng id đó. Tạo file cần tuân thủ đa ngôn ngữ, tránh việc hardcode text hiển thị trong file, thay vào đó sử dụng các key để lấy text hiển thị từ file messages.properties, nếu text đã có trong file message.properties thì không cần tạo thêm key. hiển thị mặc định ở trong file là tiếng Việt.
-4. Dự án sử dụng Spring Boot (Backend) + MyBatis + Angular + NG-ZORRO. Tài khoản và mật khẩu đăng nhập mặc định là admin/Thuyhm6^. Tài khoản này có quyền cao nhất, có thể tạo các tài khoản khác và phân quyền cho các tài khoản đó.
-5. Dữ liệu lấy ra hiển thị dạng bảng trên giao diện sử dụng nz-table (NG-ZORRO).
-6. Khi export dữ liệu ra file excel thì file phải có định dạng .xlsx.
-7. Ưu tiên việc tái sử dụng code đã có, tránh việc viết lại code đã tồn tại. Nếu cần phải viết lại code đã tồn tại thì phải giải thích rõ lý do tại sao cần phải viết lại code đó.
-4. Định dạng ngày tháng dạng DD/MM/YYYY hoặc DD/MM/YYYY HH24:MI tùy theo ngữ cảnh sử dụng.
-# When modifying code
-- Giải thích ngắn gọn trước khi sửa nhiều file
-- Sau khi sửa phải:
-  - tóm tắt thay đổi
-  - giải thích lý do
-9. Khi tạo file giao diện thì lạo luôn các file backend liên quan (controller, service, mapper). với java không cần truyền tham số cpnyId, createBy, updateBy, createIp, updateIp, language ở các file java vì các tham số này đã được interceptor tự động inject. mapper.xml có thể trực tiếp sử dụng #{cpnyId}, #{adminID}, #{adminIP}, #{lang}
-10. luôn luôn để để jdbcType cho tất cả các tham số ở mapper.xml
-11. Nếu trong cấu lệnh SQL có sửu dụng câu lệnh điều kiện tìm kiếm với LOCAL_NAME thì phải sử dụng hàm CONVERTTOUNSIGN(UPPER(LOCAL_NAME)) để loại bỏ dấu và chuyển thành chữ hoa trước khi so sánh với giá trị tìm kiếm đã được xử lý tương tự, nhằm đảm bảo rằng việc tìm kiếm sẽ không bị ảnh hưởng bởi dấu hoặc chữ thường/hoa trong tên địa phương.
-12. các file mapper.xml luôn sử dụng ResultMap để chỉ cho MyBatis biết cách map dữ liệu từ kết quả truy vấn SQL vào đối tượng Java (DTO/POJO)
-13. Đối với các file Java, hãy tuân thủ quy tắc đặt tên theo chuẩn CamelCase và sử dụng các annotation như @Service, @Repository, @Autowired để quản lý bean và dependency injection.
-14. Đảm bảo rằng tất cả các phương thức trong service layer đều có logging để dễ dàng theo dõi và gỡ lỗi.
-15. Sử dụng try-catch để xử lý ngoại lệ và đảm bảo rằng các lỗi được ghi lại một cách chi tiết để hỗ trợ việc gỡ lỗi.
-16. Đối với các truy vấn SQL phức tạp, hãy sử dụng MyBatis để viết các câu truy vấn một cách rõ ràng và dễ hiểu, tránh việc viết các câu truy vấn quá dài hoặc phức tạp trong code Java.
-17. Đảm bảo rằng tất cả các phương thức trong service layer đều có transaction management để đảm bảo tính toàn vẹn của dữ liệu.
-18. Sử dụng các annotation như @Transactional để quản lý transaction trong service layer, đảm bảo rằng các phương thức có liên quan đến việc thay đổi dữ liệu đều được bao bọc trong một transaction để đảm bảo tính nhất quán của dữ liệu.
-19. Đối với các phương thức trong service layer, hãy đảm bảo rằng chúng có một cách rõ ràng để xử lý lỗi và trả về thông tin lỗi một cách chi tiết để hỗ trợ việc gỡ lỗi và cải thiện trải nghiệm người dùng.
-20. Đảm bảo rằng tất cả các phương thức trong service layer đều có một cách rõ ràng để trả về kết quả, có thể là một đối tượng DTO hoặc một thông báo lỗi chi tiết để hỗ trợ việc gỡ lỗi và cải thiện trải nghiệm người dùng.
-21. Sử dụng các annotation như @Valid để đảm bảo rằng các đối tượng DTO được kiểm tra hợp lệ trước khi được xử lý trong service layer, giúp đảm bảo rằng dữ liệu đầu vào là hợp lệ và giảm thiểu lỗi trong quá trình xử lý.
-22. Đối với các phương thức trong service layer, hãy đảm bảo rằng chúng có một cách rõ ràng để xử lý lỗi và trả về thông tin lỗi một cách chi tiết để hỗ trợ việc gỡ lỗi và cải thiện trải nghiệm người dùng. Sử dụng các annotation như @ExceptionHandler để xử lý các ngoại lệ một cách hiệu quả và trả về thông tin lỗi chi tiết cho người dùng.
+# HAE-VHR – Hướng dẫn phát triển
+
+## 1. Quy tắc chung
+1. **Ngôn ngữ**: BẮT BUỘC trả lời, giải thích, comment code bằng **TIẾNG VIỆT**. Giữ nguyên thuật ngữ tiếng Anh chuyên ngành (function, class, variable...).
+2. **Phong cách**: ngắn gọn, tập trung giải pháp kỹ thuật.
+3. **Tái sử dụng**: ưu tiên dùng lại code đã có (service, component, mapper, message key). Nếu phải viết lại code đã tồn tại thì giải thích rõ lý do.
+4. **Khi sửa code**:
+   - Giải thích ngắn gọn trước khi sửa nhiều file.
+   - Sau khi sửa: tóm tắt thay đổi + giải thích lý do.
+5. Tài khoản đăng nhập mặc định: `admin` / `Thuyhm6^` (quyền cao nhất, tạo user & phân quyền).
+6. Định dạng ngày: `DD/MM/YYYY` hoặc `DD/MM/YYYY HH24:MI` tùy ngữ cảnh (Angular: `dd/MM/yyyy`, tháng: `MM/yyyy`; giá trị gửi API dạng tháng thường là `yyyyMM`).
+7. Export Excel luôn là file **.xlsx**.
+
+## 2. Tổng quan dự án
+Hệ thống HR (Hanwha Aero Engines Việt Nam) – đang **migrate từ dự án cũ** `D:\Java\WorkSpace\Hanwha_HAE` (Spring MVC + JSP + iBatis) sang kiến trúc mới.
+
+| Thành phần | Công nghệ |
+|---|---|
+| Backend | Spring Boot **2.7.18**, compile target **Java 8**, `javax.*` (servlet 3.1), đóng gói **WAR** |
+| ORM | MyBatis 2.3.1 (mapper XML), Lombok |
+| DB | **Oracle** (ojdbc8); có thêm mssql-jdbc cho tích hợp ngoài |
+| Excel | Apache POI 5.2.5 (backend), thư viện `xlsx` (frontend) |
+| Frontend | **Angular 22** (standalone component + signals) + **NG-ZORRO 22**, apexcharts, d3 |
+| Server | **JEUS 7.0** (`D:\JEUS7.0`, app `HAE_VHR`) hoặc Tomcat 9 – xem `deploy-jeus.bat` |
+
+### Dự án cũ (nguồn port)
+- Controller: `Hanwha_HAE/src/com/ait/<module>/action/...` (vd. `ArDetailCtroller.java`)
+- SQL iBatis: `Hanwha_HAE/src/com/ait/<module>/dao/sql/sql*.xml`
+- JSP: `Hanwha_HAE/WebRoot/WEB-INF/view/<module>/<sub>/<page>.jsp`
+- URL menu cũ (`SY_MENU.MENU_URL`) được **giữ nguyên** làm URL view + route Angular ở dự án mới.
+
+## 3. Cấu trúc thư mục
+```
+src/main/java/com/ait/
+  <module>/<subModule>/{controller,service,service/impl,mapper,dto,model}
+     module: ar (chấm công), hrm, ess, org, pa (lương), sy (hệ thống), edu, evs, disc, contract, cleverse
+  config/        SecurityConfig, MyBatisConfig, GlobalApiExceptionHandler, MultilingualConfig...
+  interceptor/   LanguageParameterInterceptor (MyBatis – tự inject tham số), MonitoringInterceptor
+  aspect/        LoggingAspect
+  exception/     BaseException, BusinessException, ValidationException, TechnicalException, GlobalExceptionHandler
+  util/          AngularIndexService, I18nUtil, IpUtil, CsrfUtil, MailManager...
+src/main/resources/
+  com/ait/mapper/*.xml          TẤT CẢ mapper XML để phẳng ở đây (tên = <MapperInterface>.xml)
+  messages*.properties          đa ngôn ngữ: messages (mặc định), _vi_VN, _en_US, _ko_KR, _zh_CN
+  application*.properties       cấu hình (DB qua biến môi trường DB_URL/DB_USERNAME/DB_PASSWORD)
+frontend/src/app/
+  pages/<module>/<kebab-page>/  component (.ts/.html/.scss) + <page>.service.ts
+  shared/                       component dùng chung (apply-detail-modal, approver-chain, ess-personal-head)
+  core/config/                  table-pagination.config.ts, nz-icons.config.ts
+  core/services/, core/interceptors/csrf.interceptor.ts
+  i18n/i18n.service.ts          I18nService.t(key, fallback)
+  shell/                        app-shell (menu, tab), tab-route-reuse.strategy
+  app.routes.ts                 khai báo route (lazy loadComponent)
+```
+Build Angular xuất ra `src/main/webapp/WEB-INF/classes/static/ng` (baseHref `/ng/`).
+
+## 4. Backend – quy ước
+
+### 4.1 Controller
+- `@Controller` + `@RequestMapping("/<module>/<subModule>")` (vd. `/ar/attendanceMintenance`).
+- Endpoint **view** (giữ URL menu cũ) trả về trang Angular:
+  ```java
+  @GetMapping("/viewXxx")
+  public String viewXxx(HttpServletResponse response) throws IOException {
+      angularIndexService.writeIndexHtml(response);
+      return null;
+  }
+  ```
+- Endpoint **API**: `/api/<feature>/<action>` + `@ResponseBody`, trả `ResponseEntity`.
+  - List: trả thẳng `List<Dto>`.
+  - Save/Delete/Import: trả `Map` gồm `success`, `messageKey` (key trong messages.properties), `message`, `errors` (nếu có).
+- Request body dùng DTO riêng `XxxSaveRequest` + `@Valid` (javax.validation); có `@ExceptionHandler(MethodArgumentNotValidException.class)` trả lỗi chi tiết.
+- Upload: kiểm tra đuôi `.xlsx/.xls` và giới hạn dung lượng.
+- **KHÔNG** truyền `cpnyId, createBy, updateBy, createIp, updateIp, language` từ Java – đã được `LanguageParameterInterceptor` inject tự động.
+- Mẫu tham khảo đầy đủ: `ArOverTimeLimitController` / `ArOverTimeLimitServiceImpl` / `ArOverTimeLimitMapper(.xml)`.
+
+### 4.2 Service
+- Interface `XxxService` + `service/impl/XxxServiceImpl` với `@Service`, `@Autowired`; đặt tên CamelCase.
+- Mọi method phải có **logging** (SLF4J `LoggerFactory.getLogger`), **try-catch** ghi log chi tiết (`log.error(..., e)`) rồi ném lại hoặc trả thông tin lỗi rõ ràng.
+- Transaction: đọc `@Transactional(readOnly = true)`; ghi/sửa/xóa/import `@Transactional(rollbackFor = Exception.class)`.
+- Trả về DTO hoặc thông báo lỗi chi tiết; lỗi nghiệp vụ dùng `BusinessException`/`ValidationException` (package `com.ait.exception`).
+- Excel template/export dùng POI `XSSFWorkbook`; **không** dùng `autoSizeColumn` (server headless) – set width cố định.
+
+### 4.3 Mapper
+- Interface `@Mapper` (được `@MapperScan("com.ait")` quét), nhiều tham số dùng `@Param`.
+- XML đặt tại `src/main/resources/com/ait/mapper/<MapperName>.xml`, `namespace` = FQN interface.
+- **Luôn dùng `resultMap`** cho select trả DTO (select scalar đơn giản có thể dùng `resultType="String"`).
+- **Luôn khai báo `jdbcType`** cho mọi tham số: `#{empId, jdbcType=VARCHAR}`.
+- Dùng trực tiếp các tham số được inject: `#{cpnyId}`, `#{adminID}`, `#{adminIP}`, `#{lang}` (vẫn kèm jdbcType).
+- Tìm kiếm theo `LOCAL_NAME` bắt buộc bỏ dấu + upper cả 2 vế:
+  ```sql
+  CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+  ```
+- Hàm Oracle hay dùng: `GET_DEPT_NAME(deptno, #{lang})`, `GET_EMPID(personId)`, `GET_LOCAL_NAME_BY_PERSONID(personId, #{cpnyId})`.
+- Lọc nhiều phòng ban (chuỗi `a,b,c`): `INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HR.DEPTNO || ',') &gt; 0`.
+- Ngày trả về đã format sẵn trong SQL: `TO_CHAR(x, 'DD/MM/YYYY HH24:MI')`.
+- Khi port từ iBatis cũ: ghi comment `<!-- Port từ select "xxx" (sqlXxx.xml) dự án cũ. -->`. SQL phức tạp để trong XML, không ghép chuỗi trong Java.
+
+## 5. Frontend – quy ước
+
+### 5.1 Tạo màn hình mới (checklist)
+1. `frontend/src/app/pages/<module>/<kebab-name>/` gồm `*.component.ts|html|scss` + `*.service.ts`.
+2. Đăng ký route trong `app.routes.ts` (path = URL menu cũ, bỏ `/` đầu), có comment trỏ tới controller:
+   ```ts
+   {
+     // /ar/attendanceMintenance/viewOverTimeLimit - xem ArOverTimeLimitController#viewOverTimeLimit().
+     path: 'ar/attendanceMintenance/viewOverTimeLimit',
+     loadComponent: () => import('./pages/ar/over-time-limit/over-time-limit.component').then((m) => m.OverTimeLimitComponent),
+   },
+   ```
+3. Thêm entry vào `MIGRATED_ROUTES` trong `shell/app-shell.component.ts` (`'/url': '/url'`) để menu mở tab Angular.
+4. Tạo backend tương ứng (controller, service, impl, mapper, mapper.xml, dto).
+
+### 5.2 Component
+- Standalone component, `inject()`, state bằng `signal`/`computed`; import trực tiếp các `Nz*Module` cần dùng.
+- Service: `@Injectable({ providedIn: 'root' })`, `HttpClient` + `firstValueFrom` trả `Promise`; khai báo URL thành hằng `const LIST_URL = '/<module>/<sub>/api/...'`; interface Row/Filter/SaveItem/Response trong file service.
+- CSRF đã được `csrfInterceptor` xử lý – không tự thêm header.
+- Bảng dữ liệu **luôn dùng `nz-table`**, phân trang dùng chung:
+  ```ts
+  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
+  ```
+- Thông báo: `NzMessageService`, xác nhận: `NzModalService`.
+- Export Excel phía client dùng `import * as XLSX from 'xlsx'` → `.xlsx`.
+
+### 5.3 ID phần tử HTML
+- Mọi `id` dùng **tiền tố viết tắt tên file** để không trùng với màn hình khác (vd. over-time-limit → `otl-keyword`, `otl-dept`; class gốc `.otl-page`).
+- Nếu bắt buộc trùng id thì phải giải thích rõ lý do.
+
+### 5.4 Đa ngôn ngữ (i18n)
+- **Không hardcode text hiển thị.** Dùng `I18nService` (gọi `await this.i18n.load()` trong `ngOnInit`):
+  ```html
+  {{ i18n.t('common.deptName', 'Phòng ban') }}
+  ```
+  Tham số thứ 2 là fallback **tiếng Việt** (ngôn ngữ mặc định).
+- Text lấy từ backend `GET /api/i18n/messages?lang=...` (đọc `messages_<lang>_<COUNTRY>.properties`).
+- Trước khi tạo key mới phải **tìm key có sẵn** (`common.*`, `public.title.*`, `attSearch.*`...) trong `messages_vi_VN.properties`; đã có thì dùng lại.
+- Key mới: đặt tiền tố theo màn hình (vd. `otl.col.xxx`), thêm tối thiểu vào `messages.properties` và `messages_vi_VN.properties` (nên thêm cả `_en_US`, `_ko_KR`, `_zh_CN`).
+- Backend trả `messageKey` để frontend dịch: `this.i18n.t(res.messageKey, '...')`.
+
+### 5.5 Tái sử dụng sẵn có
+- Cây phòng ban được phân quyền: `ArPersonalListService.getAuthorizedDepartments()` (`pages/ess/ar-personal-list`).
+- Danh mục mã (SY_CODE): `AttendanceExForBatchService.getCodeList(parentCode)` (`pages/ess/attendance-ex-for-batch`).
+- Modal chi tiết đơn / chuỗi phê duyệt / header thông tin cá nhân: `shared/apply-detail-modal`, `shared/approver-chain`, `shared/ess-personal-head`.
+- Trước khi viết mới, tìm màn hình tương tự trong `pages/` và mapper tương tự trong `com/ait/mapper/`.
+
+## 6. Bảo mật & phiên
+- Đăng nhập theo session (`currentHrUser` – `HrUserInfo`), kiểm tra tại `SecurityConfig.AuthenticationInterceptor`.
+- CSRF bật (`X-CSRF-TOKEN`). Menu lấy từ `GET /api/dashboard/menu-tree` (bảng SY_MENU, phân quyền theo role).
+
+## 7. Build & chạy
+- Frontend: `cd frontend && npm run build` (output vào `src/main/webapp/WEB-INF/classes/static/ng`); dev: `npm start`.
+- Backend: `mvnw.cmd clean package` (tạo exploded WAR, copy sang JEUS theo `pom.xml`).
+- Deploy: `deploy-jeus.bat` (build) | `deploy-jeus.bat jeus` | `deploy-jeus.bat tomcat`.
+- Log: `logs/hr-application.log`.
+
+Đối chiếu từng trang đã migrate
+
+

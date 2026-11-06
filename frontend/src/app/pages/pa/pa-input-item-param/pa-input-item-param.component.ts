@@ -67,6 +67,13 @@ export class PaInputItemParamComponent implements OnInit {
   protected readonly formDistinctField2nd = signal<string | null>(null);
   protected readonly formDefaultVal = signal('');
   protected readonly formActivity = signal(1);
+  protected readonly formCalMode = signal('SUM');
+  /** Cách gộp giá trị khi trong kỳ lương có nhiều bản ghi hiệu lực (PA_PARAM_ITEM_PARAM.CAL_MODE). */
+  protected readonly calModeOptions: { value: string; key: string; fallback: string }[] = [
+    { value: 'SUM', key: 'pa.calMode.SUM', fallback: 'Cộng dồn' },
+    { value: 'PRORATE', key: 'pa.calMode.PRORATE', fallback: 'Bình quân theo ngày' },
+    { value: 'LAST', key: 'pa.calMode.LAST', fallback: 'Giá trị mới nhất' },
+  ];
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -81,6 +88,11 @@ export class PaInputItemParamComponent implements OnInit {
   itemTypeName(value?: number): string {
     const found = ITEM_TYPES.find((t) => t.value === value);
     return found ? this.i18n.t(found.key, found.fallback) : String(value ?? '');
+  }
+
+  calModeName(value?: string): string {
+    const found = this.calModeOptions.find((o) => o.value === (value || 'SUM'));
+    return found ? this.i18n.t(found.key, found.fallback) : (value ?? '');
   }
 
   async search(): Promise<void> {
@@ -144,6 +156,7 @@ export class PaInputItemParamComponent implements OnInit {
       this.formDistinctField2nd.set(dto.distinctField2nd || null);
       this.formDefaultVal.set(dto.defaultVal ?? '');
       this.formActivity.set(dto.activity ?? 1);
+      this.formCalMode.set(dto.calMode || 'SUM');
       this.formVisible.set(true);
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
@@ -169,6 +182,7 @@ export class PaInputItemParamComponent implements OnInit {
         distinctField2nd: this.formDistinctField2nd() || undefined,
         defaultVal: this.formDefaultVal().trim(),
         activity: this.formActivity(),
+        calMode: this.formCalMode(),
       });
       if (res.success !== false) {
         this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));

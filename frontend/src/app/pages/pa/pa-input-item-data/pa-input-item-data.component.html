@@ -1,225 +1,344 @@
 <div class="vpid-page">
+  <!-- ── Danh sách hạng mục (trái) - viewPaInputItemData.jsp ── -->
   <div class="vpid-left">
-    <div class="vpid-left-header">{{ i18n.t('pa.inputItemData.itemList', 'Hạng mục tiêu chuẩn') }}</div>
+    <div class="vpid-left-header">
+      <span nz-icon nzType="folder-open" nzTheme="fill" class="vpid-folder-icon"></span>
+      {{ itemTypeTitle() }}
+    </div>
     <div class="vpid-item-list">
-      <div
-        *ngFor="let item of items()"
-        class="vpid-item-row"
-        [class.vpid-item-active]="item.paramNo === selectedParamNo()"
-        (click)="selectItem(item)"
-      >
-        <span nz-icon nzType="file" nzTheme="fill" class="vpid-item-icon"></span>
-        <span class="vpid-item-name" [attr.nz-value]="item.paramNo">{{ item.paramName || item.paramNo }}</span>
-      </div>
-      <div *ngIf="!items().length" class="vpid-empty">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+      @for (item of items(); track item.paramNo) {
+        <div
+          class="vpid-item-row"
+          [id]="'vpid-item-' + item.paramNo"
+          [class.vpid-item-active]="item.paramNo === selectedItem()?.paramNo"
+          (click)="selectItem(item)"
+        >
+          <span nz-icon nzType="file-text" class="vpid-item-icon"></span>
+          <span class="vpid-item-name">{{ item.paramName || item.paramNo }}</span>
+        </div>
+      } @empty {
+        <div class="vpid-empty">{{ itemsLoading() ? '...' : i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+      }
     </div>
   </div>
 
+  <!-- ── Dữ liệu hạng mục (phải) - viewPaInputItemDataList.jsp ── -->
   <div class="vpid-right">
-    <div class="vpid-search-card">
-      <div class="vpid-search-row">
-        <span class="vpid-inline-label">{{ i18n.t('pa.inputItemData.payMonth', 'Tháng lương') }}</span>
-        <input nz-input style="width: 100px" [ngModel]="searchPayMonth()" (ngModelChange)="searchPayMonth.set($event)" placeholder="MMYYYY" maxlength="6" />
+    @if (!selectedItem()) {
+      <div class="vpid-placeholder">
+        <span nz-icon nzType="arrow-left"></span>
+        {{ i18n.t('pa.inputItemData.selectItemFirst', 'Vui lòng chọn hạng mục ở bên trái trước!') }}
+      </div>
+    } @else {
+      <!-- Điều kiện tìm kiếm -->
+      <div class="vpid-search-card">
+        <div class="vpid-search-grid">
+          @if (isPerson()) {
+            <div class="vpid-field">
+              <label for="vpid-emp">{{ i18n.t('public.title.name', 'Họ tên') }} / {{ i18n.t('public.title.empId', 'Mã nhân viên') }}</label>
+              <input id="vpid-emp" nz-input [ngModel]="searchEmp()" (ngModelChange)="searchEmp.set($event)" (keydown.enter)="search()" />
+            </div>
+            <div class="vpid-field">
+              <label for="vpid-remark">{{ i18n.t('hr.viewPromote.title.REMARK', 'Ghi chú') }}</label>
+              <input id="vpid-remark" nz-input [ngModel]="searchRemark()" (ngModelChange)="searchRemark.set($event)" (keydown.enter)="search()" />
+            </div>
+            <div class="vpid-field">
+              <label for="vpid-dept">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</label>
+              <nz-tree-select
+                id="vpid-dept"
+                [nzNodes]="deptTreeNodes()"
+                [ngModel]="searchDeptNo()"
+                (ngModelChange)="searchDeptNo.set($event)"
+                nzShowSearch
+                nzAllowClear
+                [nzDropdownMatchSelectWidth]="false"
+                [nzDropdownStyle]="{ 'max-height': '360px', 'min-width': '280px' }"
+                [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+              ></nz-tree-select>
+            </div>
+          }
+          @if (showCodeFilter()) {
+            <div class="vpid-field">
+              <label for="vpid-code">{{ codeFilterLabel() }}</label>
+              <nz-select
+                id="vpid-code"
+                [ngModel]="searchCodeNo()"
+                (ngModelChange)="searchCodeNo.set($event)"
+                nzAllowClear
+                nzShowSearch
+                [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+              >
+                @for (opt of codeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName ?? opt.codeNo"></nz-option>
+                }
+              </nz-select>
+            </div>
+          }
+          <div class="vpid-field">
+            <label for="vpid-month">{{ i18n.t('zxc.pa.insurance.title.BASE_MONTH', 'Tháng tiêu chuẩn') }}</label>
+            <nz-date-picker
+              id="vpid-month"
+              nzMode="month"
+              nzFormat="MM/yyyy"
+              [ngModel]="searchMonth()"
+              (ngModelChange)="searchMonth.set($event)"
+              [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+            ></nz-date-picker>
+          </div>
+          <div class="vpid-field vpid-search-actions">
+            <button id="vpid-btn-search" nz-button nzType="primary" (click)="search()">
+              <span nz-icon nzType="search"></span>{{ i18n.t('public.title.search', 'Tra cứu') }}
+            </button>
+          </div>
+        </div>
+      </div>
 
-        <span class="vpid-inline-label">{{ i18n.t('pa.inputItemData.empOffice', 'Trạng thái làm việc') }}</span>
-        <nz-select style="min-width: 160px" [ngModel]="searchEmpOffice()" (ngModelChange)="searchEmpOffice.set($event)" nzAllowClear>
-          <nz-option *ngFor="let opt of empOfficeOptions()" [nzValue]="opt.codeNo" [nzLabel]="opt.codeName ?? opt.codeNo"></nz-option>
-        </nz-select>
-
-        <span class="vpid-inline-label">{{ i18n.t('pa.inputItemData.dept', 'Phòng ban') }}</span>
-        <nz-tree-select
-          style="min-width: 200px"
-          [nzNodes]="deptTreeNodes()"
-          [ngModel]="searchDeptNos()"
-          (ngModelChange)="searchDeptNos.set($event)"
-          nzMultiple
-          nzCheckable
-          nzShowSearch
-          [nzPlaceHolder]="i18n.t('pa.inputItemData.deptPlaceholder', 'Chọn phòng ban')"
-        ></nz-tree-select>
-
-        <span class="vpid-inline-label">{{ i18n.t('pa.inputItemData.empSearch', 'Họ tên / Mã NV') }}</span>
-        <input nz-input style="max-width: 180px" [ngModel]="searchEmpSearch()" (ngModelChange)="searchEmpSearch.set($event)" (keydown.enter)="search()" />
-
-        <div class="vpid-search-actions">
-          <button nz-button nzType="primary" nzSize="small" (click)="search()">
-            <span nz-icon nzType="search"></span>{{ i18n.t('common.search', 'Tra cứu') }}
+      <!-- Tên hạng mục + thanh công cụ -->
+      <div class="vpid-toolbar">
+        <div class="vpid-toolbar-left">
+          <span class="vpid-item-title">{{ selectedItem()?.paramName }}</span>
+          <label
+            id="vpid-check-all"
+            nz-checkbox
+            [ngModel]="allChecked()"
+            [nzIndeterminate]="indeterminate()"
+            (ngModelChange)="checkAll($event)"
+          >{{ i18n.t('pa.salary.title.allChecked', 'Chọn tất cả') }}</label>
+          <span class="vpid-default-val">
+            {{ i18n.t('pa.insurance.title.defaltValue', 'Giá trị mặc định') }}: <b>{{ selectedItem()?.defaultVal }}</b>
+          </span>
+          <span class="vpid-default-val" id="vpid-cal-mode">
+            {{ i18n.t('pa.calMode.title', 'Cách tính trong kỳ') }}: <b>{{ calModeLabel() }}</b>
+          </span>
+        </div>
+        <div class="vpid-toolbar-right">
+          @if (isPerson()) {
+            <button id="vpid-btn-import" nz-button (click)="openImport()">
+              <span nz-icon nzType="upload"></span>{{ i18n.t('ar.addempshift.title.excelimport', 'Chèn file') }}
+            </button>
+          }
+          @if (canExport()) {
+            <button id="vpid-btn-export" nz-button (click)="exportExcel()">
+              <span nz-icon nzType="file-excel"></span>{{ i18n.t('pa.insurance.title.excelExport', 'Xuất Excel') }}
+            </button>
+          }
+          @if (isPerson()) {
+            <a id="vpid-btn-template" nz-button [href]="downloadTemplateUrl">
+              <span nz-icon nzType="download"></span>{{ i18n.t('pa.insurance.title.downloadImportTemplate', 'Bản mẫu') }}
+            </a>
+          }
+          <button id="vpid-btn-invert" nz-button (click)="invertChecked()">
+            <span nz-icon nzType="swap"></span>{{ i18n.t('pa.salary.title.opsiteChecked', 'Chọn ngược') }}
           </button>
-          <button nz-button nzSize="small" (click)="resetSearch()">
-            <span nz-icon nzType="reload"></span>
+          <button id="vpid-btn-save" nz-button nzType="primary" [nzLoading]="saving()" (click)="save()">
+            <span nz-icon nzType="save"></span>{{ i18n.t('pa.insurance.title.submit', 'Lưu') }}
+          </button>
+          <button id="vpid-btn-add" nz-button (click)="openAdd()">
+            <span nz-icon nzType="plus"></span>{{ i18n.t('button.add', 'Thêm mới') }}
+          </button>
+          <button id="vpid-btn-delete" nz-button nzDanger (click)="deleteSelected()">
+            <span nz-icon nzType="delete"></span>{{ i18n.t('button.delete', 'Xóa') }}
           </button>
         </div>
       </div>
-    </div>
 
-    <div class="vpid-right-header">
-      <span class="vpid-selected-label">{{ selectedParamName() || i18n.t('pa.inputItemData.dataList', 'Danh sách dữ liệu tiêu chuẩn') }}</span>
-      <div class="vpid-btn-group">
-        <button nz-button nzType="primary" nzSize="small" (click)="openAddModal()">
-          <span nz-icon nzType="plus-circle"></span>{{ i18n.t('pa.inputItemData.addNew', 'Thêm mới') }}
-        </button>
-        <a nz-button nzSize="small" [href]="downloadTemplateUrl">
-          <span nz-icon nzType="download"></span>{{ i18n.t('common.downloadTemplate', 'Tải File Mẫu') }}
-        </a>
-        <button nz-button nzSize="small" (click)="openImportModal()">
-          <span nz-icon nzType="upload"></span>{{ i18n.t('common.importExcel', 'Import Excel') }}
-        </button>
-        <button nz-button nzDanger nzSize="small" (click)="deleteSelected()">
-          <span nz-icon nzType="delete"></span>{{ i18n.t('pa.inputItemData.delete', 'Xóa') }}
-        </button>
+      <!-- Bảng dữ liệu, sửa trực tiếp -->
+      <div class="vpid-table-card">
+        <nz-table
+          #vpidTable
+          [nzData]="rows()"
+          [nzLoading]="loading()"
+          [nzFrontPagination]="false"
+          [nzTotal]="total()"
+          [nzPageIndex]="pageIndex()"
+          [nzPageSize]="pageSize()"
+          [nzPageSizeOptions]="pageSizeOptions"
+          [nzShowTotal]="vpidTotalTpl"
+          nzShowSizeChanger
+          nzSize="small"
+          nzBordered
+          [nzScroll]="{ x: isPerson() ? '1410px' : '960px', y: 'calc(100vh - 420px)' }"
+          (nzPageIndexChange)="onPageIndexChange($event)"
+          (nzPageSizeChange)="onPageSizeChange($event)"
+        >
+          <thead>
+            <tr>
+              <th nzWidth="40px" nzLeft class="vpid-center"></th>
+              @if (isPerson()) {
+                <th nzWidth="100px">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</th>
+                <th nzWidth="160px">{{ i18n.t('public.title.name', 'Họ tên') }}</th>
+                <th nzWidth="200px">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
+                <th nzWidth="110px">{{ i18n.t('hr.viewPersonalInfo.title.EMP_TYPE_NAME', 'Loại nhân viên') }}</th>
+                <th nzWidth="110px">{{ i18n.t('pa.insurance.title.postGrade', 'Chức vụ') }}</th>
+                <th nzWidth="100px">{{ i18n.t('hr.viewPersonalInfo.title.STATUS_NAME', 'Trạng thái') }}</th>
+              } @else {
+                <th nzWidth="180px">{{ selectedItem()?.distinctFieldName }}</th>
+                @if (hasField2()) {
+                  <th nzWidth="180px">{{ selectedItem()?.distinctField2ndName }}</th>
+                }
+              }
+              <th nzWidth="130px">{{ i18n.t('common.startDate', 'Ngày bắt đầu') }}</th>
+              <th nzWidth="130px">{{ i18n.t('common.endDate', 'Ngày kết thúc') }}</th>
+              <th nzWidth="130px">{{ i18n.t('pa.insurance.title.dataValue', 'Giá trị') }}</th>
+              <th>{{ i18n.t('hr.viewPromote.title.REMARK', 'Ghi chú') }}</th>
+              <th nzWidth="70px" nzRight class="vpid-center">{{ i18n.t('common.action', 'Hành động') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of vpidTable.data; track row.paramDataNo) {
+              <tr [class.vpid-row-checked]="isChecked(row.paramDataNo)">
+                <td nzLeft class="vpid-center">
+                  <label nz-checkbox [ngModel]="isChecked(row.paramDataNo)" (ngModelChange)="setChecked(row.paramDataNo, $event)"></label>
+                </td>
+                @if (isPerson()) {
+                  <td>{{ row.empId }}</td>
+                  <td>{{ row.localName }}</td>
+                  <td>{{ row.deptName }}</td>
+                  <td>{{ row.empTypeName }}</td>
+                  <td>{{ row.postGradeName }}</td>
+                  <td>{{ row.empOffice }}</td>
+                } @else {
+                  <td>{{ row.field1Name }}</td>
+                  @if (hasField2()) {
+                    <td>{{ row.field2Name }}</td>
+                  }
+                }
+                <td>
+                  <nz-date-picker nzSize="small" nzFormat="dd/MM/yyyy" placeholder="dd/MM/yyyy" class="vpid-cell-date"
+                    [ngModel]="row.editStartDate" (ngModelChange)="onCellEdit(row, 'editStartDate', $event)"></nz-date-picker>
+                </td>
+                <td>
+                  <nz-date-picker nzSize="small" nzFormat="dd/MM/yyyy" placeholder="dd/MM/yyyy" class="vpid-cell-date"
+                    [ngModel]="row.editEndDate" (ngModelChange)="onCellEdit(row, 'editEndDate', $event)"></nz-date-picker>
+                </td>
+                <td>
+                  <input nz-input nzSize="small" maxlength="200" class="vpid-cell-value"
+                    [ngModel]="row.editReturnValue" (ngModelChange)="onCellEdit(row, 'editReturnValue', $event)" />
+                </td>
+                <td>
+                  <input nz-input nzSize="small" maxlength="200"
+                    [ngModel]="row.editRemark" (ngModelChange)="onCellEdit(row, 'editRemark', $event)" />
+                </td>
+                <td nzRight class="vpid-center">
+                  <button nz-button nzType="link" nzDanger nzSize="small" (click)="deleteOne(row)">
+                    {{ i18n.t('button.delete', 'Xóa') }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </nz-table>
+        <ng-template #vpidTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
       </div>
-    </div>
-
-    <div class="vpid-table-card">
-    <nz-table
-      [nzData]="rows()"
-      [nzLoading]="loading()"
-      [nzFrontPagination]="false"
-      [nzTotal]="recordsTotal()"
-      [nzPageIndex]="pageIndex()"
-      [nzPageSize]="pageSize()"
-      [nzPageSizeOptions]="pageSizeOptions"
-      nzShowSizeChanger
-      (nzPageIndexChange)="onPageIndexChange($event)"
-      (nzPageSizeChange)="onPageSizeChange($event)"
-      nzSize="small"
-      nzBordered
-      [nzScroll]="{ x: '1300px', y: '100%' }"
-    >
-      <thead>
-        <tr>
-          <th nzWidth="36px" class="vpid-col-center">
-            <input type="checkbox" [checked]="rows().length > 0 && checkedIds().size === rows().length" (change)="toggleAll($any($event.target).checked)" />
-          </th>
-          <th nzWidth="48px" class="vpid-col-center">{{ i18n.t('pa.inputItemData.no', 'STT') }}</th>
-          <th>{{ i18n.t('pa.inputItemData.empId', 'Mã NV') }}</th>
-          <th>{{ i18n.t('pa.inputItemData.localName', 'Họ tên') }}</th>
-          <th>{{ i18n.t('pa.inputItemData.deptName', 'Phòng ban') }}</th>
-          <th>{{ i18n.t('pa.inputItemData.postGrade', 'Chức danh') }}</th>
-          <th>{{ i18n.t('pa.inputItemData.empOfficeName', 'Trạng thái') }}</th>
-          <th class="vpid-col-right">{{ i18n.t('pa.inputItemData.returnValue', 'Giá trị') }}</th>
-          <th class="vpid-col-center">{{ i18n.t('pa.inputItemData.startMonth', 'Tháng bắt đầu') }}</th>
-          <th class="vpid-col-center">{{ i18n.t('pa.inputItemData.endMonth', 'Tháng kết thúc') }}</th>
-          <th>{{ i18n.t('pa.inputItemData.remark', 'Ghi chú') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let row of rows(); let idx = index" class="vpid-clickable" (click)="openEditModal(row)">
-          <td class="vpid-col-center" (click)="$event.stopPropagation()">
-            <input type="checkbox" [checked]="isChecked(row.paramDataNo)" (change)="toggleChecked(row.paramDataNo, $any($event.target).checked)" />
-          </td>
-          <td class="vpid-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
-          <td>{{ row.empId }}</td>
-          <td>{{ row.localName }}</td>
-          <td>{{ row.deptName }}</td>
-          <td>{{ row.postGradeName }}</td>
-          <td>{{ row.empOffice }}</td>
-          <td class="vpid-col-right">{{ formatValue(row.returnValue) }}</td>
-          <td class="vpid-col-center">{{ row.startMonth }}</td>
-          <td class="vpid-col-center">{{ row.endMonth }}</td>
-          <td>{{ row.remark }}</td>
-        </tr>
-      </tbody>
-    </nz-table>
-    </div>
+    }
   </div>
 </div>
 
-<!-- Modal Thêm/Sửa dữ liệu tiêu chuẩn -->
+<!-- ── Popup thêm mới - addPaInputItemDataView.jsp ── -->
 <nz-modal
-  [(nzVisible)]="formVisible"
-  [nzTitle]="formIsAdd() ? i18n.t('pa.inputItemData.addTitle', 'Thêm mới dữ liệu tiêu chuẩn') : i18n.t('pa.inputItemData.editTitle', 'Cập nhật dữ liệu tiêu chuẩn')"
-  [nzOkLoading]="formSaving()"
-  nzWidth="650px"
-  (nzOnOk)="saveForm()"
-  (nzOnCancel)="formVisible.set(false)"
+  [nzVisible]="addVisible()"
+  [nzTitle]="i18n.t('button.add', 'Thêm mới') + ' - ' + (selectedItem()?.paramName ?? '')"
+  [nzOkText]="i18n.t('public.title.submit', 'Lưu')"
+  [nzCancelText]="i18n.t('public.title.cancle', 'Hủy bỏ')"
+  [nzOkLoading]="addSaving()"
+  nzWidth="620px"
+  (nzOnOk)="submitAdd()"
+  (nzOnCancel)="addVisible.set(false)"
 >
   <ng-container *nzModalContent>
-    <div class="vpid-config-info">
-      <strong>{{ i18n.t('pa.inputItemData.configItem', 'Hạng mục đang nhập:') }}</strong>
-      {{ selectedParamName() }} ({{ selectedParamNo() }})
-    </div>
-
-    <div class="vpid-form-row">
-      <label class="vpid-form-label vpid-required">{{ i18n.t('pa.inputItemData.personId', 'Mã nhân viên') }}</label>
-      <ng-container *ngIf="formIsAdd(); else vpidEmpPlaintext">
-        <div class="vpid-emp-lookup">
-          <input
-            nz-input
-            [ngModel]="formEmpIdInput()"
-            (ngModelChange)="formEmpIdInput.set($event)"
-            (keydown.enter)="lookupEmployee()"
-            [placeholder]="i18n.t('pa.inputItemData.personIdPlaceholder', 'Nhập mã nhân viên')"
-          />
-          <button nz-button nzType="default" (click)="lookupEmployee()">
-            <span nz-icon nzType="search"></span>{{ i18n.t('common.search', 'Tra cứu') }}
-          </button>
+    <div class="vpid-form">
+      @if (isPerson()) {
+        <div class="vpid-form-row">
+          <label class="vpid-form-label vpid-required" for="vpid-add-emp">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</label>
+          <div class="vpid-emp-lookup">
+            <input id="vpid-add-emp" nz-input [ngModel]="addEmpKeyword()" (ngModelChange)="addEmpKeyword.set($event)" (keydown.enter)="lookupEmployee()" />
+            <button nz-button (click)="lookupEmployee()"><span nz-icon nzType="search"></span></button>
+          </div>
         </div>
-        <div *ngIf="formPersonDisplay()" class="vpid-plaintext">{{ formPersonDisplay() }}</div>
-      </ng-container>
-      <ng-template #vpidEmpPlaintext>
-        <div class="vpid-plaintext">{{ formPersonDisplay() }}</div>
-      </ng-template>
-    </div>
-    <div class="vpid-form-row">
-      <label class="vpid-form-label vpid-required">{{ i18n.t('pa.inputItemData.returnValue', 'Giá trị') }}</label>
-      <input #returnValueInput nz-input [ngModel]="formReturnValueDisplay()" (ngModelChange)="formReturnValueDisplay.set($event)" (input)="onReturnValueInput($event)" />
-    </div>
-    <div class="vpid-form-row-group">
+        <div class="vpid-form-row">
+          <label class="vpid-form-label vpid-required" for="vpid-add-empinfo">{{ i18n.t('pa.addPaEmpAccount.YUANGONGXINXI.C', 'Thông tin nhân viên') }}</label>
+          <input id="vpid-add-empinfo" nz-input [value]="addEmpInfo()" readonly />
+        </div>
+      } @else {
+        <div class="vpid-form-row">
+          <label class="vpid-form-label vpid-required" for="vpid-add-field1">{{ selectedItem()?.distinctFieldName }}</label>
+          <nz-select id="vpid-add-field1" [ngModel]="addField1()" (ngModelChange)="addField1.set($event)" nzShowSearch>
+            @for (opt of field1Options(); track opt.fieldValue) {
+              <nz-option [nzValue]="opt.fieldValue" [nzLabel]="opt.fieldName ?? opt.fieldValue"></nz-option>
+            }
+          </nz-select>
+        </div>
+        @if (hasField2()) {
+          <div class="vpid-form-row">
+            <label class="vpid-form-label" for="vpid-add-field2">{{ selectedItem()?.distinctField2ndName }}</label>
+            <nz-select id="vpid-add-field2" [ngModel]="addField2()" (ngModelChange)="addField2.set($event)" nzShowSearch>
+              @for (opt of field2Options(); track opt.fieldValue) {
+                <nz-option [nzValue]="opt.fieldValue" [nzLabel]="opt.fieldName ?? opt.fieldValue"></nz-option>
+              }
+            </nz-select>
+          </div>
+        }
+      }
       <div class="vpid-form-row">
-        <label class="vpid-form-label vpid-required">{{ i18n.t('pa.inputItemData.startMonth', 'Tháng bắt đầu') }}</label>
-        <input nz-input [ngModel]="formStartMonth()" (ngModelChange)="formStartMonth.set($event)" placeholder="MMYYYY" maxlength="6" />
+        <label class="vpid-form-label vpid-required" for="vpid-add-value">{{ i18n.t('pa.insurance.title.dataValue', 'Giá trị') }}</label>
+        <input id="vpid-add-value" nz-input class="vpid-cell-value" [ngModel]="addReturnValue()" (ngModelChange)="addReturnValue.set($event)" />
       </div>
       <div class="vpid-form-row">
-        <label class="vpid-form-label">{{ i18n.t('pa.inputItemData.endMonth', 'Tháng kết thúc') }}</label>
-        <input nz-input [ngModel]="formEndMonth()" (ngModelChange)="formEndMonth.set($event)" placeholder="MMYYYY" maxlength="6" />
+        <label class="vpid-form-label vpid-required" for="vpid-add-start">{{ i18n.t('common.startDate', 'Ngày bắt đầu') }}</label>
+        <nz-date-picker id="vpid-add-start" nzFormat="dd/MM/yyyy" placeholder="dd/MM/yyyy" [ngModel]="addStartDate()" (ngModelChange)="addStartDate.set($event)"></nz-date-picker>
       </div>
-    </div>
-    <div class="vpid-form-row">
-      <label class="vpid-form-label">{{ i18n.t('pa.inputItemData.remark', 'Ghi chú') }}</label>
-      <textarea nz-input rows="2" [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)"></textarea>
+      <div class="vpid-form-row">
+        <label class="vpid-form-label" for="vpid-add-end">{{ i18n.t('common.endDate', 'Ngày kết thúc') }}</label>
+        <nz-date-picker id="vpid-add-end" nzFormat="dd/MM/yyyy" placeholder="dd/MM/yyyy" [ngModel]="addEndDate()" (ngModelChange)="addEndDate.set($event)"></nz-date-picker>
+      </div>
+      <div class="vpid-form-hint">{{ i18n.t('pa.inputItemData.dateHint', 'Lương thay đổi giữa tháng: đóng bản ghi cũ đến ngày trước khi thay đổi, thêm bản ghi mới từ ngày thay đổi. Ngày kết thúc để trống = không giới hạn.') }}</div>
+      <div class="vpid-form-row">
+        <label class="vpid-form-label" for="vpid-add-remark">{{ i18n.t('hr.viewPromote.title.REMARK', 'Ghi chú') }}</label>
+        <input id="vpid-add-remark" nz-input maxlength="200" [ngModel]="addRemark()" (ngModelChange)="addRemark.set($event)" />
+      </div>
     </div>
   </ng-container>
 </nz-modal>
 
-<!-- Popup chọn nhân viên khi tra cứu tìm được nhiều kết quả -->
+<!-- Chọn nhân viên khi tra cứu ra nhiều kết quả -->
 <nz-modal
-  [(nzVisible)]="formEmpPickerVisible"
+  [nzVisible]="addEmpPickerVisible()"
   [nzTitle]="i18n.t('empSearch.title', 'Tìm kiếm nhân viên')"
   [nzFooter]="null"
   nzWidth="600px"
-  (nzOnCancel)="formEmpPickerVisible.set(false)"
+  (nzOnCancel)="addEmpPickerVisible.set(false)"
 >
   <ng-container *nzModalContent>
-    <nz-table [nzData]="formEmployeeOptions()" nzSize="small" [nzShowPagination]="false" [nzScroll]="{ y: '320px' }">
+    <nz-table #vpidEmpTable [nzData]="addEmpOptions()" nzSize="small" [nzShowPagination]="false" [nzScroll]="{ y: '320px' }">
       <thead>
         <tr>
-          <th>{{ i18n.t('pa.inputItemData.empId', 'Mã NV') }}</th>
-          <th>{{ i18n.t('pa.inputItemData.localName', 'Họ tên') }}</th>
-          <th>{{ i18n.t('pa.inputItemData.deptName', 'Phòng ban') }}</th>
+          <th>{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</th>
+          <th>{{ i18n.t('public.title.name', 'Họ tên') }}</th>
+          <th>{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let emp of formEmployeeOptions()" class="vpid-clickable" (click)="selectEmployeeFromPicker(emp)">
-          <td>{{ emp.empId }}</td>
-          <td>{{ emp.localName }}</td>
-          <td>{{ emp.deptName }}</td>
-        </tr>
+        @for (emp of vpidEmpTable.data; track emp.personId) {
+          <tr class="vpid-clickable" (click)="pickEmployee(emp)">
+            <td>{{ emp.empId }}</td>
+            <td>{{ emp.localName }}</td>
+            <td>{{ emp.deptName }}</td>
+          </tr>
+        }
       </tbody>
     </nz-table>
   </ng-container>
 </nz-modal>
 
-<!-- Modal Import Excel -->
+<!-- Import Excel -->
 <nz-modal
-  [(nzVisible)]="importModalVisible"
-  [nzTitle]="i18n.t('common.importExcel', 'Import Excel')"
+  [nzVisible]="importVisible()"
+  [nzTitle]="i18n.t('ar.addempshift.title.excelimport', 'Chèn file') + ' - ' + (selectedItem()?.paramName ?? '')"
   [nzOkLoading]="importing()"
   (nzOnOk)="submitImport()"
-  (nzOnCancel)="importModalVisible.set(false)"
+  (nzOnCancel)="importVisible.set(false)"
 >
   <ng-container *nzModalContent>
-    <p>{{ i18n.t('pa.inputItemData.configItem', 'Hạng mục đang nhập:') }} <strong>{{ selectedParamName() }}</strong></p>
-    <input type="file" accept=".xlsx,.xls" (change)="onImportFileSelected($event)" />
+    <input id="vpid-import-file" type="file" accept=".xlsx,.xls" (change)="onImportFileSelected($event)" />
   </ng-container>
 </nz-modal>

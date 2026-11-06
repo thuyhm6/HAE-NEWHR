@@ -1,7 +1,9 @@
 package com.ait.pa.salary.controller;
 
 import com.ait.util.CollectionUtil;
+import com.ait.exception.BusinessException;
 
+import com.ait.pa.salary.dto.PaInputItemDataBatchRequest;
 import com.ait.pa.salary.dto.PaInputItemDataDto;
 import com.ait.pa.salary.dto.PaParamDataTempDto;
 import com.ait.pa.salary.service.PaInputItemDataService;
@@ -52,34 +54,119 @@ public class PaInputItemDataController {
         }
     }
 
+    /**
+     * Danh sách dữ liệu của hạng mục - port từ viewPaInputItemDataList() dự án cũ.
+     * payMonth: tháng tiêu chuẩn dạng yyyyMM (trống = không lọc).
+     * Hạng mục theo nhân viên lọc thêm empSearch/remarkSearch/deptNo/codeNo(chức vụ);
+     * hạng mục khác lọc codeNo theo FIELD1_VALUE.
+     */
     @GetMapping("/inputItemData/api/list")
     @ResponseBody
     public ResponseEntity<?> getList(
             @RequestParam(required = false) String paramNo,
             @RequestParam(required = false) String payMonth,
-            @RequestParam(required = false) String empOfficeSearch,
-            @RequestParam(required = false) String deptNos,
             @RequestParam(required = false) String empSearch,
+            @RequestParam(required = false) String remarkSearch,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String codeNo,
             @RequestParam(defaultValue = "1")  int draw,
             @RequestParam(defaultValue = "0")  int start,
-            @RequestParam(defaultValue = "20") int length) {
+            @RequestParam(defaultValue = "25") int length) {
         try {
             PaInputItemDataDto params = new PaInputItemDataDto();
             params.setParamNo(paramNo);
             params.setPayMonth(payMonth);
-            params.setEmpOfficeSearch(empOfficeSearch);
-            params.setDeptNos(deptNos);
             params.setEmpSearch(empSearch);
+            params.setRemarkSearch(remarkSearch);
+            params.setDeptNo(deptNo);
+            params.setCodeNo(codeNo);
             params.setDraw(draw);
             params.setStart(start);
-            params.setLength(length > 0 ? length : 20);
+            params.setLength(length > 0 ? length : 25);
             DataTablesResponse<PaInputItemDataDto> result = paInputItemDataService.getPagedParamDataList(params);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            log.error("Lỗi khi lấy danh sách dữ liệu tiêu chuẩn paramNo={}: {}", paramNo, e.getMessage(), e);
+            log.error("Lỗi khi lấy danh sách dữ liệu hạng mục paramNo={}: {}", paramNo, e.getMessage(), e);
             return ResponseEntity.internalServerError()
                     .body(new DataTablesResponse<>(draw, e.getMessage()));
         }
+    }
+
+    /** Giá trị phân biệt (field1/field2) cho popup thêm mới - port từ addPaInputItemDataView() dự án cũ. */
+    @GetMapping("/inputItemData/api/distinctOptions")
+    @ResponseBody
+    public ResponseEntity<?> getDistinctOptions(@RequestParam String paramNo) {
+        try {
+            return ResponseEntity.ok(paInputItemDataService.getDistinctOptions(paramNo));
+        } catch (Exception e) {
+            log.error("Lỗi khi lấy giá trị phân biệt paramNo={}: {}", paramNo, e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(CollectionUtil.mapOf("error", e.getMessage()));
+        }
+    }
+
+    /** Lưu hàng loạt các dòng đã tick - port từ updatePaInputItemDataInfo() dự án cũ. */
+    @PostMapping("/inputItemData/api/batchUpdate")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> batchUpdate(@RequestBody PaInputItemDataBatchRequest req) {
+        Map<String, Object> result = new HashMap<>();
+        try {
+            if (req.getParamNo() == null || req.getParamNo().isEmpty()) {
+                return badRequest(result, "pa.inputItemData.selectItemFirst", "Vui lòng chọn hạng mục ở bên trái trước!");
+            }
+            if (req.getItems() == null || req.getItems().isEmpty()) {
+                return badRequest(result, "alert.message.pa.insurance.pleaseInputDataFirst",
+                        "Xin chọn dữ liệu hạng mục nhập tay trước khi lưu!");
+            }
+            // Ngày bắt đầu/kết thúc + chồng khoảng ngày được kiểm tra ở service (BusinessException).
+            int count = paInputItemDataService.batchUpdateParamData(req.getParamNo(), req.getItems());
+            result.put("success", true);
+            result.put("count", count);
+            result.put("messageKey", "alert.message.update_success");
+            result.put("message", "Sửa thành công!");
+            return ResponseEntity.ok(result);
+        } catch (BusinessException e) {
+            return badRequest(result, e.getErrorCode(), e.getUserMessage());
+        } catch (Exception e) {
+            log.error("Lỗi khi lưu hàng loạt dữ liệu hạng mục paramNo={}: {}", req.getParamNo(), e.getMessage(), e);
+            result.put("success", false);
+            result.put("messageKey", "alert.message.update_fail");
+            result.put("message", "Sửa thất bại!");
+            return ResponseEntity.internalServerError().body(result);
+        }
+    }
+
+    /** Xóa hàng loạt / xóa 1 dòng - port từ deleteCheckPaInputItemData() + deletePaInputItemDataInfo() dự án cũ. */
+    @PostMapping("/inputItemData/api/batchDelete")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> batchDelete(@RequestBody PaInputItemDataBatchRequest req) {
+        Map<String, Object> result = new HashMap<>();
+        try {
+            if (req.getParamNo() == null || req.getParamNo().isEmpty()) {
+                return badRequest(result, "pa.inputItemData.selectItemFirst", "Vui lòng chọn hạng mục ở bên trái trước!");
+            }
+            if (req.getParamDataNos() == null || req.getParamDataNos().isEmpty()) {
+                return badRequest(result, "pa.inputItemData.selectRequired", "Vui lòng chọn ít nhất một bản ghi!");
+            }
+            int count = paInputItemDataService.batchDeleteParamData(req.getParamNo(), req.getParamDataNos());
+            result.put("success", true);
+            result.put("count", count);
+            result.put("messageKey", "alert.message.delete_success");
+            result.put("message", "Xóa thành công!");
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            log.error("Lỗi khi xóa hàng loạt dữ liệu hạng mục paramNo={}: {}", req.getParamNo(), e.getMessage(), e);
+            result.put("success", false);
+            result.put("messageKey", "alert.message.delete_fail");
+            result.put("message", "Xóa thất bại!");
+            return ResponseEntity.internalServerError().body(result);
+        }
+    }
+
+    private ResponseEntity<Map<String, Object>> badRequest(Map<String, Object> result, String messageKey, String message) {
+        result.put("success", false);
+        result.put("messageKey", messageKey);
+        result.put("message", message);
+        return ResponseEntity.badRequest().body(result);
     }
 
     @GetMapping("/inputItemData/api/{paramDataNo}")
@@ -102,17 +189,24 @@ public class PaInputItemDataController {
             if (dto.getParamNo() == null || dto.getParamNo().isEmpty()) {
                 return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Chưa chọn hạng mục tiêu chuẩn!"));
             }
-            if (dto.getPersonId() == null || dto.getPersonId().isEmpty()) {
-                return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Vui lòng nhập mã nhân viên!"));
+            PaInputItemDataDto info = paInputItemDataService.getParamItemInfo(dto.getParamNo());
+            if (info == null) {
+                return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Không tìm thấy hạng mục!"));
+            }
+            if ("PERSON_ID".equals(info.getDistinctField())) {
+                if (dto.getPersonId() == null || dto.getPersonId().isEmpty()) {
+                    return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Vui lòng nhập mã nhân viên!"));
+                }
+            } else if (dto.getField1Value() == null || dto.getField1Value().isEmpty()) {
+                return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Vui lòng chọn " + info.getDistinctFieldName() + "!"));
             }
             if (dto.getReturnValue() == null || dto.getReturnValue().isEmpty()) {
                 return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Vui lòng nhập giá trị!"));
             }
-            if (dto.getStartMonth() == null || dto.getStartMonth().isEmpty()) {
-                return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Vui lòng nhập tháng bắt đầu!"));
-            }
             paInputItemDataService.insertParamData(dto);
             return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "message", "Thêm mới thành công"));
+        } catch (BusinessException e) {
+            return badRequest(new HashMap<>(), e.getErrorCode(), e.getUserMessage());
         } catch (Exception e) {
             log.error("Lỗi khi thêm mới dữ liệu tiêu chuẩn: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError().body(CollectionUtil.mapOf("error", e.getMessage()));
@@ -129,11 +223,10 @@ public class PaInputItemDataController {
             if (dto.getReturnValue() == null || dto.getReturnValue().isEmpty()) {
                 return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Vui lòng nhập giá trị!"));
             }
-            if (dto.getStartMonth() == null || dto.getStartMonth().isEmpty()) {
-                return ResponseEntity.badRequest().body(CollectionUtil.mapOf("error", "Vui lòng nhập tháng bắt đầu!"));
-            }
             paInputItemDataService.updateParamData(dto);
             return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "message", "Cập nhật thành công"));
+        } catch (BusinessException e) {
+            return badRequest(new HashMap<>(), e.getErrorCode(), e.getUserMessage());
         } catch (Exception e) {
             log.error("Lỗi khi cập nhật dữ liệu tiêu chuẩn paramDataNo={}: {}", dto.getParamDataNo(), e.getMessage(), e);
             return ResponseEntity.internalServerError().body(CollectionUtil.mapOf("error", e.getMessage()));

@@ -203,21 +203,13 @@ public class EssViewDeptController {
     @ResponseBody
     public ResponseEntity<List<ManageEvsResultEmpDto>> getManageEvsResultEmpList(
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String deptNos,
-            @RequestParam(required = false) String fromDate,
-            @RequestParam(required = false) String toDate,
+            @RequestParam(required = false) String deptNo,
             @RequestParam(required = false) String year,
-            @RequestParam(required = false) String postFamily,
-            @RequestParam(required = false) String empTypeCode,
             @RequestParam(required = false) String empOffice) {
         ManageEvsResultEmpDto params = new ManageEvsResultEmpDto();
         params.setKeyword(keyword);
-        params.setDeptNos(deptNos);
-        params.setFromDate(fromDate);
-        params.setToDate(toDate);
+        params.setDeptNo(deptNo);
         params.setYear(year);
-        params.setPostFamily(postFamily);
-        params.setEmpTypeCode(empTypeCode);
         params.setEmpOffice(empOffice);
         return ResponseEntity.ok(manageEvsResultEmpService.getList(params));
     }

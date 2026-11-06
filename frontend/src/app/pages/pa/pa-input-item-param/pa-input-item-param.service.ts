@@ -22,6 +22,8 @@ export interface PaInputItemParamRow {
   distinctField2ndName?: string;
   itemType?: number;
   activity?: number;
+  /** Cách gộp giá trị trong kỳ lương (PA_MONTH_CAL_P): SUM | PRORATE | LAST. */
+  calMode?: string;
 }
 
 export interface PaDistinctOption {

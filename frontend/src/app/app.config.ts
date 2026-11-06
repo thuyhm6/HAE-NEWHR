@@ -1,4 +1,4 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { RouteReuseStrategy, provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors, withFetch } from '@angular/common/http';
 import { APP_BASE_HREF } from '@angular/common';
@@ -14,6 +14,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { csrfInterceptor } from './core/interceptors/csrf.interceptor';
 import { TabRouteReuseStrategy } from './shell/tab-route-reuse.strategy';
 import { NZ_ICON_LIST } from './core/config/nz-icons.config';
+import { TableColumnResizeService } from './shared/table-column-resize.service';
 
 registerLocaleData(vi);
 
@@ -25,11 +26,16 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     provideNzI18n(vi_VN),
     provideNzDateFnsAdapter(),
-    // Bật chọn số dòng/trang cho mọi nz-table; danh sách giá trị xem core/config/table-pagination.config.ts
-    provideNzConfig({ table: { nzShowSizeChanger: true } }),
+    // Bật chọn số dòng/trang cho mọi nz-table; danh sách giá trị xem core/config/table-pagination.config.ts.
+    // nzBordered: mọi nz-table có đường kẻ chia cột (bảng nào không cần thì khai báo [nzBordered]="false");
+    // padding / màu dòng chẵn-lẻ xem biến --app-table-* trong styles.scss.
+    provideNzConfig({ table: { nzShowSizeChanger: true, nzBordered: true } }),
     // Đăng ký icon tĩnh (offline) để tránh IconService gọi HTTP ra ngoài lấy SVG -> 404
     // trong môi trường intranet không có internet. Xem core/config/nz-icons.config.ts.
     provideNzIcons(NZ_ICON_LIST),
+    // Kéo mép tiêu đề cột để đổi độ rộng cột cho MỌI nz-table (lưu localStorage theo trang) -
+    // xem shared/table-column-resize.service.ts. Bảng nào không muốn thì bọc trong phần tử có data-no-col-resize.
+    provideAppInitializer(() => inject(TableColumnResizeService).init()),
     // Giữ nguyên instance component (state) của các tab route khi chuyển qua lại giữa các tab -
     // xem shell/tab-route-reuse.strategy.ts + shell/tab.service.ts.
     { provide: RouteReuseStrategy, useClass: TabRouteReuseStrategy },

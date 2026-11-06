@@ -1,9 +1,8 @@
-import { CommonModule, formatDate } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
-import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -27,8 +26,8 @@ import {
 } from './manage-evs-result-emp-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
-const POST_FAMILY_PARENT_CODE = '14015812';
-const EMP_TYPE_PARENT_CODE = '13864';
+
+/** Trạng thái làm việc (SY_CODE 15118), mặc định "Đang làm việc" (15119) như dự án cũ. */
 const EMP_OFFICE_PARENT_CODE = '15118';
 const EMP_OFFICE_ACTIVE_CODE = '15119';
 
@@ -40,17 +39,14 @@ const GRADE_COLOR: Record<string, string> = {
   UN: 'error',
 };
 
-const MONTH_FIELDS = [
-  'evsMonth1', 'evsMonth2', 'evsMonth3', 'evsMonth4', 'evsMonth5', 'evsMonth6',
-  'evsMonth7', 'evsMonth8', 'evsMonth9', 'evsMonth10', 'evsMonth11', 'evsMonth12', 'evsMonth13',
-] as const;
+/** Các cột kết quả đánh giá - đúng thứ tự cột của JSP cũ. */
+const GRADE_FIELDS = ['evsMonth6', 'evsMonth12', 'evsYearEv', 'evsMonth13'] as const;
+type GradeField = (typeof GRADE_FIELDS)[number];
 
 /**
- * Kết quả đánh giá năng lực nhân viên theo tháng - port lại từ
- * ess/viewDept/viewManageEvsResultEmpList.html (Thymeleaf + DataTables, đã
- * xoá) sang Angular + NG-ZORRO, dùng nz-table + nz-tag thay cho DataTables +
- * badge Bootstrap. Gọi lại nguyên vẹn API JSON sẵn có, xuất Excel .xlsx bằng
- * SheetJS ở client.
+ * Kết quả đánh giá nhân viên phòng ban - port từ
+ * Hanwha_HAE/WebRoot/WEB-INF/view/ess/viewDept/viewManageEvsResultEmpList.jsp
+ * (viewDeptPerCtroller#viewManageEvsResultEmpList, SQL viewManageEvsResultEmpHAE).
  */
 @Component({
   selector: 'app-manage-evs-result-emp-list',
@@ -60,7 +56,6 @@ const MONTH_FIELDS = [
     FormsModule,
     NzButtonModule,
     NzCardModule,
-    NzDatePickerModule,
     NzFormModule,
     NzGridModule,
     NzIconModule,
@@ -87,20 +82,14 @@ export class ManageEvsResultEmpListComponent implements OnInit {
   protected readonly list = signal<ManageEvsResultEmpDto[]>([]);
 
   protected readonly keyword = signal('');
-  protected readonly selectedDeptCodes = signal<string[]>([]);
-  protected readonly fromDate = signal<Date | null>(null);
-  protected readonly toDate = signal<Date | null>(null);
-  protected readonly year = signal<number>(new Date().getFullYear());
-  protected readonly postFamily = signal<string | null>(null);
-  protected readonly empTypeCode = signal<string | null>(null);
+  protected readonly deptNo = signal<string | null>(null);
+  protected readonly year = signal<number | null>(new Date().getFullYear());
   protected readonly empOffice = signal<string | null>(EMP_OFFICE_ACTIVE_CODE);
 
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
-  protected readonly postFamilyOptions = signal<SyCodeOption[]>([]);
-  protected readonly empTypeOptions = signal<SyCodeOption[]>([]);
   protected readonly empOfficeOptions = signal<SyCodeOption[]>([]);
 
-  readonly monthFields = MONTH_FIELDS;
+  protected readonly gradeFields = GRADE_FIELDS;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -109,15 +98,11 @@ export class ManageEvsResultEmpListComponent implements OnInit {
 
   private async loadFilterOptions(): Promise<void> {
     try {
-      const [deptList, postFamilyList, empTypeList, empOfficeList] = await Promise.all([
+      const [deptList, empOfficeList] = await Promise.all([
         this.service.getAuthorizedDepartments(),
-        this.service.getCodeList(POST_FAMILY_PARENT_CODE),
-        this.service.getCodeList(EMP_TYPE_PARENT_CODE),
         this.service.getCodeList(EMP_OFFICE_PARENT_CODE),
       ]);
       this.deptTreeNodes.set(this.buildDeptTree(deptList));
-      this.postFamilyOptions.set(postFamilyList);
-      this.empTypeOptions.set(empTypeList);
       this.empOfficeOptions.set(empOfficeList);
     } catch {
       // im lặng bỏ qua - danh sách bộ lọc trống không chặn việc tra cứu chính
@@ -170,38 +155,26 @@ export class ManageEvsResultEmpListComponent implements OnInit {
 
   clearSearch(): void {
     this.keyword.set('');
-    this.selectedDeptCodes.set([]);
-    this.fromDate.set(null);
-    this.toDate.set(null);
+    this.deptNo.set(null);
     this.year.set(new Date().getFullYear());
-    this.postFamily.set(null);
-    this.empTypeCode.set(null);
     this.empOffice.set(EMP_OFFICE_ACTIVE_CODE);
     this.search();
   }
 
   private buildFilter(): ManageEvsResultEmpFilter {
     return {
-      keyword: this.keyword() || undefined,
-      deptNos: this.selectedDeptCodes().join(',') || undefined,
-      fromDate: this.toApiDate(this.fromDate()),
-      toDate: this.toApiDate(this.toDate()),
+      keyword: this.keyword().trim() || undefined,
+      deptNo: this.deptNo() ?? undefined,
       year: this.year() ? String(this.year()) : undefined,
-      postFamily: this.postFamily() ?? undefined,
-      empTypeCode: this.empTypeCode() ?? undefined,
       empOffice: this.empOffice() ?? undefined,
     };
-  }
-
-  private toApiDate(value: Date | null): string | undefined {
-    return value ? formatDate(value, 'yyyy-MM-dd', 'en-US') : undefined;
   }
 
   gradeColor(value?: string): string | undefined {
     return value ? GRADE_COLOR[value] : undefined;
   }
 
-  monthValue(row: ManageEvsResultEmpDto, field: (typeof MONTH_FIELDS)[number]): string | undefined {
+  gradeValue(row: ManageEvsResultEmpDto, field: GradeField): string | undefined {
     return row[field];
   }
 
@@ -211,30 +184,29 @@ export class ManageEvsResultEmpListComponent implements OnInit {
       return;
     }
     const header = [
-      this.i18n.t('common.stt', 'STT'),
-      this.i18n.t('common.empId', 'Mã NV'),
+      this.i18n.t('common.year', 'Năm'),
       this.i18n.t('common.empName', 'Họ tên'),
+      this.i18n.t('common.empId', 'Mã NV'),
       this.i18n.t('common.deptName', 'Phòng ban'),
-      this.i18n.t('essDept.year', 'Năm'),
-      ...MONTH_FIELDS.slice(0, 12).map((_, idx) =>
-        this.i18n.t(`vmer.col.month.${String(idx + 1).padStart(2, '0')}`, `T${idx + 1}`),
-      ),
-      this.i18n.t('vmer.col.competency', 'Năng lực'),
+      this.i18n.t('vmer.col.firstHalf', 'Nửa năm đầu'),
+      this.i18n.t('vmer.col.secondHalf', 'Nửa năm sau'),
+      this.i18n.t('hr.viewEvaluate.title.EV_ACHI', 'Thành tích'),
+      this.i18n.t('hr.viewEvaluate.title.EV_ABIL', 'Năng lực'),
     ];
-    const data: (string | number)[][] = [header];
-    this.list().forEach((row, idx) => {
+    const data: string[][] = [header];
+    this.list().forEach((row) => {
       data.push([
-        idx + 1,
-        row.empId ?? '',
-        row.localName ?? '',
-        row.deptName ?? '',
         row.evsYear ?? '',
-        ...MONTH_FIELDS.map((field) => row[field] ?? ''),
+        row.localName ?? '',
+        row.empId ?? '',
+        row.deptName ?? '',
+        ...GRADE_FIELDS.map((field) => row[field] ?? ''),
       ]);
     });
     const worksheet = XLSX.utils.aoa_to_sheet(data);
+    worksheet['!cols'] = [{ wch: 8 }, { wch: 28 }, { wch: 12 }, { wch: 36 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
-    XLSX.writeFile(workbook, 'view_manage_evs_result_emp_list.xlsx');
+    XLSX.writeFile(workbook, 'ManageEvsResultEmpList.xlsx');
   }
 }

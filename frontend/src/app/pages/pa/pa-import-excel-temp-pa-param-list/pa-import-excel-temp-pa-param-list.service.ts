@@ -9,6 +9,9 @@ export interface PaParamDataTempRow {
   returnValue?: string;
   startMonth?: string;
   endMonth?: string;
+  /** dd/MM/yyyy */
+  startDate?: string;
+  endDate?: string;
   remark?: string;
   uploadErrorMsg?: string;
   lineId?: number;

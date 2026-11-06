@@ -24,7 +24,15 @@ public class PaInputItemDataDto {
     private String distinctField2nd;
     private String distinctFieldName;
     private String distinctField2ndName;
+    /** PA_PARAM_ITEM_PARAM.CAL_MODE: SUM | PRORATE | LAST - cách gộp giá trị trong kỳ lương. */
+    private String calMode;
     private String empId;
+    private String empTypeName;
+    // PA_PARAM_DATA_OTHER: mã + tên giá trị phân biệt (DISTINCT_FIELD / DISTINCT_FIELD_2ND)
+    private String field1Value;
+    private String field2Value;
+    private String field1Name;
+    private String field2Name;
     private String localName;
     private String deptName;
     private String postGradeName;
@@ -33,6 +41,9 @@ public class PaInputItemDataDto {
     private String dateLeft;
     private String startMonth;
     private String endMonth;
+    /** Ngày hiệu lực dạng dd/MM/yyyy (START_DATE/END_DATE); START_MONTH/END_MONTH sinh từ đây. */
+    private String startDate;
+    private String endDate;
     private String cpnyId;
     private String cpnyName;
     private String isApply;
@@ -44,6 +55,9 @@ public class PaInputItemDataDto {
     private String deptNos;
     private String empSearch;
     private String itemType;
+    private String remarkSearch;
+    private String deptNo;
+    private String codeNo;
 
     // Server-side pagination (DataTables)
     private int draw;

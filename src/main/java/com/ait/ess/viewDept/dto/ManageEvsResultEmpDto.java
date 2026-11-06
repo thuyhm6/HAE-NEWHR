@@ -12,29 +12,18 @@ public class ManageEvsResultEmpDto {
     private String localName;
     private String deptNo;
     private String deptName;
-    private String orderNo;
-    private String dateStarted;
-    private String postFamily;
-    private String empTypeCode;
-    private String empOffice;
     private String evsYear;
-    private String evsMonth1;
-    private String evsMonth2;
-    private String evsMonth3;
-    private String evsMonth4;
-    private String evsMonth5;
+    /** Nửa năm đầu */
     private String evsMonth6;
-    private String evsMonth7;
-    private String evsMonth8;
-    private String evsMonth9;
-    private String evsMonth10;
-    private String evsMonth11;
+    /** Nửa năm sau */
     private String evsMonth12;
+    /** Đánh giá thành tích năm */
+    private String evsYearEv;
+    /** Năng lực */
     private String evsMonth13;
 
+    // Tham số tìm kiếm
     private String keyword;
-    private String deptNos;
-    private String fromDate;
-    private String toDate;
     private String year;
+    private String empOffice;
 }

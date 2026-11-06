@@ -23,6 +23,8 @@ public class PaInputItemParamDto {
     private String distinctField2ndName;
     private Integer itemType;
     private Integer activity;
+    /** Cách gộp giá trị trong kỳ lương: SUM | PRORATE | LAST (xem PA_MONTH_CAL_P). */
+    private String calMode;
 
     // Search conditions
     private Integer itemTypeSearch;

@@ -27,6 +27,7 @@ import javax.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.ait.ar.attendanceMintenance.mapper.EssLeaveApplyMapper;
@@ -56,6 +57,10 @@ public class SendEmailServiceImpl implements SendEmailService{
     private SendEmailMapper sendEmailMapper;
 	@Autowired
     private SyAffirmEmailMapper syAffirmEmailMapper;
+
+	/** Mã NV dùng kiểm tra kết nối Org WS (cleverse.approval.health-check-empid). */
+	@Value("${cleverse.approval.health-check-empid:20100196}")
+	private String healthCheckEmpId;
 	// @Autowired
 	// private InfoApplyLeaveDao infoApplyLeaveDao;
 	
@@ -313,12 +318,38 @@ public class SendEmailServiceImpl implements SendEmailService{
 	 * HAE待审批发送到eagleoffice审批箱
 	 */
 	public List getAffirmInfoEmailApproval(HttpServletRequest request, String applyNo){
+		return getAffirmInfoEmailApproval(applyNo, null, null);
+	}
+
+	@Override
+	public List<String> getWaitSendApplyNoList(String cpnyId, Integer resendDays) {
+		List<String> applyNos = new ArrayList<String>();
+		try {
+			List<Map<String, Object>> rows = this.sendEmailMapper.getWaitSendApplyInfoList(null, cpnyId, resendDays);
+			if (rows != null) {
+				for (Map<String, Object> row : rows) {
+					String applyNo = checkNull(row.get("APPLY_NO"));
+					if (applyNo.length() > 0 && !applyNos.contains(applyNo)) {
+						applyNos.add(applyNo);
+					}
+				}
+			}
+		} catch (Exception e) {
+			log.error("[ApprovalResend] Lỗi lấy danh sách đơn chờ gửi, cpnyId={}, resendDays={}", cpnyId, resendDays, e);
+		}
+		return applyNos;
+	}
+
+	@Override
+	public List getAffirmInfoEmailApproval(String applyNo, String cpnyId, Integer resendDays){
 		/*获得web service服务*/
 		NeoOrgWsProxy neoOrgWsProxy = mailManger.getNeoOrgWsProxy();
 		List applyList = new ArrayList();
 		try {
-			OrgUserVO[] orgUser = neoOrgWsProxy.searchUserByEmpolyeeNo("20100196");
-			if (orgUser.length <= 0) {
+			// Kiểm tra kết nối Org WS trước khi dựng nội dung (bản gốc hardcode mã NV 20100196)
+			OrgUserVO[] orgUser = neoOrgWsProxy.searchUserByEmpolyeeNo(healthCheckEmpId);
+			if (orgUser == null || orgUser.length <= 0) {
+				log.warn("[Clever] Org WS không trả về NV kiểm tra {} → bỏ qua gửi APPLY_NO={}", healthCheckEmpId, applyNo);
 				return applyList;
 			}
 
@@ -326,7 +357,7 @@ public class SendEmailServiceImpl implements SendEmailService{
 			String template = MailManager.readTemplate("approvalInfo");
 			Map replaceMap = new LinkedHashMap();
 			// applyNo != null → chỉ lấy đơn vừa save; null → lấy tất cả đơn chờ gửi
-			applyList= this.sendEmailMapper.getWaitSendApplyInfoList(applyNo);
+			applyList= this.sendEmailMapper.getWaitSendApplyInfoList(applyNo, cpnyId, resendDays);
 			
 			if(applyList != null){
 				for(int i=0;i<applyList.size();i++){
@@ -417,13 +448,13 @@ public class SendEmailServiceImpl implements SendEmailService{
 				}
 			}
 		} catch (WsException e) {
-			e.printStackTrace();
+			log.error("[Clever] Lỗi Org WS khi dựng nội dung phê duyệt APPLY_NO={}", applyNo, e);
 		} catch (RemoteException e) {
-			e.printStackTrace();
+			// Mất kết nối Cleverse: đơn giữ SEND_EMAIL_FLAG = 0, job gửi lại sẽ xử lý
+			log.error("[Clever] Không kết nối được Org WS khi dựng nội dung phê duyệt APPLY_NO={}", applyNo, e);
+			return new ArrayList();
 		}
-		
-		
-		
+
 		return applyList;
 		
 	}

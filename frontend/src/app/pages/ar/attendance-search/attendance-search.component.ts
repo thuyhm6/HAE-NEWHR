@@ -20,6 +20,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { AttendanceExForBatchService, POST_FAMILY_PARENT_CODE, SyCodeOption } from '../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { ArPersonalListService, AuthorizedDeptNode } from '../../ess/ar-personal-list/ar-personal-list.service';
 import { CardRecordDayService, ShiftOption } from '../card-record-day/card-record-day.service';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AttendanceSearchFilter, AttendanceSearchRow, AttendanceSearchService, ItemOption, SyncCleverseTestResponse } from './attendance-search.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
@@ -94,7 +95,10 @@ export class AttendanceSearchComponent implements OnInit {
   protected readonly listLoading = signal(false);
   protected readonly rows = signal<AttendanceSearchRow[]>([]);
 
-  // ── Modal Test Sync Cleverse (DEV) ────────────────────────────────────
+  // ── Modal Test Sync Cleverse ──────────────────────────────────────────
+  /** Backend bật cleverse.test-api.enabled thì mới hiện nút test */
+  protected readonly syncTestEnabled = signal(false);
+  protected readonly syncEndpoint = signal('');
   protected readonly syncModalVisible = signal(false);
   protected readonly syncEnterCd = signal('HAPM');
   protected readonly syncSabun = signal('19945437');
@@ -111,8 +115,20 @@ export class AttendanceSearchComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
+    void this.loadSyncCleverseConfig();
     await this.loadFilterOptions();
     await this.search();
+  }
+
+  /** Lỗi khi tải cấu hình thì coi như tắt (ẩn nút test). */
+  private async loadSyncCleverseConfig(): Promise<void> {
+    try {
+      const cfg = await this.service.getSyncCleverseConfig();
+      this.syncTestEnabled.set(!!cfg?.enabled);
+      this.syncEndpoint.set(cfg?.endpoint ?? '');
+    } catch {
+      this.syncTestEnabled.set(false);
+    }
   }
 
   protected async loadFilterOptions(): Promise<void> {
@@ -241,7 +257,7 @@ export class AttendanceSearchComponent implements OnInit {
     XLSX.writeFile(workbook, 'attendance_search_export.xlsx');
   }
 
-  // ── Modal Test Sync Cleverse (DEV) ────────────────────────────────────
+  // ── Modal Test Sync Cleverse ──────────────────────────────────────────
   openSyncModal(): void {
     this.syncResult.set(null);
     this.syncModalVisible.set(true);
@@ -285,8 +301,13 @@ export class AttendanceSearchComponent implements OnInit {
         reason: this.syncReason().trim(),
       });
       this.syncResult.set(res);
-    } catch {
-      this.syncResult.set({ success: false, message: this.i18n.t('acr.imp.msg.connectError', 'Lỗi kết nối máy chủ, vui lòng thử lại.') });
+    } catch (err) {
+      // 403 khi backend tắt API test: hiển thị messageKey backend trả về
+      const body = err instanceof HttpErrorResponse ? (err.error as SyncCleverseTestResponse | null) : null;
+      const message = body?.messageKey
+        ? this.i18n.t(body.messageKey, body.message ?? '')
+        : this.i18n.t('acr.imp.msg.connectError', 'Lỗi kết nối máy chủ, vui lòng thử lại.');
+      this.syncResult.set({ success: false, message });
     } finally {
       this.syncSending.set(false);
     }

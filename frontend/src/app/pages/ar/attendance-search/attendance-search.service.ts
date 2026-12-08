@@ -54,11 +54,19 @@ export interface SyncCleverseTestResponse {
   success: boolean;
   result?: string;
   message?: string;
+  messageKey?: string;
+}
+
+/** Cấu hình API test Cleverse (backend cleverse.test-api.enabled / cleverse.attendance.endpoint). */
+export interface SyncCleverseConfig {
+  enabled: boolean;
+  endpoint: string;
 }
 
 const LIST_URL = '/ar/attendanceMintenance/api/attendanceSearch/list';
 const ITEM_OPTIONS_URL = '/ar/attendanceSettings/api/arItemParam/options';
 const SYNC_TEST_URL = '/ar/attendanceMintenance/api/syncCleverse/test';
+const SYNC_CONFIG_URL = '/ar/attendanceMintenance/api/syncCleverse/config';
 
 /**
  * Tra cứu chi tiết công (nghỉ phép/chấm công bất thường) theo phòng ban được
@@ -67,7 +75,7 @@ const SYNC_TEST_URL = '/ar/attendanceMintenance/api/syncCleverse/test';
  * xoá). Backend trả mảng phẳng (không phân trang server-side, dùng chung
  * bảng AR_DETAIL_HAE với trang tra cứu OT ở `attendance-ot-search`, chỉ khác
  * điều kiện lọc ITEM_NO). Có thêm modal test gửi dữ liệu chấm công lên
- * Cleverse (DEV) - chỉ để test nội bộ, không liên quan tra cứu.
+ * Cleverse - chỉ để test nội bộ, chỉ hiện khi backend bật cleverse.test-api.enabled.
  */
 @Injectable({ providedIn: 'root' })
 export class AttendanceSearchService {
@@ -79,6 +87,10 @@ export class AttendanceSearchService {
 
   getItemOptions(type: 'attendance' | 'overtime'): Promise<ItemOption[]> {
     return firstValueFrom(this.http.get<ItemOption[]>(ITEM_OPTIONS_URL, { params: { type } }));
+  }
+
+  getSyncCleverseConfig(): Promise<SyncCleverseConfig> {
+    return firstValueFrom(this.http.get<SyncCleverseConfig>(SYNC_CONFIG_URL));
   }
 
   syncCleverseTest(payload: SyncCleverseTestPayload): Promise<SyncCleverseTestResponse> {

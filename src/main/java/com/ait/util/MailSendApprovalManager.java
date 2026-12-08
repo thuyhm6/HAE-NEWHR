@@ -10,6 +10,8 @@ import hanwha.neo.branch.ss.approval.vo.WsApAttachFile;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,48 +45,117 @@ public class MailSendApprovalManager {
 	@Autowired
     private SendEmailService sendEmailService;
 
-    	
-	/**
-	 * 是否验证
-	 * 	1：发送
-	 *  0：不发送
-	 */
-    //@Value("${approval.send.flag}")
-	private String APPROVAL_SEND_FLAG = "1";
+	/** Thời gian tối đa request web chờ khóa gửi (giây); quá thời gian thì để job gửi lại xử lý. */
+	private static final long SEND_LOCK_WAIT_SECONDS = 30;
 
-	
+	/**
+	 * Khóa gửi đơn sang Cleverse: request lưu đơn và job gửi lại (ApprovalResendScheduler) cùng đọc
+	 * các đơn SEND_EMAIL_FLAG = 0 → nếu chạy song song sẽ gửi trùng một đơn hai lần.
+	 * Đọc danh sách + gửi + cập nhật cờ phải nằm trong cùng một lần giữ khóa.
+	 */
+	private final ReentrantLock sendLock = new ReentrantLock();
+
 	/**
 	 *  获取需要发送待审批信息的审批者，发送到eagleoffice
+	 *  Gửi đơn vừa lưu (applyNo) hoặc mọi đơn chờ gửi (applyNo = null) của công ty trong session sang Cleverse.
 	 * @param request
-	 * @param response
+	 * @param applyNo
 	 * @return boolean
 	 */
-	@SuppressWarnings("unchecked")
 	public boolean sendAffirmInfoEmailApproval(HttpServletRequest request, String applyNo){
-		boolean resultBool = false;
-		if("1".equals(APPROVAL_SEND_FLAG)){
-			List<Object> sendList = sendEmailService.getAffirmInfoEmailApproval(request, applyNo);
-			if(sendList != null){
-				for(int i=0;i<sendList.size();i++){
-					Map<String, Object> approvalMap = (Map<String, Object>) sendList.get(i);
-					List<Object> approverList = (List<Object>) approvalMap.get("affirmList");
-					List<Object> receiverList = (List<Object>) approvalMap.get("receiverList");
-					List<Object> fileList = (List<Object>) approvalMap.get("fileList");
-					String title = (String) approvalMap.get("TITLE");
-					String content = (String) approvalMap.get("content");
-					String misDocId = (String) approvalMap.get("MISDOCID");
-					boolean sendResult = this.sendApproval(title, content,misDocId, approverList,receiverList,fileList);
-					if(sendResult){
-						String sentApplyNo = approvalMap.get("APPLY_NO").toString();
-						this.sendEmailMapper.updateApplySendFlag(sentApplyNo);
-					}
-				}
-				resultBool = true;
+		if (!mailManger.isApprovalSendEnabled()) {
+			log.debug("[Clever] Bỏ qua gửi phê duyệt APPLY_NO={} (cleverse.approval.send-flag != 1)", applyNo);
+			return false;
+		}
+		boolean locked = false;
+		try {
+			locked = sendLock.tryLock(SEND_LOCK_WAIT_SECONDS, TimeUnit.SECONDS);
+			if (!locked) {
+				// Không chặn người dùng lâu: đơn vẫn SEND_EMAIL_FLAG = 0, job gửi lại sẽ gửi sau
+				log.warn("[Clever] Đang có tiến trình gửi khác, tạm bỏ qua APPLY_NO={} (job gửi lại sẽ xử lý)", applyNo);
+				return false;
+			}
+			// cpnyId = null → LanguageParameterInterceptor lấy công ty từ session
+			sendList(sendEmailService.getAffirmInfoEmailApproval(applyNo, null, null));
+			return true;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			log.warn("[Clever] Bị ngắt khi chờ khóa gửi APPLY_NO={}", applyNo);
+			return false;
+		} catch (Exception e) {
+			log.error("[Clever] Lỗi gửi phê duyệt APPLY_NO={}", applyNo, e);
+			return false;
+		} finally {
+			if (locked) {
+				sendLock.unlock();
 			}
 		}
-		return resultBool;
 	}
-	
+
+	/**
+	 * Gửi lại các đơn còn SEND_EMAIL_FLAG = 0 (lúc lưu bị lỗi kết nối Cleverse) - gọi từ ApprovalResendScheduler.
+	 * Mỗi đơn giữ khóa riêng và đọc lại theo APPLY_NO để không gửi trùng với request web,
+	 * đồng thời không giữ khóa suốt cả lô (Cleverse chậm sẽ chặn người dùng lưu đơn).
+	 * @param cpnyId     công ty (job không có session)
+	 * @param resendDays chỉ lấy đơn tạo trong N ngày gần đây
+	 * @return số đơn gửi thành công
+	 */
+	public int resendPendingApprovals(String cpnyId, Integer resendDays) {
+		if (!mailManger.isApprovalSendEnabled()) {
+			log.info("[ApprovalResend] Bỏ qua (cleverse.approval.send-flag != 1)");
+			return 0;
+		}
+		List<String> applyNos = sendEmailService.getWaitSendApplyNoList(cpnyId, resendDays);
+		if (applyNos == null || applyNos.isEmpty()) {
+			log.info("[ApprovalResend] Không có đơn nào chờ gửi lại.");
+			return 0;
+		}
+		log.info("[ApprovalResend] {} đơn chờ gửi lại: {}", applyNos.size(), applyNos);
+		int sent = 0;
+		for (String applyNo : applyNos) {
+			sendLock.lock();
+			try {
+				sent += sendList(sendEmailService.getAffirmInfoEmailApproval(applyNo, cpnyId, resendDays));
+			} catch (Exception e) {
+				log.error("[ApprovalResend] Lỗi gửi lại APPLY_NO={}", applyNo, e);
+			} finally {
+				sendLock.unlock();
+			}
+		}
+		log.info("[ApprovalResend] Đã gửi lại {}/{} đơn.", sent, applyNos.size());
+		return sent;
+	}
+
+	/**
+	 * Gửi danh sách đơn đã dựng nội dung sang Cleverse, gửi thành công thì đánh dấu SEND_EMAIL_FLAG = 1.
+	 * @return số đơn gửi thành công
+	 */
+	@SuppressWarnings("unchecked")
+	private int sendList(List<Object> sendList) {
+		int sent = 0;
+		if (sendList == null) {
+			return sent;
+		}
+		for (Object item : sendList) {
+			Map<String, Object> approvalMap = (Map<String, Object>) item;
+			String sentApplyNo = String.valueOf(approvalMap.get("APPLY_NO"));
+			List<Object> approverList = (List<Object>) approvalMap.get("affirmList");
+			List<Object> receiverList = (List<Object>) approvalMap.get("receiverList");
+			List<Object> fileList = (List<Object>) approvalMap.get("fileList");
+			String title = (String) approvalMap.get("TITLE");
+			String content = (String) approvalMap.get("content");
+			String misDocId = (String) approvalMap.get("MISDOCID");
+			if (this.sendApproval(title, content, misDocId, approverList, receiverList, fileList)) {
+				this.sendEmailMapper.updateApplySendFlag(sentApplyNo);
+				log.info("[Clever] Đã gửi phê duyệt APPLY_NO={}, MISDOCID={}", sentApplyNo, misDocId);
+				sent++;
+			} else {
+				log.warn("[Clever] Gửi phê duyệt thất bại APPLY_NO={}, MISDOCID={} (sẽ gửi lại sau)", sentApplyNo, misDocId);
+			}
+		}
+		return sent;
+	}
+
 
 	
 	/**
@@ -96,7 +167,7 @@ public class MailSendApprovalManager {
 	@SuppressWarnings("unchecked")
 	public boolean cancelMailApprovalInfo(HttpServletRequest request,String type){
 		boolean resultBool = false;
-		if("1".equals(APPROVAL_SEND_FLAG)){
+		if(mailManger.isApprovalSendEnabled()){
 			List<Object> cacelList = sendEmailService.getNeedCancelApprovalInfo(request,type);
 			if(cacelList != null){
 				for(int i=0;i<cacelList.size();i++){
@@ -120,7 +191,7 @@ public class MailSendApprovalManager {
 	@SuppressWarnings("unchecked")
 	public boolean cancelMailApprovaledInfo(List<String> applyNos){
 		boolean resultBool = false;
-		if("1".equals(APPROVAL_SEND_FLAG)){
+		if(mailManger.isApprovalSendEnabled()){
 			List<Object> cacelList = sendEmailService.getNeedCancelApprovaledInfo(applyNos);
 			if(cacelList != null){
 				for(int i=0;i<cacelList.size();i++){
@@ -144,7 +215,7 @@ public class MailSendApprovalManager {
 	 */
 	public boolean cancelApproval(String misDocId,String comment) {
 		boolean result = false;
-		if("1".equals(APPROVAL_SEND_FLAG)){
+		if(mailManger.isApprovalSendEnabled()){
 			try{
 	            String message = "";
 				

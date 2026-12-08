@@ -15,9 +15,16 @@ import java.util.Map;
  */
 @Mapper
 public interface SendEmailMapper {
+    /** Đánh dấu đã gửi Cleverse (SEND_EMAIL_FLAG = 1) trên cả 5 bảng đơn: nghỉ phép, OT, OT vượt, quẹt thẻ, đào tạo. */
     int updateApplySendFlag(@Param("applyNo") String applyNo);
 
-    List<Map<String, Object>> getWaitSendApplyInfoList(@Param("applyNo") String applyNo);
+    /**
+     * Đơn chờ gửi Cleverse. cpnyId = null → interceptor lấy theo session;
+     * resendDays != null → chỉ đơn tạo trong N ngày gần đây.
+     */
+    List<Map<String, Object>> getWaitSendApplyInfoList(@Param("applyNo") String applyNo,
+                                                       @Param("cpnyId") String cpnyId,
+                                                       @Param("resendDays") Integer resendDays);
 
     List<Map<String, Object>> getAffirmListByApplyNo(Map<String, Object> paramMap);
 

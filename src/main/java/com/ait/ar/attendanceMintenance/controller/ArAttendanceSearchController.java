@@ -1,10 +1,8 @@
 package com.ait.ar.attendanceMintenance.controller;
 
 import com.ait.ar.attendanceMintenance.dto.ArAttendanceSearchDto;
-import hanwha.neo.branch.ss.att.service.NeoHrWsProxy;
-import hanwha.neo.branch.ss.att.vo.ArraysHrOffVo;
+import com.ait.cleverse.service.CleverseAttendanceService;
 import hanwha.neo.branch.ss.att.vo.HrOffListVo;
-import hanwha.neo.branch.ss.att.vo.SyncHrOffDataRequest;
 import com.ait.ar.attendanceMintenance.dto.ArCardRecordDayDto;
 import com.ait.ar.attendanceMintenance.dto.ArCardRecordDto;
 import com.ait.ar.attendanceMintenance.dto.ArCardRecordForSelfDto;
@@ -31,6 +29,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -73,6 +72,15 @@ public class ArAttendanceSearchController {
 
     @Autowired
     private AngularIndexService angularIndexService;
+
+    @Autowired
+    private CleverseAttendanceService cleverseAttendanceService;
+
+    @Value("${cleverse.test-api.enabled:false}")
+    private boolean cleverseTestApiEnabled;
+
+    @Value("${cleverse.attendance.endpoint}")
+    private String cleverseAttendanceEndpoint;
 
     @GetMapping("/viewAttendanceManagentForSerchInfoList")
     public String viewAttendanceManagentForSerchInfoList(HttpServletResponse response) throws IOException {
@@ -440,11 +448,35 @@ public class ArAttendanceSearchController {
         return ResponseEntity.ok(arMacRecordEatService.getPageList(dto));
     }
 
+    /**
+     * Cấu hình API test Cleverse cho màn hình attendance-search: nút test chỉ hiện khi enabled = true.
+     */
+    @GetMapping("/api/syncCleverse/config")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getSyncCleverseConfig() {
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("enabled", cleverseTestApiEnabled);
+        // Chỉ trả endpoint khi được bật, tránh lộ cấu hình tích hợp trên production
+        result.put("endpoint", cleverseTestApiEnabled ? cleverseAttendanceEndpoint : "");
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * Test gửi 1 dòng chấm công lên Cleverse (neoHrWs).
+     * Trước đây hardcode endpoint DEV và luôn mở; nay dùng endpoint cấu hình (cleverse.attendance.endpoint)
+     * qua CleverseAttendanceService và chỉ chạy khi cleverse.test-api.enabled=true.
+     */
     @PostMapping("/api/syncCleverse/test")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> testSyncCleverse(@RequestBody Map<String, String> body) {
         Map<String, Object> result = new java.util.HashMap<>();
-        final String DEV_ENDPOINT = "https://epdev.cleverse.kr/soap/org/neoHrWs";
+        if (!cleverseTestApiEnabled) {
+            log.warn("[syncCleverse/test] API test đang tắt (cleverse.test-api.enabled=false)");
+            result.put("success", false);
+            result.put("messageKey", "attSearch.syncModal.msgDisabled");
+            result.put("message", "Chức năng test đồng bộ Cleverse đang tắt.");
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).body(result);
+        }
         try {
             HrOffListVo item = new HrOffListVo();
             item.setEnterCd(body.getOrDefault("enterCd", ""));
@@ -460,23 +492,21 @@ public class ArAttendanceSearchController {
             item.setStatus(body.getOrDefault("status", "0"));
             item.setReason(body.getOrDefault("reason", ""));
 
-            ArraysHrOffVo arrays = new ArraysHrOffVo();
-            arrays.setHrOffList(new HrOffListVo[]{item});
-
-            SyncHrOffDataRequest request = new SyncHrOffDataRequest();
-            request.setArraysHrOffVo(arrays);
-
-            NeoHrWsProxy proxy = new NeoHrWsProxy();
-            proxy.setEndpoint(DEV_ENDPOINT);
-
-            log.info("[syncCleverse/test] Sending to DEV endpoint: {}, sabun={}, gntCd={}", DEV_ENDPOINT, item.getSabun(), item.getGntCd());
-            String wsResult = proxy.syncHrOffData(request);
+            log.info("[syncCleverse/test] Sending to endpoint: {}, sabun={}, gntCd={}",
+                    cleverseAttendanceEndpoint, item.getSabun(), item.getGntCd());
+            String wsResult = cleverseAttendanceService.syncAttendanceList(
+                    java.util.Collections.singletonList(item), null);
             log.info("[syncCleverse/test] Response: {}", wsResult);
 
-            result.put("success", true);
+            // CleverseAttendanceServiceImpl trả "Fail" khi lỗi (đã ghi log chi tiết)
+            boolean success = wsResult != null && !"Fail".equalsIgnoreCase(wsResult);
+            result.put("success", success);
             result.put("result", wsResult);
+            if (!success) {
+                result.put("message", "Cleverse error - xem logs/hr-application.log");
+            }
         } catch (Exception e) {
-            log.error("[syncCleverse/test] Error calling Cleverse DEV", e);
+            log.error("[syncCleverse/test] Error calling Cleverse", e);
             result.put("success", false);
             result.put("message", e.getMessage());
         }

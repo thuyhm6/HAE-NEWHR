@@ -28,9 +28,10 @@ public class SendEmailScheduler {
 
 
 	/**
-	 * Đồng bộ trạng thái phê duyệt từ EagleOffice mỗi 5 phút.
+	 * Đồng bộ trạng thái phê duyệt từ Clever theo lịch approval.sync.cron (mặc định 10 phút/lần).
+	 * Dùng cron (mốc cố định phút 0,10,20...) thay cho fixedRate để thời điểm chạy dễ đối chiếu log.
 	 */
-	@Scheduled(fixedRate = 5 * 60 * 1000)
+	@Scheduled(cron = "${approval.sync.cron:0 0/10 * * * *}")
 	public void autoSynchronizationApprovalStatus() {
 		if (!running.compareAndSet(false, true)) {
 			log.warn("[SyncApprovalStatus] Lần chạy trước chưa hoàn tất, bỏ qua lần này.");

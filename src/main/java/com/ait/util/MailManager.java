@@ -13,6 +13,7 @@ import hanwha.neo.branch.ss.org.service.NeoOrgWsProxy;
 
 import org.apache.axis.AxisFault;
 
+import javax.annotation.PostConstruct;
 import javax.activation.DataHandler;
 import javax.activation.FileDataSource;
 import java.io.File;
@@ -54,37 +55,42 @@ public class MailManager {
 
 
 	/**
-	 * 是否验证
-	 * 	1：发送
-	 *  0：不发送
+	 * Cờ gửi phê duyệt sang Cleverse: 1 = gửi, 0 = không gửi.
+	 * Trước đây hardcode "1" → máy dev/test cũng gửi đơn thật sang Cleverse production; nay đọc từ cấu hình.
 	 */
-    //@Value("${approval.send.flag}")
-	private String APPROVAL_SEND_FLAG = "1";
+    @Value("${cleverse.approval.send-flag:1}")
+	private String APPROVAL_SEND_FLAG;
 
 	/**
-     * approval web service url
+     * Approval web service url (trước đây hardcode, nay cấu hình cleverse.approval.endpoint).
+     * Lịch sử: EagleOffice http://hanwha.eagleoffice.co.kr/api/services/ApprovalService,
+     *          Circle http://ep.circle.hanwha.com/api/axis/services/ApprovalService
      */
-    //@Value("${approval.webservice.url}")
-	//http://ci.eagleoffice.co.kr/api/services/ApprovalService
-	//EagleOffice:  http://hanwha.eagleoffice.co.kr/api/services/ApprovalService
-	//Circle: http://ep.circle.hanwha.com/api/axis/services/ApprovalService
-    private String APPROVAL_WEBSERVICE_URL = "https://ep.cleverse.hanwha.com/soap/approval/axis/services/ApprovalService";
-    
+    @Value("${cleverse.approval.endpoint:https://ep.cleverse.hanwha.com/soap/approval/axis/services/ApprovalService}")
+    private String APPROVAL_WEBSERVICE_URL;
+
     /**
-     * org web service url
+     * Org web service url (cấu hình cleverse.approval.org-endpoint).
      */
-    //@Value("${org.webservice.url}")
-    //http://ci.eagleoffice.co.kr/api/ss/org/service/NeoOrgWs
-    //http://ep.circle.hanwha.com/api/ss/org?wsdl
-    private String ORG_WEBSERVICE_URL = "https://ep.cleverse.hanwha.com/soap/org/neoOrgWs?wsdl";
-    
+    @Value("${cleverse.approval.org-endpoint:https://ep.cleverse.hanwha.com/soap/org/neoOrgWs?wsdl}")
+    private String ORG_WEBSERVICE_URL;
+
     /**
-     * slo web service url
+     * SLO web service url (cấu hình cleverse.approval.slo-endpoint).
      */
-    //@Value("${slo.webservice.url}")
-    //http://ci.eagleoffice.co.kr/api/ss/neoslo
-    //http://ep.circle.hanwha.com/api/ss/neoslo
-    private String SLO_WEBSERVICE_URL = "https://ep.cleverse.hanwha.com/soap/auth/neoslo";
+    @Value("${cleverse.approval.slo-endpoint:https://ep.cleverse.hanwha.com/soap/auth/neoslo}")
+    private String SLO_WEBSERVICE_URL;
+
+    /** true nếu được phép gọi Cleverse Approval (cleverse.approval.send-flag=1). */
+    public boolean isApprovalSendEnabled() {
+        return "1".equals(APPROVAL_SEND_FLAG);
+    }
+
+    @PostConstruct
+    public void logApprovalConfig() {
+        logger.info("[Clever] Approval send-flag={}, approval={}, org={}, slo={}",
+                APPROVAL_SEND_FLAG, APPROVAL_WEBSERVICE_URL, ORG_WEBSERVICE_URL, SLO_WEBSERVICE_URL);
+    }
 
     	/**
 	 * 获取eagleoffice发送审批信息的代理

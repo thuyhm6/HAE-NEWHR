@@ -8,6 +8,17 @@ public interface SendEmailService {
 	
 	
 	public List<Object> getAffirmInfoEmailApproval(HttpServletRequest request, String applyNo);
+
+	/**
+	 * Dựng nội dung các đơn chờ gửi Cleverse (SEND_EMAIL_FLAG = 0).
+	 * @param applyNo    null = mọi đơn chờ gửi
+	 * @param cpnyId     null = lấy theo session (LanguageParameterInterceptor); job không có session phải truyền
+	 * @param resendDays null = không giới hạn; N = chỉ đơn tạo trong N ngày gần đây
+	 */
+	public List<Object> getAffirmInfoEmailApproval(String applyNo, String cpnyId, Integer resendDays);
+
+	/** APPLY_NO các đơn chờ gửi Cleverse trong N ngày gần đây (dùng cho job gửi lại). */
+	public List<String> getWaitSendApplyNoList(String cpnyId, Integer resendDays);
 	
 	/**
 	 * 获取需要在eagleoffice里面取消申请的信息

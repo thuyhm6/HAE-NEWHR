@@ -3,11 +3,18 @@
 <mapper namespace="com.ait.sy.sys.mapper.SendEmailMapper">
 
 
-    <!-- Cập nhật cờ gửi email cho đơn xin nghỉ phép -->
+    <!-- Port từ updateAttApplySendFlag/updateOtApplySendFlag/updateOtOverApplySendFlag/updateCardApplySendFlag/
+         updateTrainApplySendFlag (sqlSendEmail.xml) dự án cũ: SendEmailDaoImpl.updateApplySendFlag cập nhật cả 5 bảng.
+         Bản port trước chỉ cập nhật ESS_LEAVE_APPLY_TB → đơn OT/quẹt thẻ/đào tạo không bao giờ được đánh dấu đã gửi,
+         nên không được đồng bộ trạng thái (getSynchronizationApprovalList lọc SEND_EMAIL_FLAG = 1). -->
     <update id="updateApplySendFlag">
-        UPDATE ESS_LEAVE_APPLY_TB
-           SET SEND_EMAIL_FLAG = 1
-             WHERE APPLY_NO = #{applyNo, jdbcType=VARCHAR}
+        BEGIN
+            UPDATE ESS_LEAVE_APPLY_TB    SET SEND_EMAIL_FLAG = 1 WHERE APPLY_NO = #{applyNo, jdbcType=VARCHAR};
+            UPDATE ESS_APPLY_OT          SET SEND_EMAIL_FLAG = 1 WHERE APPLY_NO = #{applyNo, jdbcType=VARCHAR};
+            UPDATE ESS_APPLY_OT_OVER     SET SEND_EMAIL_FLAG = 1 WHERE APPLY_NO = #{applyNo, jdbcType=VARCHAR};
+            UPDATE ESS_CARD_APPLY_TB     SET SEND_EMAIL_FLAG = 1 WHERE APPLY_NO = #{applyNo, jdbcType=VARCHAR};
+            UPDATE EDU_TRAINING_REGISTER SET SEND_EMAIL_FLAG = 1 WHERE APPLY_NO = #{applyNo, jdbcType=VARCHAR};
+        END;
     </update>
 
     <update id="updateAttendace" parameterType="java.util.Map">
@@ -113,6 +120,9 @@
                    AND ATT.ACTIVITY = 1
                    AND ATT.CREATED_BY NOT LIKE '111111%'
                    AND ATT.SEND_EMAIL_FLAG = 0
+                   <if test="resendDays != null">
+                   AND ATT.APPLY_TIME &gt;= TRUNC(SYSDATE) - #{resendDays, jdbcType=INTEGER}
+                   </if>
                 UNION ALL
                 SELECT OT.APPLY_NO,
                        OT.PERSON_ID,
@@ -138,6 +148,9 @@
                    AND OT.ACTIVITY = 1
                    AND OT.CREATED_BY NOT LIKE '111111%'
                    AND OT.SEND_EMAIL_FLAG = 0
+                   <if test="resendDays != null">
+                   AND OT.APPLY_TIME &gt;= TRUNC(SYSDATE) - #{resendDays, jdbcType=INTEGER}
+                   </if>
                 UNION ALL
                 SELECT OTO.APPLY_NO,
                        OTO.PERSON_ID,
@@ -163,6 +176,9 @@
                    AND OTO.ACTIVITY = 1
                    AND OTO.CREATED_BY NOT LIKE '111111%'
                    AND OTO.SEND_EMAIL_FLAG = 0
+                   <if test="resendDays != null">
+                   AND OTO.APPLY_TIME &gt;= TRUNC(SYSDATE) - #{resendDays, jdbcType=INTEGER}
+                   </if>
                 UNION ALL
                 SELECT CARD.APPLY_NO,
                        CARD.PERSON_ID,
@@ -186,6 +202,9 @@
                    AND CARD.ACTIVITY = '1'
                    AND CARD.CREATED_BY NOT LIKE '111111%'
                    AND CARD.SEND_EMAIL_FLAG = 0
+                   <if test="resendDays != null">
+                   AND CARD.APPLY_TIME &gt;= TRUNC(SYSDATE) - #{resendDays, jdbcType=INTEGER}
+                   </if>
                 UNION ALL
                 SELECT A.APPLY_NO,
                        A.PERSON_ID,
@@ -207,6 +226,9 @@
                    AND A.ACTIVITY = 1
                    AND A.CREATED_BY NOT LIKE '111111%'
                    AND A.SEND_EMAIL_FLAG = 0
+                   <if test="resendDays != null">
+                   AND A.CREATE_DATE &gt;= TRUNC(SYSDATE) - #{resendDays, jdbcType=INTEGER}
+                   </if>
               ) A,
               HR_EMPLOYEE HR
              WHERE A.PERSON_ID = HR.PERSON_ID

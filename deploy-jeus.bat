@@ -1,5 +1,6 @@
 @echo off
-chcp 65001 >nul
+:: KHONG dung "chcp 65001": voi code page UTF-8, cmd co the dung doc file .bat sau khi chay npm/node
+:: (file nay chi co ky tu ASCII nen khong can UTF-8)
 setlocal EnableDelayedExpansion
 
 :: ====================================================
@@ -50,6 +51,26 @@ set EXTRA_JAVA_OPTS=-Dsun.jnu.encoding=UTF-8 -Duser.language=en -Duser.country=U
 set CLEVERSE_ENDPOINT=https://epdev.cleverse.kr/soap/org/neoHrWs
 :: true = dung TLS12SocketFactory (TLSv1.2 + bo qua kiem tra chung chi, fix loi PKIX)
 set CLEVERSE_TRUST_ALL=true
+:: Dong bo trang thai phe duyet tu Cleverse (SendEmailScheduler)
+::   true chi khi server da duoc Cleverse whitelist (IP/systemId HAE_VHR), neu chua se nhan loi 401
+set APPROVAL_SYNC_ENABLED=true
+:: Lich dong bo (cron Spring 6 truong): 10 phut/lan
+set APPROVAL_SYNC_CRON=0 0/10 * * * *
+:: Gui don sang hop phe duyet Cleverse: 1 = gui that, 0 = khong gui
+::   MAY DEV/TEST PHAI DAT 0 de khong gui don that sang Cleverse PRODUCTION
+set CLEVERSE_APPROVAL_SEND_FLAG=1
+set CLEVERSE_APPROVAL_ENDPOINT=https://ep.cleverse.hanwha.com/soap/approval/axis/services/ApprovalService
+set CLEVERSE_ORG_ENDPOINT=https://ep.cleverse.hanwha.com/soap/org/neoOrgWs?wsdl
+:: Job gui lai don con SEND_EMAIL_FLAG=0 (luc luu don mat ket noi Cleverse): 30 phut/lan, don trong 7 ngay gan day
+set APPROVAL_RESEND_ENABLED=true
+set APPROVAL_RESEND_DAYS=7
+:: API test gui cham cong len Cleverse tren man hinh tra cuu cong - production de false
+set CLEVERSE_TEST_API_ENABLED=false
+
+:: --- Frontend Angular ---
+:: 1 = chay "npm ci" + "npm run build" trong frontend\ truoc khi build Maven (can Node.js 22+ tren may build)
+:: 0 = bo qua, dung ban build Angular co san trong src\main\webapp\WEB-INF\classes\static\ng
+set BUILD_FRONTEND=1
 
 :: --- JEUS 7.0 ---
 set JEUS_HOME=D:\JEUS7.0
@@ -136,12 +157,81 @@ echo.
 
 
 :: ====================================================
+::   BUOC 2b: Build Angular (output: src\main\webapp\WEB-INF\classes\static\ng)
+::   Thu muc output nam trong .gitignore -> source lay tu git KHONG co san giao dien,
+::   phai build o day thi Maven moi dong goi vao WAR.
+:: ====================================================
+:BUILD_FE
+set NG_INDEX=%PROJECT_DIR%src\main\webapp\WEB-INF\classes\static\ng\index.html
+if not "%BUILD_FRONTEND%"=="1" goto :CHECK_FE
+
+:: mvn clean PHAI chay TRUOC build Angular: pom.xml dat outputDirectory = src\main\webapp\WEB-INF\classes,
+:: nen "mvn clean" xoa ca thu muc static\ng. Buoc 3 chi chay "package" (khong clean) de giu giao dien.
+echo  [2b] Maven clean (xoa target va WEB-INF\classes cu)...
+call "%MVN%" -q clean
+if errorlevel 1 (
+    echo.
+    echo  [LOI] mvn clean THAT BAI - co chuong trinh dang giu file trong WEB-INF\classes.
+    echo        Dong: Tomcat/JEUS dang chay tu thu muc nay, "npm start"/"npm run watch",
+    echo        cua so Explorer dang mo thu muc static, IDE dang chay app... roi chay lai.
+    pause
+    exit /b 1
+)
+echo  [2b] Build Angular (npm ci + npm run build)...
+where npm >nul 2>&1
+if %ERRORLEVEL% NEQ 0 (
+    echo  [LOI] Khong tim thay npm. Cai Node.js 22+ hoac dat BUILD_FRONTEND=0
+    echo        va copy san thu muc static\ng da build tu may khac.
+    pause
+    exit /b 1
+)
+:: Tat cac cau hoi tuong tac cua Angular CLI (analytics, autocompletion) - neu hoi, script se treo cho tra loi
+set NG_CLI_ANALYTICS=false
+set CI=true
+pushd "%PROJECT_DIR%frontend"
+if not exist node_modules\ (
+    cmd /c "npm ci < nul"
+    if errorlevel 1 (
+        popd
+        echo  [LOI] npm ci THAT BAI.
+        pause
+        exit /b 1
+    )
+)
+:: Chay trong cmd /c rieng (khong dung call): npm.cmd/node co the lam cmd cha mat dong lenh tiep theo
+:: "< nul": khong cho npm/ng cho nhap ban phim (neu co cau hoi se tu bo qua thay vi treo)
+echo        Dang build, mat khoang 1-3 phut - vui long doi den dong "Output location"...
+cmd /c "npm run build < nul"
+if errorlevel 1 (
+    popd
+    echo  [LOI] Build Angular THAT BAI. Xem log loi o tren.
+    pause
+    exit /b 1
+)
+popd
+echo  [OK] npm run build xong.
+
+:CHECK_FE
+if not exist "%NG_INDEX%" (
+    echo  [LOI] Khong co giao dien Angular: %NG_INDEX%
+    echo        Dat BUILD_FRONTEND=1 hoac chay "npm run build" trong frontend\ truoc.
+    pause
+    exit /b 1
+)
+echo  [OK] Angular da build: %NG_INDEX%
+echo.
+
+
+:: ====================================================
 ::   BUOC 3: Maven Build
 :: ====================================================
 :BUILD
-echo  [3/3] Dang build (mvn clean package -DskipTests)...
+:: KHONG dung "clean" o day: se xoa ban build Angular trong WEB-INF\classes\static\ng (da clean o buoc 2b)
+:: Khi BUILD_FRONTEND=0 cung khong clean de giu static\ng copy san.
+echo  [3/3] Dang build (mvn package -DskipTests)...
 echo.
-call "%MVN%" clean package -DskipTests
+if exist "%PROJECT_DIR%target\" rmdir /s /q "%PROJECT_DIR%target"
+call "%MVN%" package -DskipTests
 if %ERRORLEVEL% NEQ 0 (
     echo.
     echo  [LOI] Maven build THAT BAI. Xem log loi o tren.
@@ -149,6 +239,11 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 echo.
+if not exist "%EXPLODED_WAR%\WEB-INF\classes\static\ng\index.html" (
+    echo  [LOI] Exploded WAR thieu giao dien Angular: WEB-INF\classes\static\ng\index.html
+    pause
+    exit /b 1
+)
 echo  [OK] Build thanh cong!
 echo        WAR     : %WAR_FILE%
 echo        Exploded: %EXPLODED_WAR%
@@ -210,6 +305,14 @@ echo  -- Ghi bien moi truong vao setenv.bat...
     echo set "SERVER_IP=%SERVER_IP%"
     echo set "CLEVERSE_ENDPOINT=%CLEVERSE_ENDPOINT%"
     echo set "CLEVERSE_TRUST_ALL=%CLEVERSE_TRUST_ALL%"
+    echo set "APPROVAL_SYNC_ENABLED=%APPROVAL_SYNC_ENABLED%"
+    echo set "APPROVAL_SYNC_CRON=%APPROVAL_SYNC_CRON%"
+    echo set "CLEVERSE_APPROVAL_SEND_FLAG=%CLEVERSE_APPROVAL_SEND_FLAG%"
+    echo set "CLEVERSE_APPROVAL_ENDPOINT=%CLEVERSE_APPROVAL_ENDPOINT%"
+    echo set "CLEVERSE_ORG_ENDPOINT=%CLEVERSE_ORG_ENDPOINT%"
+    echo set "APPROVAL_RESEND_ENABLED=%APPROVAL_RESEND_ENABLED%"
+    echo set "APPROVAL_RESEND_DAYS=%APPROVAL_RESEND_DAYS%"
+    echo set "CLEVERSE_TEST_API_ENABLED=%CLEVERSE_TEST_API_ENABLED%"
     echo set "JAVA_OPTS=-Xms%TOMCAT_JVM_MS%m -Xmx%TOMCAT_JVM_MX%m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Ho_Chi_Minh %EXTRA_JAVA_OPTS%"
     echo set "JAVA_OPTS=%%JAVA_OPTS%% --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED"
 ) > "%TOMCAT_HOME%\bin\setenv.bat"
@@ -339,6 +442,14 @@ echo        -DPHOTO_UPLOAD_PATH=%PHOTO_UPLOAD_PATH%
 echo        -DSESSION_COOKIE_SECURE=%SESSION_COOKIE_SECURE%
 echo        -DCLEVERSE_ENDPOINT=%CLEVERSE_ENDPOINT%
 echo        -DCLEVERSE_TRUST_ALL=%CLEVERSE_TRUST_ALL%
+echo        -DAPPROVAL_SYNC_ENABLED=%APPROVAL_SYNC_ENABLED%
+echo        "-DAPPROVAL_SYNC_CRON=%APPROVAL_SYNC_CRON%"
+echo        -DCLEVERSE_APPROVAL_SEND_FLAG=%CLEVERSE_APPROVAL_SEND_FLAG%
+echo        -DCLEVERSE_APPROVAL_ENDPOINT=%CLEVERSE_APPROVAL_ENDPOINT%
+echo        -DCLEVERSE_ORG_ENDPOINT=%CLEVERSE_ORG_ENDPOINT%
+echo        -DAPPROVAL_RESEND_ENABLED=%APPROVAL_RESEND_ENABLED%
+echo        -DAPPROVAL_RESEND_DAYS=%APPROVAL_RESEND_DAYS%
+echo        -DCLEVERSE_TEST_API_ENABLED=%CLEVERSE_TEST_API_ENABLED%
 echo        -Dfile.encoding=UTF-8
 echo        -Duser.timezone=Asia/Ho_Chi_Minh
 echo        %EXTRA_JAVA_OPTS%

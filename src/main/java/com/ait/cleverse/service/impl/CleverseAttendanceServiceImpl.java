@@ -1,16 +1,19 @@
 package com.ait.cleverse.service.impl;
 
 import com.ait.cleverse.service.CleverseAttendanceService;
+import com.ait.cleverse.util.TLS12SocketFactory;
 import hanwha.neo.branch.ss.att.service.NeoHrWsProxy;
 import hanwha.neo.branch.ss.att.vo.ArraysHrOffVo;
 import hanwha.neo.branch.ss.att.vo.HrOffCodeVo;
 import hanwha.neo.branch.ss.att.vo.HrOffListVo;
 import hanwha.neo.branch.ss.att.vo.SyncHrOffDataRequest;
+import org.apache.axis.AxisProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import javax.annotation.PostConstruct;
 import java.util.List;
 
 @Service
@@ -20,6 +23,28 @@ public class CleverseAttendanceServiceImpl implements CleverseAttendanceService 
 
     @Value("${cleverse.attendance.endpoint}")
     private String endpointUrl;
+
+    @Value("${cleverse.trust-all:true}")
+    private boolean trustAll;
+
+    /**
+     * Đăng ký TLS12SocketFactory cho Axis (giống HVV-VHR CleverseApprovalServiceImpl#initAxisSocketFactory)
+     * để fix lỗi PKIX/TLS khi gọi Cleverse. AxisProperties là cấu hình toàn cục, áp dụng cho mọi proxy Axis.
+     */
+    @PostConstruct
+    public void initAxisSocketFactory() {
+        try {
+            if (trustAll) {
+                String factoryClass = TLS12SocketFactory.class.getName();
+                AxisProperties.setProperty("axis.socketSecureFactory", factoryClass);
+                log.info("[Cleverse] Registered Axis socketSecureFactory: {}", factoryClass);
+            } else {
+                log.info("[Cleverse] trust-all=false, dùng SocketFactory mặc định của Axis (kiểm tra chứng chỉ theo JDK)");
+            }
+        } catch (Exception e) {
+            log.error("[Cleverse] Không đăng ký được Axis socketSecureFactory: {}", e.getMessage(), e);
+        }
+    }
 
     @Override
     public String syncHrOffData(SyncHrOffDataRequest request) {

@@ -4,12 +4,18 @@ import com.ait.sy.sys.service.SendEmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/**
+ * Job đồng bộ trạng thái phê duyệt từ Clever.
+ * Chỉ được tạo khi approval.sync.enabled=true (mặc định tắt – server chưa được Clever whitelist sẽ nhận 401).
+ */
 @Component
+@ConditionalOnProperty(name = "approval.sync.enabled", havingValue = "true")
 public class SendEmailScheduler {
 
 	private static final Logger log = LoggerFactory.getLogger(SendEmailScheduler.class);
@@ -19,6 +25,7 @@ public class SendEmailScheduler {
 
 	@Autowired
 	private SendEmailService sendEmailService;
+
 
 	/**
 	 * Đồng bộ trạng thái phê duyệt từ EagleOffice mỗi 5 phút.

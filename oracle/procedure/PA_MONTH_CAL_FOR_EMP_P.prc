@@ -53,12 +53,6 @@
   VAR_APPLY_TYPE NUMBER :=1;--工资项目区分1为工资2为春节金3为中秋金
   VAR_UPDATE_STR    VARCHAR2(20000); --计算表达式
 
-  -- Kỳ lấy dữ liệu hạng mục nhập (PA_PARAM_DATA/_OTHER) theo NGÀY, dạng YYYY/MM/DD.
-  -- = HR_START_DATE..HR_END_DATE của lịch trả lương; nếu trống thì lấy trọn tháng của PAY_DATE.
-  VAR_PARAM_START   VARCHAR2(10);
-  VAR_PARAM_END     VARCHAR2(10);
-  VAR_PERIOD_SQL    VARCHAR2(500);
-
   -- 人事表游标
   CURSOR CUS_HR IS
     SELECT DISTINCT_FIELD, TABLE_NAME
@@ -86,8 +80,7 @@
            DISTINCT_FIELD_2ND,
            DATA_TYPE,
            DEFAULT_VAL,
-           PA_PARAM_ITEM.PARAM_ITEM_ID,
-           NVL(PA_PARAM_ITEM_PARAM.CAL_MODE, 'SUM') CAL_MODE
+           PA_PARAM_ITEM.PARAM_ITEM_ID
       FROM PA_PARAM_ITEM, PA_PARAM_ITEM_PARAM
      WHERE PA_PARAM_ITEM.PARAM_ITEM_NO = PA_PARAM_ITEM_PARAM.PARAM_ITEM_NO
        AND CPNY_ID = IN_CPNY_ID
@@ -166,13 +159,6 @@ BEGIN
   FROM PA_PAY_SCHEDULE PPS
   WHERE PPS.PAY_SCHEDULE_NO = IN_PAY_SCHEDULE_NO
   AND PPS.ACTIVITY = 1;
-
-  -- Kỳ lấy dữ liệu hạng mục nhập theo ngày
-  VAR_PARAM_START := NVL(VAR_PAY_START_DATE, TO_CHAR(TRUNC(TO_DATE(VAR_PAY_DATE, 'YYYY-MM-DD'), 'MM'), 'YYYY/MM/DD'));
-  VAR_PARAM_END   := NVL(VAR_PAY_END_DATE,   TO_CHAR(LAST_DAY(TO_DATE(VAR_PAY_DATE, 'YYYY-MM-DD')), 'YYYY/MM/DD'));
-  -- Inline view D(S = ngày đầu kỳ, E = ngày cuối kỳ) dùng trong câu UPDATE động
-  VAR_PERIOD_SQL  := ' (SELECT TO_DATE(''' || VAR_PARAM_START || ''',''YYYY/MM/DD'') S,'
-                  || ' TO_DATE(''' || VAR_PARAM_END || ''',''YYYY/MM/DD'') E FROM DUAL) D ';
 
   BEGIN
     --根据工资区分获取同样的工资区分下的上一次工资的支付计划No
@@ -549,43 +535,53 @@ BEGIN
                        ' ----------    THIS IS THE CALCULATE PARAM DATA STRING ----------');
   END IF;
   FOR PAR_VAL IN CUS_PARAM(VAR_APPLY_TYPE) LOOP
-    /* Lấy dữ liệu hạng mục nhập theo NGÀY: các bản ghi có khoảng [START_DATE, END_DATE] giao với kỳ D(S, E).
-       Cách gộp theo PA_PARAM_ITEM_PARAM.CAL_MODE:
-         SUM     : cộng dồn (số) / MAX (chuỗi) - giống cách tính theo tháng trước đây
-         PRORATE : bình quân theo số ngày hiệu lực trong kỳ = SUM(giá trị * số ngày giao / số ngày của kỳ)
-         LAST    : giá trị của bản ghi có START_DATE mới nhất trong kỳ */
-    V_PSTR := 'UPDATE ' || V_TABLE_NAME || ' T SET T.' ||
-            PAR_VAL.PARAM_ITEM_ID || ' = NVL(' ||
-            ' (SELECT ' ||
-            (CASE
-              WHEN PAR_VAL.CAL_MODE = 'LAST' THEN
-               'MAX(NVL(P.RETURN_VALUE,0)) KEEP (DENSE_RANK LAST ORDER BY P.START_DATE, P.PARAM_DATA_NO)'
-              WHEN PAR_VAL.DATA_TYPE LIKE 'VARC%' THEN
-               'MAX(NVL(P.RETURN_VALUE,0))'
-              WHEN PAR_VAL.CAL_MODE = 'PRORATE' THEN
-               'SUM(NVL(P.RETURN_VALUE,0) * (LEAST(NVL(P.END_DATE, D.E), D.E) - GREATEST(P.START_DATE, D.S) + 1) / (D.E - D.S + 1))'
-              ELSE
-               'SUM(NVL(P.RETURN_VALUE,0))'
-            END) || ' FROM ' ||
-            (CASE PAR_VAL.DISTINCT_FIELD
-              WHEN 'PERSON_ID' THEN
-               'PA_PARAM_DATA'
-              ELSE
-               'PA_PARAM_DATA_OTHER'
-            END) || ' P,' || VAR_PERIOD_SQL || ' WHERE P.CPNY_ID = ''' || IN_CPNY_ID || ''' AND T.' ||
-            PAR_VAL.DISTINCT_FIELD || (CASE PAR_VAL.DISTINCT_FIELD
-              WHEN 'PERSON_ID' THEN
-               ' = P.PERSON_ID'
-              ELSE
-               ' = P.FIELD1_VALUE '
-            END) || CASE
-              WHEN TRIM(PAR_VAL.DISTINCT_FIELD_2ND) IS NOT NULL THEN
-               ' AND T.' || PAR_VAL.DISTINCT_FIELD_2ND ||
-               ' = P.FIELD2_VALUE '
-            END || ' AND P.PARAM_NO=' || TO_CHAR(PAR_VAL.PARAM_NO) ||
-            ' AND P.ACTIVITY = 1' ||
-            ' AND P.START_DATE <= D.E AND NVL(P.END_DATE, D.E) >= D.S ' ||
-            ' ),''' || PAR_VAL.DEFAULT_VAL || ''')';
+    IF PAR_VAL.DATA_TYPE LIKE 'VARC%' THEN
+      V_PSTR := 'UPDATE ' || V_TABLE_NAME || ' T SET T.' ||
+              PAR_VAL.PARAM_ITEM_ID || ' = NVL(' ||
+              ' (SELECT MAX(NVL(p.return_value,0)) FROM ' ||
+              (CASE PAR_VAL.DISTINCT_FIELD
+                WHEN 'PERSON_ID' THEN
+                 'PA_PARAM_DATA'
+                ELSE
+                 'PA_PARAM_DATA_OTHER'
+              END) || ' P WHERE CPNY_ID = ''' || IN_CPNY_ID || ''' AND T.' ||
+              PAR_VAL.DISTINCT_FIELD || (CASE PAR_VAL.DISTINCT_FIELD
+                WHEN 'PERSON_ID' THEN
+                 ' = P.PERSON_ID'
+                ELSE
+                 ' = P.FIELD1_VALUE '
+              END) || CASE
+                WHEN TRIM(PAR_VAL.DISTINCT_FIELD_2ND) IS NOT NULL THEN
+                 ' AND T.' || PAR_VAL.DISTINCT_FIELD_2ND ||
+                 ' = P.FIELD2_VALUE '
+              END || ' AND P.PARAM_NO=' || TO_CHAR(PAR_VAL.PARAM_NO) ||
+              ' AND P.ACTIVITY = 1 AND ''' || TO_DATE(TO_CHAR(TO_DATE(VAR_PAY_DATE,'YYYY/MM/DD'),'MMYYYY'),'MMYYYY') ||
+              ''' BETWEEN TO_DATE(START_MONTH,''MMYYYY'') AND NVL(TO_DATE(END_MONTH,''MMYYYY''),TO_DATE(''129999'',''MMYYYY'')) ' ||
+              ' ),''' || PAR_VAL.DEFAULT_VAL || ''')';
+    ELSE
+      V_PSTR := 'UPDATE ' || V_TABLE_NAME || ' T SET T.' ||
+              PAR_VAL.PARAM_ITEM_ID || ' = NVL(' ||
+              ' (SELECT SUM(NVL(p.return_value,0)) FROM ' ||
+              (CASE PAR_VAL.DISTINCT_FIELD
+                WHEN 'PERSON_ID' THEN
+                 'PA_PARAM_DATA'
+                ELSE
+                 'PA_PARAM_DATA_OTHER'
+              END) || ' P WHERE CPNY_ID = ''' || IN_CPNY_ID || ''' AND T.' ||
+              PAR_VAL.DISTINCT_FIELD || (CASE PAR_VAL.DISTINCT_FIELD
+                WHEN 'PERSON_ID' THEN
+                 ' = P.PERSON_ID'
+                ELSE
+                 ' = P.FIELD1_VALUE '
+              END) || CASE
+                WHEN TRIM(PAR_VAL.DISTINCT_FIELD_2ND) IS NOT NULL THEN
+                 ' AND T.' || PAR_VAL.DISTINCT_FIELD_2ND ||
+                 ' = P.FIELD2_VALUE '
+              END || ' AND P.PARAM_NO=' || TO_CHAR(PAR_VAL.PARAM_NO) ||
+              ' AND P.ACTIVITY = 1 AND ''' || TO_DATE(TO_CHAR(TO_DATE(VAR_PAY_DATE,'YYYY/MM/DD'),'MMYYYY'),'MMYYYY') ||
+              ''' BETWEEN TO_DATE(START_MONTH,''MMYYYY'') AND NVL(TO_DATE(END_MONTH,''MMYYYY''),TO_DATE(''129999'',''MMYYYY'')) ' ||
+              ' ),''' || PAR_VAL.DEFAULT_VAL || ''')';
+    END IF;
 
     I := 0;
 

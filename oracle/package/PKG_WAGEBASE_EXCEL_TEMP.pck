@@ -388,63 +388,6 @@ CREATE OR REPLACE PACKAGE BODY "PKG_WAGEBASE_EXCEL_TEMP" is
                 FROM HR_EMPLOYEE
                WHERE EMPID = A.EMPID
                  AND CPNY_ID = A.Cpny_Id);
-
-      -- Ngày kết thúc không được sớm hơn ngày bắt đầu (START_DATE/END_DATE; dữ liệu cũ chỉ có tháng)
-      UPDATE PA_PARAM_DATA_TEMP A
-         SET A.UPLOAD_ERROR_MSG = NVL(A.UPLOAD_ERROR_MSG, '') ||
-                                  '[End date is earlier than start date!]',
-             A.RESULT_FLAG      = 'E'
-       WHERE A.CPNY_ID = V_CPNY_ID
-         AND A.UPLOAD_BY = V_PERSON_ID
-         AND A.START_DATE IS NOT NULL
-         AND A.END_DATE IS NOT NULL
-         AND A.END_DATE < A.START_DATE;
-
-      -- Hạng mục CAL_MODE = PRORATE / LAST: khoảng ngày không được chồng với dữ liệu đang hiệu lực
-      -- của cùng hạng mục + cùng nhân viên (nếu chồng, PA_MONTH_CAL_P sẽ cộng trùng).
-      UPDATE PA_PARAM_DATA_TEMP A
-         SET A.UPLOAD_ERROR_MSG = NVL(A.UPLOAD_ERROR_MSG, '') ||
-                                  '[Effective date range overlaps existing data!]',
-             A.RESULT_FLAG      = 'E'
-       WHERE A.CPNY_ID = V_CPNY_ID
-         AND A.UPLOAD_BY = V_PERSON_ID
-         AND EXISTS (SELECT 1
-                FROM PA_PARAM_ITEM_PARAM PIP
-               WHERE PIP.PARAM_NO = A.PARAM_NO
-                 AND PIP.CAL_MODE IN ('PRORATE', 'LAST'))
-         AND EXISTS (SELECT 1
-                FROM PA_PARAM_DATA P, HR_EMPLOYEE HR
-               WHERE HR.EMPID = A.EMPID
-                 AND HR.CPNY_ID = A.CPNY_ID
-                 AND P.PERSON_ID = HR.PERSON_ID
-                 AND P.PARAM_NO = A.PARAM_NO
-                 AND P.CPNY_ID = A.CPNY_ID
-                 AND P.ACTIVITY = 1
-                 AND P.START_DATE <= NVL(NVL(A.END_DATE, LAST_DAY(TO_DATE(LPAD(A.END_MONTH, 6, '0'), 'MMYYYY'))), DATE '9999-12-31')
-                 AND NVL(P.END_DATE, DATE '9999-12-31') >= NVL(A.START_DATE, TO_DATE(LPAD(A.START_MONTH, 6, '0'), 'MMYYYY')));
-
-      -- Như trên nhưng giữa các dòng trong cùng file upload
-      UPDATE PA_PARAM_DATA_TEMP A
-         SET A.UPLOAD_ERROR_MSG = NVL(A.UPLOAD_ERROR_MSG, '') ||
-                                  '[Effective date range overlaps another row in the file!]',
-             A.RESULT_FLAG      = 'E'
-       WHERE A.CPNY_ID = V_CPNY_ID
-         AND A.UPLOAD_BY = V_PERSON_ID
-         AND EXISTS (SELECT 1
-                FROM PA_PARAM_ITEM_PARAM PIP
-               WHERE PIP.PARAM_NO = A.PARAM_NO
-                 AND PIP.CAL_MODE IN ('PRORATE', 'LAST'))
-         AND EXISTS (SELECT 1
-                FROM PA_PARAM_DATA_TEMP B
-               WHERE B.CPNY_ID = A.CPNY_ID
-                 AND B.UPLOAD_BY = A.UPLOAD_BY
-                 AND B.PARAM_NO = A.PARAM_NO
-                 AND B.EMPID = A.EMPID
-                 AND B.ROWID <> A.ROWID
-                 AND NVL(B.START_DATE, TO_DATE(LPAD(B.START_MONTH, 6, '0'), 'MMYYYY'))
-                     <= NVL(NVL(A.END_DATE, LAST_DAY(TO_DATE(LPAD(A.END_MONTH, 6, '0'), 'MMYYYY'))), DATE '9999-12-31')
-                 AND NVL(NVL(B.END_DATE, LAST_DAY(TO_DATE(LPAD(B.END_MONTH, 6, '0'), 'MMYYYY'))), DATE '9999-12-31')
-                     >= NVL(A.START_DATE, TO_DATE(LPAD(A.START_MONTH, 6, '0'), 'MMYYYY')));
     END IF;
     --结果返回
     SELECT COUNT(1)
@@ -496,8 +439,6 @@ CREATE OR REPLACE PACKAGE BODY "PKG_WAGEBASE_EXCEL_TEMP" is
            FIELD2_VALUE,
            START_MONTH,
            END_MONTH,
-           START_DATE,
-           END_DATE,
            RETURN_VALUE,
            REMARK,
            CPNY_ID,
@@ -510,9 +451,6 @@ CREATE OR REPLACE PACKAGE BODY "PKG_WAGEBASE_EXCEL_TEMP" is
                   Wage_Type,
                   CASE WHEN LENGTH(START_MONTH) = 5 THEN '0'||START_MONTH ELSE START_MONTH END,
                   CASE WHEN LENGTH(END_MONTH) = 5 THEN '0'||END_MONTH ELSE END_MONTH END,
-                  -- Ngày hiệu lực; NULL (file cũ chỉ có tháng) -> trigger TRG_PA_PARAM_DATA_OTHER_DATE sinh từ tháng
-                  START_DATE,
-                  END_DATE,
                   RETURN_VALUE,
                   REMARK,
                   CPNY_ID,
@@ -549,8 +487,6 @@ CREATE OR REPLACE PACKAGE BODY "PKG_WAGEBASE_EXCEL_TEMP" is
            PERSON_ID,
            START_MONTH,
            END_MONTH,
-           START_DATE,
-           END_DATE,
            RETURN_VALUE,
            REMARK,
            CPNY_ID,
@@ -565,9 +501,6 @@ CREATE OR REPLACE PACKAGE BODY "PKG_WAGEBASE_EXCEL_TEMP" is
                       and hr.cpny_id = t.cpny_id),
                   CASE WHEN LENGTH(START_MONTH) = 5 THEN '0'||START_MONTH ELSE START_MONTH END,
                   CASE WHEN LENGTH(END_MONTH) = 5 THEN '0'||END_MONTH ELSE END_MONTH END,
-                  -- Ngày hiệu lực; NULL (file cũ chỉ có tháng) -> trigger TRG_PA_PARAM_DATA_DATE sinh từ tháng
-                  START_DATE,
-                  END_DATE,
                   RETURN_VALUE,
                   REMARK,
                   CPNY_ID,

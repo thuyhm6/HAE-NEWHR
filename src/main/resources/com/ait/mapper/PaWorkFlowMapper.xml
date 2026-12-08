@@ -76,10 +76,14 @@
          ORDER BY PWFR.CREATE_DATE DESC, PWFR.PA_WORK_FLOW_RECORDS_NO DESC
     </select>
 
-    <!-- Gọi stored procedure xử lý quy trình lương -->
+    <!--
+      Gọi stored procedure xử lý quy trình lương.
+      Dùng PKG_PA_WORK_FLOW_DATE (tính lương theo ngày START_DATE/END_DATE) - riêng dự án mới;
+      dự án cũ vẫn gọi PKG_PA_WORK_FLOW. Các bước khác 'paMonthCal' được chuyển nguyên cho PKG_PA_WORK_FLOW.
+    -->
     <select id="callModifyWorkFlow" statementType="CALLABLE"
             parameterType="com.ait.pa.workManagement.dto.PaWorkFlowDto">
-        {CALL PKG_PA_WORK_FLOW.PA_WORKFLOW_EXECUTE(
+        {CALL PKG_PA_WORK_FLOW_DATE.PA_WORKFLOW_EXECUTE(
             #{payScheduleNo, jdbcType=VARCHAR, mode=IN},
             #{adminID,       jdbcType=VARCHAR, mode=IN},
             #{adminIP,       jdbcType=VARCHAR, mode=IN},
@@ -97,10 +101,10 @@
            AND ACTIVITY        = 1
     </select>
 
-    <!-- Gọi stored procedure tính lại lương cho từng nhân viên -->
+    <!-- Gọi stored procedure tính lại lương cho từng nhân viên - bản theo ngày (dự án cũ vẫn dùng PA_MONTH_CAL_FOR_EMP_P) -->
     <select id="callMonthCalForEmp" statementType="CALLABLE"
             parameterType="com.ait.pa.workManagement.dto.PaWorkFlowDto">
-        {CALL PA_MONTH_CAL_FOR_EMP_P(
+        {CALL PA_MONTH_CAL_FOR_EMP_DATE_P(
             #{payScheduleNo, jdbcType=VARCHAR, mode=IN},
             #{adminID,       jdbcType=VARCHAR, mode=IN},
             #{cpnyId,        jdbcType=VARCHAR, mode=IN},

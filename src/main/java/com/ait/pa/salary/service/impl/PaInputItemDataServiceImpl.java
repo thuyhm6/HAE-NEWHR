@@ -89,7 +89,7 @@ public class PaInputItemDataServiceImpl implements PaInputItemDataService {
 
     /**
      * Hạng mục tính bình quân theo ngày (PRORATE) hoặc lấy giá trị mới nhất (LAST) không cho phép
-     * 2 bản ghi của cùng đối tượng chồng khoảng ngày - nếu chồng, PA_MONTH_CAL_P sẽ cộng trùng.
+     * 2 bản ghi của cùng đối tượng chồng khoảng ngày - nếu chồng, PA_MONTH_CAL_DATE_P sẽ cộng trùng.
      */
     private boolean isNoOverlapMode(PaInputItemDataDto info) {
         return "PRORATE".equals(info.getCalMode()) || "LAST".equals(info.getCalMode());
@@ -423,7 +423,7 @@ public class PaInputItemDataServiceImpl implements PaInputItemDataService {
             params.put("message", "");
             mapper.callImportParamDataTemp(params);
             String ret = params.get("message") != null ? params.get("message").toString().trim() : "";
-            log.info("Gọi PKG_WAGEBASE_EXCEL_TEMP.PR_IMPORT_PAPARAM_DATA, paramNo={}, ret={}", paramNo, ret);
+            log.info("Gọi PKG_PA_PARAM_IMPORT_DATE.PR_IMPORT_PAPARAM_DATA, paramNo={}, ret={}", paramNo, ret);
             // Package trả 'OK' = thành công, 'NG' = có dòng lỗi (UPLOAD_ERROR_MSG), khác = lỗi SQL.
             if ("OK".equals(ret)) return "";
             if ("NG".equals(ret)) return "Dữ liệu import có dòng lỗi, vui lòng xem cột thông báo lỗi.";

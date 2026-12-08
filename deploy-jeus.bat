@@ -19,7 +19,7 @@ setlocal EnableDelayedExpansion
 ::   [CAU HINH] - SUA CAC GIA TRI NAY TRUOC KHI DUNG
 :: ====================================================
 
-:: --- JDK 11 (pom.xml yeu cau Java 11) ---
+:: --- JDK 11 (pom.xml compile target Java 8, build/chay bang JDK 11) ---
 set JAVA_HOME_JDK11=C:\Program Files\Java\jdk-11.0.30
 
 :: --- Database ---
@@ -32,6 +32,24 @@ set SESSION_COOKIE_SECURE=false
 :: --- Tomcat 9.x (KHONG dung Tomcat 10+ vi Spring Boot 2.7.x dung javax.* namespace) ---
 set TOMCAT_HOME=C:\apache-tomcat-9.0.98
 set TOMCAT_APP_NAME=ROOT
+:: Port HTTP cua Tomcat - script tu sua <Connector port="..." protocol="HTTP/1.1"> trong conf\server.xml
+set TOMCAT_HTTP_PORT=8086
+:: Heap JVM (MB). Export Excel lon ton RAM, server that nen 2048 / 4096
+set TOMCAT_JVM_MS=1024
+set TOMCAT_JVM_MX=2048
+:: URL goc cua he thong (dung trong link gui mail) - doi thanh IP/ten mien server that
+set SERVER_IP=http://localhost:%TOMCAT_HTTP_PORT%
+:: JVM option bo sung (cach nhau bang dau cach) - giong HVV-VHR
+::   user.language/country=en/US: giu Locale mac dinh co dinh (anh huong i18n/dinh dang)
+::   https.protocols=TLSv1.2   : ket noi SOAP Cleverse
+set EXTRA_JAVA_OPTS=-Dsun.jnu.encoding=UTF-8 -Duser.language=en -Duser.country=US -Dhttps.protocols=TLSv1.2 -Dspring.devtools.restart.enabled=false -Dspring.devtools.livereload.enabled=false -Djava.awt.headless=true
+
+:: --- Cleverse (SOAP dong bo nghi phep) ---
+:: Dev : https://epdev.cleverse.kr/soap/org/neoHrWs
+:: Prod: https://ep.cleverse.hanwha.com/soap/org/neoHrWs
+set CLEVERSE_ENDPOINT=https://epdev.cleverse.kr/soap/org/neoHrWs
+:: true = dung TLS12SocketFactory (TLSv1.2 + bo qua kiem tra chung chi, fix loi PKIX)
+set CLEVERSE_TRUST_ALL=true
 
 :: --- JEUS 7.0 ---
 set JEUS_HOME=D:\JEUS7.0
@@ -159,6 +177,16 @@ if not exist "%TOMCAT_HOME%" (
     exit /b 1
 )
 
+:: Chan Tomcat 10+ (jakarta.*) - ung dung dung javax.* nen chi chay tren Tomcat 9.x
+findstr /C:"Apache Tomcat Version 9." "%TOMCAT_HOME%\RELEASE-NOTES" >nul 2>&1
+if errorlevel 1 (
+    echo  [LOI] %TOMCAT_HOME% khong phai Tomcat 9.x.
+    echo        Tomcat 10+ dung jakarta.* - KHONG tuong thich Spring Boot 2.7 ^(javax.*^).
+    echo        Cai Tomcat 9.0.x va sua bien TOMCAT_HOME.
+    pause
+    exit /b 1
+)
+
 :: Kiem tra exploded-war
 if not exist "%EXPLODED_WAR%\WEB-INF" (
     echo  [LOI] Khong tim thay exploded-war: %EXPLODED_WAR%
@@ -167,18 +195,23 @@ if not exist "%EXPLODED_WAR%\WEB-INF" (
     exit /b 1
 )
 
-:: Ghi setenv.bat cho Tomcat (bien moi truong)
+:: Ghi setenv.bat cho Tomcat (bien moi truong) - GHI DE moi lan deploy, KHONG sua tay file nay
+:: JAVA_HOME dat trong setenv.bat de chay tay startup.bat van dung JDK 11
 echo  -- Ghi bien moi truong vao setenv.bat...
 (
     echo @echo off
+    echo rem File nay duoc sinh tu dong boi deploy-jeus.bat - sua cau hinh trong deploy-jeus.bat
+    echo set "JAVA_HOME=%JAVA_HOME_JDK11%"
     echo set "DB_URL=%DB_URL%"
     echo set "DB_USERNAME=%DB_USERNAME%"
     echo set "DB_PASSWORD=%DB_PASSWORD%"
     echo set "PHOTO_UPLOAD_PATH=%PHOTO_UPLOAD_PATH%"
     echo set "SESSION_COOKIE_SECURE=%SESSION_COOKIE_SECURE%"
-    echo set "JAVA_OPTS=-Xms512m -Xmx1024m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Ho_Chi_Minh"
-    echo set "JAVA_OPTS=%%JAVA_OPTS%% --add-opens java.base/java.lang=ALL-UNNAMED"
-    echo set "JAVA_OPTS=%%JAVA_OPTS%% --add-opens java.base/java.util=ALL-UNNAMED"
+    echo set "SERVER_IP=%SERVER_IP%"
+    echo set "CLEVERSE_ENDPOINT=%CLEVERSE_ENDPOINT%"
+    echo set "CLEVERSE_TRUST_ALL=%CLEVERSE_TRUST_ALL%"
+    echo set "JAVA_OPTS=-Xms%TOMCAT_JVM_MS%m -Xmx%TOMCAT_JVM_MX%m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Ho_Chi_Minh %EXTRA_JAVA_OPTS%"
+    echo set "JAVA_OPTS=%%JAVA_OPTS%% --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED"
 ) > "%TOMCAT_HOME%\bin\setenv.bat"
 echo  [OK] Ghi xong: %TOMCAT_HOME%\bin\setenv.bat
 echo.
@@ -188,6 +221,13 @@ echo  -- Dang dung Tomcat (neu dang chay)...
 call "%TOMCAT_HOME%\bin\shutdown.bat" >nul 2>&1
 timeout /t 4 /nobreak >nul
 echo  [OK] Da gui lenh shutdown.
+echo.
+
+:: Doi port HTTP trong conf\server.xml (backup server.xml.bak o lan dau)
+:: Regex dung dau . thay cho dau nhay kep va bo dau < de cmd khong hieu nham la redirect
+echo  -- Cau hinh port HTTP %TOMCAT_HTTP_PORT% trong server.xml...
+if not exist "%TOMCAT_HOME%\conf\server.xml.bak" copy /y "%TOMCAT_HOME%\conf\server.xml" "%TOMCAT_HOME%\conf\server.xml.bak" >nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$f='%TOMCAT_HOME%\conf\server.xml'; $c=[IO.File]::ReadAllText($f); $n=[regex]::Replace($c,'(Connector\s+port=.)\d+(.\s+protocol=.HTTP/1\.1.)','${1}%TOMCAT_HTTP_PORT%${2}'); if ($n -ne $c) { [IO.File]::WriteAllText($f,$n); Write-Host '  [OK] Da doi port HTTP thanh %TOMCAT_HTTP_PORT%' } elseif ($c -match 'Connector\s+port=.%TOMCAT_HTTP_PORT%.\s+protocol=.HTTP/1\.1') { Write-Host '  [OK] Port HTTP da la %TOMCAT_HTTP_PORT%' } else { Write-Host '  [CANH BAO] Khong tim thay HTTP Connector - sua tay port trong conf\server.xml' }"
 echo.
 
 :: Xoa ban deploy cu
@@ -223,10 +263,11 @@ echo  ================================================
 echo    DEPLOY TOMCAT 9.x THANH CONG!
 echo  ================================================
 echo.
-echo    URL truy cap : http://localhost:8080/
+echo    URL truy cap : http://localhost:%TOMCAT_HTTP_PORT%/
 echo.
-echo    Theo doi log (PowerShell):
-echo      Get-Content "%TOMCAT_HOME%\logs\catalina.out" -Wait -Tail 50
+echo    Theo doi log ung dung (PowerShell):
+echo      Get-Content "%PROJECT_DIR%logs\hr-application.log" -Wait -Tail 50
+echo    Log Tomcat: %TOMCAT_HOME%\logs\catalina.YYYY-MM-DD.log
 echo.
 echo    Doi den khi thay dong:
 echo      "Started Hr11Application in X.XXX seconds"
@@ -296,8 +337,11 @@ echo        -DDB_USERNAME=%DB_USERNAME%
 echo        -DDB_PASSWORD=%DB_PASSWORD%
 echo        -DPHOTO_UPLOAD_PATH=%PHOTO_UPLOAD_PATH%
 echo        -DSESSION_COOKIE_SECURE=%SESSION_COOKIE_SECURE%
+echo        -DCLEVERSE_ENDPOINT=%CLEVERSE_ENDPOINT%
+echo        -DCLEVERSE_TRUST_ALL=%CLEVERSE_TRUST_ALL%
 echo        -Dfile.encoding=UTF-8
 echo        -Duser.timezone=Asia/Ho_Chi_Minh
+echo        %EXTRA_JAVA_OPTS%
 echo        --add-opens java.base/java.lang=ALL-UNNAMED
 echo        --add-opens java.base/java.util=ALL-UNNAMED
 echo.

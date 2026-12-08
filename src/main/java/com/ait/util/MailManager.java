@@ -11,6 +11,8 @@ import hanwha.neo.branch.ss.mail.service.WsMailInfo;
 import hanwha.neo.branch.ss.mail.service.WsRecipient;
 import hanwha.neo.branch.ss.org.service.NeoOrgWsProxy;
 
+import org.apache.axis.AxisFault;
+
 import javax.activation.DataHandler;
 import javax.activation.FileDataSource;
 import java.io.File;
@@ -131,45 +133,63 @@ public class MailManager {
 	 * @param MisKey[]
 	 * @return ApprovalDocumentStatus[]
 	 */
-	@SuppressWarnings("unchecked")
 	public ApprovalDocumentStatus[] getMailApprovalInfo(MisKey[] misKeys){
-		
+
 		ApprovalDocumentStatus[] appDocStus = new ApprovalDocumentStatus[misKeys == null ? 0:misKeys.length];
-		
-		if("1".equals(APPROVAL_SEND_FLAG)){
+
+		if("1".equals(APPROVAL_SEND_FLAG) && misKeys != null){
 			for(int i = 0;i < misKeys.length;i++){
-				appDocStus[i] = this.getApprovalStatusByMisId(misKeys[i]);
+				try {
+					appDocStus[i] = this.fetchApprovalStatus(misKeys[i]);
+				} catch (RemoteException e) {
+					if (isAuthFault(e)) {
+						// 401/403: Clever từ chối server này → mọi lần gọi tiếp theo cũng lỗi, dừng luôn
+						// thay vì gọi tiếp hàng nghìn request vô ích.
+						logger.error("[Clever] Approval WS từ chối truy cập ({}), endpoint={}. "
+								+ "Server hiện tại chưa được Clever cho phép (whitelist IP/systemId HAE_VHR). "
+								+ "Dừng đồng bộ sau {}/{} đơn.",
+								e.getMessage(), APPROVAL_WEBSERVICE_URL, i, misKeys.length);
+						break;
+					}
+					logger.error("[Clever] Lỗi lấy trạng thái phê duyệt, misDocId={}", misKeys[i].getMisDocId(), e);
+				} catch (Exception e) {
+					logger.error("[Clever] Lỗi lấy trạng thái phê duyệt, misDocId={}", misKeys[i].getMisDocId(), e);
+				}
 			}
 		}
 		return appDocStus;
 	}
 
-    
-	
 	/**
 	 *  获取申请的审批状态信息
 	 * @param MisKey
-	 * @return ApprovalDocumentStatus
+	 * @return ApprovalDocumentStatus (null nếu lỗi)
 	 */
-	@SuppressWarnings("unchecked")
 	public ApprovalDocumentStatus getApprovalStatusByMisId(MisKey misKey){
-		
-		ApprovalDocumentStatus appDocStu = new ApprovalDocumentStatus();
-		
-		ApprovalServiceProxy approvalServiceProxy = this.getApprovalServiceProxy();
-		misKey.setSystemId("HAE_VHR");
-		
 		try {
-			appDocStu = approvalServiceProxy.getStatusByMisId(misKey);
-		} catch (WsException e) {
-			e.printStackTrace();
-		} catch (RemoteException e) {
-			e.printStackTrace();
+			return this.fetchApprovalStatus(misKey);
+		} catch (Exception e) {
+			logger.error("[Clever] Lỗi lấy trạng thái phê duyệt, misDocId={}", misKey == null ? null : misKey.getMisDocId(), e);
+			return null;
 		}
-		
-		return appDocStu;
 	}
-    
+
+	private ApprovalDocumentStatus fetchApprovalStatus(MisKey misKey) throws WsException, RemoteException {
+		misKey.setSystemId("HAE_VHR");
+		return this.getApprovalServiceProxy().getStatusByMisId(misKey);
+	}
+
+	/** Lỗi HTTP 401/403 từ Axis: faultCode {http://xml.apache.org/axis/}HTTP, faultString "(401)Unauthorized". */
+	private static boolean isAuthFault(RemoteException e) {
+		if (!(e instanceof AxisFault)) {
+			return false;
+		}
+		AxisFault fault = (AxisFault) e;
+		String code = fault.getFaultCode() == null ? null : fault.getFaultCode().getLocalPart();
+		String msg = fault.getFaultString();
+		return "HTTP".equals(code) && msg != null && (msg.startsWith("(401)") || msg.startsWith("(403)"));
+	}
+
 
     public boolean sendMail(String title, String content, String address) {
         boolean result = false;

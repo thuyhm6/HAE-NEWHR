@@ -1,7 +1,11 @@
 package com.ait.evs.manage.service;
 
 import com.ait.evs.manage.dto.EvsResultDto;
+import com.ait.evs.manage.dto.EvsResultPrintDto;
 
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -27,4 +31,13 @@ public interface EvsResultService {
 
     /** Lưu FINAL_GRADE và FINAL_AFFIRM_CONTENT cho danh sách bản ghi được chọn */
     void saveFinalResult(List<EvsResultDto> list);
+
+    /**
+     * Import điểm đánh giá từ Excel (Employee_ID, Employee_Name, Affirm_ID, Evaluator_Score, Comment).
+     * Trả về danh sách lỗi theo dòng (rỗng = thành công).
+     */
+    List<String> importAffirmExcel(String resumeSeq, MultipartFile file) throws IOException;
+
+    /** Dữ liệu phiếu in kết quả đánh giá cho các EVS_OBJECT.SEQ được chọn (viewConfirmTargetInfoPrint). */
+    List<EvsResultPrintDto> getPrintInfo(String resumeSeq, List<String> seqList);
 }

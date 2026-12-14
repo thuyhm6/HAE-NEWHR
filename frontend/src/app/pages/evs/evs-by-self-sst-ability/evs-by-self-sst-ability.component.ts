@@ -78,7 +78,6 @@ export class EvsBySelfSstAbilityComponent implements OnInit {
       }
       this.resumeOptions.set(resumeList);
       this.searchResumeSeq.set(resumeList[0].seq ?? null);
-      await this.search();
     } catch {
       this.hasAnyResume.set(false);
     }

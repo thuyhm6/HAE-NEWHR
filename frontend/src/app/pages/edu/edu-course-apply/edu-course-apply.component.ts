@@ -116,7 +116,6 @@ export class EduCourseApplyComponent implements OnInit {
     }
     this.loadDefaultMakers();
     this.loadDeptTree();
-    await this.search();
   }
 
   private async loadDefaultMakers(): Promise<void> {

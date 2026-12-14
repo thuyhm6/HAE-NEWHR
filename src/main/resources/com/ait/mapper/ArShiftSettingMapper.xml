@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ait.ar.attendanceSettings.mapper.ArShiftSettingMapper">
+
+    <resultMap id="ShiftResultMap" type="com.ait.ar.attendanceSettings.dto.ArShiftSettingDto">
+        <id column="SHIFT_NO" jdbcType="VARCHAR" property="shiftNo" />
+        <result column="SHIFT_ID" jdbcType="VARCHAR" property="shiftId" />
+        <result column="SHIFT_NAME" jdbcType="VARCHAR" property="shiftName" />
+        <result column="DATATYPE" jdbcType="VARCHAR" property="datatype" />
+        <result column="DATATYPE_NAME" jdbcType="VARCHAR" property="datatypeName" />
+        <result column="DEDUCT_TIME" jdbcType="NUMERIC" property="deductTime" />
+        <result column="OT_TIME_START" jdbcType="VARCHAR" property="otTimeStart" />
+        <result column="SHIFT_SHORTNAME" jdbcType="VARCHAR" property="shiftShortName" />
+    </resultMap>
+
+    <resultMap id="ParamResultMap" type="com.ait.ar.attendanceSettings.dto.ArShiftSettingParamDto">
+        <id column="PK_NO" jdbcType="VARCHAR" property="pkNo" />
+        <result column="SHIFT_ID" jdbcType="VARCHAR" property="shiftId" />
+        <result column="ITEM_NO" jdbcType="VARCHAR" property="itemNo" />
+        <result column="ITEM_NAME" jdbcType="VARCHAR" property="itemName" />
+        <result column="BEGIN_DAY_OFFSET" jdbcType="NUMERIC" property="beginDayOffset" />
+        <result column="FROM_TIME" jdbcType="VARCHAR" property="fromTime" />
+        <result column="END_DAY_OFFSET" jdbcType="NUMERIC" property="endDayOffset" />
+        <result column="TO_TIME" jdbcType="VARCHAR" property="toTime" />
+        <result column="OT_TIME_START" jdbcType="VARCHAR" property="otTimeStart" />
+    </resultMap>
+
+    <sql id="shiftSelect">
+        SELECT T.SHIFT_NO,
+               S.CONTENT SHIFT_NAME,
+               T.DATATYPE,
+               S2.CONTENT DATATYPE_NAME,
+               T.SHIFT_ID,
+               T.DEDUCT_TIME,
+               T.OT_TIME_START,
+               T.SHIFT_SHORTNAME
+          FROM AR_SHIFT010 T
+          LEFT JOIN SY_GLOBAL_NAME S
+            ON T.SHIFT_NO = S.NO
+           AND S.LANGUAGE = #{lang, jdbcType=VARCHAR}
+          LEFT JOIN SY_GLOBAL_NAME S2
+            ON T.DATATYPE = S2.NO
+           AND S2.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND T.ACTIVITY = 1
+    </sql>
+
+    <!-- Port từ select "getShiftList" (sqlShift.xml) dự án cũ. -->
+    <select id="selectShiftList" resultMap="ShiftResultMap">
+        <include refid="shiftSelect" />
+         ORDER BY T.SHIFT_NO
+    </select>
+
+    <!-- Port từ select "getShiftList" (NO) (sqlShift.xml) dự án cũ. -->
+    <select id="selectShiftByNo" resultMap="ShiftResultMap">
+        <include refid="shiftSelect" />
+           AND T.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ select "getShiftParameterList" (sqlShift.xml) dự án cũ. -->
+    <select id="selectShiftParams" resultMap="ParamResultMap">
+        SELECT T.PK_NO,
+               T.ITEM_NO,
+               S2.CONTENT ITEM_NAME,
+               T.BEGIN_DAY_OFFSET,
+               TO_CHAR(T.FROM_TIME, 'HH24:MI') FROM_TIME,
+               T.END_DAY_OFFSET,
+               TO_CHAR(T.TO_TIME, 'HH24:MI') TO_TIME,
+               SHIFT.SHIFT_ID,
+               SHIFT.OT_TIME_START
+          FROM AR_SHIFT020 T
+          JOIN AR_SHIFT010 SHIFT
+            ON T.SHIFT_NO = SHIFT.SHIFT_NO
+          JOIN AR_ITEM AI
+            ON T.ITEM_NO = AI.ITEM_NO
+          LEFT JOIN SY_GLOBAL_NAME S2
+            ON AI.ITEM_NO = S2.NO
+           AND S2.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE T.ACTIVITY = 1
+           AND T.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+         ORDER BY T.BEGIN_DAY_OFFSET, T.FROM_TIME
+    </select>
+
+    <!-- Port từ select "getShiftCheckShiftId" (sqlShift.xml) dự án cũ. -->
+    <select id="countShiftId" resultType="int">
+        SELECT COUNT(*)
+          FROM AR_SHIFT010 T
+         WHERE T.SHIFT_ID = #{shiftId, jdbcType=VARCHAR}
+           AND T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <if test="shiftNo != null and shiftNo != ''">
+           AND T.SHIFT_NO &lt;&gt; #{shiftNo, jdbcType=VARCHAR}
+        </if>
+    </select>
+
+    <!-- Port từ insert "addShiftInfo" (sqlShift.xml) dự án cũ. -->
+    <insert id="insertShift">
+        INSERT INTO AR_SHIFT010 (
+            SHIFT_NO, DATATYPE, SHIFT_ID, CPNY_ID, CREATE_DATE, CREATED_BY, ACTIVITY,
+            DEDUCT_TIME, OT_TIME_START, SHIFT_SHORTNAME
+        ) VALUES (
+            #{shiftNo, jdbcType=VARCHAR},
+            #{req.datatype, jdbcType=VARCHAR},
+            #{req.shiftId, jdbcType=VARCHAR},
+            #{cpnyId, jdbcType=VARCHAR},
+            SYSDATE,
+            #{adminID, jdbcType=VARCHAR},
+            1,
+            NVL(#{req.deductTime, jdbcType=NUMERIC}, 0),
+            #{req.otTimeStart, jdbcType=VARCHAR},
+            #{shiftShortName, jdbcType=VARCHAR}
+        )
+    </insert>
+
+    <!-- Port từ insert "addShiftParameterInfo" (sqlShift.xml) dự án cũ. -->
+    <insert id="insertShiftParam">
+        INSERT INTO AR_SHIFT020 (
+            PK_NO, SHIFT_NO, ITEM_NO, BEGIN_DAY_OFFSET, FROM_TIME, END_DAY_OFFSET, TO_TIME,
+            CREATE_DATE, CREATED_BY, ACTIVITY
+        ) VALUES (
+            AR_SHIFT020_SEQ.NEXTVAL,
+            #{shiftNo, jdbcType=VARCHAR},
+            #{p.itemNo, jdbcType=VARCHAR},
+            #{p.beginDayOffset, jdbcType=NUMERIC},
+            TO_DATE('2011-07-01 ' || #{p.fromTime, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI'),
+            #{p.endDayOffset, jdbcType=NUMERIC},
+            TO_DATE('2011-07-01 ' || #{p.toTime, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI'),
+            SYSDATE,
+            #{adminID, jdbcType=VARCHAR},
+            1
+        )
+    </insert>
+
+    <!-- Port từ update "updateShiftIDInfo" (sqlShift.xml) dự án cũ (giữ nguyên DEDUCT_TIME, OT_ALLOWANCE). -->
+    <update id="updateShift">
+        UPDATE AR_SHIFT010
+           SET SHIFT_ID = #{req.shiftId, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               OT_TIME_START = #{req.otTimeStart, jdbcType=VARCHAR},
+               SHIFT_SHORTNAME = #{shiftShortName, jdbcType=VARCHAR}
+         WHERE SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ update "updateShiftInfo" (sqlShift.xml) dự án cũ - xóa mềm. -->
+    <update id="deactivateShift">
+        UPDATE AR_SHIFT010
+           SET ACTIVITY = 0, UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATE_DATE = SYSDATE
+         WHERE SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ update "updateShiftParameterInfo" (sqlShift.xml) dự án cũ - xóa mềm. -->
+    <update id="deactivateShiftParams">
+        UPDATE AR_SHIFT020
+           SET ACTIVITY = 0, UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATE_DATE = SYSDATE
+         WHERE SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+    </update>
+</mapper>

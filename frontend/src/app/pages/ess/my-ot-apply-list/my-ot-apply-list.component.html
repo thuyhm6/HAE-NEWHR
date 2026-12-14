@@ -1,117 +1,153 @@
 <div class="poi-page">
-  <nz-card class="poi-search-card">
-    <form nz-form [nzLayout]="'inline'">
+  <app-ess-personal-head></app-ess-personal-head>
+
+  <nz-card nzSize="small">
+    <form nz-form nzLayout="inline" class="poi-search-form" (ngSubmit)="search()">
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('poi.field.otType', 'Tăng ca') }}</nz-form-label>
+        <nz-form-label nzFor="poi-ot-type">{{ i18n.t('ess.infoApply.overtime_type', 'Tăng ca') }}</nz-form-label>
         <nz-form-control>
-          <nz-select id="poi-ot-type" [ngModel]="otTypeCode()" (ngModelChange)="otTypeCode.set($event)" name="poiOtTypeCode" style="width: 150px" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('common.selectOne', 'Lựa chọn')">
-            <nz-option *ngFor="let opt of otTypeOptions()" [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          <nz-select
+            nzId="poi-ot-type"
+            name="poiOtTypeCode"
+            class="poi-select"
+            nzAllowClear
+            [nzPlaceHolder]="i18n.t('pa.salary.canShu.qingXuanZe', 'Lựa chọn')"
+            [ngModel]="otTypeCode()"
+            (ngModelChange)="otTypeCode.set($event)"
+          >
+            @for (opt of otTypeOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
           </nz-select>
         </nz-form-control>
       </nz-form-item>
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('common.approvalStatus', 'Trạng thái duyệt') }}</nz-form-label>
+        <nz-form-label nzFor="poi-affirm-flag">{{ i18n.t('ess.infoApply.approval_status', 'Trạng thái duyệt') }}</nz-form-label>
         <nz-form-control>
-          <nz-select id="poi-affirm-flag" [ngModel]="affirmFlag()" (ngModelChange)="affirmFlag.set($event)" name="poiAffirmFlag" style="width: 150px" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('common.selectOne', 'Lựa chọn')">
-            <nz-option *ngFor="let opt of affirmFlagOptions()" [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          <nz-select
+            nzId="poi-affirm-flag"
+            name="poiAffirmFlag"
+            class="poi-select"
+            nzAllowClear
+            [nzPlaceHolder]="i18n.t('pa.salary.canShu.qingXuanZe', 'Lựa chọn')"
+            [ngModel]="affirmFlag()"
+            (ngModelChange)="affirmFlag.set($event)"
+          >
+            @for (opt of affirmFlagOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
           </nz-select>
         </nz-form-control>
       </nz-form-item>
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('poi.field.dateRange', 'Thời gian') }}</nz-form-label>
+        <nz-form-label nzFor="poi-from-date">{{ i18n.t('ess.workgroup.title.duration', 'Thời gian') }}</nz-form-label>
         <nz-form-control>
-          <nz-date-picker id="poi-from-date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" name="poiFromDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
-        </nz-form-control>
-      </nz-form-item>
-      <span class="poi-tilde">~</span>
-      <nz-form-item>
-        <nz-form-control>
-          <nz-date-picker id="poi-to-date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" name="poiToDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
+          <nz-date-picker nzId="poi-from-date" name="poiFromDate" nzFormat="dd/MM/yyyy" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)"></nz-date-picker>
+          <span class="poi-tilde">~</span>
+          <nz-date-picker nzId="poi-to-date" name="poiToDate" nzFormat="dd/MM/yyyy" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)"></nz-date-picker>
         </nz-form-control>
       </nz-form-item>
       <nz-form-item>
-        <nz-form-control>
-          <button id="poi-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-            <span nz-icon nzType="search"></span>
-            {{ i18n.t('common.search', 'Tìm kiếm') }}
-          </button>
-        </nz-form-control>
+        <button id="poi-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
       </nz-form-item>
     </form>
   </nz-card>
 
-  <nz-card class="poi-table-card">
+  <nz-card nzSize="small">
     <div class="poi-toolbar">
+      <button id="poi-cancel-btn" nz-button nzDanger [nzLoading]="cancelling()" (click)="cancelSelected()">
+        <span nz-icon nzType="stop"></span>
+        {{ i18n.t('ess.affirmApply.title.quxiaoshenqing', 'Hủy bỏ') }}
+      </button>
+      <button id="poi-apply-btn" nz-button nzType="primary" (click)="goApply()">
+        <span nz-icon nzType="plus"></span>
+        {{ i18n.t(applyLabelKey, 'Xin tăng ca') }}
+      </button>
       <input
         id="poi-quick-filter"
+        class="poi-quick-filter"
         nz-input
+        [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
         [ngModel]="quickFilter()"
-        (ngModelChange)="onQuickFilterChange($event)"
-        [placeholder]="i18n.t('common.quickFilter', 'Lọc nhanh')"
-        style="max-width: 200px"
+        (ngModelChange)="quickFilter.set($event)"
       />
-      <div class="poi-toolbar-actions">
-        <button id="poi-cancel-btn" nz-button nzDanger (click)="cancelSelected()">
-          {{ i18n.t('common.cancel', 'Hủy') }}
-        </button>
-        <button id="poi-apply-btn" nz-button nzType="primary" (click)="goApply()">
-          {{ i18n.t('poi.btn.applyOt', 'Xin tăng ca') }}
-        </button>
-      </div>
     </div>
 
-    <nz-table id="poi-data-table" #poiTable [nzData]="filteredRows()" [nzLoading]="loading()" [nzPageSize]="50" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }" nzSize="small">
+    <nz-table
+      id="poi-data-table"
+      #poiTable
+      nzBordered
+      nzSize="small"
+      [nzData]="filteredRows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="50"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="poiTotalTpl"
+      [nzScroll]="{ x: '1650px', y: 'calc(100vh - 500px)' }"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
+    >
       <thead>
         <tr>
-          <th nzWidth="40px" class="poi-col-center">NO</th>
-          <th nzWidth="40px" class="poi-col-center">
-            <label nz-checkbox [ngModel]="checkAll()" (ngModelChange)="toggleAll($event)"></label>
-          </th>
-          <th>{{ i18n.t('poi.field.otType', 'Tăng ca') }}</th>
-          <th class="poi-col-center">{{ i18n.t('poi.col.otDate', 'Ngày tăng ca') }}</th>
-          <th class="poi-col-center">{{ i18n.t('common.startTime', 'Thời gian bắt đầu') }}</th>
-          <th class="poi-col-center">{{ i18n.t('common.endTime', 'Thời gian kết thúc') }}</th>
-          <th class="poi-col-center">{{ i18n.t('common.duration', 'Thời lượng') }}</th>
-          <th class="poi-col-center">{{ i18n.t('poi.col.mealRest', "Báo cơm / Nghỉ ngơi (30')") }}</th>
-          <th>{{ i18n.t('common.reason', 'Lý do') }}</th>
-          <th class="poi-col-center">{{ i18n.t('essOt.usecarYn', 'Đặt xe') }}</th>
-          <th>{{ i18n.t('essOt.carAddress', 'Tuyến xe') }}</th>
-          <th>{{ i18n.t('essOt.carAddressDetail', 'Chi tiết điểm đón') }}</th>
-          <th class="poi-col-center">{{ i18n.t('common.approvalStatus', 'Trạng thái duyệt') }}</th>
-          <th class="poi-col-center">{{ i18n.t('common.status', 'Trạng thái') }}</th>
+          <th nzWidth="50px" nzAlign="center" nzLeft>NO</th>
+          <th nzWidth="45px" nzAlign="center" nzLeft [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="toggleAll($event)"></th>
+          <th nzWidth="140px" nzAlign="center" nzLeft [nzSortFn]="sortText('otTypeName')">{{ i18n.t('ess.infoApply.overtime_type', 'Tăng ca') }}</th>
+          <th nzWidth="105px" nzAlign="center" [nzSortFn]="sortDate('applyOtDate')">{{ i18n.t('ess.infoApply.attendance_date', 'Ngày công') }}</th>
+          <th nzWidth="105px" nzAlign="center" [nzSortFn]="sortDate('otFromDate')">{{ i18n.t('public.title.startDate', 'Ngày bắt đầu') }}</th>
+          <th nzWidth="95px" nzAlign="center">{{ i18n.t('ess.infoApply.application_start_date', 'Thời gian bắt đầu') }}</th>
+          <th nzWidth="105px" nzAlign="center" [nzSortFn]="sortDate('otToDate')">{{ i18n.t('public.title.endDate', 'Ngày kết thúc') }}</th>
+          <th nzWidth="95px" nzAlign="center">{{ i18n.t('ess.infoApply.application_end_date', 'Thời gian kết thúc') }}</th>
+          <th nzWidth="95px" nzAlign="center" [nzSortFn]="sortNumber('otApplyHour')">{{ i18n.t('ess.infoApply.overtime_hours', 'Thời lượng') }}</th>
+          <th nzWidth="80px" nzAlign="center">{{ i18n.t('ess.title.USE_CAR', 'Đặt xe') }}</th>
+          <th nzWidth="140px" nzAlign="center">{{ i18n.t('ess.title.NAME_CAR', 'Tên xe') }}</th>
+          <th nzWidth="160px" nzAlign="center">{{ i18n.t('ess.title.ADDRESS_CAR', 'Điểm đưa/đón') }}</th>
+          <th nzWidth="240px" nzAlign="center">{{ i18n.t('hrm.empinfo.reason', 'Lý do') }}</th>
+          <th nzWidth="120px" nzAlign="center" [nzSortFn]="sortText('affirmFlagName')">{{ i18n.t('ar.attendanceView.viewNoSwipingCard.status', 'Trạng thái') }}</th>
+          <th nzWidth="100px" nzAlign="center">{{ i18n.t('ess.infoApply.LOCK_STATUS.Z', 'Trạng thái') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of poiTable.data; track $index; let idx = $index) {
+        @for (row of poiTable.data; track row.applyNo ?? $index) {
           <tr>
-            <td class="poi-col-center">{{ idx + 1 }}</td>
-            <td class="poi-col-center" (click)="$event.stopPropagation()">
+            <td nzAlign="center" nzLeft>{{ (poiTable.nzPageIndex - 1) * poiTable.nzPageSize + $index + 1 }}</td>
+            <td nzAlign="center" nzLeft>
               @if (isCancelable(row)) {
                 <label nz-checkbox [ngModel]="isChecked(row)" (ngModelChange)="toggleRow(row, $event)"></label>
               }
             </td>
-            <td>
-              <a class="poi-name-link" (click)="openDetail(row)">{{ row.otTypeName || row.otTypeCode }}</a>
+            <td nzAlign="center" nzLeft>
+              <a class="poi-name-link" [title]="i18n.t('ar.viewApplyAttenanceManagentInfoList.MINGXICHAKAN.b', 'Xem')" (click)="openDetail(row)">
+                {{ row.otTypeName || row.otTypeCode }}
+              </a>
             </td>
-            <td class="poi-col-center">{{ row.applyOtDate }}</td>
-            <td class="poi-col-center">{{ row.otFromTime }}</td>
-            <td class="poi-col-center">{{ row.otToTime }}</td>
-            <td class="poi-col-center">{{ formatHour(row.otApplyHour) }}</td>
-            <td class="poi-col-center">{{ yesNo(row.deductYn) }}</td>
-            <td>{{ row.applyOtRemark }}</td>
-            <td class="poi-col-center">{{ yesNo(row.usecarYn) }}</td>
-            <td>{{ row.carAddressName }}</td>
-            <td>{{ row.carAddressDetailName }}</td>
-            <td class="poi-col-center">{{ row.affirmFlagName || row.affirmFlag }}</td>
-            <td class="poi-col-center">{{ row.confirmFlagName }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="14" class="poi-col-center">{{ i18n.t('poi.msg.noData', 'Không có dữ liệu') }}</td>
+            <td nzAlign="center">{{ row.applyOtDate }}</td>
+            <td nzAlign="center">{{ row.otFromDate }}</td>
+            <td nzAlign="center">{{ row.otFromTime }}</td>
+            <td nzAlign="center">{{ row.otToDate }}</td>
+            <td nzAlign="center">{{ row.otToTime }}</td>
+            <td nzAlign="center">{{ num(row.otApplyHour) }} {{ i18n.t('ar.viewitemparameter.title.xiaoshi', 'Tiếng') }}</td>
+            <td nzAlign="center">
+              {{ row.usecarYn === '1' ? i18n.t('ar.viewcycle.content.yes', 'Có') : i18n.t('ar.viewcycle.content.no', 'Không') }}
+            </td>
+            <td nzAlign="center">{{ row.carAddressName }}</td>
+            <td nzAlign="center">{{ row.carAddressDetailName }}</td>
+            <td class="poi-remark">{{ row.applyOtRemark }}</td>
+            <td nzAlign="center">{{ row.affirmFlagName || row.affirmFlag }}</td>
+            <td nzAlign="center">
+              @if (isLocked(row)) {
+                <nz-tag nzColor="red">{{ i18n.t('ar.viewCoordApplyAttendanceInfoList.YISUODING.b', 'Đã chốt') }}</nz-tag>
+              } @else {
+                <nz-tag nzColor="green">{{ i18n.t('ar.viewCoordApplyAttendanceInfoList.WEISUODING.b', 'Chưa chốt') }}</nz-tag>
+              }
+            </td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #poiTotalTpl let-range="range" let-total>{{ range[0] }} - {{ range[1] }} / {{ total }}</ng-template>
   </nz-card>
 </div>
 

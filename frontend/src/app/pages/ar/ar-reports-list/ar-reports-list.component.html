@@ -1,32 +1,44 @@
 <div class="arrl-page">
-  <!-- Cây loại báo cáo (viewArReportsList.jsp bản gốc) -->
-  <nz-card class="arrl-side" [nzTitle]="i18n.t('rp.report.title.reporttype', 'Loại bảng biểu')" [nzLoading]="menuLoading()" nzSize="small">
-    <ul id="arrl-menu" nz-menu nzMode="inline" class="arrl-menu">
-      @for (item of menu(); track item.key) {
-        <li nz-menu-item [nzSelected]="active()?.key === item.key" (click)="selectReport(item)">
-          <span nz-icon nzType="file-text"></span>
-          <span>{{ item.label }}</span>
-        </li>
-      }
-    </ul>
-    @if (!menuLoading() && !menu().length) {
-      <div class="arrl-hint">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
-    }
-  </nz-card>
+  <!-- Bản gốc (viewArReportsList.jsp): khung tabs 1 tab "Loại bảng biểu" bao cả cây + vùng báo cáo -->
+  <nz-tabs id="arrl-tabs" class="arrl-tabs" nzSize="small" [nzAnimated]="false">
+    <nz-tab [nzTitle]="i18n.t('rp.report.title.reporttype', 'Loại bảng biểu')">
+      <div class="arrl-body">
+        <!-- Cây loại báo cáo bên trái (div 240px, viền #CCC bản gốc) -->
+        <div id="arrl-side" class="arrl-side">
+          <nz-spin [nzSpinning]="menuLoading()">
+            <ul id="arrl-menu" nz-menu nzMode="inline" class="arrl-menu">
+              @for (item of menu(); track item.key) {
+                <li nz-menu-item [nzSelected]="active()?.key === item.key" [title]="item.label" (click)="selectReport(item)">
+                  <span nz-icon nzType="folder" nzTheme="outline"></span>
+                  <span>{{ item.label }}</span>
+                </li>
+              }
+            </ul>
+            @if (!menuLoading() && !menu().length) {
+              <div class="arrl-hint">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+            }
+          </nz-spin>
+        </div>
 
-  <!-- Khung báo cáo bên phải (div jbsxBoxAr_{menuNo} bản gốc) -->
-  <div class="arrl-main">
-    @if (!active()) {
-      <div class="arrl-hint">{{ i18n.t('edu.trainReport.selectReport', 'Chọn một báo cáo ở danh sách bên trái.') }}</div>
-    } @else if (contentLoading()) {
-      <div class="arrl-hint"><nz-spin nzSimple></nz-spin></div>
-    } @else if (embeddedComponent(); as comp) {
-      <ng-container *ngComponentOutlet="comp"></ng-container>
-    } @else if (externalUrl()) {
-      <!-- @for theo url để tạo lại ExternalTabComponent mỗi khi đổi báo cáo (component chỉ nạp lại theo reloadToken) -->
-      @for (url of [externalUrl()!]; track url) {
-        <app-external-tab [url]="url"></app-external-tab>
-      }
-    }
-  </div>
+        <!-- Vùng báo cáo bên phải (div jbsxBoxAr_{menuNo} bản gốc) -->
+        <div id="arrl-main" class="arrl-main">
+          @if (!active()) {
+            <div class="arrl-hint">{{ i18n.t('edu.trainReport.selectReport', 'Chọn một báo cáo ở danh sách bên trái.') }}</div>
+          } @else if (contentLoading()) {
+            <div class="arrl-hint"><nz-spin nzSimple></nz-spin></div>
+          } @else {
+            <!-- @for theo renderKey: mỗi lần chọn (kể cả chọn lại cùng báo cáo) tạo mới nội dung,
+                 giống bản gốc nạp lại trang qua ajax mỗi lần click -->
+            @for (key of [renderKey()]; track key) {
+              @if (embeddedComponent(); as comp) {
+                <ng-container *ngComponentOutlet="comp"></ng-container>
+              } @else if (externalUrl(); as url) {
+                <app-external-tab [url]="url"></app-external-tab>
+              }
+            }
+          }
+        </div>
+      </div>
+    </nz-tab>
+  </nz-tabs>
 </div>

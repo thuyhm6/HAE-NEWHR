@@ -131,13 +131,11 @@ export class ManageCountInfoListComponent implements OnInit {
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
   protected readonly total = signal(0);
 
-  private listBootstrapped = false;
   private drawCounter = 0;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     await this.loadFilterOptions();
-    await this.search();
   }
 
   private async loadFilterOptions(): Promise<void> {
@@ -273,11 +271,7 @@ export class ManageCountInfoListComponent implements OnInit {
   async onQueryParamsChange(params: NzTableQueryParams): Promise<void> {
     this.pageIndex.set(params.pageIndex);
     this.pageSize.set(params.pageSize);
-    if (!this.listBootstrapped) {
-      // Lần gọi đầu tiên đã được nạp sẵn trong ngOnInit qua search(), bỏ qua để tránh gọi API 2 lần.
-      this.listBootstrapped = true;
-      return;
-    }
+    // nz-table đã skip(1) lần phát đầu tiên (khởi tạo) nên mọi lần phát ở đây đều do người dùng đổi trang/số dòng.
     await this.loadPage();
   }
 

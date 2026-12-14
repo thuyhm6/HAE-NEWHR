@@ -1,153 +1,109 @@
 <div class="otc-page">
   <nz-card class="otc-search-card">
-    <form nz-form [nzLayout]="'vertical'">
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
       <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="6">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.search.empIdOrName', 'Mã nhân viên / Họ tên') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
-              <input
-                id="otc-search-emp-id"
-                nz-input
-                [ngModel]="searchEmpId()"
-                (ngModelChange)="searchEmpId.set($event)"
-                name="otcSearchEmpId"
-                [placeholder]="i18n.t('common.placeholder.empId', 'Nhập mã hoặc họ tên')"
-              />
+              <nz-tree-select
+                id="otc-dept"
+                name="otcDept"
+                [nzNodes]="deptTreeNodes()"
+                [ngModel]="deptNo()"
+                (ngModelChange)="deptNo.set($event)"
+                nzShowSearch
+                nzAllowClear
+                [nzDropdownStyle]="{ 'max-height': '360px' }"
+                [nzPlaceHolder]="i18n.t('ess.infoApply.whole', 'Tất cả')"
+              ></nz-tree-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="5">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.deptName', 'Phòng ban') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</nz-form-label>
             <nz-form-control>
-              <input
-                id="otc-search-dept-no"
-                nz-input
-                [ngModel]="searchDeptNo()"
-                (ngModelChange)="searchDeptNo.set($event)"
-                name="otcSearchDeptNo"
-                [placeholder]="i18n.t('otc.placeholder.deptNo', 'Nhập mã phòng ban')"
-              />
+              <input id="otc-keyword" name="otcKeyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
             </nz-form-control>
           </nz-form-item>
         </div>
-
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="7">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.fromDate', 'Từ ngày') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.infoApply.Period', 'Thời gian') }}</nz-form-label>
             <nz-form-control>
-              <nz-date-picker
-                id="otc-from-date"
-                [ngModel]="fromDate()"
-                (ngModelChange)="fromDate.set($event)"
-                name="otcFromDate"
-                nzFormat="dd/MM/yyyy"
-                style="width: 100%"
-              ></nz-date-picker>
+              <div class="otc-range">
+                <nz-date-picker id="otc-from-date" name="otcFromDate" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
+                <span>~</span>
+                <nz-date-picker id="otc-to-date" name="otcToDate" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
+              </div>
             </nz-form-control>
           </nz-form-item>
         </div>
-
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="6">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.toDate', 'Đến ngày') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.trans.title.employeeStatus', 'Trạng thái') }}</nz-form-label>
             <nz-form-control>
-              <nz-date-picker
-                id="otc-to-date"
-                [ngModel]="toDate()"
-                (ngModelChange)="toDate.set($event)"
-                name="otcToDate"
-                nzFormat="dd/MM/yyyy"
-                style="width: 100%"
-              ></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('essOt.otType', 'Hình thức tăng ca') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select
-                id="otc-search-ot-type"
-                [ngModel]="searchOtTypeCode()"
-                (ngModelChange)="searchOtTypeCode.set($event)"
-                name="otcSearchOtTypeCode"
-                [nzAllowClear]="true"
-                [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
-              >
-                <nz-option
-                  *ngFor="let opt of otTypeOptions()"
-                  [nzValue]="opt.codeNo"
-                  [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"
-                ></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('otc.filter.otOver', 'Loại đăng ký') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select
-                id="otc-search-ot-over"
-                [ngModel]="searchOtOver()"
-                (ngModelChange)="searchOtOver.set($event)"
-                name="otcSearchOtOver"
-                [nzAllowClear]="true"
-                [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
-              >
-                <nz-option nzValue="0" [nzLabel]="i18n.t('otc.otOver.normal', 'Tăng ca thường')"></nz-option>
-                <nz-option nzValue="1" [nzLabel]="i18n.t('otc.otOver.over', 'Tăng ca vượt')"></nz-option>
+              <nz-select id="otc-emp-office" name="otcEmpOffice" [ngModel]="empOffice()" (ngModelChange)="empOffice.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('ess.infoApply.whole', 'Tất cả')">
+                @for (opt of empOfficeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
       </div>
-
       <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="6">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('applyAtt.search.confirmFlag', 'Trạng thái xác nhận') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.viewApply.title.overtimeApplyType', 'Hình thức tăng ca') }}</nz-form-label>
             <nz-form-control>
-              <nz-select
-                id="otc-search-confirm-flag"
-                [ngModel]="confirmFlag()"
-                (ngModelChange)="confirmFlag.set($event)"
-                name="otcConfirmFlag"
-              >
-                <nz-option nzValue="" [nzLabel]="i18n.t('common.selectAll', '-- Tất cả --')"></nz-option>
-                <nz-option nzValue="0" [nzLabel]="i18n.t('applyAtt.confirmFlag.notConfirmed', 'Chưa xác nhận')"></nz-option>
-                <nz-option nzValue="1" [nzLabel]="i18n.t('applyAtt.confirmFlag.confirmed', 'Đã xác nhận')"></nz-option>
-                <nz-option nzValue="2" [nzLabel]="i18n.t('applyAtt.confirmFlag.rejected', 'Từ chối')"></nz-option>
+              <nz-select id="otc-ot-type" name="otcOtType" [ngModel]="otTypeCode()" (ngModelChange)="otTypeCode.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('ess.infoApply.whole', 'Tất cả')">
+                @for (opt of otTypeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-
-        <div nz-col [nzSpan]="20" class="otc-search-actions">
-          <button id="otc-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-            <span nz-icon nzType="search"></span>
-            {{ i18n.t('common.search', 'Tìm kiếm') }}
-          </button>
-          <button id="otc-clear-btn" nz-button (click)="clearSearch()">
-            <span nz-icon nzType="close"></span>
-            {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-          </button>
-          <button id="otc-batch-approve-btn" nz-button nzType="primary" (click)="batchAction('1')">
-            <span nz-icon nzType="check-circle"></span>
-            {{ i18n.t('lc.btn.batchApprove', 'Duyệt hàng loạt') }}
-          </button>
-          <button id="otc-batch-reject-btn" nz-button nzDanger (click)="batchAction('2')">
-            <span nz-icon nzType="close-circle"></span>
-            {{ i18n.t('lc.btn.batchReject', 'Từ chối hàng loạt') }}
-          </button>
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('ess.infoApply.confirm_status', 'Trạng thái') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="otc-confirm-flag" name="otcConfirmFlag" [ngModel]="confirmFlag()" (ngModelChange)="confirmFlag.set($event)">
+                <nz-option nzValue="" [nzLabel]="i18n.t('ess.infoApply.whole', 'Tất cả')"></nz-option>
+                <nz-option nzValue="0" [nzLabel]="i18n.t('ess.title.WEIQUEREN', 'Chưa xác nhận')"></nz-option>
+                <nz-option nzValue="1" [nzLabel]="i18n.t('ess.infoApply.adopt', 'Duyệt')"></nz-option>
+                <nz-option nzValue="2" [nzLabel]="i18n.t('ess.infoApply.veto', 'Từ chối')"></nz-option>
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="7">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('ar.viewitemparameter.title.shenqingleixing', 'Loại đăng ký') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="otc-ot-over" name="otcOtOver" [ngModel]="otOver()" (ngModelChange)="otOver.set($event)">
+                <nz-option nzValue="" [nzLabel]="i18n.t('ess.infoApply.whole', 'Tất cả')"></nz-option>
+                <nz-option nzValue="0" [nzLabel]="i18n.t('ess.infoApply.overtime_normal', 'Tăng ca thường')"></nz-option>
+                <nz-option nzValue="1" [nzLabel]="i18n.t('ess.infoApply.overtime_over', 'Tăng ca vượt')"></nz-option>
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
         </div>
       </div>
     </form>
+    <div class="otc-toolbar">
+      <button id="otc-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
+        <span nz-icon nzType="search"></span>{{ i18n.t('hrm.empinfo.QUERY', 'Tra cứu') }}
+      </button>
+      <button id="otc-batch-approve-btn" nz-button nzType="primary" (click)="batchAction('1')">
+        <span nz-icon nzType="check-circle"></span>{{ i18n.t('ess.trans.title.passInBatch', 'Duyệt hàng loạt') }}
+      </button>
+      <button id="otc-batch-reject-btn" nz-button nzDanger (click)="batchAction('2')">
+        <span nz-icon nzType="close-circle"></span>{{ i18n.t('ess.title.rejectInBatch', 'Từ chối hàng loạt') }}
+      </button>
+    </div>
   </nz-card>
 
   <nz-card class="otc-table-card">
@@ -161,205 +117,88 @@
       [nzPageSize]="pageSize()"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="otcTotalTpl"
       (nzQueryParams)="onQueryParamsChange($event)"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
+      [nzScroll]="{ x: '1900px' }"
+      nzBordered
       nzSize="small"
     >
       <thead>
         <tr>
-          <th nzWidth="40px" class="otc-col-center">
-            <label nz-checkbox [ngModel]="checkAll()" (ngModelChange)="toggleCheckAll($event)"></label>
+          <th nzWidth="50px" class="otc-center">NO.</th>
+          <th nzWidth="40px" class="otc-center">
+            <label nz-checkbox [ngModel]="checkAll()" (ngModelChange)="toggleCheckAll($event)" [nzDisabled]="!selectableRows().length"></label>
           </th>
-          <th nzWidth="50px" class="otc-col-center">{{ i18n.t('common.no.serial', 'NO.') }}</th>
-          <th class="otc-col-center">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('applyAtt.applicant', 'Người xin phép') }}</th>
-          <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-          <th>{{ i18n.t('ck.col.postFamilyName', 'Nhóm nhân viên') }}</th>
-          <th>{{ i18n.t('common.position', 'Chức vụ') }}</th>
-          <th class="otc-col-center">{{ i18n.t('lc.col.applyDate', 'Ngày xin phép') }}</th>
-          <th>{{ i18n.t('essOt.otType', 'Hình thức tăng ca') }}</th>
-          <th class="otc-col-center">{{ i18n.t('aec.col.arDateStr', 'Ngày công') }}</th>
-          <th>{{ i18n.t('lc.col.leaveTime', 'Thời gian') }}</th>
-          <th class="otc-col-center">{{ i18n.t('ess.viewApply.title.length', 'Thời lượng') }}</th>
-          <th class="otc-col-center">{{ i18n.t('otc.col.otTotail', 'Tổng tăng ca') }}</th>
-          <th>{{ i18n.t('common.reason', 'Lý do') }}</th>
-          <th class="otc-col-center">{{ i18n.t('lc.col.affirmStatus', 'Trạng thái duyệt') }}</th>
-          <th>{{ i18n.t('lc.col.hrComment', 'Ý kiến nhân sự') }}</th>
-          <th class="otc-col-center">{{ i18n.t('lc.col.hrConfirm', 'Nhân sự xác nhận') }}</th>
+          <th nzWidth="100px">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</th>
+          <th nzWidth="150px">{{ i18n.t('ess.viewApply.title.applyName', 'Người xin phép') }}</th>
+          <th nzWidth="160px">{{ i18n.t('ess.infoApply.DEPT', 'Phòng ban') }}</th>
+          <th nzWidth="110px">{{ i18n.t('ess.empInfo.zhiqun', 'Nhóm nhân viên') }}</th>
+          <th nzWidth="100px">{{ i18n.t('ess.infoApply.Rank', 'Chức vụ') }}</th>
+          <th nzWidth="100px">{{ i18n.t('ess.viewApply.title.applyDate', 'Ngày xin phép') }}</th>
+          <th nzWidth="170px">{{ i18n.t('ess.viewApply.title.overtimeApplyType', 'Hình thức tăng ca') }}</th>
+          <th nzWidth="100px">{{ i18n.t('ess.infoApply.attendance_date', 'Ngày công') }}</th>
+          <th nzWidth="260px">{{ i18n.t('ess.viewApply.title.overtimeShift', 'Thời gian') }}</th>
+          <th nzWidth="90px">{{ i18n.t('ess.infoApply.overtime_hours', 'Thời lượng') }}</th>
+          <th nzWidth="100px">{{ i18n.t('ess.title.JIABANHEJI', 'Tổng tăng ca') }}</th>
+          <th nzWidth="250px">{{ i18n.t('ess.viewApply.title.overtimeReasono', 'Lý do') }}</th>
+          <th nzWidth="100px">{{ i18n.t('ess.viewApply.title.affirmCondition', 'Trạng thái duyệt') }}</th>
+          <th nzWidth="170px">{{ i18n.t('lc.col.hrComment', 'Ý kiến nhân sự') }}</th>
+          <th nzWidth="180px">{{ i18n.t('ess.viewApply.title.humanAffirm', 'Nhân sự xác nhận') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track row.applyNo; let idx = $index) {
+        @for (row of rows(); track row.applyNo + '-' + row.otOver; let idx = $index) {
           <tr>
-            <td class="otc-col-center">
-              <label nz-checkbox [(ngModel)]="row.checked"></label>
-            </td>
-            <td class="otc-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
-            <td class="otc-col-center">{{ row.empId }}</td>
-            <td>
-              <a class="otc-name-link" (click)="openDetail(row)">{{ row.localName }}</a>
-            </td>
-            <td>{{ row.deptName }}</td>
-            <td>{{ row.postFamilyName }}</td>
-            <td>{{ row.postGradeName }}</td>
-            <td class="otc-col-center">{{ row.applyTime }}</td>
-            <td>{{ row.otTypeCodeName }}</td>
-            <td class="otc-col-center">{{ row.applyOtDate }}</td>
-            <td>{{ row.otFromTime }} ~ {{ row.otToTime }}</td>
-            <td class="otc-col-center">{{ row.otApplyHour }}</td>
-            <td class="otc-col-center">{{ row.otTotail }}</td>
-            <td>{{ row.applyOtRemark }}</td>
-            <td class="otc-col-center">
-              <nz-tag nzColor="success">{{ i18n.t('lc.status.approved', 'Đã duyệt') }}</nz-tag>
-            </td>
-            <td>
-              <input nz-input nzSize="small" [(ngModel)]="row.editHrComment" placeholder="Nhập ý kiến..." />
-            </td>
-            <td class="otc-col-center">
-              @if (row.confirmBy) {
-                <div class="otc-confirm-by">{{ row.confirmBy }}</div>
+            <td class="otc-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
+            <td class="otc-center">
+              @if (isPending(row)) {
+                <label nz-checkbox [(ngModel)]="row.checked" (ngModelChange)="onRowCheck()"></label>
               }
-              <button nz-button nzType="primary" nzSize="small" (click)="confirmLine(row, '1')">
-                <span nz-icon nzType="check"></span>
-              </button>
-              <button nz-button nzDanger nzSize="small" (click)="confirmLine(row, '2')">
-                <span nz-icon nzType="close"></span>
-              </button>
             </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="17" class="otc-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
+            <td class="otc-center">{{ row.empId }}</td>
+            <td class="otc-center">{{ row.localName }}</td>
+            <td class="otc-center">{{ row.deptName }}</td>
+            <td class="otc-center">{{ row.postFamilyName }}</td>
+            <td class="otc-center">{{ row.postGradeName }}</td>
+            <td class="otc-center">{{ row.applyTime }}</td>
+            <td class="otc-center">{{ row.otTypeCodeName }}</td>
+            <td class="otc-center">{{ row.applyOtDate }}</td>
+            <td class="otc-center">{{ row.otFromDate }} ~ {{ row.otToDate }}</td>
+            <td class="otc-center">{{ row.otApplyHour }} {{ i18n.t('ar.viewsummaryparameteritem.title.hour', 'Tiếng') }}</td>
+            <td class="otc-center">{{ row.otTotail }} {{ i18n.t('ar.viewsummaryparameteritem.title.hour', 'Tiếng') }}</td>
+            <td>{{ row.applyOtRemark }}</td>
+            <td class="otc-center">
+              <a class="otc-link" (click)="openDetail(row)">{{ i18n.t('ess.infoApply.adopt', 'Duyệt') }}</a>
+            </td>
+            <td>
+              @if (isPending(row)) {
+                <input nz-input nzSize="small" [(ngModel)]="row.editHrComment" />
+              } @else {
+                {{ row.hrComment }}
+              }
+            </td>
+            <td class="otc-center">
+              @switch (row.confirmFlag) {
+                @case ('1') {
+                  <span>{{ row.confirmBy }}</span>&nbsp;&nbsp;<span class="otc-green">{{ i18n.t('ess.infoApply.adopt', 'Duyệt') }}</span>
+                }
+                @case ('2') {
+                  <span>{{ row.confirmBy }}</span>&nbsp;&nbsp;<span class="otc-red">{{ i18n.t('ess.infoApply.veto', 'Từ chối') }}</span>
+                }
+                @default {
+                  <a class="otc-link" (click)="confirmLine(row, '1')">{{ i18n.t('ess.infoApply.adopt', 'Duyệt') }}</a>
+                  <span class="otc-sep">|</span>
+                  <a class="otc-link otc-red" (click)="confirmLine(row, '2')">{{ i18n.t('ess.infoApply.veto', 'Từ chối') }}</a>
+                }
+              }
+            </td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #otcTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
   </nz-card>
 </div>
 
-<nz-modal
-  id="otc-detail-modal"
-  [nzVisible]="showDetailModal()"
-  [nzTitle]="i18n.t('applyAtt.applyTitle', 'Thông tin phê duyệt')"
-  [nzWidth]="900"
-  (nzOnCancel)="closeDetail()"
-  (nzVisibleChange)="showDetailModal.set($event)"
-  [nzFooter]="otcDetailFooter"
->
-  <ng-container *nzModalContent>
-    @if (detail(); as d) {
-      <div class="otc-detail-body">
-        <table class="otc-detail-info-table">
-          <tr>
-            <th>{{ i18n.t('applyAtt.subject', 'Tiêu đề') }}</th>
-            <td>{{ d.otInfo?.otTypeName }}</td>
-          </tr>
-          <tr>
-            <th>{{ i18n.t('applyAtt.applicant', 'Người xin phép') }}</th>
-            <td>{{ d.employeeInfo?.localName }} / {{ d.employeeInfo?.postGradeName }} / {{ d.employeeInfo?.deptName }}</td>
-          </tr>
-        </table>
-
-        <nz-table [nzData]="d.approvalList ?? []" [nzLoading]="detailLoading()" [nzShowPagination]="false" nzSize="small" class="otc-approval-table">
-          <thead>
-            <tr>
-              <th nzWidth="50px" class="otc-col-center">{{ i18n.t('common.no.serial', 'STT') }}</th>
-              <th nzWidth="90px" class="otc-col-center">{{ i18n.t('applyAtt.approvalSeq', 'Trình tự duyệt') }}</th>
-              <th nzWidth="110px" class="otc-col-center">{{ i18n.t('applyAtt.approvalStatus', 'Trạng thái duyệt') }}</th>
-              <th>{{ i18n.t('common.empName', 'Họ tên') }}</th>
-              <th>{{ i18n.t('applyAtt.opinion', 'Ý kiến') }}</th>
-              <th nzWidth="170px" class="otc-col-center">{{ i18n.t('applyAtt.actionTime', 'Thời gian thực hiện') }}</th>
-              <th nzWidth="120px">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of d.approvalList; track $index; let idx = $index) {
-              <tr>
-                <td class="otc-col-center">{{ approvalStt(item, idx) }}</td>
-                <td class="otc-col-center">{{ item.affirmTypeName }}</td>
-                <td class="otc-col-center">{{ item.affirmFlagName }}</td>
-                <td>{{ item.affirmName }}</td>
-                <td>{{ item.affirmContent }}</td>
-                <td class="otc-col-center">{{ item.updateDate }}</td>
-                <td>{{ item.deptName }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="otc-col-center">{{ i18n.t('applyAtt.noApprovalData', 'Không có dữ liệu phê duyệt') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-
-        <h4 class="otc-section-title">{{ i18n.t('applyAtt.empInfo', 'Thông tin nhân viên') }}</h4>
-        <table class="otc-detail-info-table">
-          <tr>
-            <th>{{ i18n.t('common.empName', 'Họ tên') }}</th>
-            <td>{{ d.employeeInfo?.localName }}</td>
-            <th>{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-            <td>{{ d.employeeInfo?.empId }}</td>
-          </tr>
-          <tr>
-            <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-            <td>{{ d.employeeInfo?.deptName }}</td>
-            <th>{{ i18n.t('common.position', 'Chức vụ') }}</th>
-            <td>{{ d.employeeInfo?.postGradeName }}</td>
-          </tr>
-        </table>
-
-        <h4 class="otc-section-title">{{ i18n.t('otc.detail.otInfo', 'Thông tin tăng ca') }}</h4>
-        <table class="otc-detail-info-table">
-          <thead>
-            <tr>
-              <th>{{ i18n.t('essOt.otType', 'Hình thức tăng ca') }}</th>
-              <th>{{ i18n.t('aec.col.arDateStr', 'Ngày công') }}</th>
-              <th>{{ i18n.t('common.startTime', 'Thời gian bắt đầu') }}</th>
-              <th>{{ i18n.t('common.endTime', 'Thời gian kết thúc') }}</th>
-              <th>{{ i18n.t('ess.viewApply.title.length', 'Thời lượng') }}</th>
-              <th>{{ i18n.t('common.reason', 'Lý do') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="otc-col-center">{{ d.otInfo?.otTypeName }}</td>
-              <td class="otc-col-center">{{ d.otInfo?.applyOtDate }}</td>
-              <td class="otc-col-center">{{ d.otInfo?.otFromTime }}</td>
-              <td class="otc-col-center">{{ d.otInfo?.otToTime }}</td>
-              <td class="otc-col-center">{{ d.otInfo?.otApplyHour }}</td>
-              <td class="otc-col-center">{{ d.otInfo?.applyOtRemark }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    }
-  </ng-container>
-</nz-modal>
-
-<ng-template #otcDetailFooter>
-  <button nz-button (click)="closeDetail()">{{ i18n.t('common.close', 'Đóng') }}</button>
-</ng-template>
-
-<nz-modal
-  id="otc-reject-modal"
-  [nzVisible]="showRejectModal()"
-  [nzTitle]="i18n.t('lc.btn.batchReject', 'Từ chối hàng loạt')"
-  (nzOnCancel)="closeRejectModal()"
-  (nzVisibleChange)="showRejectModal.set($event)"
-  [nzFooter]="otcRejectFooter"
->
-  <ng-container *nzModalContent>
-    <label class="otc-form-label">{{ i18n.t('lc.dialog.hrComment', 'Nhập ý kiến') }}</label>
-    <textarea
-      nz-input
-      rows="3"
-      [ngModel]="rejectComment()"
-      (ngModelChange)="rejectComment.set($event)"
-      placeholder="Nhập ý kiến từ chối..."
-    ></textarea>
-  </ng-container>
-</nz-modal>
-
-<ng-template #otcRejectFooter>
-  <button nz-button (click)="closeRejectModal()">{{ i18n.t('common.no', 'Không') }}</button>
-  <button nz-button nzType="primary" nzDanger (click)="confirmBatchReject()">{{ i18n.t('lc.btn.reject', 'Từ chối') }}</button>
-</ng-template>
+<app-apply-detail-modal #otcOtModal variant="ot"></app-apply-detail-modal>
+<app-apply-detail-modal #otcOtOverModal variant="otOver"></app-apply-detail-modal>

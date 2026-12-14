@@ -1,239 +1,196 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
-import { ConfirmTargetDetail, ConfirmTargetItem, ConfirmTargetRow, ConfirmTargetService } from './confirm-target.service';
+import { EvsCodeOption, EvsCommonService, EvsResumeOption } from '../shared/evs-common.service';
+import { EvsTargetInfoModalComponent } from '../shared/evs-target-info-modal/evs-target-info-modal.component';
+import { ConfirmTargetRow, ConfirmTargetService } from './confirm-target.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 export interface ConfirmTargetConfig {
   apiBase: 'confirmTarget1' | 'confirmTarget2';
   i18nPrefix: string;
+  /** ACTIVITY truyền sang viewConfirmTargetInfo: 14015364 (cấp 1) / 14015365 (cấp 2). */
   confirmActivity: string;
+  /** seach_LIMIT dùng lọc danh sách đợt đánh giá (PKG_EVS_PROCESS.GET_EVS_LIMIT). */
   evsLevel: string;
-  /** Nếu có: cấp xác nhận cố định (viewConfirmTarget2 luôn = '2'). Không có: lấy từ query param AFFIRM_LEVEL (viewConfirmTarget1, mặc định '1'). */
+  /** Cấp xác nhận cố định (viewConfirmTarget2 = '2'); không có: query AFFIRM_LEVEL, mặc định '1'. */
   fixedAffirmLevel?: '1' | '2';
 }
 
+/** Trạng thái "chưa đăng ký mục tiêu": JSP cũ không cho mở popup (${item.ACTIVITY ne '14015354'}). */
+const NOT_REGISTERED_ACTIVITY = '14015354';
+
 /**
- * Component dùng chung cho viewConfirmTarget1 và viewConfirmTarget2. Xem ghi
- * chú lý do gộp trong confirm-target.service.ts. Cấu hình truyền qua route
- * `data: { confirmTargetConfig }`.
+ * Xác nhận mục tiêu lần 1 / lần 2 - port evs/manage/viewConfirmTarget1.jsp, viewConfirmTarget2.jsp dự án cũ.
+ * Bộ lọc: Tên đánh giá, Phòng ban (ait:evsCodeMulti EVS_DEPT1/2), Nhóm đánh giá (EVS_GROUP).
+ * Bấm họ tên mở popup chi tiết mục tiêu để Xác nhận / Từ chối.
  */
 @Component({
   selector: 'app-confirm-target',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [
+    FormsModule,
+    NzButtonModule,
+    NzCheckboxModule,
+    NzIconModule,
+    NzSelectModule,
+    NzTableModule,
+    EvsTargetInfoModalComponent,
+  ],
   templateUrl: './confirm-target.component.html',
   styleUrl: './confirm-target.component.scss',
 })
 export class ConfirmTargetComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
 
   private readonly service = inject(ConfirmTargetService);
-  private readonly message = inject(NzMessageService);
-  private readonly modal = inject(NzModalService);
+  private readonly common = inject(EvsCommonService);
   private readonly route = inject(ActivatedRoute);
   protected readonly i18n = inject(I18nService);
 
-  private config!: ConfirmTargetConfig;
+  protected config: ConfirmTargetConfig = { apiBase: 'confirmTarget1', i18nPrefix: 'evs.viewConfirmTarget1', confirmActivity: '', evsLevel: '' };
   private evsType = '';
   protected affirmLevel = '1';
 
-  protected readonly hasAnyResume = signal(true);
-  protected readonly resumeOptions = signal<{ seq?: string; resumeName?: string }[]>([]);
-  protected readonly searchResumeSeq = signal<string | null>(null);
+  protected readonly loaded = signal(false);
+  protected readonly resumeOptions = signal<EvsResumeOption[]>([]);
+  protected readonly resumeSeq = signal<string | null>(null);
+  protected readonly deptOptions = signal<EvsCodeOption[]>([]);
+  protected readonly groupOptions = signal<EvsCodeOption[]>([]);
+  protected readonly evsDepts = signal<string[]>([]);
+  protected readonly evsGroups = signal<string[]>([]);
 
   protected readonly rows = signal<ConfirmTargetRow[]>([]);
-  protected readonly listLoading = signal(false);
+  protected readonly loading = signal(false);
   protected readonly recordsTotal = signal(0);
   protected readonly recordsFiltered = signal(0);
   protected readonly pageIndex = signal(1);
-  protected readonly pageSize = signal(50);
-  protected readonly activeSeq = signal<string | null>(null);
+  protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
+  protected readonly checked = signal<Set<string>>(new Set());
 
+  // Popup chi tiết (viewConfirmTargetInfo)
   protected readonly detailVisible = signal(false);
-  protected readonly detail = signal<ConfirmTargetDetail | null>(null);
-  protected readonly items = signal<ConfirmTargetItem[]>([]);
-  protected readonly confirming = signal(false);
-  protected readonly affirmComment1 = signal('');
-  protected readonly affirmComment2 = signal('');
-
-  protected readonly strategicItems = computed(() => this.items().filter((r) => String(r.itemType) === '1'));
-  protected readonly operationItems = computed(() => this.items().filter((r) => String(r.itemType) !== '1'));
-  protected readonly strategicTotal = computed(() => this.sumScore(this.strategicItems()));
-  protected readonly operationTotal = computed(() => this.sumScore(this.operationItems()));
-  protected readonly grandTotal = computed(() => Math.round((this.strategicTotal() + this.operationTotal()) * 100) / 100);
-
-  protected readonly comment1Editable = computed(() => this.affirmLevel === '1');
-  protected readonly comment2Editable = computed(() => this.affirmLevel === '2');
-
-  private currentEvsObjectSeq: string | null = null;
+  protected readonly detailSeq = signal<string | null>(null);
+  protected readonly detailTitle = signal('');
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     this.config = this.route.snapshot.data['confirmTargetConfig'] as ConfirmTargetConfig;
-    this.evsType = this.route.snapshot.queryParamMap.get('evsType') || '';
+    this.evsType = this.route.snapshot.queryParamMap.get('evsType') || 'performance';
     this.affirmLevel = this.config.fixedAffirmLevel ?? this.route.snapshot.queryParamMap.get('AFFIRM_LEVEL') ?? '1';
-
     try {
-      const resumeList = await this.service.getResumeOptions(this.evsType, this.config.evsLevel);
-      if (!resumeList.length) {
-        this.hasAnyResume.set(false);
-        return;
-      }
-      this.resumeOptions.set(resumeList);
-      this.searchResumeSeq.set(resumeList[0].seq ?? null);
-      await this.search();
+      const list = await this.common.getResumeOptions(this.evsType, this.config.evsLevel);
+      this.resumeOptions.set(list);
+      this.resumeSeq.set(list[0]?.seq ?? null);
     } catch {
-      this.hasAnyResume.set(false);
+      this.resumeOptions.set([]);
+    }
+    this.loaded.set(true);
+    if (this.resumeSeq()) await this.onResumeChange(this.resumeSeq());
+  }
+
+  /** Đổi đợt đánh giá: nạp lại bộ lọc + tra cứu ngay (JSP cũ submit form khi change). */
+  async onResumeChange(seq: string | null): Promise<void> {
+    this.resumeSeq.set(seq);
+    this.evsDepts.set([]);
+    this.evsGroups.set([]);
+    if (!seq) return;
+    const [depts, groups] = await Promise.all([
+      this.common.getAffirmDepts(seq, this.affirmLevel).catch(() => []),
+      this.common.getParamCodes(seq, 'GROUP').catch(() => []),
+    ]);
+    this.deptOptions.set(depts);
+    this.groupOptions.set(groups);
+    await this.search();
+  }
+
+  async search(): Promise<void> {
+    this.pageIndex.set(1);
+    await this.load();
+  }
+
+  async load(): Promise<void> {
+    const resumeSeq = this.resumeSeq();
+    if (!resumeSeq) return;
+    this.loading.set(true);
+    try {
+      const resp = await this.service.getObjectList(
+        this.config.apiBase,
+        {
+          resumeSeq,
+          evsType: this.evsType,
+          affirmLevel: this.affirmLevel,
+          evsDepts: this.evsDepts().join(','),
+          evsGroups: this.evsGroups().join(','),
+        },
+        this.pageIndex(),
+        (this.pageIndex() - 1) * this.pageSize(),
+        this.pageSize(),
+      );
+      this.rows.set(resp.data ?? []);
+      this.recordsTotal.set(resp.recordsTotal ?? 0);
+      this.recordsFiltered.set(resp.recordsFiltered ?? 0);
+      this.checked.set(new Set());
+    } catch {
+      this.rows.set([]);
+      this.recordsTotal.set(0);
+      this.recordsFiltered.set(0);
+    } finally {
+      this.loading.set(false);
     }
   }
 
-  private sumScore(rows: ConfirmTargetItem[]): number {
-    const total = rows.reduce((acc, r) => acc + (Number(r.itemScore) || 0), 0);
-    return Math.round(total * 100) / 100;
+  onPageIndexChange(index: number): void {
+    this.pageIndex.set(index);
+    this.load();
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.pageIndex.set(1);
+    this.load();
   }
 
   protected t(key: string, fallback: string): string {
     return this.i18n.t(`${this.config.i18nPrefix}.${key}`, fallback);
   }
 
-  protected tc(key: string, fallback: string): string {
-    return this.i18n.t(key, fallback);
+  isClickable(row: ConfirmTargetRow): boolean {
+    return String(row.activity ?? '') !== NOT_REGISTERED_ACTIVITY;
   }
 
-  async search(): Promise<void> {
-    const resumeSeq = this.searchResumeSeq();
-    if (!resumeSeq) {
-      this.message.warning(this.t('msg.selectEvalFirst', 'Vui lòng chọn tên đánh giá trước.'));
-      return;
-    }
-    this.pageIndex.set(1);
-    this.activeSeq.set(null);
-    await this.loadList();
+  openDetail(row: ConfirmTargetRow): void {
+    if (!row.seq || !this.isClickable(row)) return;
+    this.detailSeq.set(row.seq);
+    this.detailTitle.set(row.localName ?? '');
+    this.detailVisible.set(true);
   }
 
-  async loadList(): Promise<void> {
-    const resumeSeq = this.searchResumeSeq();
-    if (!resumeSeq) return;
-    this.listLoading.set(true);
-    try {
-      const start = (this.pageIndex() - 1) * this.pageSize();
-      const resp = await this.service.getObjectList(
-        this.config.apiBase,
-        resumeSeq,
-        this.evsType,
-        this.affirmLevel,
-        this.pageIndex(),
-        start,
-        this.pageSize(),
-      );
-      this.recordsTotal.set(resp.recordsTotal || 0);
-      this.recordsFiltered.set(resp.data?.length || 0);
-      this.rows.set(resp.data || []);
-    } catch {
-      this.rows.set([]);
-      this.recordsTotal.set(0);
-      this.recordsFiltered.set(0);
-    } finally {
-      this.listLoading.set(false);
-    }
+  // Checkbox chọn dòng (giữ như JSP cũ - checkboxCtrl group="viewConfirmTarget_checkbox")
+  isChecked(seq?: string): boolean {
+    return !!seq && this.checked().has(seq);
   }
 
-  onPageIndexChange(index: number): void {
-    this.pageIndex.set(index);
-    this.loadList();
+  toggleRow(seq: string | undefined, value: boolean): void {
+    if (!seq) return;
+    const set = new Set(this.checked());
+    if (value) set.add(seq);
+    else set.delete(seq);
+    this.checked.set(set);
   }
 
-  onPageSizeChange(size: number): void {
-    this.pageSize.set(size);
-    this.pageIndex.set(1);
-    this.loadList();
+  allChecked(): boolean {
+    return this.rows().length > 0 && this.rows().every((r) => this.isChecked(r.seq));
   }
 
-  isConfirmable(row: ConfirmTargetRow): boolean {
-    return String(row.activity || '') === this.config.confirmActivity;
-  }
-
-  async openDetail(row: ConfirmTargetRow): Promise<void> {
-    if (!row.seq || !this.isConfirmable(row)) return;
-    this.activeSeq.set(row.seq);
-    this.currentEvsObjectSeq = row.seq;
-    try {
-      const d = await this.service.getObjectInfo(this.config.apiBase, row.seq);
-      if (!d?.seq) {
-        this.activeSeq.set(null);
-        return;
-      }
-      this.detail.set(d);
-      this.affirmComment1.set(d.affirmComment1 || '');
-      this.affirmComment2.set(d.affirmComment2 || '');
-      this.items.set(await this.service.getItemList(row.seq));
-      this.detailVisible.set(true);
-    } catch {
-      this.activeSeq.set(null);
-    }
-  }
-
-  closeDetail(): void {
-    this.detailVisible.set(false);
-    this.activeSeq.set(null);
-    this.currentEvsObjectSeq = null;
-  }
-
-  protected period(): string {
-    const d = this.detail();
-    if (!d) return '';
-    return (d.evsStartDate || '') + (d.evsEndDate ? '~' + d.evsEndDate : '');
-  }
-
-  confirmOrReject(flag: '1' | '0'): void {
-    const evsObjectSeq = this.currentEvsObjectSeq;
-    if (!evsObjectSeq) {
-      this.message.warning(this.t('msg.selectEmployee', 'Vui lòng chọn nhân viên trước.'));
-      return;
-    }
-    const title =
-      flag === '1'
-        ? this.t('msg.confirmAction', 'Bạn có chắc muốn xác nhận mục tiêu của nhân viên này?')
-        : this.t('msg.rejectAction', 'Bạn có chắc muốn từ chối mục tiêu của nhân viên này?');
-    this.modal.confirm({
-      nzTitle: title,
-      nzOnOk: async () => {
-        this.confirming.set(true);
-        try {
-          const affirmComment = this.affirmLevel === '2' ? this.affirmComment2() : this.affirmComment1();
-          const res = await this.service.confirm(this.config.apiBase, {
-            evsObjectSeq,
-            affirmComment,
-            affirmLevel: this.affirmLevel,
-            flag,
-          });
-          if (res.success) {
-            this.message.success(
-              flag === '1' ? this.t('msg.confirmSuccess', 'Xác nhận thành công!') : this.t('msg.rejectSuccess', 'Từ chối thành công!'),
-            );
-            this.closeDetail();
-            await this.loadList();
-          } else {
-            this.message.error(res.message || this.t('msg.actionFail', 'Lỗi khi thực hiện. Vui lòng thử lại.'));
-          }
-        } catch {
-          this.message.error(this.t('msg.actionFail', 'Lỗi khi thực hiện. Vui lòng thử lại.'));
-        } finally {
-          this.confirming.set(false);
-        }
-      },
-    });
+  toggleAll(value: boolean): void {
+    this.checked.set(value ? new Set(this.rows().map((r) => r.seq!).filter(Boolean)) : new Set());
   }
 }

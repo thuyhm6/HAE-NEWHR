@@ -1,129 +1,104 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ait.ar.attendanceSettings.mapper.ArDepartmentManageMapper">
 
-    <resultMap id="DtoResultMap" type="com.ait.ar.attendanceSettings.dto.ArDepartmentManageDto">
-        <result column="MANAGE_NO" property="manageNo" jdbcType="NUMERIC" />
-        <result column="CPNY_ID" property="cpnyId" jdbcType="VARCHAR" />
-        <result column="DEPTNO" property="deptNo" jdbcType="VARCHAR" />
-        <result column="DISP_DEPT_NAME" property="dispDeptName" jdbcType="VARCHAR" />
-        <result column="PARENT_DEPT_NO" property="parentDeptNo" jdbcType="VARCHAR" />
-        <result column="LOCK_DATE" property="lockDate" jdbcType="VARCHAR" />
-        <result column="DEPT_LEVEL" property="deptLevel" jdbcType="NUMERIC" />
-        <result column="LOCK_ATTEN_FLAG" property="lockAttenFlag" jdbcType="VARCHAR" />
-        <result column="LOCK_ATTEN_NIGHT_FLAG" property="lockAttenNightFlag" jdbcType="VARCHAR" />
-        <result column="LOCK_OT_FLAG" property="lockOtFlag" jdbcType="VARCHAR" />
-        <result column="LOCK_OT_NIGHT_FLAG" property="lockOtNightFlag" jdbcType="VARCHAR" />
-        <result column="LOCK_ATTEN_EX_FLAG" property="lockAttenExFlag" jdbcType="VARCHAR" />
-        <result column="LOCK_ATTEN_EX_NIGHT_FLAG" property="lockAttenExNightFlag" jdbcType="VARCHAR" />
-        <result column="LOCK_ATTEN_ANNUAL_FLAG" property="lockAttenAnnualFlag" jdbcType="VARCHAR" />
-        <result column="LOCK_ATTEN_ANNUAL_NIGHT_FLAG" property="lockAttenAnnualNightFlag" jdbcType="VARCHAR" />
-        <result column="UPDATED_BY" property="updatedBy" jdbcType="VARCHAR" />
-        <result column="UPDATE_DATE" property="updateDate" jdbcType="TIMESTAMP" />
+    <resultMap id="DeptManageResultMap" type="com.ait.ar.attendanceSettings.dto.ArDepartmentManageDto">
+        <result column="MANAGE_NO" property="manageNo" jdbcType="VARCHAR"/>
+        <result column="DEPTNO" property="deptNo" jdbcType="VARCHAR"/>
+        <result column="DEPTNAME" property="deptName" jdbcType="VARCHAR"/>
+        <result column="PARENT_DEPT_NO" property="parentDeptNo" jdbcType="VARCHAR"/>
+        <result column="LOCK_DATE" property="lockDate" jdbcType="VARCHAR"/>
+        <result column="LOCK_ATTEN_FLAG" property="lockAttenFlag" jdbcType="NUMERIC"/>
+        <result column="LOCK_ATTEN_EX_FLAG" property="lockAttenExFlag" jdbcType="NUMERIC"/>
+        <result column="LOCK_OT_FLAG" property="lockOtFlag" jdbcType="NUMERIC"/>
+        <result column="UPDATED_BY" property="updatedBy" jdbcType="VARCHAR"/>
+        <result column="UPDATE_DATE" property="updateDate" jdbcType="VARCHAR"/>
+        <result column="TREE_LEVEL" property="treeLevel" jdbcType="NUMERIC"/>
     </resultMap>
 
-    <select id="getDepartmentManageList" resultMap="DtoResultMap">
-        SELECT
-            d.DEPTNO,
-            d.ORG_NAME_LOCAL AS DISP_DEPT_NAME,
-            d.PARENT_DEPT_NO,
-            d.DEPT_LEVEL,
-            m.MANAGE_NO,
-            #{lockDate} AS LOCK_DATE,
-            NVL(m.LOCK_ATTEN_FLAG, '0') AS LOCK_ATTEN_FLAG,
-            NVL(m.LOCK_ATTEN_NIGHT_FLAG, '0') AS LOCK_ATTEN_NIGHT_FLAG,
-            NVL(m.LOCK_OT_FLAG, '0') AS LOCK_OT_FLAG,
-            NVL(m.LOCK_OT_NIGHT_FLAG, '0') AS LOCK_OT_NIGHT_FLAG,
-            NVL(m.LOCK_ATTEN_EX_FLAG, '0') AS LOCK_ATTEN_EX_FLAG,
-            NVL(m.LOCK_ATTEN_EX_NIGHT_FLAG, '0') AS LOCK_ATTEN_EX_NIGHT_FLAG,
-            NVL(m.LOCK_ATTEN_ANNUAL_FLAG, '0') AS LOCK_ATTEN_ANNUAL_FLAG,
-            NVL(m.LOCK_ATTEN_ANNUAL_NIGHT_FLAG, '0') AS LOCK_ATTEN_ANNUAL_NIGHT_FLAG,
-            m.UPDATED_BY,
-            m.UPDATE_DATE
-        FROM HR_DEPARTMENT d
-        LEFT JOIN AR_DEPARTMENT_MANAGE m
-            ON d.DEPTNO = m.DEPT_NO
-           AND m.LOCK_DATE = #{lockDate}
-           AND m.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        WHERE d.ACTIVITY = 1 
-          AND d.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        <if test="deptNos != null and deptNos.size() > 0">
-            AND d.DEPTNO IN 
-            <foreach collection="deptNos" item="deptId" open="(" separator="," close=")">
-                #{deptId}
-            </foreach>
-        </if>
-        ORDER BY d.DEPT_LEVEL ASC, d.DEPTNO ASC
+    <!-- Port từ select "getDepartmentManageList" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <select id="selectList" resultMap="DeptManageResultMap">
+        SELECT A.*,
+        <choose>
+            <when test="deptNo != null and !sonFlag">1</when>
+            <otherwise>LEVEL</otherwise>
+        </choose> AS TREE_LEVEL
+          FROM (
+            SELECT TO_CHAR(ADM.MANAGE_NO) AS MANAGE_NO,
+                   ADM.DEPT_NO AS DEPTNO,
+                   ADM.DEPT_NAME AS DEPTNAME,
+                   ADM.PARENT_DEPT_NO,
+                   TO_CHAR(TO_DATE(ADM.LOCK_DATE, 'YYYY-MM-DD'), 'DD/MM/YYYY') AS LOCK_DATE,
+                   ADM.LOCK_ATTEN_FLAG,
+                   ADM.LOCK_ATTEN_EX_FLAG,
+                   ADM.LOCK_OT_FLAG,
+                   TO_CHAR(ADM.UPDATE_DATE, 'DD/MM/YYYY HH24:MI:SS') AS UPDATE_DATE,
+                   GET_UPDATED_INFO(ADM.UPDATED_BY) || ' ' || ADM.UPDATED_IP AS UPDATED_BY,
+                   ADM.ORDERNO
+              FROM AR_DEPARTMENT_MANAGE ADM
+             WHERE ADM.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+            <choose>
+                <when test="lockDate != null">
+               AND ADM.LOCK_DATE = TO_CHAR(TO_DATE(#{lockDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY-MM-DD')
+                </when>
+                <otherwise>
+               AND ADM.LOCK_DATE = TO_CHAR(SYSDATE, 'YYYY-MM-DD')
+                </otherwise>
+            </choose>
+          ) A
+        <choose>
+            <when test="deptNo == null">
+         START WITH A.PARENT_DEPT_NO = '0'
+       CONNECT BY PRIOR A.DEPTNO = A.PARENT_DEPT_NO
+         ORDER SIBLINGS BY A.ORDERNO
+            </when>
+            <when test="sonFlag">
+         START WITH A.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+       CONNECT BY PRIOR A.DEPTNO = A.PARENT_DEPT_NO
+         ORDER SIBLINGS BY A.ORDERNO
+            </when>
+            <otherwise>
+         WHERE A.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+            </otherwise>
+        </choose>
     </select>
 
-    <select id="checkExists" resultType="int">
-        SELECT COUNT(1)
-        FROM AR_DEPARTMENT_MANAGE
-        WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-          AND DEPT_NO = #{deptNo}
-          AND LOCK_DATE = #{lockDate}
-    </select>
-
-    <insert id="insertDeptManage" parameterType="com.ait.ar.attendanceSettings.model.ArDepartmentManage">
-        INSERT INTO AR_DEPARTMENT_MANAGE (
-            MANAGE_NO,
-            CPNY_ID,
-            DEPT_NO,
-            LOCK_DATE,
-            LOCK_ATTEN_FLAG,
-            LOCK_ATTEN_NIGHT_FLAG,
-            LOCK_OT_FLAG,
-            LOCK_OT_NIGHT_FLAG,
-            LOCK_ATTEN_EX_FLAG,
-            LOCK_ATTEN_EX_NIGHT_FLAG,
-            LOCK_ATTEN_ANNUAL_FLAG,
-            LOCK_ATTEN_ANNUAL_NIGHT_FLAG,
-            CREATE_DATE,
-            CREATED_BY,
-            CREATED_IP,
-            ACTIVITY,
-            ORDERNO,
-            AFFIRM_FLAG
-        ) VALUES (
-            AR_DEPARTMENT_MANAGE_SEQ.NEXTVAL,
-            #{cpnyId, jdbcType=VARCHAR},
-            #{deptNo},
-            #{lockDate},
-            #{lockAttenFlag, jdbcType=VARCHAR},
-            #{lockAttenNightFlag, jdbcType=VARCHAR},
-            #{lockOtFlag, jdbcType=VARCHAR},
-            #{lockOtNightFlag, jdbcType=VARCHAR},
-            #{lockAttenExFlag, jdbcType=VARCHAR},
-            #{lockAttenExNightFlag, jdbcType=VARCHAR},
-            #{lockAttenAnnualFlag, jdbcType=VARCHAR},
-            #{lockAttenAnnualNightFlag, jdbcType=VARCHAR},
-            SYSDATE,
-            #{adminID, jdbcType=VARCHAR},
-            #{adminIP, jdbcType=VARCHAR},
-            1,
-            0,
-            '0'
-        )
-    </insert>
-
-    <update id="updateDeptManage" parameterType="com.ait.ar.attendanceSettings.model.ArDepartmentManage">
+    <!-- Port từ update "addDepartManagerInfo" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <update id="updateFlags">
         UPDATE AR_DEPARTMENT_MANAGE
-        SET
-            LOCK_ATTEN_FLAG = #{lockAttenFlag, jdbcType=VARCHAR},
-            LOCK_ATTEN_NIGHT_FLAG = #{lockAttenNightFlag, jdbcType=VARCHAR},
-            LOCK_OT_FLAG = #{lockOtFlag, jdbcType=VARCHAR},
-            LOCK_OT_NIGHT_FLAG = #{lockOtNightFlag, jdbcType=VARCHAR},
-            LOCK_ATTEN_EX_FLAG = #{lockAttenExFlag, jdbcType=VARCHAR},
-            LOCK_ATTEN_EX_NIGHT_FLAG = #{lockAttenExNightFlag, jdbcType=VARCHAR},
-            LOCK_ATTEN_ANNUAL_FLAG = #{lockAttenAnnualFlag, jdbcType=VARCHAR},
-            LOCK_ATTEN_ANNUAL_NIGHT_FLAG = #{lockAttenAnnualNightFlag, jdbcType=VARCHAR},
-            UPDATE_DATE = SYSDATE,
-            UPDATED_BY = #{adminID, jdbcType=VARCHAR},
-            UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
-        WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-          AND DEPT_NO = #{deptNo}
-          AND LOCK_DATE = #{lockDate}
+           SET LOCK_ATTEN_FLAG = #{item.lockAttenFlag, jdbcType=NUMERIC},
+               LOCK_ATTEN_EX_FLAG = #{item.lockAttenExFlag, jdbcType=NUMERIC},
+               LOCK_OT_FLAG = #{item.lockOtFlag, jdbcType=NUMERIC},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR},
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE
+         WHERE MANAGE_NO = #{item.manageNo, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
     </update>
 
+    <!-- Port từ update "addDepartManagerUnifyInfo" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <update id="updateUnify">
+        UPDATE AR_DEPARTMENT_MANAGE
+           SET LOCK_ATTEN_FLAG = #{req.flag, jdbcType=NUMERIC},
+               LOCK_ATTEN_EX_FLAG = #{req.flag, jdbcType=NUMERIC},
+               LOCK_OT_FLAG = #{req.flag, jdbcType=NUMERIC},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR},
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE
+         WHERE LOCK_DATE BETWEEN TO_CHAR(TO_DATE(#{req.startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY-MM-DD')
+                             AND TO_CHAR(TO_DATE(#{req.endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY-MM-DD')
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <choose>
+            <when test="req.sonFlag">
+           AND DEPT_NO IN (SELECT DEPTNO
+                             FROM HR_DEPARTMENT
+                            WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                            START WITH DEPTNO = #{req.deptNo, jdbcType=VARCHAR}
+                          CONNECT BY PRIOR DEPTNO = PARENT_DEPT_NO)
+            </when>
+            <otherwise>
+           AND DEPT_NO = #{req.deptNo, jdbcType=VARCHAR}
+            </otherwise>
+        </choose>
+    </update>
 </mapper>

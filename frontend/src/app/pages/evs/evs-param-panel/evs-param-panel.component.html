@@ -1,276 +1,432 @@
 <div class="vepp-page">
   <div class="vepp-search-card">
-    <label class="vepp-inline-label">{{ i18n.t('evsParam.label.evalName', 'Tên đánh giá') }}</label>
-    <nz-select id="vepp-resume-seq" nzSize="small" style="width:320px" [ngModel]="searchResumeSeq()" (ngModelChange)="searchResumeSeq.set($event)">
+    <label class="vepp-inline-label">{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</label>
+    <nz-select id="vepp-resume-seq" nzSize="small" style="width:320px" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
       @for (opt of resumeOptions(); track opt.seq) { <nz-option [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option> }
     </nz-select>
     <button id="vepp-search-btn" nz-button nzType="primary" nzSize="small" (click)="search()">
-      <span nz-icon nzType="search"></span> {{ i18n.t('evsParam.btn.search', 'Tra cứu') }}
+      <span nz-icon nzType="search"></span> {{ i18n.t('button.search', 'Tra cứu') }}
     </button>
   </div>
 
   <nz-tabs class="vepp-table-card" [nzSelectedIndex]="activeTabIndex()" (nzSelectChange)="activeTabIndex.set($event.index!)">
-    <!-- Tab 1: Cấp đánh giá -->
-    <nz-tab [nzTitle]="i18n.t('evsParam.tab.grade', 'Cấp đánh giá')">
+
+    <nz-tab [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEDENGJISHUXINGDINGYI.a', 'Cấp đánh giá')">
       <div class="vepp-tab-toolbar">
         <span class="vepp-total">Total: {{ gradeRows().length }}</span>
-        <button id="vepp-grade-add-btn" nz-button nzType="primary" nzSize="small" (click)="openGradeAddModal()">
-          <span nz-icon nzType="plus"></span> {{ i18n.t('evsParam.btn.addNew', 'Thêm mới') }}
-        </button>
+        @if (!resumeClosed()) {
+          <span class="vepp-btn-group">
+            <button id="vepp-grade-add-btn" nz-button nzType="primary" nzSize="small" (click)="openGradeAddModal()">
+              <span nz-icon nzType="plus"></span> {{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
+            </button>
+            <button id="vepp-grade-del-btn" nz-button nzDanger nzSize="small" (click)="deleteTab('grade')">
+              <span nz-icon nzType="delete"></span> {{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+            </button>
+            <button id="vepp-grade-save-btn" nz-button nzSize="small" [nzLoading]="savingTab() === 'grade'" (click)="saveTab('grade')">
+              <span nz-icon nzType="save"></span> {{ i18n.t('org.title.SAVE', 'Lưu') }}
+            </button>
+          </span>
+        }
       </div>
-      <nz-table [nzData]="gradeRows()" [nzLoading]="tabLoading()" nzSize="small" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
+      <nz-table [nzData]="gradeRows()" [nzLoading]="tabLoading()" nzSize="small" nzBordered [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
         <thead>
           <tr>
+            <th nzWidth="36px" class="vepp-col-center"><label nz-checkbox [ngModel]="allChecked('grade')" [nzIndeterminate]="someChecked('grade')" (ngModelChange)="setAllChecked('grade', $event)"></label></th>
             <th nzWidth="44px" class="vepp-col-center">No.</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.evalType', 'Loại ĐG') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.evalGrade', 'Cấp ĐG') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.include', 'Bao gồm') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.startScore', 'Điểm đầu') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.endScore', 'Điểm cuối') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.score', 'Điểm') }}</th>
-            <th>{{ i18n.t('evsParam.col.remark', 'Ghi chú') }}</th>
-            <th nzWidth="90px" class="vepp-col-center">{{ i18n.t('evsParam.btn.delete', 'Xóa') }}</th>
+            <th nzWidth="160px" class="vepp-col-center">{{ i18n.t('inct.salesman.classify', 'Phân loại') }}</th>
+            <th nzWidth="110px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.XIANGMUPINGJIADENGJIMING.a', 'Tên cấp đánh giá') }}</th>
+            <th nzWidth="120px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.FENBIANLVBAOKUOYUFOU.a', 'Bao gồm tỷ lệ phân bổ') }}</th>
+            <th nzWidth="100px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.BAOKUOFANWEIKAISHIFENSHU.a', 'Điểm bắt đầu') }}</th>
+            <th nzWidth="100px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.BAOKUOFANWEIMOFENSHU.a', 'Điểm kết thúc') }}</th>
+            <th nzWidth="100px" class="vepp-col-center">{{ i18n.t('hr.viewCompetence.title.MARK', 'Điểm') }}</th>
+            <th nzWidth="200px" class="vepp-col-center">{{ i18n.t('hr.viewCompetence.title.QUAL_REMARK', 'Ghi chú') }}</th>
+            <th nzWidth="160px">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+            <th nzWidth="130px" class="vepp-col-center">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of gradeRows(); track row.seq; let idx = $index) {
-            <tr class="vepp-data-row" (click)="openGradeEditModal(row)">
+            <tr [class.vepp-modified]="isModified('grade', row)">
+              <td class="vepp-col-center"><label nz-checkbox [ngModel]="isChecked('grade', row)" (ngModelChange)="setChecked('grade', row, $event)"></label></td>
               <td class="vepp-col-center">{{ idx + 1 }}</td>
-              <td class="vepp-col-center">{{ row.evsTypeName || row.evsType }}</td>
-              <td class="vepp-col-center">{{ row.evsGradeName || row.evsGrade }}</td>
-              <td class="vepp-col-center">@if (row.isInclude === '1') { <span nz-icon nzType="check"></span> }</td>
-              <td class="vepp-col-center">{{ row.startScore }}</td>
-              <td class="vepp-col-center">{{ row.endScore }}</td>
-              <td class="vepp-col-center">{{ row.score }}</td>
-              <td>{{ row.remark }}</td>
-              <td class="vepp-col-center">
-                <button nz-button nzSize="small" nzDanger (click)="$event.stopPropagation(); deleteGrade(row)"><span nz-icon nzType="delete"></span></button>
+              <td>
+                <nz-select nzSize="small" style="width:150px" [nzDisabled]="resumeClosed()" nzShowSearch [ngModel]="row.evsType" (ngModelChange)="patchRow('grade', row, { evsType: $event })">
+                  @for (opt of gradeTypeOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
               </td>
+              <td class="vepp-col-center">
+                <nz-select nzSize="small" style="width:90px" [nzDisabled]="resumeClosed()" nzShowSearch [ngModel]="row.evsGrade" (ngModelChange)="patchRow('grade', row, { evsGrade: $event })">
+                  @for (opt of gradeOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td class="vepp-col-center">
+                <label nz-checkbox [nzDisabled]="resumeClosed()" [ngModel]="row.isInclude === '1' || row.isInclude === 'Y'" (ngModelChange)="patchRow('grade', row, { isInclude: $event ? '1' : '0' })"></label>
+              </td>
+              <td class="vepp-col-center">
+                <nz-input-number nzSize="small" style="width:80px" [nzDisabled]="resumeClosed()" [ngModel]="row.startScore != null && row.startScore !== '' ? +row.startScore : null" (ngModelChange)="patchRow('grade', row, { startScore: numStr($event) })"></nz-input-number>
+              </td>
+              <td class="vepp-col-center">
+                <nz-input-number nzSize="small" style="width:80px" [nzDisabled]="resumeClosed()" [ngModel]="row.endScore != null && row.endScore !== '' ? +row.endScore : null" (ngModelChange)="patchRow('grade', row, { endScore: numStr($event) })"></nz-input-number>
+              </td>
+              <td class="vepp-col-center">
+                <nz-input-number nzSize="small" style="width:80px" [nzDisabled]="resumeClosed()" [ngModel]="row.score != null && row.score !== '' ? +row.score : null" (ngModelChange)="patchRow('grade', row, { score: numStr($event) })"></nz-input-number>
+              </td>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.remark" (ngModelChange)="patchRow('grade', row, { remark: $event })" />
+              </td>
+              <td class="vepp-small">{{ row.updatedBy }}</td>
+              <td class="vepp-col-center vepp-small">{{ row.updateDate }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="9" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+            <tr><td [attr.colspan]="11" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
           }
         </tbody>
       </nz-table>
     </nz-tab>
 
-    <!-- Tab 2: Cấp hạng mục đánh giá (ITEM) -->
-    <nz-tab [nzTitle]="i18n.t('evsParam.tab.item', 'Cấp hạng mục đánh giá')">
+    <nz-tab [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEXIANGMUDENGJIDINGYI.a', 'Cấp hạng mục đánh giá')">
       <div class="vepp-tab-toolbar">
         <span class="vepp-total">Total: {{ itemRows().length }}</span>
-        <button id="vepp-item-add-btn" nz-button nzType="primary" nzSize="small" (click)="openParamAddModal('ITEM')">
-          <span nz-icon nzType="plus"></span> {{ i18n.t('evsParam.btn.addNew', 'Thêm mới') }}
-        </button>
+        @if (!resumeClosed()) {
+          <span class="vepp-btn-group">
+            <button id="vepp-item-add-btn" nz-button nzType="primary" nzSize="small" (click)="openParamAddModal('ITEM')">
+              <span nz-icon nzType="plus"></span> {{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
+            </button>
+            <button id="vepp-item-del-btn" nz-button nzDanger nzSize="small" (click)="deleteTab('ITEM')">
+              <span nz-icon nzType="delete"></span> {{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+            </button>
+            <button id="vepp-item-save-btn" nz-button nzSize="small" [nzLoading]="savingTab() === 'ITEM'" (click)="saveTab('ITEM')">
+              <span nz-icon nzType="save"></span> {{ i18n.t('org.title.SAVE', 'Lưu') }}
+            </button>
+          </span>
+        }
       </div>
-      <nz-table [nzData]="itemRows()" [nzLoading]="tabLoading()" nzSize="small" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
+      <nz-table [nzData]="itemRows()" [nzLoading]="tabLoading()" nzSize="small" nzBordered [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
         <thead>
           <tr>
+            <th nzWidth="36px" class="vepp-col-center"><label nz-checkbox [ngModel]="allChecked('ITEM')" [nzIndeterminate]="someChecked('ITEM')" (ngModelChange)="setAllChecked('ITEM', $event)"></label></th>
             <th nzWidth="44px" class="vepp-col-center">No.</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.code', 'Mã') }}</th>
-            <th>{{ i18n.t('evsParam.col.name', 'Tên') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.score', 'Điểm') }}</th>
-            <th nzWidth="90px" class="vepp-col-center">{{ i18n.t('evsParam.btn.delete', 'Xóa') }}</th>
+            <th nzWidth="120px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIADENGJIDAIMA.a', 'Mã cấp đánh giá') }}</th>
+            <th nzWidth="220px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.XIANGMUPINGJIADENGJIMING.a', 'Tên cấp đánh giá') }}</th>
+            <th nzWidth="100px" class="vepp-col-center">{{ i18n.t('hr.viewCompetence.title.MARK', 'Điểm') }}</th>
+            <th nzWidth="160px">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+            <th nzWidth="130px" class="vepp-col-center">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of itemRows(); track row.seq; let idx = $index) {
-            <tr class="vepp-data-row" (click)="openParamEditModal('ITEM', row)">
+            <tr [class.vepp-modified]="isModified('ITEM', row)">
+              <td class="vepp-col-center"><label nz-checkbox [ngModel]="isChecked('ITEM', row)" (ngModelChange)="setChecked('ITEM', row, $event)"></label></td>
               <td class="vepp-col-center">{{ idx + 1 }}</td>
-              <td class="vepp-col-center">{{ row.codeNo }}</td>
-              <td>{{ row.codeName }}</td>
-              <td class="vepp-col-center">{{ row.evsScore }}</td>
-              <td class="vepp-col-center">
-                <button nz-button nzSize="small" nzDanger (click)="$event.stopPropagation(); deleteParam('ITEM', row)"><span nz-icon nzType="delete"></span></button>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeNo" (ngModelChange)="patchRow('ITEM', row, { codeNo: $event })" />
               </td>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeName" (ngModelChange)="patchRow('ITEM', row, { codeName: $event })" />
+              </td>
+              <td class="vepp-col-center">
+                <nz-input-number nzSize="small" style="width:80px" [nzDisabled]="resumeClosed()" [ngModel]="row.evsScore != null && row.evsScore !== '' ? +row.evsScore : null" (ngModelChange)="patchRow('ITEM', row, { evsScore: numStr($event) })"></nz-input-number>
+              </td>
+              <td class="vepp-small">{{ row.updatedBy }}</td>
+              <td class="vepp-col-center vepp-small">{{ row.updateDate }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+            <tr><td [attr.colspan]="7" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
           }
         </tbody>
       </nz-table>
     </nz-tab>
 
-    <!-- Tab 3: Đối tượng đánh giá -->
-    <nz-tab [nzTitle]="i18n.t('evsParam.tab.object', 'Đối tượng đánh giá')">
+    <nz-tab [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEDUIXIANGLEIXINGDINGYI.a', 'Đối tượng đánh giá')">
       <div class="vepp-tab-toolbar">
         <span class="vepp-total">Total: {{ objectRows().length }}</span>
-        <button id="vepp-object-add-btn" nz-button nzType="primary" nzSize="small" (click)="openObjectAddModal()">
-          <span nz-icon nzType="plus"></span> {{ i18n.t('evsParam.btn.addNew', 'Thêm mới') }}
-        </button>
+        @if (!resumeClosed()) {
+          <span class="vepp-btn-group">
+            <button id="vepp-object-add-btn" nz-button nzType="primary" nzSize="small" (click)="openObjectAddModal()">
+              <span nz-icon nzType="plus"></span> {{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
+            </button>
+            <button id="vepp-object-del-btn" nz-button nzDanger nzSize="small" (click)="deleteTab('object')">
+              <span nz-icon nzType="delete"></span> {{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+            </button>
+            <button id="vepp-object-save-btn" nz-button nzSize="small" [nzLoading]="savingTab() === 'object'" (click)="saveTab('object')">
+              <span nz-icon nzType="save"></span> {{ i18n.t('org.title.SAVE', 'Lưu') }}
+            </button>
+          </span>
+        }
       </div>
-      <nz-table [nzData]="objectRows()" [nzLoading]="tabLoading()" nzSize="small" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
+      <nz-table [nzData]="objectRows()" [nzLoading]="tabLoading()" nzSize="small" nzBordered [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
         <thead>
           <tr>
+            <th nzWidth="36px" class="vepp-col-center"><label nz-checkbox [ngModel]="allChecked('object')" [nzIndeterminate]="someChecked('object')" (ngModelChange)="setAllChecked('object', $event)"></label></th>
             <th nzWidth="44px" class="vepp-col-center">No.</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.code', 'Mã') }}</th>
-            <th>{{ i18n.t('evsParam.col.name', 'Tên') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.include', 'Bao gồm') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.defaultGrade', 'Cấp mặc định') }}</th>
-            <th>{{ i18n.t('evsParam.col.formula', 'Hình thức tiêu chuẩn') }}</th>
-            <th nzWidth="90px" class="vepp-col-center">{{ i18n.t('evsParam.btn.delete', 'Xóa') }}</th>
+            <th nzWidth="120px" class="vepp-col-center">{{ i18n.t('sys.arAffirmPost.title.code', 'Mã') }}</th>
+            <th nzWidth="220px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.DUIXIANGLEIXING.a', 'Loại đối tượng') }}</th>
+            <th nzWidth="120px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.FENPEILVBAOKUOYUFOU.a', 'Bao gồm tỷ lệ phân bổ') }}</th>
+            <th nzWidth="120px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.MORENPINGJIADENGJI.a', 'Cấp đánh giá mặc định') }}</th>
+            <th nzWidth="240px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.JIZHUNSHI.a', 'Công thức') }}</th>
+            <th nzWidth="160px">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+            <th nzWidth="130px" class="vepp-col-center">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of objectRows(); track row.seq; let idx = $index) {
-            <tr class="vepp-data-row" (click)="openObjectEditModal(row)">
+            <tr [class.vepp-modified]="isModified('object', row)">
+              <td class="vepp-col-center"><label nz-checkbox [ngModel]="isChecked('object', row)" (ngModelChange)="setChecked('object', row, $event)"></label></td>
               <td class="vepp-col-center">{{ idx + 1 }}</td>
-              <td class="vepp-col-center">{{ row.codeNo }}</td>
-              <td>{{ row.codeName }}</td>
-              <td class="vepp-col-center">@if (row.isInclude === '1') { <span nz-icon nzType="check"></span> }</td>
-              <td class="vepp-col-center">{{ row.evsGradeName || row.evsGrade }}</td>
-              <td>{{ formulaName(row.formula) }}</td>
-              <td class="vepp-col-center">
-                <button nz-button nzSize="small" nzDanger (click)="$event.stopPropagation(); deleteObject(row)"><span nz-icon nzType="delete"></span></button>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeNo" (ngModelChange)="patchRow('object', row, { codeNo: $event })" />
               </td>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeName" (ngModelChange)="patchRow('object', row, { codeName: $event })" />
+              </td>
+              <td class="vepp-col-center">
+                <label nz-checkbox [nzDisabled]="resumeClosed()" [ngModel]="row.isInclude === '1' || row.isInclude === 'Y'" (ngModelChange)="patchRow('object', row, { isInclude: $event ? '1' : '0' })"></label>
+              </td>
+              <td class="vepp-col-center">
+                <nz-select nzSize="small" style="width:100px" [nzDisabled]="resumeClosed()" nzAllowClear nzShowSearch [ngModel]="row.evsGrade" (ngModelChange)="patchRow('object', row, { evsGrade: $event })">
+                  @for (opt of gradeOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td>
+                <nz-select nzSize="small" style="width:230px" [nzDisabled]="resumeClosed()" nzAllowClear nzShowSearch [ngModel]="row.formula" (ngModelChange)="patchRow('object', row, { formula: $event })">
+                  @for (opt of formulaOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td class="vepp-small">{{ row.updatedBy }}</td>
+              <td class="vepp-col-center vepp-small">{{ row.updateDate }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="7" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+            <tr><td [attr.colspan]="9" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
           }
         </tbody>
       </nz-table>
     </nz-tab>
 
-    <!-- Tab 4: Bảng đánh giá (LIST) -->
-    <nz-tab [nzTitle]="i18n.t('evsParam.tab.list', 'Bảng đánh giá')">
+    <nz-tab [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEBIAOLEIXINGDINGYI.a', 'Bảng đánh giá')">
       <div class="vepp-tab-toolbar">
         <span class="vepp-total">Total: {{ listRows().length }}</span>
-        <button id="vepp-list-add-btn" nz-button nzType="primary" nzSize="small" (click)="openParamAddModal('LIST')">
-          <span nz-icon nzType="plus"></span> {{ i18n.t('evsParam.btn.addNew', 'Thêm mới') }}
-        </button>
+        @if (!resumeClosed()) {
+          <span class="vepp-btn-group">
+            <button id="vepp-list-add-btn" nz-button nzType="primary" nzSize="small" (click)="openParamAddModal('LIST')">
+              <span nz-icon nzType="plus"></span> {{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
+            </button>
+            <button id="vepp-list-del-btn" nz-button nzDanger nzSize="small" (click)="deleteTab('LIST')">
+              <span nz-icon nzType="delete"></span> {{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+            </button>
+            <button id="vepp-list-save-btn" nz-button nzSize="small" [nzLoading]="savingTab() === 'LIST'" (click)="saveTab('LIST')">
+              <span nz-icon nzType="save"></span> {{ i18n.t('org.title.SAVE', 'Lưu') }}
+            </button>
+          </span>
+        }
       </div>
-      <nz-table [nzData]="listRows()" [nzLoading]="tabLoading()" nzSize="small" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
+      <nz-table [nzData]="listRows()" [nzLoading]="tabLoading()" nzSize="small" nzBordered [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
         <thead>
           <tr>
+            <th nzWidth="36px" class="vepp-col-center"><label nz-checkbox [ngModel]="allChecked('LIST')" [nzIndeterminate]="someChecked('LIST')" (ngModelChange)="setAllChecked('LIST', $event)"></label></th>
             <th nzWidth="44px" class="vepp-col-center">No.</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.code', 'Mã') }}</th>
-            <th>{{ i18n.t('evsParam.col.name', 'Tên') }}</th>
-            <th>{{ i18n.t('evsParam.col.formula', 'Hình thức tiêu chuẩn') }}</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.initialStatus', 'Trạng thái ban đầu') }}</th>
-            <th nzWidth="90px" class="vepp-col-center">{{ i18n.t('evsParam.btn.delete', 'Xóa') }}</th>
+            <th nzWidth="120px" class="vepp-col-center">{{ i18n.t('sys.arAffirmPost.title.code', 'Mã') }}</th>
+            <th nzWidth="220px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIABIAOLEIXING.a', 'Loại bảng đánh giá') }}</th>
+            <th nzWidth="240px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.JIZHUNSHI.a', 'Công thức') }}</th>
+            <th nzWidth="180px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.CHUSHIZHUANGTAI.a', 'Trạng thái ban đầu') }}</th>
+            <th nzWidth="160px">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+            <th nzWidth="130px" class="vepp-col-center">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of listRows(); track row.seq; let idx = $index) {
-            <tr class="vepp-data-row" (click)="openParamEditModal('LIST', row)">
+            <tr [class.vepp-modified]="isModified('LIST', row)">
+              <td class="vepp-col-center"><label nz-checkbox [ngModel]="isChecked('LIST', row)" (ngModelChange)="setChecked('LIST', row, $event)"></label></td>
               <td class="vepp-col-center">{{ idx + 1 }}</td>
-              <td class="vepp-col-center">{{ row.codeNo }}</td>
-              <td>{{ row.codeName }}</td>
-              <td>{{ formulaName(row.formula) }}</td>
-              <td class="vepp-col-center">{{ row.startStepName || row.startStep }}</td>
-              <td class="vepp-col-center">
-                <button nz-button nzSize="small" nzDanger (click)="$event.stopPropagation(); deleteParam('LIST', row)"><span nz-icon nzType="delete"></span></button>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeNo" (ngModelChange)="patchRow('LIST', row, { codeNo: $event })" />
               </td>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeName" (ngModelChange)="patchRow('LIST', row, { codeName: $event })" />
+              </td>
+              <td>
+                <nz-select nzSize="small" style="width:230px" [nzDisabled]="resumeClosed()" nzAllowClear nzShowSearch [ngModel]="row.formula" (ngModelChange)="patchRow('LIST', row, { formula: $event })">
+                  @for (opt of formulaOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td>
+                <nz-select nzSize="small" style="width:170px" [nzDisabled]="resumeClosed()" nzAllowClear nzShowSearch [ngModel]="row.startStep" (ngModelChange)="patchRow('LIST', row, { startStep: $event })">
+                  @for (opt of startStepOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td class="vepp-small">{{ row.updatedBy }}</td>
+              <td class="vepp-col-center vepp-small">{{ row.updateDate }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="6" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+            <tr><td [attr.colspan]="8" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
           }
         </tbody>
       </nz-table>
     </nz-tab>
 
-    <!-- Tab 5: Nhóm nhân viên (GROUP) -->
-    <nz-tab [nzTitle]="i18n.t('evsParam.tab.group', 'Nhóm nhân viên')">
+    <nz-tab [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEQUNDINGYI.a', 'Nhóm đánh giá')">
       <div class="vepp-tab-toolbar">
         <span class="vepp-total">Total: {{ groupRows().length }}</span>
-        <button id="vepp-group-add-btn" nz-button nzType="primary" nzSize="small" (click)="openParamAddModal('GROUP')">
-          <span nz-icon nzType="plus"></span> {{ i18n.t('evsParam.btn.addNew', 'Thêm mới') }}
-        </button>
+        @if (!resumeClosed()) {
+          <span class="vepp-btn-group">
+            <button id="vepp-group-add-btn" nz-button nzType="primary" nzSize="small" (click)="openParamAddModal('GROUP')">
+              <span nz-icon nzType="plus"></span> {{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
+            </button>
+            <button id="vepp-group-del-btn" nz-button nzDanger nzSize="small" (click)="deleteTab('GROUP')">
+              <span nz-icon nzType="delete"></span> {{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+            </button>
+            <button id="vepp-group-save-btn" nz-button nzSize="small" [nzLoading]="savingTab() === 'GROUP'" (click)="saveTab('GROUP')">
+              <span nz-icon nzType="save"></span> {{ i18n.t('org.title.SAVE', 'Lưu') }}
+            </button>
+          </span>
+        }
       </div>
-      <nz-table [nzData]="groupRows()" [nzLoading]="tabLoading()" nzSize="small" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
+      <nz-table [nzData]="groupRows()" [nzLoading]="tabLoading()" nzSize="small" nzBordered [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
         <thead>
           <tr>
+            <th nzWidth="36px" class="vepp-col-center"><label nz-checkbox [ngModel]="allChecked('GROUP')" [nzIndeterminate]="someChecked('GROUP')" (ngModelChange)="setAllChecked('GROUP', $event)"></label></th>
             <th nzWidth="44px" class="vepp-col-center">No.</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.code', 'Mã') }}</th>
-            <th>{{ i18n.t('evsParam.col.name', 'Tên') }}</th>
-            <th>{{ i18n.t('evsParam.col.formula', 'Hình thức tiêu chuẩn') }}</th>
-            <th nzWidth="90px" class="vepp-col-center">{{ i18n.t('evsParam.btn.delete', 'Xóa') }}</th>
+            <th nzWidth="120px" class="vepp-col-center">{{ i18n.t('sys.arAffirmPost.title.code', 'Mã') }}</th>
+            <th nzWidth="220px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.DUIXIANGFENLEI.a', 'Phân loại đối tượng') }}</th>
+            <th nzWidth="240px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.JIZHUNSHI.a', 'Công thức') }}</th>
+            <th nzWidth="160px">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+            <th nzWidth="130px" class="vepp-col-center">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of groupRows(); track row.seq; let idx = $index) {
-            <tr class="vepp-data-row" (click)="openParamEditModal('GROUP', row)">
+            <tr [class.vepp-modified]="isModified('GROUP', row)">
+              <td class="vepp-col-center"><label nz-checkbox [ngModel]="isChecked('GROUP', row)" (ngModelChange)="setChecked('GROUP', row, $event)"></label></td>
               <td class="vepp-col-center">{{ idx + 1 }}</td>
-              <td class="vepp-col-center">{{ row.codeNo }}</td>
-              <td>{{ row.codeName }}</td>
-              <td>{{ formulaName(row.formula) }}</td>
-              <td class="vepp-col-center">
-                <button nz-button nzSize="small" nzDanger (click)="$event.stopPropagation(); deleteParam('GROUP', row)"><span nz-icon nzType="delete"></span></button>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeNo" (ngModelChange)="patchRow('GROUP', row, { codeNo: $event })" />
               </td>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeName" (ngModelChange)="patchRow('GROUP', row, { codeName: $event })" />
+              </td>
+              <td>
+                <nz-select nzSize="small" style="width:230px" [nzDisabled]="resumeClosed()" nzAllowClear nzShowSearch [ngModel]="row.formula" (ngModelChange)="patchRow('GROUP', row, { formula: $event })">
+                  @for (opt of formulaOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td class="vepp-small">{{ row.updatedBy }}</td>
+              <td class="vepp-col-center vepp-small">{{ row.updateDate }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+            <tr><td [attr.colspan]="7" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
           }
         </tbody>
       </nz-table>
     </nz-tab>
 
-    <!-- Tab 6: Nhóm chức vụ (FAMILY) -->
-    <nz-tab [nzTitle]="i18n.t('evsParam.tab.family', 'Nhóm chức vụ')">
+    <nz-tab [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEZHIYEQUNDINGYI.a', 'Nhóm nghề')">
       <div class="vepp-tab-toolbar">
         <span class="vepp-total">Total: {{ familyRows().length }}</span>
-        <button id="vepp-family-add-btn" nz-button nzType="primary" nzSize="small" (click)="openParamAddModal('FAMILY')">
-          <span nz-icon nzType="plus"></span> {{ i18n.t('evsParam.btn.addNew', 'Thêm mới') }}
-        </button>
+        @if (!resumeClosed()) {
+          <span class="vepp-btn-group">
+            <button id="vepp-family-add-btn" nz-button nzType="primary" nzSize="small" (click)="openParamAddModal('FAMILY')">
+              <span nz-icon nzType="plus"></span> {{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
+            </button>
+            <button id="vepp-family-del-btn" nz-button nzDanger nzSize="small" (click)="deleteTab('FAMILY')">
+              <span nz-icon nzType="delete"></span> {{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+            </button>
+            <button id="vepp-family-save-btn" nz-button nzSize="small" [nzLoading]="savingTab() === 'FAMILY'" (click)="saveTab('FAMILY')">
+              <span nz-icon nzType="save"></span> {{ i18n.t('org.title.SAVE', 'Lưu') }}
+            </button>
+          </span>
+        }
       </div>
-      <nz-table [nzData]="familyRows()" [nzLoading]="tabLoading()" nzSize="small" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
+      <nz-table [nzData]="familyRows()" [nzLoading]="tabLoading()" nzSize="small" nzBordered [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
         <thead>
           <tr>
+            <th nzWidth="36px" class="vepp-col-center"><label nz-checkbox [ngModel]="allChecked('FAMILY')" [nzIndeterminate]="someChecked('FAMILY')" (ngModelChange)="setAllChecked('FAMILY', $event)"></label></th>
             <th nzWidth="44px" class="vepp-col-center">No.</th>
-            <th class="vepp-col-center">{{ i18n.t('evsParam.col.code', 'Mã') }}</th>
-            <th>{{ i18n.t('evsParam.col.name', 'Tên') }}</th>
-            <th>{{ i18n.t('evsParam.col.formula', 'Hình thức tiêu chuẩn') }}</th>
-            <th nzWidth="90px" class="vepp-col-center">{{ i18n.t('evsParam.btn.delete', 'Xóa') }}</th>
+            <th nzWidth="120px" class="vepp-col-center">{{ i18n.t('sys.arAffirmPost.title.code', 'Mã') }}</th>
+            <th nzWidth="220px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIAZHIYEQUN.a', 'Nhóm nghề đánh giá') }}</th>
+            <th nzWidth="240px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.JIZHUNSHI.a', 'Công thức') }}</th>
+            <th nzWidth="160px">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+            <th nzWidth="130px" class="vepp-col-center">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of familyRows(); track row.seq; let idx = $index) {
-            <tr class="vepp-data-row" (click)="openParamEditModal('FAMILY', row)">
+            <tr [class.vepp-modified]="isModified('FAMILY', row)">
+              <td class="vepp-col-center"><label nz-checkbox [ngModel]="isChecked('FAMILY', row)" (ngModelChange)="setChecked('FAMILY', row, $event)"></label></td>
               <td class="vepp-col-center">{{ idx + 1 }}</td>
-              <td class="vepp-col-center">{{ row.codeNo }}</td>
-              <td>{{ row.codeName }}</td>
-              <td>{{ formulaName(row.formula) }}</td>
-              <td class="vepp-col-center">
-                <button nz-button nzSize="small" nzDanger (click)="$event.stopPropagation(); deleteParam('FAMILY', row)"><span nz-icon nzType="delete"></span></button>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeNo" (ngModelChange)="patchRow('FAMILY', row, { codeNo: $event })" />
               </td>
+              <td>
+                <input nz-input nzSize="small" style="width:100%" [disabled]="resumeClosed()" [ngModel]="row.codeName" (ngModelChange)="patchRow('FAMILY', row, { codeName: $event })" />
+              </td>
+              <td>
+                <nz-select nzSize="small" style="width:230px" [nzDisabled]="resumeClosed()" nzAllowClear nzShowSearch [ngModel]="row.formula" (ngModelChange)="patchRow('FAMILY', row, { formula: $event })">
+                  @for (opt of formulaOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td class="vepp-small">{{ row.updatedBy }}</td>
+              <td class="vepp-col-center vepp-small">{{ row.updateDate }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+            <tr><td [attr.colspan]="7" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
           }
         </tbody>
       </nz-table>
     </nz-tab>
 
-    <!-- Tab 7: Người đánh giá -->
-    <nz-tab [nzTitle]="i18n.t('evsParam.tab.affirm', 'Người đánh giá')">
+    <nz-tab [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEZHEJIZHUNDINGYI.a', 'Người đánh giá')">
       <div class="vepp-tab-toolbar">
         <span class="vepp-total">Total: {{ affirmRows().length }}</span>
-        <button id="vepp-affirm-add-btn" nz-button nzType="primary" nzSize="small" (click)="openAffirmAddModal()">
-          <span nz-icon nzType="plus"></span> {{ i18n.t('evsParam.btn.addNew', 'Thêm mới') }}
-        </button>
+        @if (!resumeClosed()) {
+          <span class="vepp-btn-group">
+            <button id="vepp-affirm-add-btn" nz-button nzType="primary" nzSize="small" (click)="openAffirmAddModal()">
+              <span nz-icon nzType="plus"></span> {{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
+            </button>
+            <button id="vepp-affirm-del-btn" nz-button nzDanger nzSize="small" (click)="deleteTab('affirm')">
+              <span nz-icon nzType="delete"></span> {{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+            </button>
+            <button id="vepp-affirm-save-btn" nz-button nzSize="small" [nzLoading]="savingTab() === 'affirm'" (click)="saveTab('affirm')">
+              <span nz-icon nzType="save"></span> {{ i18n.t('org.title.SAVE', 'Lưu') }}
+            </button>
+          </span>
+        }
       </div>
-      <nz-table [nzData]="affirmRows()" [nzLoading]="tabLoading()" nzSize="small" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
+      <nz-table [nzData]="affirmRows()" [nzLoading]="tabLoading()" nzSize="small" nzBordered [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }">
         <thead>
           <tr>
+            <th nzWidth="36px" class="vepp-col-center"><label nz-checkbox [ngModel]="allChecked('affirm')" [nzIndeterminate]="someChecked('affirm')" (ngModelChange)="setAllChecked('affirm', $event)"></label></th>
             <th nzWidth="44px" class="vepp-col-center">No.</th>
-            <th>{{ i18n.t('evsParam.col.evaluator', 'Người đánh giá') }}</th>
-            <th>{{ i18n.t('evsParam.col.evalGroup', 'Nhóm đánh giá') }}</th>
-            <th>{{ i18n.t('evsParam.col.ruleId', 'ID quy tắc') }}</th>
-            <th nzWidth="90px" class="vepp-col-center">{{ i18n.t('evsParam.btn.delete', 'Xóa') }}</th>
+            <th nzWidth="180px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIARENLEIXING.a', 'Loại người đánh giá') }}</th>
+            <th nzWidth="200px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIAQUNQUFEN.a', 'Phân loại nhóm đánh giá') }}</th>
+            <th nzWidth="200px" class="vepp-col-center">{{ i18n.t('evs.viewEvsParamInfoList.GUIZEID.a', 'ID quy tắc') }}</th>
+            <th nzWidth="160px">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+            <th nzWidth="130px" class="vepp-col-center">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of affirmRows(); track row.seq; let idx = $index) {
-            <tr class="vepp-data-row" (click)="openAffirmEditModal(row)">
+            <tr [class.vepp-modified]="isModified('affirm', row)">
+              <td class="vepp-col-center"><label nz-checkbox [ngModel]="isChecked('affirm', row)" (ngModelChange)="setChecked('affirm', row, $event)"></label></td>
               <td class="vepp-col-center">{{ idx + 1 }}</td>
-              <td>{{ row.evsStepName || row.evsStep }}</td>
-              <td>{{ row.evsGroupName || row.evsGroup }}</td>
-              <td>{{ row.ruleName || row.ruleId }}</td>
-              <td class="vepp-col-center">
-                <button nz-button nzSize="small" nzDanger (click)="$event.stopPropagation(); deleteAffirm(row)"><span nz-icon nzType="delete"></span></button>
+              <td>
+                <nz-select nzSize="small" style="width:170px" [nzDisabled]="resumeClosed()" nzShowSearch [ngModel]="row.evsStep" (ngModelChange)="patchRow('affirm', row, { evsStep: $event })">
+                  @for (opt of affirmStepOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
               </td>
+              <td>
+                <nz-select nzSize="small" style="width:190px" [nzDisabled]="resumeClosed()" nzShowSearch [ngModel]="row.evsGroup" (ngModelChange)="patchRow('affirm', row, { evsGroup: $event })">
+                  @for (opt of groupOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td>
+                <nz-select nzSize="small" style="width:190px" [nzDisabled]="resumeClosed()" nzShowSearch [ngModel]="row.ruleId" (ngModelChange)="patchRow('affirm', row, { ruleId: $event })">
+                  @for (opt of ruleIdOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <td class="vepp-small">{{ row.updatedBy }}</td>
+              <td class="vepp-col-center vepp-small">{{ row.updateDate }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+            <tr><td [attr.colspan]="7" class="vepp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
           }
         </tbody>
       </nz-table>
@@ -281,7 +437,7 @@
 <!-- Modal Cấp đánh giá -->
 <nz-modal
   [nzVisible]="gradeModalVisible()"
-  [nzTitle]="i18n.t('evsParam.tab.grade', 'Cấp đánh giá')"
+  [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEDENGJISHUXINGDINGYI.a', 'Cấp đánh giá')"
   (nzOnCancel)="gradeModalVisible.set(false)"
   (nzVisibleChange)="gradeModalVisible.set($event)"
   nzWidth="600px"
@@ -330,7 +486,7 @@
 <!-- Modal Param dùng chung (item/list/group/family) -->
 <nz-modal
   [nzVisible]="paramModalVisible()"
-  [nzTitle]="i18n.t('evsParam.btn.addNew', 'Thêm mới')"
+  [nzTitle]="i18n.t('ess.empInfo.insert', 'Thêm mới')"
   (nzOnCancel)="paramModalVisible.set(false)"
   (nzVisibleChange)="paramModalVisible.set($event)"
   nzWidth="600px"
@@ -378,7 +534,7 @@
 <!-- Modal Đối tượng đánh giá -->
 <nz-modal
   [nzVisible]="objectModalVisible()"
-  [nzTitle]="i18n.t('evsParam.tab.object', 'Đối tượng đánh giá')"
+  [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEDUIXIANGLEIXINGDINGYI.a', 'Đối tượng đánh giá')"
   (nzOnCancel)="objectModalVisible.set(false)"
   (nzVisibleChange)="objectModalVisible.set($event)"
   nzWidth="600px"
@@ -419,7 +575,7 @@
 <!-- Modal Người đánh giá -->
 <nz-modal
   [nzVisible]="affirmModalVisible()"
-  [nzTitle]="i18n.t('evsParam.tab.affirm', 'Người đánh giá')"
+  [nzTitle]="i18n.t('evs.viewEvsParamPanel.KAOHEZHEJIZHUNDINGYI.a', 'Người đánh giá')"
   (nzOnCancel)="affirmModalVisible.set(false)"
   (nzVisibleChange)="affirmModalVisible.set($event)"
   nzWidth="600px"

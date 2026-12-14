@@ -1,8 +1,11 @@
 package com.ait.evs.manage.controller;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.util.CollectionUtil;
 
 import com.ait.evs.manage.dto.EvsAffirmRuleDto;
+import com.ait.evs.manage.dto.EvsCodeOptionDto;
+import com.ait.evs.manage.service.EvsCommonService;
 import com.ait.evs.manage.dto.EvsResultEmpDto;
 import com.ait.evs.manage.dto.EvsAffirmTarget1AbilityDto;
 import com.ait.evs.manage.dto.EvsAffirmTarget1Dto;
@@ -11,6 +14,9 @@ import com.ait.evs.manage.dto.EvsAffirmTarget2Dto;
 import com.ait.evs.manage.dto.EvsAffirmorSetupDto;
 import com.ait.evs.manage.dto.EvsConfirmTarget1Dto;
 import com.ait.evs.manage.dto.EvsEvsBySelfHaeDto;
+import com.ait.evs.manage.dto.EvsPersonalTargetSaveRequest;
+import com.ait.evs.manage.dto.EvsResultPrintDto;
+import com.ait.evs.manage.dto.EvsResumeFileDto;
 import com.ait.evs.manage.dto.EvsEvsBySelfSSTAbilityDto;
 import com.ait.evs.manage.dto.EvsItemAbilityDto;
 import com.ait.evs.manage.dto.EvsFormulaDto;
@@ -55,6 +61,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +71,8 @@ import java.util.Map;
 @Controller
 @RequestMapping("/evs/manage")
 public class EvsManageController {
+
+    private static final Logger log = LoggerFactory.getLogger(EvsManageController.class);
 
     @Autowired
     private com.ait.util.AngularIndexService angularIndexService;
@@ -129,6 +140,9 @@ public class EvsManageController {
     @Autowired
     private EvsResultEmpService evsResultEmpService;
 
+    @Autowired
+    private EvsCommonService evsCommonService;
+
     @GetMapping("/viewResumeList")
     public String viewResumeList(HttpServletResponse response) throws IOException {
         angularIndexService.writeIndexHtml(response);
@@ -169,15 +183,74 @@ public class EvsManageController {
     @PostMapping("/api/resume/save")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveResume(@RequestBody EvsResumeDto dto) {
-        evsResumeService.save(dto);
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsResumeService.save(dto);
+            // Trả seq để frontend upload các file đã chọn khi đang Thêm mới.
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "seq", dto.getSeq(),
+                    "messageKey", "alert.message.add_success"));
+        } catch (Exception e) {
+            log.error("Lỗi lưu đợt đánh giá: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.add_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     @PostMapping("/api/resume/delete")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deleteResume(@RequestBody Map<String, String> body) {
-        evsResumeService.delete(body.get("seq"));
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsResumeService.delete(body.get("seq"));
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.delete_success"));
+        } catch (Exception e) {
+            log.error("Lỗi xóa đợt đánh giá seq={}: {}", body.get("seq"), e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.delete_fail",
+                    "message", e.getMessage()));
+        }
+    }
+
+    // ── File đính kèm đợt đánh giá (viewAddResumeInfo bản cũ, ESS_FILE APPLY_TYPE = EVS_RESUME) ──
+    // Tải file dùng chung GET /ess/empinfo/api/files/download/{fileNo}.
+
+    @GetMapping("/api/resume/files")
+    @ResponseBody
+    public ResponseEntity<List<EvsResumeFileDto>> getResumeFiles(@RequestParam String seq) {
+        return ResponseEntity.ok(evsResumeService.getFiles(seq));
+    }
+
+    @PostMapping("/api/resume/files/upload")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> uploadResumeFile(@RequestParam("seq") String seq,
+                                                                @RequestParam("file") MultipartFile file) {
+        try {
+            evsResumeService.uploadFile(seq, file);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.add_success"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.add_fail",
+                    "message", e.getMessage()));
+        } catch (Exception e) {
+            log.error("Lỗi upload file đợt đánh giá seq={}: {}", seq, e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.add_fail"));
+        }
+    }
+
+    @PostMapping("/api/resume/files/delete")
+    @ResponseBody
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<Map<String, Object>> deleteResumeFiles(@RequestBody Map<String, Object> body) {
+        String seq = body.get("seq") == null ? null : String.valueOf(body.get("seq"));
+        List<String> fileNos = new ArrayList<>();
+        if (body.get("fileNos") instanceof List) {
+            for (Object o : (List<Object>) body.get("fileNos")) {
+                if (o != null) fileNos.add(String.valueOf(o));
+            }
+        }
+        try {
+            evsResumeService.deleteFiles(seq, fileNos);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.delete_success"));
+        } catch (Exception e) {
+            log.error("Lỗi xóa file đợt đánh giá seq={}: {}", seq, e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.delete_fail"));
+        }
     }
 
     // ── Quy trình đánh giá (EVS_SCHEDULE) ────────────────────────────────────
@@ -204,15 +277,25 @@ public class EvsManageController {
     @PostMapping("/api/schedule/save")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveScheduleBatch(@RequestBody List<EvsScheduleDto> list) {
-        evsScheduleService.saveBatch(list);
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsScheduleService.saveBatch(list);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.add_success"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.add_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     @PostMapping("/api/schedule/delete")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deleteScheduleBatch(@RequestBody EvsScheduleDto body) {
-        evsScheduleService.deleteBatch(body.getSeqs());
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsScheduleService.deleteBatch(body.getSeqs());
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.delete_success"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.delete_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     // ── Tiêu chuẩn đánh giá (EVS_PARAM panel) ────────────────────────────────
@@ -239,15 +322,27 @@ public class EvsManageController {
     @PostMapping("/api/evsGrade/save")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveEvsGradeBatch(@RequestBody List<EvsGradeDto> list) {
-        evsGradeService.saveBatch(list);
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsGradeService.saveBatch(list);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.add_success"));
+        } catch (Exception e) {
+            log.error("Lỗi save EvsGrade: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.add_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     @PostMapping("/api/evsGrade/delete")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deleteEvsGradeBatch(@RequestBody EvsGradeDto body) {
-        evsGradeService.deleteBatch(body.getSeqs());
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsGradeService.deleteBatch(body.getSeqs());
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.delete_success"));
+        } catch (Exception e) {
+            log.error("Lỗi delete EvsGrade: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.delete_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     // -- Hạng mục / Bảng / Nhóm / Chức vụ đánh giá (EVS_PARAM) --
@@ -275,15 +370,27 @@ public class EvsManageController {
     @PostMapping("/api/evsParam/save")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveEvsParamBatch(@RequestBody List<EvsParamDto> list) {
-        evsParamService.saveBatch(list);
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsParamService.saveBatch(list);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.add_success"));
+        } catch (Exception e) {
+            log.error("Lỗi save EvsParam: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.add_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     @PostMapping("/api/evsParam/delete")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deleteEvsParamBatch(@RequestBody EvsParamDto body) {
-        evsParamService.deleteBatch(body.getSeqs());
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsParamService.deleteBatch(body.getSeqs());
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.delete_success"));
+        } catch (Exception e) {
+            log.error("Lỗi delete EvsParam: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.delete_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     // -- Đối tượng đánh giá (EVS_PARAM_OBJECT) --
@@ -302,15 +409,27 @@ public class EvsManageController {
     @PostMapping("/api/evsParamObject/save")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveEvsParamObjectBatch(@RequestBody List<EvsParamObjectDto> list) {
-        evsParamObjectService.saveBatch(list);
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsParamObjectService.saveBatch(list);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.add_success"));
+        } catch (Exception e) {
+            log.error("Lỗi save EvsParamObject: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.add_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     @PostMapping("/api/evsParamObject/delete")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deleteEvsParamObjectBatch(@RequestBody EvsParamObjectDto body) {
-        evsParamObjectService.deleteBatch(body.getSeqs());
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsParamObjectService.deleteBatch(body.getSeqs());
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.delete_success"));
+        } catch (Exception e) {
+            log.error("Lỗi delete EvsParamObject: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.delete_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     // -- Người đánh giá (EVS_AFFIRM_RULE) --
@@ -327,15 +446,27 @@ public class EvsManageController {
     @PostMapping("/api/evsAffirmRule/save")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveEvsAffirmRuleBatch(@RequestBody List<EvsAffirmRuleDto> list) {
-        evsAffirmRuleService.saveBatch(list);
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsAffirmRuleService.saveBatch(list);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.add_success"));
+        } catch (Exception e) {
+            log.error("Lỗi save EvsAffirmRule: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.add_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     @PostMapping("/api/evsAffirmRule/delete")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deleteEvsAffirmRuleBatch(@RequestBody EvsAffirmRuleDto body) {
-        evsAffirmRuleService.deleteBatch(body.getSeqs());
-        return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
+        try {
+            evsAffirmRuleService.deleteBatch(body.getSeqs());
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.delete_success"));
+        } catch (Exception e) {
+            log.error("Lỗi delete EvsAffirmRule: {}", e.getMessage(), e);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "alert.message.delete_fail",
+                    "message", e.getMessage()));
+        }
     }
 
     // ── Công thức đánh giá (EVS_FORMULA) ─────────────────────────────────────
@@ -442,13 +573,111 @@ public class EvsManageController {
             @RequestParam(required = false) String resumeSeq,
             @RequestParam(required = false) String deptNos,
             @RequestParam(required = false) String affirmorKeyword,
-            @RequestParam(required = false) String evsType) {
+            @RequestParam(required = false) String evsType,
+            @RequestParam(required = false) String searchDeptNo,
+            @RequestParam(required = false) String sonFlag,
+            @RequestParam(required = false) String searchType) {
         EvsAffirmorSetupDto params = new EvsAffirmorSetupDto();
         params.setResumeSeq(resumeSeq);
         params.setDeptNos(deptNos);
         params.setAffirmorKeyword(affirmorKeyword);
         params.setEvsType(evsType);
+        params.setSearchDeptNo(searchDeptNo);
+        params.setSonFlag(sonFlag);
+        params.setSearchType(searchType);
         return ResponseEntity.ok(evsAffirmorSetupService.getList(params));
+    }
+
+    /** SendEvsEmailTask của dự án cũ - gửi email cho người đánh giá và đối tượng của đợt. */
+    @PostMapping("/api/affirmorSetup/sendEmail")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> sendAffirmorSetupEmail(@RequestBody EvsAffirmorSetupDto dto) {
+        try {
+            int sent = evsAffirmorSetupService.sendActivityEmail(dto.getResumeSeq());
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "sent", sent,
+                    "messageKey", "pa.salary.canShu.caozuo_success"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "message", e.getMessage()));
+        }
+    }
+
+    // ── Bộ lọc dùng chung (thay tag ait:evsCodeMulti của JSP cũ) ─────────────
+
+    /** paramType: GROUP / FAMILY / LIST - mã EVS_PARAM của đợt đánh giá. */
+    @GetMapping("/api/common/paramCodes")
+    @ResponseBody
+    public ResponseEntity<List<EvsCodeOptionDto>> getEvsParamCodes(
+            @RequestParam(required = false) String resumeSeq,
+            @RequestParam(required = false) String paramType) {
+        return ResponseEntity.ok(evsCommonService.getParamCodes(resumeSeq, paramType));
+    }
+
+    /** Phòng ban của đối tượng mà người đăng nhập đánh giá ở cấp affirmLevel (limit EVS_DEPT1..4). */
+    @GetMapping("/api/common/affirmDepts")
+    @ResponseBody
+    public ResponseEntity<List<EvsCodeOptionDto>> getEvsAffirmDepts(
+            @RequestParam(required = false) String resumeSeq,
+            @RequestParam(required = false) String affirmLevel) {
+        return ResponseEntity.ok(evsCommonService.getAffirmDepts(resumeSeq, affirmLevel));
+    }
+
+    // ── Thiết lập người xác nhận (EVS_OBJECT_CONFIRM) ────────────────────────
+
+    @GetMapping("/viewEvsConfirmSetupList")
+    public String viewEvsConfirmSetupList(HttpServletResponse response) throws IOException {
+        angularIndexService.writeIndexHtml(response);
+        return null;
+    }
+
+    @GetMapping("/api/confirmSetup/list")
+    @ResponseBody
+    public ResponseEntity<List<EvsAffirmorSetupDto>> getConfirmSetupList(
+            @RequestParam(required = false) String resumeSeq,
+            @RequestParam(required = false) String searchDeptNo,
+            @RequestParam(required = false) String sonFlag) {
+        EvsAffirmorSetupDto params = new EvsAffirmorSetupDto();
+        params.setResumeSeq(resumeSeq);
+        params.setSearchDeptNo(searchDeptNo);
+        params.setSonFlag(sonFlag);
+        return ResponseEntity.ok(evsAffirmorSetupService.getConfirmList(params));
+    }
+
+    @PostMapping("/api/confirmSetup/save")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> saveConfirmSetup(@RequestBody List<EvsAffirmorSetupDto> list) {
+        try {
+            evsAffirmorSetupService.saveConfirmBatch(list);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "alert.message.add_success"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "message", e.getMessage()));
+        }
+    }
+
+    // ── Tình trạng đăng ký mục tiêu (EVS_OBJECT + EVS_ITEM_SST) ──────────────
+
+    @GetMapping("/viewEvsTargetInfoList")
+    public String viewEvsTargetInfoList(HttpServletResponse response) throws IOException {
+        angularIndexService.writeIndexHtml(response);
+        return null;
+    }
+
+    @GetMapping("/api/targetInfo/list")
+    @ResponseBody
+    public ResponseEntity<List<EvsAffirmorSetupDto>> getTargetInfoList(
+            @RequestParam(required = false) String resumeSeq,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String personId,
+            @RequestParam(required = false) String searchDeptNo,
+            @RequestParam(required = false) String sonFlag,
+            @RequestParam(required = false) String evsGroups) {
+        EvsAffirmorSetupDto params = new EvsAffirmorSetupDto();
+        params.setResumeSeq(resumeSeq);
+        params.setKeyword(keyword);
+        params.setPersonId(personId);
+        params.setSearchDeptNo(searchDeptNo);
+        params.setSonFlag(sonFlag);
+        params.setEvsGroups(evsGroups);
+        return ResponseEntity.ok(evsAffirmorSetupService.getTargetInfoList(params));
     }
 
     @GetMapping("/api/affirmorSetup/searchEmployee")
@@ -531,9 +760,9 @@ public class EvsManageController {
                 return ResponseEntity.badRequest().body(result);
             }
             String filename = file.getOriginalFilename();
-            if (filename == null || (!filename.toLowerCase().endsWith(".xlsx") && !filename.toLowerCase().endsWith(".xls"))) {
+            if (!ExcelUploadUtil.isXlsxFileName(filename)) {
                 result.put("success", false);
-                result.put("message", "Chỉ hỗ trợ file Excel .xlsx hoặc .xls.");
+                result.put("message", ExcelUploadUtil.MSG_ONLY_XLSX);
                 return ResponseEntity.badRequest().body(result);
             }
             if (resumeSeq == null || resumeSeq.trim().isEmpty()) {
@@ -566,6 +795,25 @@ public class EvsManageController {
         return null;
     }
 
+    /**
+     * Tra cứu và in phiếu đánh giá - thay /evs/manage/viewConfirmTargetInfoPrint bản cũ.
+     * Body: { resumeSeq, seqList: [EVS_OBJECT.SEQ...] }.
+     */
+    @PostMapping("/api/evsResult/printInfo")
+    @ResponseBody
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<List<EvsResultPrintDto>> getEvsResultPrintInfo(@RequestBody Map<String, Object> body) {
+        String resumeSeq = body.get("resumeSeq") == null ? null : String.valueOf(body.get("resumeSeq"));
+        List<String> seqList = new ArrayList<>();
+        Object raw = body.get("seqList");
+        if (raw instanceof List) {
+            for (Object o : (List<Object>) raw) {
+                if (o != null && !String.valueOf(o).isEmpty()) seqList.add(String.valueOf(o));
+            }
+        }
+        return ResponseEntity.ok(evsResultService.getPrintInfo(resumeSeq, seqList));
+    }
+
     @GetMapping("/api/evsResult/list")
     @ResponseBody
     public ResponseEntity<List<EvsResultDto>> getEvsResultList(
@@ -573,10 +821,12 @@ public class EvsManageController {
             @RequestParam(required = false) String deptNos,
             @RequestParam(required = false) String personId,
             @RequestParam(required = false) String statusFilter,
-            @RequestParam(required = false) String evsType) {
+            @RequestParam(required = false) String evsType,
+            @RequestParam(required = false) String evsGroups) {
         EvsResultDto params = new EvsResultDto();
         params.setResumeSeq(resumeSeq);
         params.setDeptNos(deptNos);
+        params.setEvsGroups(evsGroups);
         params.setPersonId(personId);
         params.setStatusFilter(statusFilter);
         params.setEvsType(evsType);
@@ -625,6 +875,39 @@ public class EvsManageController {
         } catch (Exception e) {
             return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "message", e.getMessage()));
         }
+    }
+
+    /** Import điểm đánh giá từ Excel - importEvsAffirmTargetExcel (ExcelImportCtroller) dự án cũ. */
+    @PostMapping("/api/evsResult/importExcel")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> importEvsResultExcel(
+            @RequestParam("resumeSeq") String resumeSeq,
+            @RequestParam("file") MultipartFile file) {
+        Map<String, Object> result = new HashMap<>();
+        String invalid = ExcelUploadUtil.validate(file);
+        if (invalid != null) {
+            result.put("success", false);
+            result.put("message", invalid);
+            return ResponseEntity.ok(result);
+        }
+        if (resumeSeq == null || resumeSeq.trim().isEmpty()) {
+            result.put("success", false);
+            result.put("message", "Vui lòng chọn tên đánh giá trước khi import.");
+            return ResponseEntity.ok(result);
+        }
+        try {
+            evsResultService.importAffirmExcel(resumeSeq, file);
+            result.put("success", true);
+            result.put("messageKey", "pa.salary.canShu.caozuo_success");
+        } catch (com.ait.evs.manage.service.impl.EvsResultServiceImpl.ImportValidationException e) {
+            result.put("success", false);
+            result.put("errors", e.getErrors());
+            result.put("message", e.getMessage());
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "Lỗi hệ thống khi xử lý file import: " + e.getMessage());
+        }
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/api/evsResult/stdRate")
@@ -764,6 +1047,19 @@ public class EvsManageController {
         }
     }
 
+    /** Lưu tạm thời (flag=0) / Thực hiện (flag=1) toàn bộ mục tiêu - addRegPersonalTarget bản cũ. */
+    @PostMapping("/api/personalTarget/saveAll")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> saveAllPersonalTarget(@RequestBody EvsPersonalTargetSaveRequest request) {
+        try {
+            evsPersonalTargetService.saveAll(request);
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "pa.salary.canShu.caozuo_success"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "pa.salary.canShu.caozuo_fail",
+                    "message", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/personalTarget/deleteItem")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deletePersonalTargetItem(@RequestBody EvsItemSstDto dto) {
@@ -796,12 +1092,16 @@ public class EvsManageController {
     public ResponseEntity<DataTablesResponse<EvsConfirmTarget1Dto>> getConfirmTarget2ObjectList(
             @RequestParam(required = false) String resumeSeq,
             @RequestParam(required = false) String evsType,
+            @RequestParam(required = false) String evsDepts,
+            @RequestParam(required = false) String evsGroups,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
             @RequestParam(defaultValue = "50") int length) {
         EvsConfirmTarget1Dto params = new EvsConfirmTarget1Dto();
         params.setResumeSeq(resumeSeq);
         params.setEvsType(evsType);
+        params.setEvsDepts(evsDepts);
+        params.setEvsGroups(evsGroups);
         params.setAffirmLevel("2");
         params.setDraw(draw);
         params.setStart(start);
@@ -913,12 +1213,16 @@ public class EvsManageController {
     public ResponseEntity<DataTablesResponse<EvsAffirmTarget1Dto>> getAffirmTarget1ObjectList(
             @RequestParam(required = false) String resumeSeq,
             @RequestParam(required = false) String evsType,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) List<String> evsGroups,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
             @RequestParam(defaultValue = "50") int length) {
         EvsAffirmTarget1Dto params = new EvsAffirmTarget1Dto();
         params.setResumeSeq(resumeSeq);
         params.setEvsType(evsType);
+        params.setSearchDeptNo(deptNo);
+        params.setEvsGroups(evsGroups);
         params.setAffirmLevel("1");
         params.setDraw(draw);
         params.setStart(start);
@@ -1137,12 +1441,16 @@ public class EvsManageController {
     public ResponseEntity<DataTablesResponse<EvsAffirmTarget2Dto>> getAffirmTarget2ObjectList(
             @RequestParam(required = false) String resumeSeq,
             @RequestParam(required = false) String evsType,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) List<String> evsGroups,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
             @RequestParam(defaultValue = "50") int length) {
         EvsAffirmTarget2Dto params = new EvsAffirmTarget2Dto();
         params.setResumeSeq(resumeSeq);
         params.setEvsType(evsType);
+        params.setSearchDeptNo(deptNo);
+        params.setEvsGroups(evsGroups);
         params.setAffirmLevel("2");
         params.setDraw(draw);
         params.setStart(start);
@@ -1190,6 +1498,19 @@ public class EvsManageController {
             return ResponseEntity.ok(CollectionUtil.mapOf("success", true));
         } catch (Exception e) {
             return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "message", e.getMessage()));
+        }
+    }
+
+    /** Sao chép cấp đánh giá (copyEvsGrade bản cũ - nút trên viewAffirmTarget2 / viewAffirmTarget2Ability). */
+    @PostMapping("/api/affirmTarget2/copyGrade")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> copyAffirmTarget2Grade(@RequestBody EvsAffirmTarget2Dto dto) {
+        try {
+            evsAffirmTarget2Service.copyEvsGrade(dto.getResumeSeq());
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", true, "messageKey", "pa.salary.canShu.caozuo_success"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(CollectionUtil.mapOf("success", false, "messageKey", "pa.salary.canShu.caozuo_fail",
+                    "message", e.getMessage()));
         }
     }
 
@@ -1262,12 +1583,16 @@ public class EvsManageController {
             @RequestParam(required = false) String resumeSeq,
             @RequestParam(required = false) String evsType,
             @RequestParam(defaultValue = "1") String affirmLevel,
+            @RequestParam(required = false) String evsDepts,
+            @RequestParam(required = false) String evsGroups,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
             @RequestParam(defaultValue = "50") int length) {
         EvsConfirmTarget1Dto params = new EvsConfirmTarget1Dto();
         params.setResumeSeq(resumeSeq);
         params.setEvsType(evsType);
+        params.setEvsDepts(evsDepts);
+        params.setEvsGroups(evsGroups);
         params.setAffirmLevel(affirmLevel == null || affirmLevel.isEmpty() ? "1" : affirmLevel);
         params.setDraw(draw);
         params.setStart(start);

@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ait.pa.workManagement.mapper.PaParamUploadMapper">
+
+    <resultMap id="ItemResultMap" type="com.ait.pa.workManagement.dto.PaParamUploadItemDto">
+        <result column="PARAM_NO"      property="paramNo"     jdbcType="VARCHAR"/>
+        <result column="PARAM_ITEM_NO" property="paramItemNo" jdbcType="VARCHAR"/>
+        <result column="PARAM_ITEM_ID" property="paramItemId" jdbcType="VARCHAR"/>
+        <result column="ALIAS_NAME"    property="aliasName"   jdbcType="VARCHAR"/>
+        <result column="ITEM_TYPE"     property="itemType"    jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <resultMap id="CodeResultMap" type="com.ait.pa.workManagement.dto.PaParamUploadCodeDto">
+        <result column="DESCRIPTION" property="description" jdbcType="VARCHAR"/>
+        <result column="CODE_NO"     property="codeNo"      jdbcType="VARCHAR"/>
+        <result column="CODENAME"    property="codeName"    jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <resultMap id="TempResultMap" type="com.ait.pa.workManagement.dto.PaParamUploadTempDto">
+        <result column="PARAM_ITEM_NO"    property="paramItemNo"    jdbcType="VARCHAR"/>
+        <result column="PARAM_ITEM_NAME"  property="paramItemName"  jdbcType="VARCHAR"/>
+        <result column="EMPID"            property="empId"          jdbcType="VARCHAR"/>
+        <result column="START_MONTH"      property="startMonth"     jdbcType="VARCHAR"/>
+        <result column="END_MONTH"        property="endMonth"       jdbcType="VARCHAR"/>
+        <result column="RETURN_VALUE"     property="returnValue"    jdbcType="VARCHAR"/>
+        <result column="REMARK"           property="remark"         jdbcType="VARCHAR"/>
+        <result column="UPLOAD_ERROR_MSG" property="uploadErrorMsg" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!--
+      Port từ select "getPaInputItemParamList" (sqlViewPaParam.xml) dự án cũ: chỉ hạng mục nhập theo
+      nhân viên (DISTINCT_FIELD = PERSON_ID), bỏ 60051, hạng mục còn sử dụng; giữ nguyên các phép join như bản cũ.
+    -->
+    <select id="selectItemList" resultMap="ItemResultMap">
+        SELECT TO_CHAR(T.PARAM_NO) PARAM_NO,
+               T.PARAM_ITEM_NO,
+               PI.PARAM_ITEM_ID,
+               SY3.CONTENT         ALIAS_NAME,
+               TO_CHAR(PI.ITEM_TYPE) ITEM_TYPE
+          FROM PA_PARAM_ITEM_PARAM T,
+               PA_PARAM_ITEM       PI,
+               SY_GLOBAL_NAME      SY1,
+               SY_GLOBAL_NAME      SY3,
+               PA_DISTINCT_LIST    PA1
+         WHERE T.PARAM_ITEM_NO  = PI.PARAM_ITEM_NO
+           AND T.DISTINCT_FIELD = 'PERSON_ID'
+           AND T.PARAM_ITEM_NO &lt;&gt; '60051'
+           AND T.DISTINCT_FIELD = PA1.DISTINCT_FIELD(+)
+           AND T.CPNY_ID        = PA1.CPNY_ID(+)
+           AND PA1.ID           = SY1.NO(+)
+           AND SY1.LANGUAGE     = #{lang, jdbcType=VARCHAR}
+           AND T.PARAM_ITEM_NO  = SY3.NO(+)
+           AND SY3.LANGUAGE(+)  = #{lang, jdbcType=VARCHAR}
+           AND PI.ACTIVITY      = 1
+           AND T.ACTIVITY       = '1'
+           AND T.CPNY_ID        = #{cpnyId, jdbcType=VARCHAR}
+         ORDER BY PI.ORDER_NO
+    </select>
+
+    <!-- Port từ câu PA_SQL của ExcelExportCtroller#downloadPaExcelTemplate dự án cũ (bỏ ghép chuỗi SQL). -->
+    <select id="selectTemplateCodeList" resultMap="CodeResultMap">
+        SELECT DISTINCT GET_GLOBAL_NAME(T.PARAM_ITEM_NO, #{lang, jdbcType=VARCHAR}) DESCRIPTION,
+               TO_CHAR(T.PARAM_NO) CODE_NO,
+               GET_GLOBAL_NAME(T.PARAM_ITEM_NO, #{lang, jdbcType=VARCHAR}) CODENAME
+          FROM PA_PARAM_ITEM_PARAM T
+         WHERE T.DISTINCT_FIELD = 'PERSON_ID'
+           AND T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND T.PARAM_ITEM_NO IN
+        <foreach collection="paramItemNos" item="no" open="(" separator="," close=")">
+            #{no, jdbcType=VARCHAR}
+        </foreach>
+    </select>
+
+    <!-- Port từ delete "cleanTempListById" (sqlViewPaParam.xml) dự án cũ. -->
+    <delete id="deleteTemp">
+        DELETE FROM PA_PARAM_DATA_TEMP
+         WHERE CREATED_BY = #{adminID, jdbcType=VARCHAR}
+    </delete>
+
+    <!-- Port từ ExcelImportCtroller#importPARAMTemp (aliasValueMap + appendField) dự án cũ. -->
+    <insert id="insertTemp" parameterType="com.ait.pa.workManagement.dto.PaParamUploadTempDto">
+        INSERT INTO PA_PARAM_DATA_TEMP
+            (PARAM_ITEM_NO, PARAM_ITEM_NAME, EMPID, START_MONTH, END_MONTH, RETURN_VALUE, REMARK,
+             PARAM_DATE_NO, CPNY_ID, UPLOAD_DATE, UPLOAD_BY, CREATE_DATE, CREATED_BY, CREATED_IP, ACTIVITY)
+        VALUES
+            (#{paramItemNo,   jdbcType=VARCHAR},
+             #{paramItemName, jdbcType=VARCHAR},
+             #{empId,         jdbcType=VARCHAR},
+             #{startMonth,    jdbcType=VARCHAR},
+             #{endMonth,      jdbcType=VARCHAR},
+             #{returnValue,   jdbcType=VARCHAR},
+             #{remark,        jdbcType=VARCHAR},
+             PA_PARAM_DATA_SEQ.NEXTVAL,
+             #{cpnyId,        jdbcType=VARCHAR},
+             SYSDATE,
+             #{adminID,       jdbcType=VARCHAR},
+             SYSDATE,
+             #{adminID,       jdbcType=VARCHAR},
+             #{adminIP,       jdbcType=VARCHAR},
+             0)
+    </insert>
+
+    <!-- Port từ "checkTempListById" (sqlViewPaParam.xml) dự án cũ: procedure ghi UPLOAD_ERROR_MSG cho dòng lỗi. -->
+    <update id="callCheckTemp" statementType="CALLABLE">
+        {CALL PA_CHECK_PARAM_DATA_EXCEL_P(
+            #{adminID, jdbcType=VARCHAR, mode=IN},
+            #{cpnyId,  jdbcType=VARCHAR, mode=IN},
+            #{lang,    jdbcType=VARCHAR, mode=IN}
+        )}
+    </update>
+
+    <!-- Port từ select "getImportCompareList" (sqlViewPaParam.xml) dự án cũ. -->
+    <select id="selectTempList" resultMap="TempResultMap">
+        SELECT T.PARAM_ITEM_NO,
+               T.PARAM_ITEM_NAME,
+               T.EMPID,
+               T.START_MONTH,
+               T.END_MONTH,
+               T.RETURN_VALUE,
+               T.REMARK,
+               T.UPLOAD_ERROR_MSG
+          FROM PA_PARAM_DATA_TEMP T
+         WHERE T.CREATED_BY = #{adminID, jdbcType=VARCHAR}
+           AND T.CPNY_ID    = #{cpnyId,  jdbcType=VARCHAR}
+           AND T.PARAM_ITEM_NO IS NOT NULL
+         ORDER BY T.UPLOAD_ERROR_MSG, T.PARAM_DATE_NO
+    </select>
+
+    <!-- Port từ select "getImportCompareNum" (sqlViewPaParam.xml) dự án cũ. -->
+    <select id="countTempError" resultType="int">
+        SELECT COUNT(1)
+          FROM PA_PARAM_DATA_TEMP T
+         WHERE T.CREATED_BY = #{adminID, jdbcType=VARCHAR}
+           AND T.CPNY_ID    = #{cpnyId,  jdbcType=VARCHAR}
+           AND T.PARAM_ITEM_NO IS NOT NULL
+           AND T.UPLOAD_ERROR_MSG IS NOT NULL
+    </select>
+
+    <!--
+      Port từ insert "setPaParam" (sqlViewPaParam.xml) dự án cũ. Chỉ ghi START_MONTH/END_MONTH như bản cũ;
+      trigger TRG_PA_PARAM_DATA_DATE (oracle/migration/PA_PARAM_DATA_START_END_DATE.sql) tự sinh START_DATE/END_DATE.
+    -->
+    <insert id="insertParamDataFromTemp">
+        INSERT INTO PA_PARAM_DATA PPD
+            (PPD.PARAM_DATA_NO, PPD.PARAM_NO, PPD.BATCH_IMPORT_MARK, PPD.PERSON_ID, PPD.START_MONTH, PPD.END_MONTH,
+             PPD.REMARK, PPD.RETURN_VALUE, PPD.CREATED_BY, PPD.CREATED_IP, PPD.CREATE_DATE, PPD.CPNY_ID, PPD.ACTIVITY)
+        SELECT PPDT.PARAM_DATE_NO,
+               PPDT.PARAM_ITEM_NO,
+               1,
+               HE.PERSON_ID,
+               PPDT.START_MONTH,
+               PPDT.END_MONTH,
+               PPDT.REMARK,
+               PPDT.RETURN_VALUE,
+               PPDT.CREATED_BY,
+               PPDT.CREATED_IP,
+               PPDT.CREATE_DATE,
+               PPDT.CPNY_ID,
+               1
+          FROM PA_PARAM_DATA_TEMP PPDT, HR_EMPLOYEE HE
+         WHERE PPDT.CREATED_BY = #{adminID, jdbcType=VARCHAR}
+           AND HE.EMPID        = PPDT.EMPID
+           AND HE.CPNY_ID      = #{cpnyId, jdbcType=VARCHAR}
+           AND PPDT.CPNY_ID    = #{cpnyId, jdbcType=VARCHAR}
+           AND PPDT.PARAM_ITEM_NO IS NOT NULL
+    </insert>
+</mapper>

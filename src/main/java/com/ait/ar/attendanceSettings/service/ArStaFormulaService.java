@@ -1,24 +1,28 @@
 package com.ait.ar.attendanceSettings.service;
 
-import com.ait.ar.attendanceSettings.dto.ArStaFormulaDto;
 import java.util.List;
-import java.util.Map;
 
+import com.ait.ar.attendanceSettings.dto.ArFormulaCodeDto;
+import com.ait.ar.attendanceSettings.dto.ArStaFormulaDto;
+import com.ait.ar.attendanceSettings.dto.ArStaFormulaSaveRequest;
+import com.ait.ar.attendanceSettings.dto.ArStaItemDto;
+
+/** Công thức tổng hợp (AR_STA_FORMULAR) - màn viewSummaryFormula. */
 public interface ArStaFormulaService {
-    List<Map<String, Object>> getLeftTreeItems();
 
-    List<ArStaFormulaDto> getFormulasByItemNo(String itemNo);
+    List<ArStaItemDto> getFormulaItems();
 
-    ArStaFormulaDto getFormulaById(Long formularNo);
+    List<ArStaFormulaDto> getFormulaList(String itemNo);
 
-    void saveFormula(ArStaFormulaDto dto);
+    ArStaFormulaDto getFormula(String formularNo);
 
-    void deleteFormula(Long formularNo);
+    boolean saveFormula(ArStaFormulaSaveRequest request);
 
-    // Tools for Formular Input
-    List<Map<String, Object>> getAttItems();
+    boolean deleteFormula(String formularNo);
 
-    List<Map<String, Object>> getStaItems();
+    List<ArFormulaCodeDto> getAttItems();
 
-    List<Map<String, Object>> getBasicInfos();
+    List<ArFormulaCodeDto> getBasicInfos();
+
+    List<ArFormulaCodeDto> getCodeNames();
 }

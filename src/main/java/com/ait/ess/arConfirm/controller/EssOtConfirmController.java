@@ -53,6 +53,8 @@ public class EssOtConfirmController {
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false) String confirmFlag,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String empOffice,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
             @RequestParam(defaultValue = "25") int length) {
@@ -65,6 +67,8 @@ public class EssOtConfirmController {
         dto.setFromDate(fromDate);
         dto.setToDate(toDate);
         dto.setSearchConfirmFlag(confirmFlag);
+        dto.setSearchDeptNo(deptNo);
+        dto.setSearchEmpOffice(empOffice);
         dto.setDraw(draw);
         dto.setStart(start);
         dto.setLength(length);

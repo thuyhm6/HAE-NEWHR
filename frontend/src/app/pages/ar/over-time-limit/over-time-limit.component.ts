@@ -129,7 +129,6 @@ export class OverTimeLimitComponent implements OnInit {
     } catch {
       // Danh sách bộ lọc trống không chặn việc tra cứu chính.
     }
-    await this.search();
   }
 
   private buildDeptTree(flatList: AuthorizedDeptNode[]): NzTreeNodeOptions[] {

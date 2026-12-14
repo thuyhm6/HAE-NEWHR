@@ -66,6 +66,11 @@ set APPROVAL_RESEND_ENABLED=true
 set APPROVAL_RESEND_DAYS=7
 :: API test gui cham cong len Cleverse tren man hinh tra cuu cong - production de false
 set CLEVERSE_TEST_API_ENABLED=false
+:: Gui email qua MailService Cleverse (email bao bao ve khi dong bo...): 1 = gui, 0 = khong gui
+set MAIL_SEND_FLAG=1
+set WEBSERVICE_URL=https://ep.cleverse.hanwha.com/soap/mail/axis/services/MailService
+:: LUU Y: application.properties da mac dinh BAT tat ca cac co tren (sync/resend/send-flag/mail),
+::        nen JEUS van dong bo duoc ke ca khi chua khai bao JVM Option. Muon TAT thi dat ro =false / =0.
 
 :: --- Frontend Angular ---
 :: 1 = chay "npm ci" + "npm run build" trong frontend\ truoc khi build Maven (can Node.js 22+ tren may build)
@@ -313,6 +318,8 @@ echo  -- Ghi bien moi truong vao setenv.bat...
     echo set "APPROVAL_RESEND_ENABLED=%APPROVAL_RESEND_ENABLED%"
     echo set "APPROVAL_RESEND_DAYS=%APPROVAL_RESEND_DAYS%"
     echo set "CLEVERSE_TEST_API_ENABLED=%CLEVERSE_TEST_API_ENABLED%"
+    echo set "MAIL_SEND_FLAG=%MAIL_SEND_FLAG%"
+    echo set "WEBSERVICE_URL=%WEBSERVICE_URL%"
     echo set "JAVA_OPTS=-Xms%TOMCAT_JVM_MS%m -Xmx%TOMCAT_JVM_MX%m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Ho_Chi_Minh %EXTRA_JAVA_OPTS%"
     echo set "JAVA_OPTS=%%JAVA_OPTS%% --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED"
 ) > "%TOMCAT_HOME%\bin\setenv.bat"
@@ -450,6 +457,8 @@ echo        -DCLEVERSE_ORG_ENDPOINT=%CLEVERSE_ORG_ENDPOINT%
 echo        -DAPPROVAL_RESEND_ENABLED=%APPROVAL_RESEND_ENABLED%
 echo        -DAPPROVAL_RESEND_DAYS=%APPROVAL_RESEND_DAYS%
 echo        -DCLEVERSE_TEST_API_ENABLED=%CLEVERSE_TEST_API_ENABLED%
+echo        -DMAIL_SEND_FLAG=%MAIL_SEND_FLAG%
+echo        -DWEBSERVICE_URL=%WEBSERVICE_URL%
 echo        -Dfile.encoding=UTF-8
 echo        -Duser.timezone=Asia/Ho_Chi_Minh
 echo        %EXTRA_JAVA_OPTS%

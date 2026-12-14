@@ -29,4 +29,7 @@ public interface EssOtApplyMapper {
     int cancelMyOtApplyOverList(@Param("applyNos") List<String> applyNos);
 
     Map<String, Object> selectHrDeptManager();
+
+    /** APPLY_NO, PERSON_ID, AFFIRM_FLAG, AR_FLAG của đơn (over = true: ESS_APPLY_OT_OVER). */
+    Map<String, Object> selectCancelCheck(@Param("applyNo") String applyNo, @Param("over") boolean over);
 }

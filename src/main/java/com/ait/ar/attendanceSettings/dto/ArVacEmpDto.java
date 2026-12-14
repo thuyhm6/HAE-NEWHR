@@ -50,7 +50,18 @@ public class ArVacEmpDto extends EmployeeNameDto {
     private String useVac;
     private String affirmUseVac;
 
+    // ── Cột bổ sung theo JSP viewVacEmpList.jsp dự án cũ ──
+    private String vacationNo;
+    /** Phòng ban cấp Team (GET_DEPT_NO_BY_LEVEL cấp 2). */
+    private String deptTeam;
+    private String dateStarted;
+
     private String keyword;
     private String deptNos;
     private String empOffice;
+    /** Phòng ban chọn trên cây (seach_DEPTNO). */
+    private String searchDeptNo;
+    /** 1 = bao gồm phòng ban con (seach_SON_FLAG). */
+    private String sonFlag;
+    private String searchPostGradeNo;
 }

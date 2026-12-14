@@ -125,4 +125,125 @@
         ORDER BY AIP.ITEM_NO
     </select>
 
+    <resultMap id="FullListResultMap" type="com.ait.ess.infoApply.dto.EssCoordApplyOtInfoDto">
+        <result property="empId"          column="EMPID"/>
+        <result property="localName"      column="LOCAL_NAME"/>
+        <result property="deptName"       column="DEPT_NAME"/>
+        <result property="postGradeName"  column="POST_GRADE_NAME"/>
+        <result property="arDateStr"      column="AR_DATE_STR"/>
+        <result property="iweek"          column="IWEEK"/>
+        <result property="shiftName"      column="SHIFT_NAME"/>
+        <result property="shiftStartTime" column="SHIFT_START_TIME"/>
+        <result property="shiftEndTime"   column="SHIFT_END_TIME"/>
+        <result property="indoorTime"     column="INDOOR_TIME"/>
+        <result property="outdoorTime"    column="OUTDOOR_TIME"/>
+        <result property="fromDate"       column="FROM_DATE"/>
+        <result property="toTime"         column="TO_DATE"/>
+        <result property="itemName"       column="ITEM_NAME"/>
+        <result property="quantity"       column="QUANTITY"/>
+    </resultMap>
+
+    <!-- Port từ select "getCoordOtInfoList" (sqlInfoApply.xml) dự án cũ - trang viewCoordApplyOtInfoList.
+         Quyền: không chọn phòng ban -> phòng ban mình quản lý (kể cả con) hoặc phụ trách chấm công;
+         người dùng là người phụ trách chấm công (AR_SUPERVISOR, authorityUtil.isArUser) -> chỉ phòng ban
+         trong AR_SUPERVISOR_INFO hoặc chính mình. -->
+    <select id="selectFullList" resultMap="FullListResultMap"
+            parameterType="com.ait.ess.infoApply.dto.EssCoordApplyOtInfoDto">
+        SELECT HE.EMPID,
+               HE.LOCAL_NAME,
+               GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME,
+               GET_GLOBAL_NAME(GET_AR_SHIFTNO(ESS.PERSON_ID, ESS.AR_DATE_STR, HE.CPNY_ID), #{lang, jdbcType=VARCHAR}) SHIFT_NAME,
+               GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME,
+               GET_GLOBAL_NAME(ESS.ITEM_NO, #{lang, jdbcType=VARCHAR}) ITEM_NAME,
+               TO_CHAR(TO_DATE(ESS.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AR_DATE_STR,
+               TO_CHAR(ESS.FROM_TIME, 'DD/MM/YYYY HH24:MI') FROM_DATE,
+               TO_CHAR(ESS.TO_TIME, 'DD/MM/YYYY HH24:MI') TO_DATE,
+               ESS.QUANTITY,
+               AC.IWEEK,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_START_TIME(ESS.PERSON_ID, ESS.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'HH24:MI') SHIFT_START_TIME,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_END_TIME(ESS.PERSON_ID, ESS.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'HH24:MI') SHIFT_END_TIME,
+               GET_AR_TIME_BY_CPNYID(ESS.PERSON_ID, ESS.AR_DATE_STR, 'IN', #{cpnyId, jdbcType=VARCHAR}) INDOOR_TIME,
+               GET_AR_TIME_BY_CPNYID(ESS.PERSON_ID, ESS.AR_DATE_STR, 'OUT', #{cpnyId, jdbcType=VARCHAR}) OUTDOOR_TIME
+          FROM AR_DETAIL_HAE ESS,
+               HR_EMPLOYEE HE,
+               AR_CALENDER AC
+         WHERE ESS.PERSON_ID = HE.PERSON_ID
+           AND AC.DDATE_STR = ESS.AR_DATE_STR
+           AND AC.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND ESS.ITEM_NO IN ('90000295', '90000296', '90000297', '90000298', '90000299', '90000300', '90000301', '14015981', '14016213')
+           AND ESS.AR_DATE_STR BETWEEN #{startDate, jdbcType=VARCHAR} AND #{endDate, jdbcType=VARCHAR}
+           AND ESS.CREATE_DATE IS NOT NULL
+        <if test="empOffice != null and empOffice != ''">
+           AND HE.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+        </if>
+        <if test="keyword != null and keyword != ''">
+           AND ESS.PERSON_ID IN (
+               SELECT HR.PERSON_ID
+                 FROM HR_EMPLOYEE HR
+                WHERE UPPER(HR.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                   OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+                   OR UPPER(HR.CHINESE_PINYIN) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                   OR CONVERTTOUNSIGN(UPPER(HR.ENGLISH_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+           )
+        </if>
+        <if test="shiftNameSearch != null and shiftNameSearch != ''">
+           AND GET_GLOBAL_NAME(GET_AR_SHIFTNO(ESS.PERSON_ID, ESS.AR_DATE_STR, HE.CPNY_ID), #{lang, jdbcType=VARCHAR}) = #{shiftNameSearch, jdbcType=VARCHAR}
+        </if>
+        <if test="empTypeCode != null and empTypeCode != ''">
+           AND HE.EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="postFamilies != null and postFamilies != ''">
+           AND INSTR(',' || #{postFamilies, jdbcType=VARCHAR} || ',', ',' || HE.POST_FAMILY || ',') &gt; 0
+        </if>
+        <if test="otTypeCode != null and otTypeCode != ''">
+            <choose>
+                <when test="otTypeCode == '32'">AND ESS.ITEM_NO IN ('90000295', '90000296', '90000297')</when>
+                <when test="otTypeCode == '33'">AND ESS.ITEM_NO IN ('90000298', '90000299')</when>
+                <when test="otTypeCode == '34'">AND ESS.ITEM_NO IN ('90000300', '90000301')</when>
+                <when test="otTypeCode == '218181'">AND ESS.ITEM_NO IN ('14015981', '14016213')</when>
+            </choose>
+        </if>
+           AND (NOT EXISTS (SELECT 1 FROM AR_SUPERVISOR S WHERE S.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+                OR EXISTS (SELECT 1
+                             FROM AR_SUPERVISOR_INFO SI
+                            WHERE SI.DEPTNO = HE.DEPTNO
+                              AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+                OR ESS.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+        <choose>
+            <when test="deptNos != null and deptNos != ''">
+           AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HE.DEPTNO || ',') &gt; 0
+            </when>
+            <otherwise>
+           AND EXISTS (
+               SELECT B1.DEPTID
+                 FROM HR_DEPARTMENT B1
+                WHERE B1.DEPTNO = HE.DEPTNO
+               START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                          FROM HR_DEPARTMENT HRD
+                                         WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
+               CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO
+               UNION
+               SELECT SI.DEPTNO
+                 FROM AR_SUPERVISOR_INFO SI
+                WHERE SI.DEPTNO = HE.DEPTNO
+                  AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           )
+            </otherwise>
+        </choose>
+         ORDER BY ESS.AR_DATE_STR ASC, ESS.CREATE_DATE DESC, HE.DEPTNO, HE.EMPID
+    </select>
+
+    <!-- Port từ select "getShiftList" (sqlShift.xml) dự án cũ - chỉ lấy tên ca (giá trị lọc theo tên ca). -->
+    <select id="selectShiftNameList" resultType="String"
+            parameterType="com.ait.ess.infoApply.dto.EssCoordApplyOtInfoDto">
+        SELECT S.CONTENT SHIFT_NAME
+          FROM AR_SHIFT010 T,
+               SY_GLOBAL_NAME S
+         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND T.SHIFT_NO = S.NO(+)
+           AND S.LANGUAGE(+) = #{lang, jdbcType=VARCHAR}
+           AND T.ACTIVITY = 1
+         ORDER BY T.SHIFT_NO
+    </select>
+
 </mapper>

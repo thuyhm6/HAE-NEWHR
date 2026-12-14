@@ -17,7 +17,10 @@ export interface MyLeaveApplyRow {
   affirmFlag?: string;
   affirmFlagName?: string;
   hrComment?: string;
+  confirmFlag?: string;
   confirmFlagName?: string;
+  /** AR_GET_LEAVE_CLASH: -1/-2 = công đã khóa */
+  arFlag?: string;
   createdBy?: string;
   createdIp?: string;
 }
@@ -37,6 +40,7 @@ export interface SyCodeOption {
 
 export interface CancelResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
   error?: string;
 }
@@ -50,13 +54,9 @@ export const AFFIRM_FLAG_PARENT_CODE = '14014304';
 export const CANCELABLE_AFFIRM_FLAGS = ['14014306', '14014307', '14014308'];
 
 /**
- * Danh sách đơn xin nghỉ phép của chính nhân viên đang đăng nhập, hủy đơn,
- * xem chi tiết duyệt - port lại từ
- * ess/infoApplyAttendance/viewApplyAttendanceInfoList.html (Thymeleaf, đã
- * xoá) sang Angular + NG-ZORRO. Modal chi tiết tái sử dụng
- * ApplyDetailModalComponent (variant="leave", đã port ở Batch A) thay vì
- * viết lại modal riêng gần như trùng lặp. Gọi lại nguyên vẹn API JSON sẵn
- * có.
+ * Danh sách đơn nghỉ phép của chính NV - port ess/infoApplyAttendance/viewApplyAttendanceInfoList.jsp
+ * (ApplyAttendanceCtroller#viewApplyAttendanceInfoList + delAttedanceApplyInBatch dự án cũ).
+ * Tham số ngày gửi API dạng yyyy-MM-dd (dashboard cũng dùng API list này).
  */
 @Injectable({ providedIn: 'root' })
 export class MyLeaveApplyListService {

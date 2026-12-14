@@ -3,128 +3,125 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 export interface ArItemParamRow {
-  arParamNo?: string;
-  cpnyId?: string;
-  companyName?: string;
+  arParamNo: string;
   itemNo?: string;
-  itemNameVi?: string;
-  unit?: string;
-  unitValue?: number;
+  itemId?: string;
+  itemName?: string;
+  /** 'constant' = nhóm mặc định */
   groupNo?: string;
-  minValue?: number;
-  maxValue?: number;
-  dependItem?: string;
-  replaceItem?: string;
+  groupName?: string;
+  cpnyId?: string;
+  cpnyName?: string;
+  /** MINUTE / HOUR / DAY / TIME */
+  unit?: string;
+  unitValue?: number | null;
+  minValue?: number | null;
+  maxValue?: number | null;
   cardFlag?: number;
   cardFromFlag?: number;
-  cardFromOffset?: number;
+  cardFromOffset?: number | null;
   cardFromRelation?: string;
   cardToFlag?: number;
-  cardToOffset?: number;
+  cardToOffset?: number | null;
   cardToRelation?: string;
   applyFlag?: number;
   applyType?: string;
-  applyFulldayValue?: number;
+  applyFulldayValue?: number | null;
   applyCardPriority?: number;
+  /** "1440,1441,..." */
   dateType?: string;
   detailContent?: string;
-  orderno?: number;
   activity?: number;
 }
 
-export interface ArItemParamSavePayload {
+export interface ArItemParamSaveRequest {
   arParamNo: string | null;
-  cpnyId: string;
   itemNo: string;
-  groupNo: string | null;
-  unit: string | null;
+  unit: string;
   unitValue: number | null;
   minValue: number | null;
   maxValue: number | null;
-  dependItem: string | null;
-  replaceItem: string | null;
   cardFlag: number;
   cardFromFlag: number;
   cardFromOffset: number | null;
-  cardFromRelation: string | null;
+  cardFromRelation: string;
   cardToFlag: number;
   cardToOffset: number | null;
-  cardToRelation: string | null;
+  cardToRelation: string;
   applyFlag: number;
   applyType: string | null;
   applyFulldayValue: number | null;
   applyCardPriority: number;
-  dateType: string | null;
-  detailContent: string | null;
-  orderno: number;
+  dateType: string;
+  detailContent: string;
   activity: number;
 }
 
-export interface SaveResponse {
+export interface ApplyTypeOption {
+  codeNo: string;
+  codeName?: string;
+}
+
+export interface ArItemParamResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
-  error?: string;
 }
 
-export interface CompanyOption {
-  cpnyId: string;
-  nameVi?: string;
-}
+/** Loại ngày hiệu lực (checkbox DATE_TYPE bản cũ). */
+export const ITEM_PARAM_DATE_TYPES: { value: string; key: string; fallback: string }[] = [
+  { value: '1440', key: 'ar.viewitemparameter.title.pingshi', fallback: 'Ngày thường' },
+  { value: '90000425', key: 'ar.viewComanyCalendar.DAIXINJIA.b', fallback: 'Nghỉ hưởng lương' },
+  { value: '1441', key: 'ar.viewitemparameter.title.zhoumo', fallback: 'Cuối tuần' },
+  { value: '1442', key: 'ar.viewitemparameter.title.jiejiari', fallback: 'Ngày nghỉ lễ' },
+];
 
-export interface ArItemOption {
-  itemNo: string;
-  nameVi?: string;
-  shortName?: string;
-  activity?: number;
-}
+/** Đơn vị (UNIT bản cũ). */
+export const ITEM_PARAM_UNITS: { value: string; key: string; fallback: string }[] = [
+  { value: 'MINUTE', key: 'ar.viewitemparameter.title.fenzhong', fallback: 'Phút' },
+  { value: 'HOUR', key: 'ar.viewitemparameter.title.xiaoshi', fallback: 'Tiếng' },
+  { value: 'DAY', key: 'ar.viewitemparameter.title.dayofunit', fallback: 'Ngày' },
+  { value: 'TIME', key: 'ar.viewitemparameter.title.timeofunit', fallback: 'Lần' },
+];
 
-const LIST_URL = '/ar/attendanceSettings/api/arItemParam';
+const LIST_URL = '/ar/attendanceSettings/api/arItemParam/list';
+const LIST_BY_ITEM_URL = '/ar/attendanceSettings/api/arItemParam/listByItem';
+const DETAIL_URL = '/ar/attendanceSettings/api/arItemParam/detail';
+const APPLY_TYPES_URL = '/ar/attendanceSettings/api/arItemParam/applyTypes';
 const SAVE_URL = '/ar/attendanceSettings/api/arItemParam/save';
 const DELETE_URL = '/ar/attendanceSettings/api/arItemParam/delete';
-const COMPANY_LIST_URL = '/sys/api/company/list';
-const AR_ITEM_LIST_URL = '/ar/attendanceSettings/api/arItem';
 
 /**
- * CRUD "Thông số Hạng mục chấm công" (AR_ITEM_PARAM) - port lại từ
- * ar/attendanceSettings/viewArItemParamList.html (đã xoá), dùng chung
- * backend với ItemParameterComponent (viewItemParameter, cây Hạng mục +
- * bảng tham số). `arParamNo` tự sinh khi thêm mới.
- *
- * Lỗi đã sửa khi migrate: bản gốc `viewArItemParamList.html`/
- * `viewItemParameter.html` hiển thị tên công ty bằng
- * `company.companyNameVi || company.cpnyId` nhưng field API thực tế là
- * `nameVi` (không phải `companyNameVi`) - fallback về `cpnyId` LUÔN xảy ra
- * trên thực tế (dropdown công ty luôn hiện mã thay vì tên). Đã map đúng
- * field `nameVi` khi viết lại.
+ * Tham số hạng mục chấm công (AR_ITEM_PARAM) - dùng cho viewItemParamList và
+ * viewItemParameter. Backend: ArItemParamController.
  */
 @Injectable({ providedIn: 'root' })
 export class ArItemParamListService {
   private readonly http = inject(HttpClient);
 
-  getList(cpnyId?: string, itemNo?: string): Promise<ArItemParamRow[]> {
+  getList(itemName?: string): Promise<ArItemParamRow[]> {
     const params: Record<string, string> = {};
-    if (cpnyId) params['cpnyId'] = cpnyId;
-    if (itemNo) params['itemNo'] = itemNo;
+    if (itemName) params['itemName'] = itemName;
     return firstValueFrom(this.http.get<ArItemParamRow[]>(LIST_URL, { params }));
   }
 
-  getById(arParamNo: string): Promise<ArItemParamRow> {
-    return firstValueFrom(this.http.get<ArItemParamRow>(`${LIST_URL}/${arParamNo}`));
+  getListByItem(itemNo: string): Promise<ArItemParamRow[]> {
+    return firstValueFrom(this.http.get<ArItemParamRow[]>(LIST_BY_ITEM_URL, { params: { itemNo } }));
   }
 
-  save(payload: ArItemParamSavePayload): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(SAVE_URL, payload));
+  getDetail(arParamNo: string): Promise<ArItemParamRow> {
+    return firstValueFrom(this.http.get<ArItemParamRow>(DETAIL_URL, { params: { arParamNo } }));
   }
 
-  delete(arParamNo: string): Promise<SaveResponse> {
-    return firstValueFrom(this.http.delete<SaveResponse>(`${DELETE_URL}/${arParamNo}`));
+  getApplyTypes(): Promise<ApplyTypeOption[]> {
+    return firstValueFrom(this.http.get<ApplyTypeOption[]>(APPLY_TYPES_URL));
   }
 
-  getCompanyList(): Promise<CompanyOption[]> {
-    return firstValueFrom(this.http.get<CompanyOption[]>(COMPANY_LIST_URL));
+  save(payload: ArItemParamSaveRequest): Promise<ArItemParamResponse> {
+    return firstValueFrom(this.http.post<ArItemParamResponse>(SAVE_URL, payload));
   }
 
-  getArItemList(): Promise<ArItemOption[]> {
-    return firstValueFrom(this.http.get<ArItemOption[]>(AR_ITEM_LIST_URL));
+  delete(arParamNo: string): Promise<ArItemParamResponse> {
+    return firstValueFrom(this.http.post<ArItemParamResponse>(DELETE_URL, null, { params: { arParamNo } }));
   }
 }

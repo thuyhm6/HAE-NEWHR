@@ -1,34 +1,38 @@
 package com.ait.ar.attendanceSettings.mapper;
 
-import com.ait.ar.attendanceSettings.dto.ArStaFormulaDto;
-import com.ait.ar.attendanceSettings.model.ArStaFormula;
+import java.util.List;
+
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import java.util.List;
-import java.util.Map;
 
+import com.ait.ar.attendanceSettings.dto.ArFormulaCodeDto;
+import com.ait.ar.attendanceSettings.dto.ArStaFormulaDto;
+import com.ait.ar.attendanceSettings.dto.ArStaFormulaSaveRequest;
+import com.ait.ar.attendanceSettings.dto.ArStaItemDto;
+
+/** Công thức tổng hợp (AR_STA_FORMULAR) theo công ty đăng nhập. */
 @Mapper
 public interface ArStaFormulaMapper {
-    // API để load danh sách bên trái (AR_STA_ITEM_PARAM join SY_GLOBAL_NAME)
-    List<Map<String, Object>> getParamItemsForLeftTree(@Param("cpnyId") String cpnyId);
 
-    // API load bảng bên phải theo itemNo
-    List<ArStaFormulaDto> findByItemNo(@Param("cpnyId") String cpnyId, @Param("itemNo") String itemNo);
+    /** Hạng mục tổng hợp đã có thông số (cây bên trái + danh sách công cụ "Tổng hợp chấm công"). */
+    List<ArStaItemDto> selectFormulaItems();
 
-    ArStaFormula selectByFormularNo(@Param("formularNo") Long formularNo);
+    List<ArStaFormulaDto> selectFormulaList(@Param("itemNo") String itemNo);
 
-    int insert(ArStaFormula model);
+    ArStaFormulaDto selectFormulaByNo(@Param("formularNo") String formularNo);
 
-    int update(ArStaFormula model);
+    int insertFormula(@Param("req") ArStaFormulaSaveRequest request);
 
-    int delete(@Param("formularNo") Long formularNo);
+    int updateFormula(@Param("req") ArStaFormulaSaveRequest request);
 
-    Long getNextFormularNoSeq();
+    int deleteFormula(@Param("formularNo") String formularNo);
 
-    // Các hàm đổ dữ liệu cho phần Công cụ khi Thêm/Sửa công thức
-    List<Map<String, Object>> getAttItems();
+    /** Hạng mục chấm công (code = ITEM_ID). */
+    List<ArFormulaCodeDto> selectAttItems();
 
-    List<Map<String, Object>> getStaItems();
+    /** Thông tin cơ bản nhân viên (code = DISTINCT_FIELD). */
+    List<ArFormulaCodeDto> selectBasicInfos();
 
-    List<Map<String, Object>> getBasicInfos();
+    /** Bảng mã -&gt; tên để hiển thị công thức (code đầy đủ ATT_ITEM.xxx / STA_ITEM.xxx). */
+    List<ArFormulaCodeDto> selectCodeNames();
 }

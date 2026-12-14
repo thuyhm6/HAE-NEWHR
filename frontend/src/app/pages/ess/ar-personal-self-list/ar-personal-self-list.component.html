@@ -1,94 +1,65 @@
 <div class="apsl-page">
-  <nz-card class="apsl-search-card">
-    <form nz-form [nzLayout]="'inline'">
+  <nz-card nzSize="small">
+    <form nz-form nzLayout="inline" class="apsl-form" (ngSubmit)="search()">
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('apsl.label.startDate', 'Ngày bắt đầu') }}</nz-form-label>
+        <nz-form-label nzFor="apsl-start-date">{{ i18n.t('public.title.startDate', 'Ngày bắt đầu') }}</nz-form-label>
         <nz-form-control>
-          <nz-date-picker
-            id="apsl-start-date"
-            [ngModel]="startDate()"
-            (ngModelChange)="startDate.set($event)"
-            name="apslStartDate"
-            nzFormat="dd/MM/yyyy"
-          ></nz-date-picker>
+          <nz-date-picker nzId="apsl-start-date" name="apslStartDate" nzFormat="dd/MM/yyyy" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)"></nz-date-picker>
         </nz-form-control>
       </nz-form-item>
-
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('apsl.label.endDate', 'Ngày kết thúc') }}</nz-form-label>
+        <nz-form-label nzFor="apsl-end-date">{{ i18n.t('public.title.endDate', 'Ngày kết thúc') }}</nz-form-label>
         <nz-form-control>
-          <nz-date-picker
-            id="apsl-end-date"
-            [ngModel]="endDate()"
-            (ngModelChange)="endDate.set($event)"
-            name="apslEndDate"
-            nzFormat="dd/MM/yyyy"
-          ></nz-date-picker>
+          <nz-date-picker nzId="apsl-end-date" name="apslEndDate" nzFormat="dd/MM/yyyy" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)"></nz-date-picker>
         </nz-form-control>
       </nz-form-item>
-
       <nz-form-item>
-        <nz-form-control>
-          <button id="apsl-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-            <span nz-icon nzType="search"></span>
-            {{ i18n.t('common.search', 'Tìm kiếm') }}
-          </button>
-          <button id="apsl-export-btn" nz-button nzType="default" (click)="exportExcel()" class="apsl-export-btn">
-            <span nz-icon nzType="export"></span>
-            {{ i18n.t('common.exportExcel', 'Xuất Excel') }}
-          </button>
-        </nz-form-control>
+        <button id="apsl-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
       </nz-form-item>
     </form>
   </nz-card>
 
-  <nz-card class="apsl-table-card">
+  <nz-card nzSize="small">
+    <div class="apsl-toolbar">
+      <button id="apsl-export-btn" nz-button (click)="exportExcel()" [disabled]="!rows().length">
+        <span nz-icon nzType="file-excel"></span>
+        {{ i18n.t('ess.infoApply.export_to_Excel', 'Xuất Excel') }}
+      </button>
+    </div>
+
     <nz-table
       id="apsl-data-table"
       #apslTable
+      nzBordered
+      nzSize="small"
       [nzData]="rows()"
       [nzLoading]="loading()"
-      [nzPageSize]="defaultPageSize"
-      [nzShowSizeChanger]="true"
-      [nzPageSizeOptions]="pageSizeOptions"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
-      nzSize="small"
+      [nzShowPagination]="false"
+      [nzScroll]="{ x: '1800px' }"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
     >
       <thead>
         <tr>
-          <th nzWidth="60px" class="apsl-col-center">{{ i18n.t('apsl.msg.stt', 'STT') }}</th>
-          <th class="apsl-col-center">{{ i18n.t('apsl.msg.empId', 'Mã NV') }}</th>
-          <th>{{ i18n.t('apsl.msg.empName', 'Họ tên') }}</th>
-          <th>{{ i18n.t('apsl.msg.deptName', 'Phòng ban') }}</th>
-          <th class="apsl-col-center">{{ i18n.t('apsl.msg.total', 'Tổng') }}</th>
-          @for (item of items(); track item.itemNo) {
-            <th class="apsl-col-center">{{ item.itemName }}</th>
+          @for (col of columns; track col.field) {
+            <th nzAlign="center" nzWidth="100px">{{ i18n.t(col.key, col.fallback) }}</th>
           }
         </tr>
       </thead>
       <tbody>
-        @for (row of apslTable.data; track row.personId; let idx = $index) {
+        @for (row of apslTable.data; track row.personId) {
           <tr>
-            <td class="apsl-col-center">{{ idx + 1 }}</td>
-            <td class="apsl-col-center">{{ row.empId }}</td>
-            <td>{{ row.localName }}</td>
-            <td>{{ row.deptName }}</td>
-            <td class="apsl-col-center apsl-col-bold">{{ row.total }}</td>
-            @for (item of items(); track item.itemNo) {
-              <td class="apsl-col-center">
-                @if ((row.items[item.itemNo ?? ''] ?? 0) > 0) {
-                  <a class="apsl-detail-link" (click)="openDetail(row, item)">{{ row.items[item.itemNo ?? ''] }}</a>
+            @for (col of columns; track col.field) {
+              <td nzAlign="center">
+                @if (col.itemNo) {
+                  <a class="apsl-link" [title]="i18n.t(col.key, col.fallback)" (click)="openDetail(col)">{{ value(row, col) }}</a>
                 } @else {
-                  <span class="apsl-col-muted">0</span>
+                  <strong>{{ value(row, col) }}</strong>
                 }
               </td>
             }
-          </tr>
-        } @empty {
-          <tr>
-            <td [attr.colspan]="5 + items().length" class="apsl-col-center">
-              {{ i18n.t('apsl.msg.noData', 'Không có dữ liệu') }}
-            </td>
           </tr>
         }
       </tbody>
@@ -97,52 +68,63 @@
 </div>
 
 <nz-modal
-  id="apsl-detail-modal"
-  [nzVisible]="showDetailModal()"
+  [nzVisible]="detailVisible()"
+  (nzVisibleChange)="detailVisible.set($event)"
   [nzTitle]="detailTitle()"
-  [nzWidth]="900"
-  (nzOnCancel)="closeDetail()"
-  (nzVisibleChange)="showDetailModal.set($event)"
-  [nzFooter]="apslDetailFooter"
+  [nzWidth]="1200"
+  [nzFooter]="null"
+  (nzOnCancel)="detailVisible.set(false)"
 >
   <ng-container *nzModalContent>
-    <nz-table id="apsl-detail-table" [nzData]="detailRows()" [nzLoading]="detailLoading()" [nzShowPagination]="false" nzSize="small">
+    <nz-table
+      id="apsl-detail-table"
+      #apslDetail
+      nzBordered
+      nzSize="small"
+      [nzData]="detailRows()"
+      [nzLoading]="detailLoading()"
+      [nzPageSize]="15"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowSizeChanger]="true"
+      [nzScroll]="{ x: '1150px', y: '420px' }"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
+    >
       <thead>
         <tr>
-          <th nzWidth="50px" class="apsl-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th class="apsl-col-center">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('common.empName', 'Họ tên') }}</th>
-          <th class="apsl-col-center">{{ i18n.t('apsl.detail.col.shift', 'Ca') }}</th>
-          <th class="apsl-col-center">{{ i18n.t('apsl.detail.col.date', 'Ngày') }}</th>
-          <th>{{ i18n.t('apsl.detail.col.leaveType', 'Loại nghỉ phụ lục') }}</th>
-          <th class="apsl-col-center">{{ i18n.t('apsl.detail.col.startTime', 'Thời gian bắt đầu') }}</th>
-          <th class="apsl-col-center">{{ i18n.t('apsl.detail.col.endTime', 'Thời gian kết thúc') }}</th>
-          <th class="apsl-col-center">{{ i18n.t('apsl.detail.col.duration', 'Thời lượng') }}</th>
+          <th nzWidth="50px" nzAlign="center">NO</th>
+          <th nzWidth="90px" nzAlign="center">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</th>
+          <th nzWidth="130px" nzAlign="center">{{ i18n.t('hr.viewPersonalInfo.title.LOCAL_NAME', 'Họ tên') }}</th>
+          <th nzWidth="110px" nzAlign="center">{{ i18n.t('ess.message.work_shift', 'Ca') }}</th>
+          <th nzWidth="110px" nzAlign="center">{{ i18n.t('ess.infoApply.working_hours', 'Thời gian làm việc') }}</th>
+          <th nzWidth="95px" nzAlign="center">{{ i18n.t('ess.infoApply.date', 'Ngày') }}</th>
+          <th nzWidth="120px" nzAlign="center">{{ i18n.t('ess.infoApply.attendance_type', 'Loại chấm công') }}</th>
+          <th nzWidth="80px" nzAlign="center">{{ i18n.t('ess.infoApply.in_door_time', 'Thời gian vào') }}</th>
+          <th nzWidth="80px" nzAlign="center">{{ i18n.t('ess.infoApply.out_door_time', 'Thời gian ra') }}</th>
+          <th nzWidth="80px" nzAlign="center">{{ i18n.t('ess.infoApply.title.startTime', 'Thời gian bắt đầu') }}</th>
+          <th nzWidth="80px" nzAlign="center">{{ i18n.t('ess.infoApply.end_time', 'Thời gian kết thúc') }}</th>
+          <th nzWidth="100px" nzAlign="center">{{ i18n.t('ess.infoApply.duration', 'Thời lượng') }}</th>
+          <th nzWidth="140px" nzAlign="center">{{ i18n.t('ess.empInfo.remarks', 'Ghi chú') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of detailRows(); track $index; let idx = $index) {
+        @for (d of apslDetail.data; track d.pkNo; let idx = $index) {
           <tr>
-            <td class="apsl-col-center">{{ idx + 1 }}</td>
-            <td class="apsl-col-center">{{ row.empId }}</td>
-            <td>{{ row.localName }}</td>
-            <td class="apsl-col-center">{{ row.shiftName || row.shiftNo }}</td>
-            <td class="apsl-col-center">{{ row.arDateStr }}</td>
-            <td>{{ row.itemName }}</td>
-            <td class="apsl-col-center">{{ row.fromTimeStr }}</td>
-            <td class="apsl-col-center">{{ row.toTimeStr }}</td>
-            <td class="apsl-col-center">{{ row.quantity }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="9" class="apsl-col-center">{{ i18n.t('apsl.msg.noDataDetail', 'Không có dữ liệu.') }}</td>
+            <td nzAlign="center">{{ (apslDetail.nzPageIndex - 1) * apslDetail.nzPageSize + idx + 1 }}</td>
+            <td nzAlign="center">{{ d.empId }}</td>
+            <td nzAlign="center">{{ d.localName }}</td>
+            <td nzAlign="center">{{ d.shiftName }}</td>
+            <td nzAlign="center">{{ d.shiftStartTime }} - {{ d.shiftEndTime }}</td>
+            <td nzAlign="center">{{ d.arDateStr }}</td>
+            <td nzAlign="center">{{ d.itemName }}</td>
+            <td nzAlign="center">{{ d.indoorTime }}</td>
+            <td nzAlign="center">{{ d.outdoorTime }}</td>
+            <td nzAlign="center">{{ d.fromTimeStr }}</td>
+            <td nzAlign="center">{{ d.toTimeStr }}</td>
+            <td nzAlign="center">{{ d.applyLength }}</td>
+            <td>{{ d.remark }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
   </ng-container>
 </nz-modal>
-
-<ng-template #apslDetailFooter>
-  <button id="apsl-detail-close-btn" nz-button (click)="closeDetail()">{{ i18n.t('common.close', 'Đóng') }}</button>
-</ng-template>

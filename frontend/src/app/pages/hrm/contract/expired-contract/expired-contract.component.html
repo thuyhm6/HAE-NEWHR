@@ -1,218 +1,166 @@
 <div class="eci-page">
-  <nz-card>
+  <nz-card class="eci-search-card">
     <form nz-form [nzLayout]="'vertical'">
       <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="7">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.contractNo', 'Số hợp đồng') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
-              <input id="eci-search-contract-no" nz-input [ngModel]="contractNo()" (ngModelChange)="contractNo.set($event)" name="eciContractNo" [placeholder]="i18n.t('hrm.viewContract.title.contractNoPlaceholder', 'Nhập số hợp đồng')" />
+              <nz-tree-select
+                id="eci-dept"
+                name="eciDept"
+                [nzNodes]="deptTreeNodes()"
+                [ngModel]="selectedDeptCodes()"
+                (ngModelChange)="selectedDeptCodes.set($event)"
+                nzMultiple
+                nzCheckable
+                nzShowSearch
+                [nzMaxTagCount]="2"
+                [nzPlaceHolder]="i18n.t('common.select', 'Chọn')"
+                style="width: 100%"
+              ></nz-tree-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="5">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.empId', 'Mã nhân viên') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</nz-form-label>
             <nz-form-control>
-              <input id="eci-search-emp-id" nz-input [ngModel]="empId()" (ngModelChange)="empId.set($event)" name="eciEmpId" [placeholder]="i18n.t('hrm.viewContract.title.empIdPlaceholder', 'Nhập mã nhân viên')" />
+              <input id="eci-keyword" name="eciKeyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keydown.enter)="search()" />
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="7">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.contractType', 'Loại hợp đồng') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hrm.contract.seach_S_END_DATE', 'Ngày kết thúc') }}</nz-form-label>
             <nz-form-control>
-              <nz-select id="eci-search-contract-type" [ngModel]="contractType()" (ngModelChange)="contractType.set($event)" name="eciContractType" [nzPlaceHolder]="i18n.t('hrm.viewContract.title.all', 'Tất cả')" nzAllowClear>
-                <nz-option nzValue="FULL_TIME" [nzLabel]="i18n.t('hrm.editContract.title.fullTime', 'Toàn thời gian')"></nz-option>
-                <nz-option nzValue="PART_TIME" [nzLabel]="i18n.t('hrm.editContract.title.partTime', 'Bán thời gian')"></nz-option>
-                <nz-option nzValue="INTERN" [nzLabel]="i18n.t('hrm.editContract.title.intern', 'Thực tập')"></nz-option>
-                <nz-option nzValue="CONSULTANT" [nzLabel]="i18n.t('hrm.editContract.title.consultant', 'Tư vấn')"></nz-option>
+              <div class="eci-range">
+                <nz-date-picker id="eci-end-from" name="eciEndFrom" nzFormat="dd/MM/yyyy" [ngModel]="endDateFrom()" (ngModelChange)="endDateFrom.set($event)"></nz-date-picker>
+                <span>-</span>
+                <nz-date-picker id="eci-end-to" name="eciEndTo" nzFormat="dd/MM/yyyy" [ngModel]="endDateTo()" (ngModelChange)="endDateTo.set($event)"></nz-date-picker>
+              </div>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.CONTRACT_TYPE', 'Loại hợp đồng') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="eci-contract-type" name="eciContractType" [ngModel]="contractType()" (ngModelChange)="contractType.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
+                @for (opt of contractTypeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
+                }
               </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.dept', 'Phòng ban') }}</nz-form-label>
-            <nz-form-control>
-              <input id="eci-search-dept" nz-input [ngModel]="department()" (ngModelChange)="department.set($event)" name="eciDept" [placeholder]="i18n.t('hrm.viewContract.title.deptPlaceholder', 'Nhập phòng ban')" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.endDateFrom', 'Ngày kết thúc từ') }}</nz-form-label>
-            <nz-form-control>
-              <input id="eci-search-end-from" type="date" nz-input [ngModel]="endDateFrom()" (ngModelChange)="endDateFrom.set($event)" name="eciEndFrom" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.endDateTo', 'Ngày kết thúc đến') }}</nz-form-label>
-            <nz-form-control>
-              <input id="eci-search-end-to" type="date" nz-input [ngModel]="endDateTo()" (ngModelChange)="endDateTo.set($event)" name="eciEndTo" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.activity', 'Hoạt động') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="eci-search-activity" [ngModel]="activity()" (ngModelChange)="activity.set($event)" name="eciActivity" [nzPlaceHolder]="i18n.t('hrm.viewContract.title.all', 'Tất cả')" nzAllowClear>
-                <nz-option nzValue="ACTIVE" [nzLabel]="i18n.t('hrm.editContract.title.active', 'Hoạt động')"></nz-option>
-                <nz-option nzValue="INACTIVE" [nzLabel]="i18n.t('hrm.editContract.title.inactive', 'Không hoạt động')"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.workPosition', 'Vị trí làm việc') }}</nz-form-label>
-            <nz-form-control>
-              <input id="eci-search-work-position" nz-input [ngModel]="workPosition()" (ngModelChange)="workPosition.set($event)" name="eciWorkPosition" [placeholder]="i18n.t('hrm.viewContract.title.workPositionPlaceholder', 'Nhập vị trí làm việc')" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.salaryFrom', 'Lương từ') }}</nz-form-label>
-            <nz-form-control>
-              <input id="eci-search-salary-from" type="number" nz-input [ngModel]="salaryFrom()" (ngModelChange)="salaryFrom.set($event)" name="eciSalaryFrom" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewContract.title.salaryTo', 'Lương đến') }}</nz-form-label>
-            <nz-form-control>
-              <input id="eci-search-salary-to" type="number" nz-input [ngModel]="salaryTo()" (ngModelChange)="salaryTo.set($event)" name="eciSalaryTo" />
             </nz-form-control>
           </nz-form-item>
         </div>
       </div>
       <div class="eci-toolbar-actions">
-        <button id="eci-search-btn" nz-button nzType="primary" (click)="search()">
+        <button id="eci-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
           <span nz-icon nzType="search"></span>
-          {{ i18n.t('hrm.viewContract.title.search', 'Tìm kiếm') }}
+          {{ i18n.t('public.title.search', 'Tra cứu') }}
         </button>
         <button id="eci-clear-btn" nz-button (click)="clearSearch()">
           <span nz-icon nzType="close"></span>
-          {{ i18n.t('hrm.viewContract.title.clearFilter', 'Xóa bộ lọc') }}
+          {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
         </button>
-        <button id="eci-export-btn" nz-button (click)="exportResults()">
-          <span nz-icon nzType="download"></span>
-          {{ i18n.t('hrm.viewContract.title.exportResult', 'Xuất kết quả') }}
+        <button id="eci-sign-btn" nz-button nzType="primary" (click)="sign()" [nzLoading]="saving()">
+          <span nz-icon nzType="edit"></span>
+          {{ i18n.t('hrm.contract.sign', 'Ký kết') }}
+        </button>
+        <button id="eci-export-btn" nz-button (click)="exportExcel()">
+          <span nz-icon nzType="file-excel"></span>
+          {{ i18n.t('hrm.contract.Extract_data', 'Xuất Excel') }}
         </button>
       </div>
     </form>
+  </nz-card>
 
+  <nz-card class="eci-table-card">
+    <div class="eci-quick-filter">
+      <span>{{ i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh') }}</span>
+      <input id="eci-quick-filter" nz-input nzSize="small" [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" />
+    </div>
     <nz-table
-      id="eci-data-table"
-      [nzData]="rows()"
-      [nzLoading]="listLoading()"
-      [nzFrontPagination]="false"
-      [nzTotal]="total()"
-      [nzPageIndex]="pageIndex()"
-      [nzPageSize]="pageSize()"
-      [nzPageSizeOptions]="pageSizeOptions"
+      #eciTable
+      id="eci-table"
+      [nzData]="filteredRows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
-      (nzQueryParams)="onQueryParamsChange($event)"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="eciTotalTpl"
+      [nzScroll]="{ x: 'max-content', y: '100%' }"
+      nzBordered
       nzSize="small"
-      [nzScroll]="{ x: '1100px' }"
     >
       <thead>
         <tr>
-          <th nzWidth="50px" class="eci-col-center">{{ i18n.t('hrm.viewContract.title.stt', 'STT') }}</th>
-          <th>{{ i18n.t('hrm.viewContract.title.contractNo', 'Số hợp đồng') }}</th>
-          <th>{{ i18n.t('hrm.viewContract.title.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('hrm.viewContract.title.contractName', 'Tên hợp đồng') }}</th>
-          <th>{{ i18n.t('hrm.viewContract.title.contractType', 'Loại hợp đồng') }}</th>
-          <th class="eci-col-center">{{ i18n.t('hrm.viewContract.title.startDate', 'Ngày bắt đầu') }}</th>
-          <th class="eci-col-center">{{ i18n.t('hrm.viewContract.title.endDate', 'Ngày kết thúc') }}</th>
-          <th>{{ i18n.t('hrm.viewContract.title.dept', 'Phòng ban') }}</th>
-          <th>{{ i18n.t('hrm.viewContract.title.position', 'Vị trí') }}</th>
-          <th class="eci-col-center">{{ i18n.t('hrm.viewContract.title.activity', 'Hoạt động') }}</th>
-          <th nzWidth="140px" class="eci-col-center">{{ i18n.t('hrm.viewContract.title.action', 'Thao tác') }}</th>
+          <th nzWidth="40px" nzLeft class="eci-col-center" [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="onAllChecked($event)"></th>
+          <th nzLeft class="eci-col-center">{{ i18n.t('hr.viewPersonalInfo.title.TOTAL_PERIOD', 'Số lần') }}</th>
+          <th nzLeft class="eci-col-center">{{ i18n.t('display.emp.ben.serviceno', 'Mã nhân viên') }}</th>
+          <th nzLeft class="eci-col-center">{{ i18n.t('inct.salesman.Name', 'Họ tên') }}</th>
+          <th>{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
+          <th>{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
+          <th>{{ i18n.t('hr.viewPersonalInfo.title.DUTY_NAME', 'Chức danh') }}</th>
+          <th class="eci-col-center">{{ i18n.t('hr.viewPersonalInfo.title.DOB', 'Ngày sinh') }}</th>
+          <th class="eci-col-center">{{ i18n.t('hrm.empinfo.DATE_STARTED', 'Ngày vào làm') }}</th>
+          <th class="eci-col-center">{{ i18n.t('hrm.empinfo.CONTRACTUAL_PERIOD', 'Thời hạn hợp đồng') }}</th>
+          <th>{{ i18n.t('cti.title.currentContract', 'Hợp đồng hiện tại') }}</th>
+          <th class="eci-col-center">{{ i18n.t('hrm.contract.number_of_years', 'Số năm') }}</th>
+          <th class="eci-col-edit">{{ i18n.t('hr.viewPersonalInfo.title.CONTRACT_TYPE', 'Loại hợp đồng') }}</th>
+          <th class="eci-col-center">{{ i18n.t('hr.contract.title.xuqian.kaishiriqi', 'Ngày bắt đầu') }}</th>
+          <th class="eci-col-edit">{{ i18n.t('hr.contract.title.xuqian.jiehsuriqi', 'Ngày kết thúc') }}</th>
+          <th class="eci-col-center">{{ i18n.t('ess.empInfo.age', 'Thời hạn') }}</th>
+          <th class="eci-col-edit">{{ i18n.t('hrm.contractInfo.CONTRACT_ID', 'Mã hợp đồng') }}</th>
+          <th class="eci-col-edit">{{ i18n.t('edu.trainAgreement.XIEYIQIANDINGRIQI.a', 'Ngày ký') }}</th>
+          <th class="eci-col-edit">{{ i18n.t('sys.mainHub.GONGZI.b', 'Lương') }}</th>
+          <th class="eci-col-edit">{{ i18n.t('hrm.empinfo.REMARK', 'Ghi chú') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track row.contractNo; let idx = $index) {
+        @for (r of eciTable.data; track r.key) {
           <tr>
-            <td class="eci-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
-            <td><nz-tag nzColor="blue">{{ row.contractNo }}</nz-tag></td>
-            <td><nz-tag nzColor="cyan">{{ row.empId }}</nz-tag></td>
-            <td>{{ row.contractName }}</td>
-            <td>{{ row.contractTypeName }}</td>
-            <td class="eci-col-center">{{ row.startContractDate }}</td>
-            <td class="eci-col-center">
-              <nz-tag nzColor="warning">{{ row.endContractDate }}</nz-tag>
+            <td nzLeft class="eci-col-center" [nzChecked]="isChecked(r)" (nzCheckedChange)="setChecked(r.key, $event)"></td>
+            <td nzLeft class="eci-col-center">{{ r.row.totalPeriod }}</td>
+            <td nzLeft class="eci-col-center">{{ r.row.empId }}</td>
+            <td nzLeft class="eci-col-center">{{ r.row.localName }}</td>
+            <td>{{ r.row.deptName }}</td>
+            <td>{{ r.row.postGrade }}</td>
+            <td>{{ r.row.rank }}</td>
+            <td class="eci-col-center">{{ r.row.dob }}</td>
+            <td class="eci-col-center">{{ r.row.dateStarted }}</td>
+            <td class="eci-col-center">{{ r.row.contractPeriod }}</td>
+            <td>{{ r.row.currentContactName }}</td>
+            <td class="eci-col-center">{{ seniority(r) }}</td>
+            <td>
+              <nz-select class="eci-cell-type" nzSize="small" nzAllowClear [ngModel]="r.contractTypeCode" (ngModelChange)="onCellChange(r, 'contractTypeCode', $event)">
+                @for (opt of contractTypeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
+                }
+              </nz-select>
             </td>
-            <td>{{ row.deptNo }}</td>
-            <td>{{ row.workPosition }}</td>
-            <td class="eci-col-center">
-              @if (row.activity === 'ACTIVE') {
-                <nz-tag nzColor="success">{{ i18n.t('hrm.editContract.title.active', 'Hoạt động') }}</nz-tag>
-              } @else {
-                <nz-tag>{{ i18n.t('hrm.editContract.title.inactive', 'Không hoạt động') }}</nz-tag>
-              }
+            <td class="eci-col-center">{{ r.row.startContractDate }}</td>
+            <td>
+              <nz-date-picker class="eci-cell-date" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="r.endDate" (ngModelChange)="onCellChange(r, 'endDate', $event)"></nz-date-picker>
             </td>
-            <td class="eci-col-center">
-              <button nz-button nzSize="small" (click)="viewDetail(row)" [title]="i18n.t('common.view', 'Xem')">
-                <span nz-icon nzType="eye"></span>
-              </button>
-              <button nz-button nzSize="small" nzType="primary" ghost (click)="extendContract(row)" [title]="i18n.t('hrm.viewExpiredContract.btn.extend', 'Gia hạn')">
-                <span nz-icon nzType="arrow-up"></span>
-                {{ i18n.t('hrm.viewExpiredContract.btn.extend', 'Gia hạn') }}
-              </button>
+            <td class="eci-col-center">{{ lengthOf(r) }}</td>
+            <td>
+              <input class="eci-cell-text" nz-input nzSize="small" [ngModel]="r.contractId" (ngModelChange)="onCellChange(r, 'contractId', $event)" />
             </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="11" class="eci-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
+            <td>
+              <nz-date-picker class="eci-cell-date" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="r.signDate" (ngModelChange)="onCellChange(r, 'signDate', $event)"></nz-date-picker>
+            </td>
+            <td>
+              <input class="eci-cell-salary" nz-input nzSize="small" [ngModel]="r.salary" (ngModelChange)="onCellChange(r, 'salary', $event)" />
+            </td>
+            <td>
+              <input class="eci-cell-text" nz-input nzSize="small" [ngModel]="r.remark" (ngModelChange)="onCellChange(r, 'remark', $event)" />
+            </td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #eciTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
   </nz-card>
 </div>
-
-<app-contract-form-modal (saved)="search()"></app-contract-form-modal>
-
-<!-- Modal Xem chi tiết -->
-<nz-modal
-  [nzVisible]="viewModalVisible()"
-  [nzTitle]="(i18n.t('hrm.viewNOContract.modal.viewTitle', 'Chi tiết hợp đồng:') + ' ' + (viewRow()?.contractNo || ''))"
-  (nzOnCancel)="closeViewModal()"
-  (nzVisibleChange)="viewModalVisible.set($event)"
-  nzWidth="800px"
->
-  <ng-container *nzModalContent>
-    @if (viewRow(); as v) {
-      <div nz-row [nzGutter]="16">
-        <div nz-col [nzSpan]="12">
-          <h6 class="eci-detail-title">{{ i18n.t('hrm.editContract.title.basicInfo', 'Thông tin cơ bản') }}</h6>
-          <table class="eci-detail-table">
-            <tr><th>{{ i18n.t('hrm.viewContract.title.contractNo', 'Số hợp đồng') }}</th><td>{{ v.contractNo || '-' }}</td></tr>
-            <tr><th>{{ i18n.t('hrm.viewContract.title.contractName', 'Tên hợp đồng') }}</th><td>{{ v.contractName || '-' }}</td></tr>
-            <tr><th>{{ i18n.t('hrm.viewContract.title.empId', 'Mã nhân viên') }}</th><td>{{ v.empId || '-' }}</td></tr>
-            <tr><th>{{ i18n.t('hrm.viewContract.title.startDate', 'Ngày bắt đầu') }}</th><td>{{ v.startContractDate || '-' }}</td></tr>
-            <tr><th>{{ i18n.t('hrm.viewContract.title.endDate', 'Ngày kết thúc') }}</th><td>{{ v.endContractDate || '-' }}</td></tr>
-          </table>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <h6 class="eci-detail-title">{{ i18n.t('hrm.editContract.title.workInfo', 'Thông tin công việc') }}</h6>
-          <table class="eci-detail-table">
-            <tr><th>{{ i18n.t('hrm.viewContract.title.dept', 'Phòng ban') }}</th><td>{{ v.deptNo || '-' }}</td></tr>
-            <tr><th>{{ i18n.t('hrm.viewContract.title.position', 'Vị trí') }}</th><td>{{ v.workPosition || '-' }}</td></tr>
-            <tr><th>{{ i18n.t('hrm.viewContract.title.salary', 'Lương') }}</th><td>{{ v.salary || '-' }}</td></tr>
-            <tr><th>{{ i18n.t('hrm.viewContract.title.activity', 'Hoạt động') }}</th><td>{{ v.activity || '-' }}</td></tr>
-          </table>
-        </div>
-      </div>
-    }
-  </ng-container>
-  <div *nzModalFooter>
-    <button nz-button (click)="closeViewModal()">{{ i18n.t('common.close', 'Đóng') }}</button>
-  </div>
-</nz-modal>

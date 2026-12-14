@@ -9,6 +9,7 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
@@ -18,8 +19,12 @@ import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared
 import { AbilityItem, AffirmTargetAbilityService } from '../affirm-target-ability/affirm-target-ability.service';
 import { AffirmTargetDetail, AffirmTargetItem, AffirmTargetService } from '../affirm-target/affirm-target.service';
 import { EvsAffirmorSetupService } from '../evs-affirmor-setup/evs-affirmor-setup.service';
+import { EvsCodeOption, EvsCommonService } from '../shared/evs-common.service';
+import { EvsResultPrintComponent } from './evs-result-print.component';
+import { printEvsResultSheets } from './evs-result-print.styles';
 import {
   EvsGradeOption,
+  EvsResultPrintInfo,
   EvsResultRow,
   EvsResultService,
   EvsResumeOption,
@@ -59,8 +64,10 @@ interface DistRow {
     NzInputModule,
     NzModalModule,
     NzSelectModule,
+    NzSpinModule,
     NzTableModule,
     NzTreeSelectModule,
+    EvsResultPrintComponent,
   ],
   templateUrl: './evs-result.component.html',
   styleUrl: './evs-result.component.scss',
@@ -71,6 +78,7 @@ export class EvsResultComponent implements OnInit {
   private readonly empService = inject(EmpSearchService);
   private readonly affirmTargetService = inject(AffirmTargetService);
   private readonly affirmAbilityService = inject(AffirmTargetAbilityService);
+  private readonly common = inject(EvsCommonService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   private readonly route = inject(ActivatedRoute);
@@ -87,6 +95,17 @@ export class EvsResultComponent implements OnInit {
   protected readonly statusOptions = signal<SyCodeOption[]>([]);
   protected readonly searchStatus = signal<string | null>(null);
   protected readonly gradeOptions = signal<EvsGradeOption[]>([]);
+  /** Nhóm đánh giá (EVS_GROUP của kỳ) - ait:evsCodeMulti bản cũ. */
+  protected readonly evsGroupOptions = signal<EvsCodeOption[]>([]);
+  protected readonly searchEvsGroups = signal<string[]>([]);
+  protected readonly sendingEmail = signal(false);
+  protected readonly importing = signal(false);
+
+  // ── Tra cứu và in (viewConfirmTargetInfoPrint) ──
+  protected readonly printVisible = signal(false);
+  protected readonly printLoading = signal(false);
+  protected readonly printSheets = signal<EvsResultPrintInfo[]>([]);
+  protected readonly printActivity = signal('14015359');
 
   protected readonly rows = signal<EvsResultRow[]>([]);
   protected readonly loading = signal(false);
@@ -171,8 +190,9 @@ export class EvsResultComponent implements OnInit {
       this.statusOptions.set(statusOptions);
       this.gradeOptions.set(gradeOptions);
       if (resumeList.length) {
-        this.searchResumeSeq.set(resumeList[0].seq ?? null);
-        await this.search();
+        const seq = this.common.pickResumeSeq(resumeList);
+        this.searchResumeSeq.set(seq ?? resumeList[0].seq ?? null);
+        await this.loadEvsGroups();
       }
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
@@ -243,6 +263,7 @@ export class EvsResultComponent implements OnInit {
           personId: this.searchPersonId() ?? '',
           statusFilter: this.searchStatus() ?? '',
           evsType: this.evsType,
+          evsGroups: this.searchEvsGroups().join(','),
         }),
       );
       this.stdRate.set(await this.service.getStdRate(resumeSeq));
@@ -407,8 +428,126 @@ export class EvsResultComponent implements OnInit {
     }
   }
 
-  featureInProgress(): void {
-    this.message.info(this.i18n.t('evs.result.msg.featureInProgress', 'Chức năng này đang được phát triển.'));
+  /** Nút "Tra cứu và in" - viewEvsResult_print bản cũ: in các đối tượng đã tick. */
+  async openPrint(): Promise<void> {
+    const resumeSeq = this.searchResumeSeq();
+    const seqList = [...this.ticked()];
+    if (!resumeSeq) {
+      this.message.warning(this.i18n.t('evs.result.msg.selectEvalFirst', 'Vui lòng chọn tên đánh giá trước.'));
+      return;
+    }
+    if (!seqList.length) {
+      this.message.error(this.i18n.t('evs.viewEvsResult.QINGXIANGOUXUANYAODAYINDEDUIXIANG.a', 'Xin chọn đối tượng muốn in'));
+      return;
+    }
+    // Bản cũ lấy trạng thái đang chọn ở ô Trạng thái, rỗng thì mặc định 14015359.
+    this.printActivity.set(this.searchStatus() || '14015359');
+    this.printSheets.set([]);
+    this.printVisible.set(true);
+    this.printLoading.set(true);
+    try {
+      this.printSheets.set(await this.service.getPrintInfo(resumeSeq, seqList));
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+    } finally {
+      this.printLoading.set(false);
+    }
+  }
+
+  printSheetsNow(): void {
+    const title = this.i18n.t('evs.viewEvsResult.PINGJIABIAOCHAXUNJIDAYIN.a', 'Tra cứu và in');
+    if (!printEvsResultSheets('ver-print-area', title)) {
+      this.message.error(this.i18n.t('evs.result.msg.popupBlocked', 'Trình duyệt đã chặn cửa sổ in. Vui lòng cho phép popup.'));
+    }
+  }
+
+  async onResumeChange(seq: string | null): Promise<void> {
+    this.searchResumeSeq.set(seq);
+    if (seq) this.common.rememberResumeSeq(seq);
+    this.searchEvsGroups.set([]);
+    await this.loadEvsGroups();
+  }
+
+  private async loadEvsGroups(): Promise<void> {
+    const seq = this.searchResumeSeq();
+    if (!seq) { this.evsGroupOptions.set([]); return; }
+    try {
+      this.evsGroupOptions.set(await this.common.getParamCodes(seq, 'GROUP'));
+    } catch {
+      this.evsGroupOptions.set([]);
+    }
+  }
+
+  /** Gửi email thông báo cho người đánh giá của kỳ (dùng lại API của viewEvsAffirmorSetup). */
+  sendEmail(): void {
+    const resumeSeq = this.searchResumeSeq();
+    if (!resumeSeq) {
+      this.message.warning(this.i18n.t('evs.result.msg.selectEvalFirst', 'Vui lòng chọn tên đánh giá trước.'));
+      return;
+    }
+    this.modal.confirm({
+      nzTitle: this.i18n.t('evs.result.msg.confirmEmail', 'Bạn có chắc muốn gửi email cho người đánh giá?'),
+      nzOnOk: async () => {
+        this.sendingEmail.set(true);
+        try {
+          const res = await this.deptService.sendEmail(resumeSeq);
+          if (res.success) this.message.success(res.message || this.i18n.t('evs.result.msg.emailSent', 'Đã gửi email.'));
+          else this.message.error(res.message || this.i18n.t('evs.result.msg.actionFail', 'Lỗi khi gọi API. Vui lòng thử lại.'));
+        } catch {
+          this.message.error(this.i18n.t('evs.result.msg.actionFail', 'Lỗi khi gọi API. Vui lòng thử lại.'));
+        } finally {
+          this.sendingEmail.set(false);
+        }
+      },
+    });
+  }
+
+  /** Tải file mẫu import (cột giống EvsGradeTemplate.xls bản cũ), xuất .xlsx. */
+  downloadTemplate(): void {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['Employee_ID', 'Employee_Name', 'Affirm_ID', 'Evaluator_Score', 'Comment'],
+      ['0001', 'Employee 1', '0002', 100, 'Comment'],
+    ]);
+    ws['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 12 }, { wch: 16 }, { wch: 40 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    XLSX.writeFile(wb, 'EvsGradeTemplate.xlsx');
+  }
+
+  async onImportFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const resumeSeq = this.searchResumeSeq();
+    if (!resumeSeq) {
+      this.message.warning(this.i18n.t('evs.result.msg.selectEvalFirst', 'Vui lòng chọn tên đánh giá trước.'));
+      return;
+    }
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      this.message.warning(this.i18n.t('evs.result.msg.excelOnly', 'Chỉ chấp nhận file Excel (.xlsx, .xls).'));
+      return;
+    }
+    this.importing.set(true);
+    try {
+      const res = await this.service.importExcel(resumeSeq, file);
+      if (res.success) {
+        this.message.success(this.i18n.t(res.messageKey || 'pa.salary.canShu.caozuo_success', 'Thao tác thành công'));
+        await this.search();
+      } else if (res.errors?.length) {
+        this.modal.error({
+          nzTitle: res.message || this.i18n.t('evs.result.msg.importFail', 'Import thất bại'),
+          nzContent: res.errors.slice(0, 50).join('<br/>'),
+          nzWidth: 600,
+        });
+      } else {
+        this.message.error(res.message || this.i18n.t('evs.result.msg.importFail', 'Import thất bại'));
+      }
+    } catch {
+      this.message.error(this.i18n.t('evs.result.msg.importFail', 'Import thất bại'));
+    } finally {
+      this.importing.set(false);
+    }
   }
 
   exportExcel(): void {

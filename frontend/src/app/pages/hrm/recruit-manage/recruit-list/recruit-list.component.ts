@@ -1,8 +1,16 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
+import { NzTableQueryParams } from 'ng-zorro-antd/table';
+import * as XLSX from 'xlsx';
+
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
+import { formatDdMmYyyy } from '../shared/recruit-date.util';
 import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
@@ -20,6 +28,7 @@ import {
   RecruitEducationRow,
   RecruitEmployeeRow,
   RecruitFamilyRow,
+  RecruitListFilter,
   RecruitListService,
   RecruitWorkExpRow,
 } from './recruit-list.service';
@@ -54,7 +63,9 @@ const FAM_TYPE_PARENT = '950';
     FormsModule,
     NzButtonModule,
     NzCheckboxModule,
+    NzDatePickerModule,
     NzGridModule,
+    NzRadioModule,
     NzIconModule,
     NzInputModule,
     NzModalModule,
@@ -73,15 +84,23 @@ export class RecruitListComponent implements OnInit {
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  // ── Danh sách bên trái ──
-  protected readonly searchName = signal('');
-  protected readonly searchEmpId = signal('');
-  protected readonly showCompleted = signal(false);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+
+  // ── Danh sách bên trái (form tìm kiếm viewRecruitList.jsp cũ) ──
+  /** OBJECT: '0' Quyết định nhận việc, '1' Hoàn thành quyết định nhận việc. */
+  protected readonly searchObject = signal<'0' | '1'>('0');
+  protected readonly searchStartDate = signal<Date | null>(null);
+  protected readonly searchEndDate = signal<Date | null>(null);
+  /** Nguồn dữ liệu: '1' nhập thủ công, '0' tuyển dụng, '' cả hai. */
+  protected readonly searchDataSources = signal<'' | '0' | '1'>('');
   protected readonly listLoading = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly rows = signal<RecruitEmployeeRow[]>([]);
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
-  protected readonly pageSize = 20;
+  protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
+  private drawCounter = 0;
   protected readonly selectedPersonIds = signal<Set<string>>(new Set());
   protected readonly selectedPersonId = signal<string | null>(null);
 
@@ -205,7 +224,10 @@ export class RecruitListComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await Promise.all([this.loadFilterOptions(), this.search()]);
+    // Menu/Quy trình tuyển dụng mở trang kèm ?OBJECT=0 (giống bản cũ).
+    if (this.route.snapshot.queryParamMap.get('OBJECT') === '1') this.searchObject.set('1');
+    await this.loadFilterOptions();
+    // nz-table (nzFrontPagination=false) tự phát nzQueryParams lần đầu -> onQueryParamsChange tải trang 1.
   }
 
   private async loadFilterOptions(): Promise<void> {
@@ -240,22 +262,31 @@ export class RecruitListComponent implements OnInit {
     }
   }
 
+  private buildFilter(): RecruitListFilter {
+    return {
+      activity: this.searchObject(),
+      searchStartDate: formatDdMmYyyy(this.searchStartDate()) || undefined,
+      searchEndDate: formatDdMmYyyy(this.searchEndDate()) || undefined,
+      searchDataSources: this.searchDataSources() || undefined,
+    };
+  }
+
   private async loadPage(): Promise<void> {
     this.listLoading.set(true);
     try {
-      const start = (this.pageIndex() - 1) * this.pageSize;
-      const res = await this.service.getEmployeeList(
-        {
-          activity: this.showCompleted() ? '1' : '0',
-          searchName: this.searchName().trim() || undefined,
-          searchEmpId: this.searchEmpId().trim() || undefined,
-        },
-        this.pageIndex(),
-        start,
-        this.pageSize,
-      );
+      const start = (this.pageIndex() - 1) * this.pageSize();
+      const res = await this.service.getEmployeeList(this.buildFilter(), ++this.drawCounter, start, this.pageSize());
       this.total.set(res.recordsTotal || 0);
       this.rows.set(res.data || []);
+      this.selectedPersonIds.set(new Set());
+      // Giống bản cũ: tự mở dòng đầu tiên ở panel phải; không có dòng nào thì form trống (thêm mới).
+      const keep = this.rows().find((r) => r.personId === this.selectedPersonId());
+      const first = keep ?? this.rows()[0];
+      if (first?.personId) {
+        if (first.personId !== this.selectedPersonId()) await this.selectEmployee(first.personId);
+      } else {
+        this.newEmployee();
+      }
     } catch {
       this.rows.set([]);
       this.total.set(0);
@@ -270,15 +301,68 @@ export class RecruitListComponent implements OnInit {
     await this.loadPage();
   }
 
-  get totalPages(): number {
-    return Math.max(1, Math.ceil(this.total() / this.pageSize));
+  /** Đổi radio Quyết định nhận việc / Hoàn thành - nút Xác nhận/Quay lại đổi theo nên tải lại luôn. */
+  async onObjectChange(value: '0' | '1'): Promise<void> {
+    this.searchObject.set(value);
+    await this.search();
   }
 
-  async pageChange(dir: number): Promise<void> {
-    const next = Math.min(this.totalPages, Math.max(1, this.pageIndex() + dir));
-    if (next === this.pageIndex()) return;
-    this.pageIndex.set(next);
+  async onQueryParamsChange(params: NzTableQueryParams): Promise<void> {
+    this.pageIndex.set(params.pageIndex);
+    this.pageSize.set(params.pageSize);
     await this.loadPage();
+  }
+
+  /** Xuất Excel - bản cũ gọi /disc/autoExcel/exportLOtImportExcel?SQL_SEQMEAN=37 (chưa port); bản mới
+   *  tải toàn bộ dòng theo bộ lọc hiện tại rồi xuất .xlsx phía client với đúng các cột của bảng. */
+  async exportExcel(): Promise<void> {
+    if (!this.total()) {
+      this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
+      return;
+    }
+    this.exporting.set(true);
+    try {
+      const res = await this.service.getEmployeeList(this.buildFilter(), ++this.drawCounter, 0, this.total());
+      const header = [
+        'No.',
+        this.i18n.t('hrm.empinfo.name', 'Họ tên'),
+        this.i18n.t('hrm.empinfo.empid', 'Mã nhân viên'),
+        this.i18n.t('hrm.recruitManage.DATE_STARTED', 'Ngày vào làm'),
+        this.i18n.t('hrm.empinfo.END_PROBATION_DATE', 'Ngày kết thúc thử việc'),
+        this.i18n.t('hr.viewPersonalInfo.title.POST_GRADE_CHANGE_DATE', 'Ngày thăng chức'),
+        this.i18n.t('hrm.recruitManage.JOIN_TYPE.Z', 'Hình thức nhận việc'),
+        this.i18n.t('hrm.recruitManage.JOIN_DETAIL_TYPE.Z', 'Chi tiết nhận việc'),
+        this.i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban'),
+        this.i18n.t('hrm.empinfo.EMP_TYPE_CODE_NAME', 'Loại nhân viên'),
+        this.i18n.t('ess.personalinfo.title.IDCardNo', 'CMND'),
+        this.i18n.t('hrm.empinfo.SEXCODE', 'Giới tính'),
+        this.i18n.t('hrm.empinfo.NATIONALITY_CODE', 'Quốc tịch'),
+      ];
+      const data = (res.data || []).map((r, i) => [
+        i + 1,
+        r.localName ?? '',
+        r.empId ?? '',
+        r.dateStarted ?? '',
+        r.endProbationDate ?? '',
+        r.promotionDate ?? '',
+        r.joinTypeName ?? '',
+        r.joinDetailName ?? '',
+        r.deptName ?? '',
+        r.empTypeName ?? '',
+        r.idcardNo ?? '',
+        r.sexName ?? '',
+        r.nationalityName ?? '',
+      ]);
+      const ws = XLSX.utils.aoa_to_sheet([header, ...data]);
+      ws['!cols'] = [6, 24, 14, 14, 16, 16, 18, 18, 28, 18, 16, 10, 14].map((wch) => ({ wch }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Recruit');
+      XLSX.writeFile(wb, `RecruitList_${formatDdMmYyyy(new Date()).replace(/\//g, '')}.xlsx`);
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+    } finally {
+      this.exporting.set(false);
+    }
   }
 
   toggleRowSelected(personId: string, checked: boolean): void {
@@ -296,12 +380,18 @@ export class RecruitListComponent implements OnInit {
     this.selectedPersonIds.set(checked ? new Set(this.rows().map((r) => r.personId!).filter(Boolean)) : new Set());
   }
 
+  /** Bản cũ: OBJECT=0 hiện nút "Xác nhận", OBJECT=1 hiện nút "Quay lại quyết định nhận việc". */
   get showConfirmBtn(): boolean {
-    return !this.showCompleted() && this.selectedPersonIds().size > 0;
+    return this.searchObject() === '0';
   }
 
   get showCancelBtn(): boolean {
-    return this.showCompleted() && this.selectedPersonIds().size > 0;
+    return this.searchObject() === '1';
+  }
+
+  get allRowsSelected(): boolean {
+    const rows = this.rows();
+    return rows.length > 0 && rows.every((r) => !!r.personId && this.selectedPersonIds().has(r.personId));
   }
 
   private clearForm(): void {
@@ -749,13 +839,12 @@ export class RecruitListComponent implements OnInit {
   // ── Xác nhận / Hủy xác nhận ──
   execute(type: 'CONFIRM' | 'CANCEL'): void {
     const personIds = Array.from(this.selectedPersonIds());
-    if (!personIds.length) return;
-    const msg =
-      type === 'CONFIRM'
-        ? this.i18n.t('recruit.list.js.confirmExecute', 'Xác nhận nhận việc cho các nhân viên đã chọn?')
-        : this.i18n.t('recruit.list.js.confirmCancel', 'Hủy xác nhận nhận việc cho các nhân viên đã chọn?');
+    if (!personIds.length) {
+      this.message.error(this.i18n.t('hrm.alert.empinfo.Choice_Perform_operation', 'Xin chọn thao tác cần thực hiện'));
+      return;
+    }
     this.modal.confirm({
-      nzTitle: msg,
+      nzTitle: this.i18n.t('hrm.alert.empinfo.Perform_operation', 'Đồng ý thực hiện không?'),
       nzOnOk: async () => {
         try {
           const res = await this.service.execute(personIds, type);

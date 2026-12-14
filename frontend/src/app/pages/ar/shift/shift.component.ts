@@ -1,410 +1,346 @@
-import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
+import { NzEmptyModule } from 'ng-zorro-antd/empty';
 import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { NzSwitchModule } from 'ng-zorro-antd/switch';
+import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzTimePickerModule } from 'ng-zorro-antd/time-picker';
-import { NzFormatEmitEvent, NzTreeModule } from 'ng-zorro-antd/tree';
-import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import {
-  ArItemOption,
-  ShiftDetailRow,
-  ShiftDetailSavePayload,
-  ShiftRow,
-  ShiftSavePayload,
-  ShiftService,
-} from './shift.service';
+import { SyLanguageNamesComponent } from '../../../shared/sy-language-names/sy-language-names.component';
+import { SyLanguageName, SyLanguageNamesService } from '../../../shared/sy-language-names/sy-language-names.service';
+import { AttendanceExForBatchService, SyCodeOption } from '../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
+import { ArItemRow, ArItemService } from '../ar-item/ar-item.service';
+import { SHIFT_DATATYPE_PARENT_CODE, SHIFT_DEFAULT_ITEM_NO, ShiftParamRow, ShiftRow, ShiftService } from './shift.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
-function parseHHmm(value: string | undefined | null): Date | null {
-  if (!value) return null;
-  const parts = value.split(':');
-  if (parts.length < 2) return null;
-  const d = new Date();
-  d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-  return d;
-}
-
-function formatHHmm(value: Date | null): string | null {
-  return value ? formatDate(value, 'HH:mm', 'en-US') : null;
+/** Một dòng tham số ca đang nhập trên form thêm mới (bảng createTable bản cũ). */
+interface ParamDraft {
+  key: number;
+  from: Date | null;
+  to: Date | null;
+  itemNo: string | null;
+  beginDayOffset: number;
+  endDayOffset: number;
 }
 
 /**
- * Quản lý Ca làm việc + Chi tiết tham số ca (master-detail) - port lại từ
- * ar/attendanceSettings/viewShift.html (đã xoá). Cây phẳng bên trái (mỗi ca
- * là 1 node gốc, khớp jsTree `parent: '#'` bản gốc) + toolbar 3 nút
- * Thêm/Sửa/Xóa (thao tác trên node đang chọn, không phải nút trên từng
- * dòng - khớp đúng UX bản gốc). Bảng chi tiết bên phải lọc theo ca đã chọn.
- *
- * Bug có thật đã sửa ở backend (xem ghi chú trong ShiftService): giờ bắt
- * đầu/kết thúc chi tiết ca trước đây không bao giờ lưu được do
- * `LocalDateTime.parse()` áp cho chuỗi "HH:mm".
+ * Ca làm việc - port từ ar/attendanceSettings/viewShift.jsp, viewShiftParameter.jsp,
+ * addShiftView.jsp, updateShiftView.jsp (dự án Hanwha_HAE cũ).
+ * - Toolbar Thêm/Xóa/Sửa; trái: "Bảng ca làm"; phải: tham số của ca đang chọn.
+ * - Thêm: tên đa ngôn ngữ, ID ca, tính chất ca, thời gian trừ, giờ bắt đầu tăng ca,
+ *   thời gian làm việc, các dòng tham số ca (giờ, hạng mục, ngày bắt đầu/kết thúc).
+ * - Sửa: chỉ đổi ID ca, tên, giờ bắt đầu tăng ca, thời gian làm việc (tham số chỉ xem).
+ * - Xóa: xóa mềm ca và tham số ca.
  */
 @Component({
   selector: 'app-shift',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     NzButtonModule,
     NzCardModule,
+    NzEmptyModule,
     NzFormModule,
-    NzGridModule,
     NzIconModule,
     NzInputModule,
     NzInputNumberModule,
     NzModalModule,
+    NzRadioModule,
     NzSelectModule,
-    NzSwitchModule,
+    NzSpinModule,
     NzTableModule,
-    NzTagModule,
     NzTimePickerModule,
-    NzTreeModule,
+    SyLanguageNamesComponent,
   ],
   templateUrl: './shift.component.html',
   styleUrl: './shift.component.scss',
 })
 export class ShiftComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
-  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
-  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
-
   private readonly service = inject(ShiftService);
+  private readonly itemService = inject(ArItemService);
+  private readonly codeService = inject(AttendanceExForBatchService);
+  private readonly languageService = inject(SyLanguageNamesService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly treeLoading = signal(false);
-  protected readonly shiftList = signal<ShiftRow[]>([]);
-  protected readonly shiftTreeNodes = signal<NzTreeNodeOptions[]>([]);
-  protected readonly searchTreeValue = signal('');
-  protected readonly selectedShiftNo = signal<string | null>(null);
-  protected readonly selectedShiftLabel = signal<string | null>(null);
+  protected readonly shifts = signal<ShiftRow[]>([]);
+  protected readonly currentShift = signal<ShiftRow | null>(null);
+  protected readonly paramsLoading = signal(false);
+  protected readonly params = signal<ShiftParamRow[]>([]);
 
-  protected readonly itemOptions = signal<ArItemOption[]>([]);
+  protected readonly datatypeOptions = signal<SyCodeOption[]>([]);
+  protected readonly itemOptions = signal<ArItemRow[]>([]);
 
-  protected readonly listLoading = signal(false);
-  protected readonly rows = signal<ShiftDetailRow[]>([]);
-
-  // --- Modal Ca làm việc (AR_SHIFT010) ---
-  protected readonly modalVisible = signal(false);
-  protected readonly modalIsEdit = signal(false);
-  protected readonly savingRecord = signal(false);
+  protected readonly editVisible = signal(false);
+  protected readonly editLoading = signal(false);
+  protected readonly saving = signal(false);
   protected readonly formShiftNo = signal<string | null>(null);
   protected readonly formShiftId = signal('');
-  protected readonly formNameVi = signal('');
-  protected readonly formNameEn = signal('');
-  protected readonly formNameZh = signal('');
-  protected readonly formNameKo = signal('');
-  protected readonly formShiftShortname = signal('');
-  protected readonly formDatatype = signal<number | null>(null);
-  protected readonly formDeptDistinguishNo = signal('');
+  protected readonly formNames = signal<SyLanguageName[]>([]);
+  protected readonly formDatatype = signal<string | null>(null);
+  protected readonly formDatatypeName = signal('');
   protected readonly formDeductTime = signal<number | null>(null);
-  protected readonly formOtTimeStart = signal('');
-  protected readonly formOtAllowance = signal<number | null>(null);
-  protected readonly formShiftLength = signal<number | null>(null);
-  protected readonly formOrderno = signal<number | null>(0);
-  protected readonly formActive = signal(true);
-
-  // --- Modal Chi tiết (AR_SHIFT020) ---
-  protected readonly detailModalVisible = signal(false);
-  protected readonly detailModalIsEdit = signal(false);
-  protected readonly savingDetail = signal(false);
-  protected readonly formDetailPkNo = signal<number | null>(null);
-  protected readonly formDetailItemNo = signal<string | null>(null);
-  protected readonly formDetailBeginDayOffset = signal<number | null>(0);
-  protected readonly formDetailFromTime = signal<Date | null>(null);
-  protected readonly formDetailEndDayOffset = signal<number | null>(0);
-  protected readonly formDetailToTime = signal<Date | null>(null);
-  protected readonly formDetailOrderno = signal<number | null>(0);
-  protected readonly formDetailActive = signal(true);
+  protected readonly formOtStart = signal<Date | null>(null);
+  protected readonly formWorkFrom = signal<Date | null>(null);
+  protected readonly formWorkTo = signal<Date | null>(null);
+  protected readonly formDrafts = signal<ParamDraft[]>([]);
+  /** Tham số ca hiện có (form sửa - chỉ xem). */
+  protected readonly formParams = signal<ShiftParamRow[]>([]);
+  protected readonly isEdit = computed(() => !!this.formShiftNo());
+  private draftSeq = 0;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    try {
-      this.itemOptions.set(await this.service.getItemList());
-    } catch {
-      this.itemOptions.set([]);
-    }
-    await this.loadShiftTree();
+    await this.loadShifts();
   }
 
-  itemLabel(item: ArItemOption): string {
-    return item.nameVi || item.shortName || item.itemNo;
-  }
-
-  async loadShiftTree(): Promise<void> {
+  private async loadShifts(): Promise<void> {
     this.treeLoading.set(true);
     try {
-      const list = await this.service.getShiftList();
-      this.shiftList.set(list);
-      this.shiftTreeNodes.set(
-        list
-          .filter((s) => (s.activity ?? 1) === 1)
-          .map((s) => ({ key: s.shiftNo!, title: s.nameVi || s.shiftShortname || s.shiftNo!, isLeaf: true })),
-      );
+      this.shifts.set(await this.service.getList());
+      const current = this.currentShift();
+      if (current && !this.shifts().some((s) => s.shiftNo === current.shiftNo)) {
+        this.currentShift.set(null);
+        this.params.set([]);
+      }
     } catch {
-      this.shiftList.set([]);
-      this.shiftTreeNodes.set([]);
+      this.shifts.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
       this.treeLoading.set(false);
-      this.selectedShiftNo.set(null);
-      this.selectedShiftLabel.set(null);
-      this.rows.set([]);
     }
   }
 
-  onTreeClick(event: NzFormatEmitEvent): void {
-    const key = event.node?.key;
-    if (!key) return;
-    this.selectedShiftNo.set(key);
-    const found = this.shiftList().find((s) => s.shiftNo === key);
-    this.selectedShiftLabel.set(found ? found.nameVi || found.shiftShortname || found.shiftNo! : key);
-    this.loadDetails();
+  async selectShift(shift: ShiftRow): Promise<void> {
+    this.currentShift.set(shift);
+    await this.loadParams();
   }
 
-  async loadDetails(): Promise<void> {
-    const shiftNo = this.selectedShiftNo();
-    if (!shiftNo) {
-      this.rows.set([]);
-      return;
-    }
-    this.listLoading.set(true);
+  private async loadParams(): Promise<void> {
+    const shift = this.currentShift();
+    if (!shift) return;
+    this.paramsLoading.set(true);
     try {
-      this.rows.set(await this.service.getShiftDetailList(shiftNo));
+      this.params.set(await this.service.getParams(shift.shiftNo));
     } catch {
-      this.rows.set([]);
+      this.params.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
-      this.listLoading.set(false);
+      this.paramsLoading.set(false);
     }
   }
 
-  // ==================== AR_SHIFT010 CRUD ====================
-
-  openAddModal(): void {
-    this.modalIsEdit.set(false);
-    this.formShiftNo.set(null);
-    this.formShiftId.set('');
-    this.formNameVi.set('');
-    this.formNameEn.set('');
-    this.formNameZh.set('');
-    this.formNameKo.set('');
-    this.formShiftShortname.set('');
-    this.formDatatype.set(null);
-    this.formDeptDistinguishNo.set('');
-    this.formDeductTime.set(null);
-    this.formOtTimeStart.set('');
-    this.formOtAllowance.set(null);
-    this.formShiftLength.set(null);
-    this.formOrderno.set(0);
-    this.formActive.set(true);
-    this.modalVisible.set(true);
+  /** Nhãn ngày bắt đầu/kết thúc trên bảng (viewShiftParameter.jsp: 0 hôm nay, 1 ngày tiếp theo, khác = hôm qua). */
+  protected offsetLabel(offset?: number): string {
+    if (offset === 0) return this.i18n.t('ar.viewshift.title.dangri', 'Hôm nay');
+    if (offset === 1) return this.i18n.t('ar.viewshift.title.ciri', 'Ngày tiếp theo');
+    return this.i18n.t('ar.viewShiftParameter.QIANRI.b', 'Hôm qua');
   }
 
-  async editSelectedShift(): Promise<void> {
-    const shiftNo = this.selectedShiftNo();
-    if (!shiftNo) {
+  protected codeLabel(opt: SyCodeOption): string {
+    return opt.codeName || opt.nameVi || opt.codeNo;
+  }
+
+  private toHm(value: Date | null): string {
+    if (!value) return '';
+    return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`;
+  }
+
+  private fromHm(value?: string | null): Date | null {
+    const m = value?.match(/^(\d{1,2}):?(\d{2})$/);
+    if (!m) return null;
+    const d = new Date();
+    d.setHours(+m[1], +m[2], 0, 0);
+    return d;
+  }
+
+  /** Tách SHIFT_SHORTNAME "HHMM-HHMM[休]" thành giờ bắt đầu/kết thúc làm việc. */
+  private parseShortName(value?: string): [Date | null, Date | null] {
+    const m = value?.match(/^(\d{2})(\d{2})-(\d{2})(\d{2})/);
+    return m ? [this.fromHm(`${m[1]}:${m[2]}`), this.fromHm(`${m[3]}:${m[4]}`)] : [null, null];
+  }
+
+  private async ensureOptions(): Promise<void> {
+    if (!this.datatypeOptions().length) {
+      this.datatypeOptions.set(await this.codeService.getCodeList(SHIFT_DATATYPE_PARENT_CODE));
+    }
+    if (!this.itemOptions().length) {
+      this.itemOptions.set((await this.itemService.getList()).filter((i) => i.activity === 1));
+    }
+  }
+
+  async openAdd(): Promise<void> {
+    this.editLoading.set(true);
+    try {
+      const [names] = await Promise.all([this.languageService.getLanguageNames(), this.ensureOptions()]);
+      this.formNames.set(names);
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+      return;
+    } finally {
+      this.editLoading.set(false);
+    }
+    this.formShiftNo.set(null);
+    this.formShiftId.set('');
+    this.formDatatype.set(this.datatypeOptions()[0]?.codeNo ?? null);
+    this.formDatatypeName.set('');
+    this.formDeductTime.set(null);
+    this.formOtStart.set(null);
+    this.formWorkFrom.set(null);
+    this.formWorkTo.set(null);
+    this.formDrafts.set([]);
+    this.formParams.set([]);
+    this.editVisible.set(true);
+  }
+
+  async openEdit(): Promise<void> {
+    const shift = this.currentShift();
+    if (!shift) {
       this.message.warning(this.i18n.t('ar.viewshift.msg.selectShiftToEdit', 'Vui lòng chọn 1 ca trên cây để sửa.'));
       return;
     }
+    this.editLoading.set(true);
     try {
-      const d = await this.service.getShiftById(shiftNo);
-      this.modalIsEdit.set(true);
-      this.formShiftNo.set(d.shiftNo ?? shiftNo);
+      const d = await this.service.getDetail(shift.shiftNo);
+      const [workFrom, workTo] = this.parseShortName(d.shiftShortName);
+      this.formShiftNo.set(d.shiftNo);
       this.formShiftId.set(d.shiftId ?? '');
-      this.formNameVi.set(d.nameVi ?? '');
-      this.formNameEn.set(d.nameEn ?? '');
-      this.formNameZh.set(d.nameZh ?? '');
-      this.formNameKo.set(d.nameKo ?? '');
-      this.formShiftShortname.set(d.shiftShortname ?? '');
+      this.formNames.set(d.names ?? []);
       this.formDatatype.set(d.datatype ?? null);
-      this.formDeptDistinguishNo.set(d.deptDistinguishNo ?? '');
+      this.formDatatypeName.set(d.datatypeName ?? '');
       this.formDeductTime.set(d.deductTime ?? null);
-      this.formOtTimeStart.set(d.otTimeStart ?? '');
-      this.formOtAllowance.set(d.otAllowance ?? null);
-      this.formShiftLength.set(d.shiftLength ?? null);
-      this.formOrderno.set(d.orderno ?? 0);
-      this.formActive.set((d.activity ?? 1) === 1);
-      this.modalVisible.set(true);
+      this.formOtStart.set(this.fromHm(d.otTimeStart));
+      this.formWorkFrom.set(workFrom);
+      this.formWorkTo.set(workTo);
+      this.formDrafts.set([]);
+      this.formParams.set(d.params ?? []);
+      this.editVisible.set(true);
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+    } finally {
+      this.editLoading.set(false);
     }
   }
 
-  closeModal(): void {
-    this.modalVisible.set(false);
+  closeEdit(): void {
+    this.editVisible.set(false);
   }
 
-  async saveShift(): Promise<void> {
-    if (!this.formNameVi().trim() || !this.formNameEn().trim() || !this.formNameZh().trim() || !this.formNameKo().trim()) {
-      this.message.warning(this.i18n.t('ar.viewshift.msg.requiredNames', 'Vui lòng nhập đầy đủ các thông tin bắt buộc (4 Tên)'));
+  addDraft(): void {
+    const defaultItem = this.itemOptions().some((i) => i.itemNo === SHIFT_DEFAULT_ITEM_NO)
+      ? SHIFT_DEFAULT_ITEM_NO
+      : (this.itemOptions()[0]?.itemNo ?? null);
+    this.formDrafts.update((list) => [
+      ...list,
+      { key: ++this.draftSeq, from: null, to: null, itemNo: defaultItem, beginDayOffset: 0, endDayOffset: 0 },
+    ]);
+  }
+
+  removeDraft(key: number): void {
+    this.formDrafts.update((list) => list.filter((d) => d.key !== key));
+  }
+
+  patchDraft(key: number, value: Partial<ParamDraft>): void {
+    this.formDrafts.update((list) => list.map((d) => (d.key === key ? { ...d, ...value } : d)));
+  }
+
+  async save(): Promise<void> {
+    if (!this.formShiftId().trim() || !SyLanguageNamesService.isComplete(this.formNames())) {
+      this.message.warning(this.i18n.t('common.requiredFields', 'Vui lòng nhập đầy đủ thông tin bắt buộc'));
       return;
     }
-    const payload: ShiftSavePayload = {
-      shiftNo: this.formShiftNo(),
-      shiftId: this.formShiftId().trim() || null,
-      nameVi: this.formNameVi().trim(),
-      nameEn: this.formNameEn().trim(),
-      nameZh: this.formNameZh().trim(),
-      nameKo: this.formNameKo().trim(),
-      shiftShortname: this.formShiftShortname().trim() || null,
-      datatype: this.formDatatype(),
-      deptDistinguishNo: this.formDeptDistinguishNo().trim() || null,
-      deductTime: this.formDeductTime(),
-      otTimeStart: this.formOtTimeStart().trim() || null,
-      otAllowance: this.formOtAllowance(),
-      shiftLength: this.formShiftLength(),
-      orderno: this.formOrderno() ?? 0,
-      activity: this.formActive() ? 1 : 0,
-    };
-    this.savingRecord.set(true);
+    const drafts = this.formDrafts();
+    if (!this.isEdit()) {
+      if (!drafts.length) {
+        this.message.warning(this.i18n.t('ar.alert.message.viewshift.bancicanshuxinxin', 'Thêm thông tin thông số ca làm'));
+        return;
+      }
+      if (drafts.some((d) => !d.from)) {
+        this.message.warning(this.i18n.t('ar.alert.message.viewshift.makesurnstarttime', 'Nhập chính xác thời gian bắt đầu'));
+        return;
+      }
+      if (drafts.some((d) => !d.to)) {
+        this.message.warning(this.i18n.t('ar.alert.message.viewshift.makesurnendtime', 'Nhập chính xác thời gian kết thúc'));
+        return;
+      }
+      if (drafts.some((d) => !d.itemNo)) {
+        this.message.warning(this.i18n.t('ar.viewshift.msg.selectItem', 'Vui lòng chọn Hạng mục (Item).'));
+        return;
+      }
+    }
+    const isNew = !this.isEdit();
+    this.saving.set(true);
     try {
-      const res = await this.service.saveShift(payload);
+      const res = await this.service.save({
+        shiftNo: this.formShiftNo(),
+        shiftId: this.formShiftId().trim(),
+        datatype: this.formDatatype(),
+        deductTime: this.formDeductTime(),
+        otTimeStart: this.toHm(this.formOtStart()),
+        workFrom: this.toHm(this.formWorkFrom()),
+        workTo: this.toHm(this.formWorkTo()),
+        names: this.formNames(),
+        params: isNew
+          ? drafts.map((d) => ({
+              itemNo: d.itemNo as string,
+              fromTime: this.toHm(d.from),
+              toTime: this.toHm(d.to),
+              beginDayOffset: d.beginDayOffset,
+              endDayOffset: d.endDayOffset,
+            }))
+          : [],
+      });
+      const fallback = res.success ? (isNew ? 'Thêm thành công!' : 'Sửa thành công!') : isNew ? 'Lưu thất bại!' : 'Sửa thất bại!';
+      const text = this.i18n.t(res.messageKey ?? '', fallback);
       if (res.success) {
-        this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-        this.modalVisible.set(false);
-        await this.loadShiftTree();
+        this.message.success(text);
+        this.editVisible.set(false);
+        await this.loadShifts();
+        await this.loadParams();
       } else {
-        this.message.error(res.error || this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+        this.message.error(text);
       }
     } catch {
-      this.message.error(this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+      this.message.error(this.i18n.t(isNew ? 'alert.message.add_fail' : 'alert.message.update_fail', 'Lưu thất bại!'));
     } finally {
-      this.savingRecord.set(false);
+      this.saving.set(false);
     }
   }
 
-  deleteSelectedShift(): void {
-    const shiftNo = this.selectedShiftNo();
-    if (!shiftNo) {
+  deleteCurrent(): void {
+    const shift = this.currentShift();
+    if (!shift) {
       this.message.warning(this.i18n.t('ar.viewshift.msg.selectShiftToDelete', 'Vui lòng chọn 1 ca trên cây để xóa.'));
       return;
     }
     this.modal.confirm({
-      nzTitle: this.i18n.t('ar.viewshift.confirm.deleteShift', 'Chắc chắn muốn xóa ca này và toàn bộ dữ liệu chi tiết của nó?'),
+      nzTitle: this.i18n.t('common.confirmDelete', 'Bạn có chắc muốn xóa không?'),
       nzOkDanger: true,
       nzOnOk: async () => {
         try {
-          const res = await this.service.deleteShift(shiftNo);
+          const res = await this.service.delete(shift.shiftNo);
+          const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Xóa thành công!' : 'Xóa thất bại!');
           if (res.success) {
-            await this.loadShiftTree();
+            this.message.success(text);
+            this.currentShift.set(null);
+            this.params.set([]);
+            await this.loadShifts();
           } else {
-            this.message.error(res.error || this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+            this.message.error(text);
           }
         } catch {
-          this.message.error(this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
-        }
-      },
-    });
-  }
-
-  // ==================== AR_SHIFT020 CRUD ====================
-
-  openAddDetailModal(): void {
-    if (!this.selectedShiftNo()) {
-      this.message.warning(this.i18n.t('ar.viewshift.msg.selectShiftFirst', 'Vui lòng chọn 1 ca trên danh sách bên trái trước.'));
-      return;
-    }
-    this.detailModalIsEdit.set(false);
-    this.formDetailPkNo.set(null);
-    this.formDetailItemNo.set(null);
-    this.formDetailBeginDayOffset.set(0);
-    this.formDetailFromTime.set(null);
-    this.formDetailEndDayOffset.set(0);
-    this.formDetailToTime.set(null);
-    this.formDetailOrderno.set(0);
-    this.formDetailActive.set(true);
-    this.detailModalVisible.set(true);
-  }
-
-  async editDetail(pkNo: number | undefined): Promise<void> {
-    if (!pkNo) return;
-    try {
-      const d = await this.service.getShiftDetailById(pkNo);
-      this.detailModalIsEdit.set(true);
-      this.formDetailPkNo.set(d.pkNo ?? pkNo);
-      this.formDetailItemNo.set(d.itemNo ?? null);
-      this.formDetailBeginDayOffset.set(d.beginDayOffset ?? 0);
-      this.formDetailFromTime.set(parseHHmm(d.fromTimeStr));
-      this.formDetailEndDayOffset.set(d.endDayOffset ?? 0);
-      this.formDetailToTime.set(parseHHmm(d.toTimeStr));
-      this.formDetailOrderno.set(d.orderno ?? 0);
-      this.formDetailActive.set((d.activity ?? 1) === 1);
-      this.detailModalVisible.set(true);
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
-  }
-
-  closeDetailModal(): void {
-    this.detailModalVisible.set(false);
-  }
-
-  async saveDetail(): Promise<void> {
-    const shiftNo = this.selectedShiftNo();
-    const itemNo = this.formDetailItemNo();
-    if (!itemNo || !shiftNo) {
-      this.message.warning(this.i18n.t('ar.viewshift.msg.selectItem', 'Vui lòng chọn Hạng mục (Item).'));
-      return;
-    }
-    const payload: ShiftDetailSavePayload = {
-      pkNo: this.formDetailPkNo(),
-      shiftNo,
-      itemNo,
-      beginDayOffset: this.formDetailBeginDayOffset() ?? 0,
-      fromTimeStr: formatHHmm(this.formDetailFromTime()),
-      endDayOffset: this.formDetailEndDayOffset() ?? 0,
-      toTimeStr: formatHHmm(this.formDetailToTime()),
-      orderno: this.formDetailOrderno() ?? 0,
-      activity: this.formDetailActive() ? 1 : 0,
-    };
-    this.savingDetail.set(true);
-    try {
-      const res = await this.service.saveShiftDetail(payload);
-      if (res.success) {
-        this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-        this.detailModalVisible.set(false);
-        await this.loadDetails();
-      } else {
-        this.message.error(res.error || this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
-    } finally {
-      this.savingDetail.set(false);
-    }
-  }
-
-  deleteDetail(pkNo: number | undefined): void {
-    if (!pkNo) return;
-    this.modal.confirm({
-      nzTitle: this.i18n.t('ar.viewshift.confirm.deleteDetail', 'Chắc chắn muốn xóa tham số này?'),
-      nzOkDanger: true,
-      nzOnOk: async () => {
-        try {
-          const res = await this.service.deleteShiftDetail(pkNo);
-          if (res.success) {
-            await this.loadDetails();
-          } else {
-            this.message.error(res.error || this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
-          }
-        } catch {
-          this.message.error(this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+          this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
         }
       },
     });

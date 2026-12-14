@@ -2,112 +2,122 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ait.ar.attendanceSettings.mapper.ArSupervisorMapper">
 
-    <resultMap id="BaseResultMap" type="com.ait.ar.attendanceSettings.model.ArSupervisor">
-        <id column="PERSON_ID" property="personId" />
-        <result column="CREATE_DATE" property="createDate" />
-        <result column="CREATED_BY" property="createdBy" />
-        <result column="UPDATE_DATE" property="updateDate" />
-        <result column="UPDATED_BY" property="updatedBy" />
-        <result column="ACTIVITY" property="activity" />
-        <result column="ORDERNO" property="orderno" />
-        <result column="MODIFY_YN" property="modifyYn" />
-        <result column="CREATED_IP" property="createdIp" />
-        <result column="UPDATED_IP" property="updatedIp" />
+    <resultMap id="KeeperResultMap" type="com.ait.ar.attendanceSettings.dto.ArSupervisorDto">
+        <result column="PERSON_ID" property="personId" jdbcType="VARCHAR"/>
+        <result column="EMPID" property="empId" jdbcType="VARCHAR"/>
+        <result column="LOCAL_NAME" property="localName" jdbcType="VARCHAR"/>
+        <result column="DEPT_NAME" property="deptName" jdbcType="VARCHAR"/>
+        <result column="CREATE_DATE" property="createDate" jdbcType="VARCHAR"/>
+        <result column="CREATED_NAME" property="createdName" jdbcType="VARCHAR"/>
+        <result column="MODIFY_YN" property="modifyYn" jdbcType="VARCHAR"/>
     </resultMap>
 
-    <resultMap id="DtoResultMap" type="com.ait.ar.attendanceSettings.dto.ArSupervisorDto" extends="BaseResultMap">
-        <result column="EMP_NAME" property="empName" />
-        <result column="EMP_ID" property="empId" />
-        <result column="DEPT_NAME" property="deptName" />
+    <resultMap id="DeptResultMap" type="com.ait.ar.attendanceSettings.dto.ArSupervisorDeptDto">
+        <result column="DEPTNO" property="deptNo" jdbcType="VARCHAR"/>
+        <result column="PARENT_DEPT_NO" property="parentDeptNo" jdbcType="VARCHAR"/>
+        <result column="DEPTNAME" property="deptName" jdbcType="VARCHAR"/>
+        <result column="DEPT_LEVEL" property="deptLevel" jdbcType="NUMERIC"/>
+        <result column="CHECKED" property="checked" jdbcType="NUMERIC"/>
     </resultMap>
 
-    <!-- 1. CÁC HÀM CHO BẢNG AR_SUPERVISOR -->
-    <select id="getAllSupervisors" resultMap="DtoResultMap">
-        SELECT a.PERSON_ID, a.CREATE_DATE, a.ACTIVITY, a.ORDERNO, a.MODIFY_YN,
-               he.EMPID as EMP_ID,
-               he.LOCAL_NAME as EMP_NAME,
-               hd.ORG_NAME_LOCAL as DEPT_NAME
-        FROM AR_SUPERVISOR a
-        LEFT JOIN HR_EMPLOYEE he ON a.PERSON_ID = he.PERSON_ID
-        LEFT JOIN HR_DEPARTMENT hd ON he.DEPTNO = hd.DEPTNO
-        WHERE a.ACTIVITY = 1
-        ORDER BY a.ORDERNO DESC, a.CREATE_DATE DESC
+    <!-- Port từ select "getAttendanceKeeperList" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <select id="selectKeeperList" resultMap="KeeperResultMap">
+        SELECT T.PERSON_ID,
+               HR.EMPID,
+               HR.LOCAL_NAME,
+               GET_DEPT_NAME(HR.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
+               TO_CHAR(T.CREATE_DATE, 'DD/MM/YYYY') AS CREATE_DATE,
+               CR_EMP.LOCAL_NAME AS CREATED_NAME,
+               TO_CHAR(T.MODIFY_YN) AS MODIFY_YN
+          FROM AR_SUPERVISOR T
+          JOIN HR_EMPLOYEE HR ON T.PERSON_ID = HR.PERSON_ID
+          LEFT JOIN HR_EMPLOYEE CR_EMP ON T.CREATED_BY = CR_EMP.PERSON_ID
+         WHERE HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <if test="keyword != null and keyword != ''">
+           AND (HR.EMPID LIKE '%' || #{keyword, jdbcType=VARCHAR} || '%'
+                OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="deptNo != null and deptNo != ''">
+           AND EXISTS (SELECT 1
+                         FROM HR_DEPARTMENT D
+                        WHERE D.DEPTNO = HR.DEPTNO
+                        START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                      CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+        </if>
+        <if test="empOffice != null and empOffice != ''">
+           AND HR.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+        </if>
+         ORDER BY HR.DEPTNO, HR.EMPID
     </select>
 
-    <select id="selectSupervisorByPersonId" resultMap="BaseResultMap">
-        SELECT * FROM AR_SUPERVISOR WHERE PERSON_ID = #{personId}
+    <!-- Port từ select "getDeptTree" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <select id="selectDeptTree" resultMap="DeptResultMap">
+        SELECT * FROM (
+            SELECT DISTINCT
+                   D.DEPTNO,
+                   D.PARENT_DEPT_NO,
+                   NVL(GET_DEPT_NAME(D.DEPTID, #{lang, jdbcType=VARCHAR}), ' ') AS DEPTNAME,
+                   CASE WHEN C.DEPTNO IS NULL THEN 0 ELSE 1 END AS CHECKED,
+                   D.DEPT_LEVEL,
+                   D.ORDERNO
+              FROM HR_DEPARTMENT D,
+                   (SELECT DEPTNO FROM AR_SUPERVISOR_INFO WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}) C
+             WHERE (D.DATE_CREATED &lt; SYSDATE AND D.DATE_ENDED &gt; SYSDATE OR D.DATE_ENDED IS NULL)
+               AND D.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+               AND D.DEPTNO = C.DEPTNO(+)
+               AND D.USE_YN = 'Y'
+             START WITH D.PARENT_DEPT_NO = '0' AND D.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
+        ) A
+        ORDER BY A.DEPT_LEVEL, A.ORDERNO, A.DEPTNO
     </select>
 
-    <insert id="insertSupervisor" parameterType="com.ait.ar.attendanceSettings.model.ArSupervisor">
-        INSERT INTO AR_SUPERVISOR (
-            PERSON_ID, ACTIVITY, ORDERNO, MODIFY_YN,
-            CREATE_DATE, CREATED_BY, CREATED_IP
-        ) VALUES (
-            #{personId}, #{activity, jdbcType=NUMERIC}, #{orderno, jdbcType=NUMERIC}, #{modifyYn, jdbcType=NUMERIC},
-            SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
-        )
+    <select id="countSupervisor" resultType="int">
+        SELECT COUNT(1) FROM AR_SUPERVISOR WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ insert "addAttendanceKeeperInfo" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <insert id="insertSupervisor">
+        INSERT INTO AR_SUPERVISOR (PERSON_ID, CREATE_DATE, CREATED_BY, ACTIVITY, MODIFY_YN, CREATED_IP)
+        VALUES (#{personId, jdbcType=VARCHAR}, SYSDATE, #{adminID, jdbcType=VARCHAR}, 1, NULL, #{adminIP, jdbcType=VARCHAR})
     </insert>
 
-    <update id="updateSupervisor" parameterType="com.ait.ar.attendanceSettings.model.ArSupervisor">
+    <!-- Port từ update "updateAttendanceKeeperInfo" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <update id="updateSupervisor">
         UPDATE AR_SUPERVISOR
-        SET ACTIVITY = #{activity, jdbcType=NUMERIC},
-            ORDERNO = #{orderno, jdbcType=NUMERIC},
-            MODIFY_YN = #{modifyYn, jdbcType=NUMERIC},
-            UPDATE_DATE = SYSDATE,
-            UPDATED_BY = #{adminID, jdbcType=VARCHAR},
-            UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
-        WHERE PERSON_ID = #{personId}
+           SET UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}
     </update>
 
-    <delete id="deleteSupervisor" parameterType="java.lang.String">
-        DELETE FROM AR_SUPERVISOR WHERE PERSON_ID = #{personId}
+    <!-- Port từ delete "deleteAttendanceKeeperInfo" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <delete id="deleteSupervisor">
+        DELETE FROM AR_SUPERVISOR WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}
     </delete>
 
-    <!-- 2. HÀM LAYOUT CHO CÂY PHÒNG BAN BÊN PHẢI -->
-    <select id="getDepartmentTree" resultType="java.util.Map">
-        SELECT DEPTNO as "id", 
-               PARENT_DEPT_NO as "parent", 
-               ORG_NAME_LOCAL as "text"
-        FROM HR_DEPARTMENT
-        WHERE ACTIVITY = 1
-        ORDER BY ORDERNO ASC
-    </select>
+    <!-- Port từ delete "deleteAttendanceKeeperDeptInfo" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <delete id="deleteSupervisorInfo">
+        DELETE FROM AR_SUPERVISOR_INFO WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}
+    </delete>
 
-    <!-- 3. CÁC HÀM CHO BẢNG AR_SUPERVISOR_INFO -->
-    <select id="getDeptListByPersonId" resultType="java.lang.String">
-        SELECT DEPTNO 
-        FROM AR_SUPERVISOR_INFO 
-        WHERE PERSON_ID = #{personId} AND ACTIVITY = 1
-    </select>
-
-    <select id="getNextSupervisorNoSeq" resultType="Long">
-        SELECT AR_SUPERVISOR_NO_SEQ.NEXTVAL FROM DUAL
-    </select>
-
-    <insert id="insertSupervisorInfo" parameterType="com.ait.ar.attendanceSettings.model.ArSupervisorInfo">
-        INSERT INTO AR_SUPERVISOR_INFO (
-            AR_SUPERVISOR_NO, PERSON_ID, DEPTNO, ACTIVITY, ORDERNO,
-            CREATE_DATE, CREATED_BY, CREATED_IP
-        ) VALUES (
-            #{arSupervisorNo, jdbcType=NUMERIC}, #{personId}, #{deptno}, #{activity, jdbcType=NUMERIC}, #{orderno, jdbcType=NUMERIC},
-            SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
-        )
+    <!-- Port từ insert "addAttendanceKeeperDeptInfo" (sqlAttendanceKeeper.xml) dự án cũ. -->
+    <insert id="insertSupervisorInfo">
+        INSERT INTO AR_SUPERVISOR_INFO (AR_SUPERVISOR_NO, PERSON_ID, DEPTNO, CREATE_DATE, CREATED_BY, ORDERNO, ACTIVITY, CREATED_IP)
+        VALUES (AR_SUPERVISOR_NO_SEQ.NEXTVAL, #{personId, jdbcType=VARCHAR}, #{deptNo, jdbcType=VARCHAR}, SYSDATE,
+                #{adminID, jdbcType=VARCHAR}, NULL, 1, #{adminIP, jdbcType=VARCHAR})
     </insert>
 
-    <delete id="deleteSupervisorInfoByPersonId" parameterType="java.lang.String">
-        DELETE FROM AR_SUPERVISOR_INFO WHERE PERSON_ID = #{personId}
-    </delete>
-
+    <!-- Phòng ban được phân quyền cho user đăng nhập (giữ nguyên cho các màn hình ESS/HRM dùng chung). -->
     <select id="getAuthorizedDepartments" resultType="map">
-        SELECT 
-            d.DEPTNO as "id",
-            d.ORG_NAME_LOCAL as "text",
-            d.PARENT_DEPT_NO as "parent"
-        FROM HR_DEPARTMENT d
-        INNER JOIN AR_SUPERVISOR_INFO si ON d.DEPTNO = si.DEPTNO
-        WHERE d.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-          AND si.PERSON_ID = #{adminID, jdbcType=VARCHAR}
-          AND d.ACTIVITY = 1
-        ORDER BY d.DEPT_LEVEL ASC, d.DEPTNO ASC
+        SELECT d.DEPTNO AS "id",
+               d.ORG_NAME_LOCAL AS "text",
+               d.PARENT_DEPT_NO AS "parent"
+          FROM HR_DEPARTMENT d
+         INNER JOIN AR_SUPERVISOR_INFO si ON d.DEPTNO = si.DEPTNO
+         WHERE d.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND si.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           AND d.ACTIVITY = 1
+         ORDER BY d.DEPT_LEVEL ASC, d.DEPTNO ASC
     </select>
 </mapper>

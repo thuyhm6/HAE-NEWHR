@@ -38,6 +38,40 @@ public class EssLeaveConfirmServiceImpl implements EssLeaveConfirmService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public DataTablesResponse<EssLeaveConfirmDto> getSickLeaveProofPageList(EssLeaveConfirmDto dto) {
+        try {
+            int total = mapper.countSickLeaveProofList(dto);
+            List<EssLeaveConfirmDto> data = total > 0
+                    ? mapper.selectSickLeaveProofListPage(dto)
+                    : Collections.emptyList();
+            return new DataTablesResponse<>(dto.getDraw(), total, total, data);
+        } catch (Exception e) {
+            log.error("[EssLeaveConfirmService] getSickLeaveProofPageList error", e);
+            return new DataTablesResponse<>(dto.getDraw(), "Lỗi hệ thống khi tải danh sách xác nhận nộp giấy tờ nghỉ ốm.");
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int confirmSickLeaveProof(List<String> applyNos, String flag) {
+        log.info("[EssLeaveConfirmService] confirmSickLeaveProof - {} đơn, flag={}", applyNos.size(), flag);
+        try {
+            int count = 0;
+            for (String applyNo : applyNos) {
+                Map<String, Object> params = new HashMap<>();
+                params.put("applyNo", applyNo);
+                params.put("flag", flag);
+                count += mapper.updateSickLeaveProof(params);
+            }
+            return count;
+        } catch (Exception e) {
+            log.error("[EssLeaveConfirmService] confirmSickLeaveProof error, applyNos={}", applyNos, e);
+            throw e;
+        }
+    }
+
+    @Override
     @Transactional
     public String confirmLeave(String applyNo, String flag, String hrComment) {
         try {

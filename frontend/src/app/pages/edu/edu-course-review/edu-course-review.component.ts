@@ -148,7 +148,6 @@ export class EduCourseReviewComponent implements OnInit {
     await this.i18n.load();
     this.resetDates();
     this.loadDeptTree();
-    await this.search();
   }
 
   private resetDates(): void {

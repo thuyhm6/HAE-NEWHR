@@ -1,5 +1,8 @@
 package com.ait.example;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.ait.sy.sys.dto.DataTablesRequest;
 import com.ait.util.DataTablesSearchUtil;
 
@@ -8,6 +11,8 @@ import com.ait.util.DataTablesSearchUtil;
  * for different models without modifying the base class
  */
 public class DataTablesUsageExample {
+
+    private static final Logger log = LoggerFactory.getLogger(DataTablesUsageExample.class);
 
     /**
      * Example: Using DataTablesRequest for Contract model
@@ -85,16 +90,16 @@ public class DataTablesUsageExample {
         // Check if specific parameter exists
         if (DataTablesSearchUtil.hasSearchParam(request, "contractNo")) {
             String contractNo = DataTablesSearchUtil.getSearchParam(request, "contractNo");
-            System.out.println("Contract No: " + contractNo);
+            log.debug("Contract No: {}", contractNo);
         }
 
         // Get parameter with default value
         String status = DataTablesSearchUtil.getSearchParam(request, "status", "ACTIVE");
-        System.out.println("Status: " + status);
+        log.debug("Status: {}", status);
 
         // Check if any search parameters exist
         if (DataTablesSearchUtil.hasAnySearchParams(request)) {
-            System.out.println("Search parameters found");
+            log.debug("Search parameters found");
         }
     }
 

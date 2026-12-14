@@ -1,14 +1,12 @@
 package com.ait.ar.attendanceSettings.dto;
 
-import com.ait.ar.attendanceSettings.model.ArStaFormula;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
+/** Công thức tổng hợp (AR_STA_FORMULAR) - port select "getsummaryFormulaList"/"getFormulaInfo" (sqlSummaryFormula.xml). */
 @Data
-@EqualsAndHashCode(callSuper = true)
-public class ArStaFormulaDto extends ArStaFormula {
-    private String itemNameVi;
-    private String itemNameEn;
-    private String itemNameZh;
-    private String itemNameKo;
+public class ArStaFormulaDto {
+    private String formularNo;
+    private String itemNo;
+    private String condition;
+    private String formular;
 }

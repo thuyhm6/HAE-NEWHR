@@ -1,27 +1,35 @@
 package com.ait.ar.attendanceSettings.mapper;
 
-import com.ait.ar.attendanceSettings.dto.ArStaItemParamDto;
-import com.ait.ar.attendanceSettings.model.ArStaItemParam;
+import java.util.List;
+
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import java.util.List;
-import java.util.Map;
 
+import com.ait.ar.attendanceSettings.dto.ArStaItemDto;
+import com.ait.ar.attendanceSettings.dto.ArStaItemParamDto;
+import com.ait.ar.attendanceSettings.dto.ArStaItemParamSaveRequest;
+
+/** Thông số hạng mục tổng hợp (AR_STA_ITEM_PARAM) theo công ty đăng nhập. */
 @Mapper
 public interface ArStaItemParamMapper {
-    List<ArStaItemParamDto> findAll(@Param("searchText") String searchText);
 
-    ArStaItemParam selectByParamNo(@Param("paramNo") String paramNo);
+    List<ArStaItemParamDto> selectParamList(@Param("itemName") String itemName);
 
-    int insert(ArStaItemParam arStaItemParam);
+    ArStaItemParamDto selectParamByNo(@Param("paramNo") String paramNo);
 
-    int update(ArStaItemParam arStaItemParam);
+    /** Hạng mục tổng hợp chưa có thông số ở công ty hiện tại (combobox khi thêm). */
+    List<ArStaItemDto> selectAvailableItems();
 
-    int delete(@Param("paramNo") String paramNo);
+    int countDuplicate(@Param("itemNo") String itemNo, @Param("paramNo") String paramNo);
 
-    String getNextParamNoSeq();
+    int insertParam(@Param("req") ArStaItemParamSaveRequest request);
 
-    Integer getMaxCalOrder();
+    int updateParam(@Param("req") ArStaItemParamSaveRequest request);
 
-    List<Map<String, Object>> getAvailableItems();
+    /** Cột STA_ITEM_ID đã tồn tại trong bảng AR_SUMMARY_&lt;CPNY_ID&gt; = đang dùng. */
+    int countSummaryColumn(@Param("paramNo") String paramNo);
+
+    int deactivateParam(@Param("paramNo") String paramNo);
+
+    int updateCalOrder(@Param("paramNo") String paramNo, @Param("calOrder") Integer calOrder);
 }

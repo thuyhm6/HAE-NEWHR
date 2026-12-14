@@ -32,8 +32,9 @@ public class SyMenuServiceImpl implements SyMenuService {
     private SyGlobalNameMapper syGlobalNameMapper;
 
     @Override
-    public List<SyMenuDto> findAll(String keyword) {
-        return syMenuMapper.findAll(keyword);
+    @Transactional(readOnly = true)
+    public List<SyMenuDto> findAll(String keyword, String parentNo) {
+        return syMenuMapper.findAll(keyword, parentNo);
     }
 
     @Override
@@ -107,7 +108,7 @@ public class SyMenuServiceImpl implements SyMenuService {
     @Override
     public byte[] exportExcel() {
         try {
-            List<SyMenuDto> list = syMenuMapper.findAll(null);
+            List<SyMenuDto> list = syMenuMapper.findAll(null, null);
 
             try (XSSFWorkbook wb = new XSSFWorkbook()) {
                 XSSFSheet sheet = wb.createSheet("SY_MENU");

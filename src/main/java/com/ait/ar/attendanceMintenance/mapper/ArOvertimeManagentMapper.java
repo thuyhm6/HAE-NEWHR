@@ -50,6 +50,9 @@ public interface ArOvertimeManagentMapper {
 
     void cancelOvertimeApply(@Param("applyNo") String applyNo);
 
+    /** Xóa mềm đơn OT (ACTIVITY = 0) - port delOtApplyAffirmForBatch. */
+    void softDeleteOvertimeApply(@Param("applyNo") String applyNo);
+
     void cancelOvertimeApplyOver(@Param("applyNo") String applyNo);
 
     SyAffirmEmailDto selectCancelAffirmEmail(@Param("applyNo") String applyNo);

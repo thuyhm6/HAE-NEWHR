@@ -24,9 +24,11 @@ public class EvsConfirmTarget1ServiceImpl implements EvsConfirmTarget1Service {
     @Override
     public DataTablesResponse<EvsConfirmTarget1Dto> getObjectList(EvsConfirmTarget1Dto params) {
         try {
+            // total = tổng đối tượng của người đánh giá; filtered = sau khi lọc phòng ban / nhóm ĐG
             int total = mapper.countList(params);
+            int filtered = mapper.countFiltered(params);
             List<EvsConfirmTarget1Dto> data = mapper.selectListPage(params);
-            return new DataTablesResponse<>(params.getDraw(), total, total, data);
+            return new DataTablesResponse<>(params.getDraw(), total, filtered, data);
         } catch (Exception e) {
             log.error("Lỗi khi lấy danh sách xác nhận mục tiêu: resumeSeq={}, {}", params.getResumeSeq(), e.getMessage(), e);
             throw e;

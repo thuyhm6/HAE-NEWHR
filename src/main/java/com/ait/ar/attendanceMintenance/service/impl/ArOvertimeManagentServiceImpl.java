@@ -466,6 +466,55 @@ public class ArOvertimeManagentServiceImpl implements ArOvertimeManagentService 
         }
     }
 
+    /**
+     * Port InfoApplyDaoImpl#delOtApplyAffirmForBatch dự án cũ, với mỗi đơn:
+     * PR_DELETE_OT_CONFIRM -> ACTIVITY = 0 -> xóa AR_APPLY_RESULT -> PR_AFFIRM_CANCEL.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteBatchOvertimeApply(List<String> applyNos) {
+        if (applyNos == null || applyNos.isEmpty()) {
+            throw new IllegalArgumentException("Danh sách đơn tăng ca không hợp lệ.");
+        }
+        for (String raw : applyNos) {
+            String applyNo = safeString(raw);
+            if (applyNo.isEmpty()) {
+                continue;
+            }
+            try {
+                log.info("deleteBatchOvertimeApply applyNo={}", applyNo);
+                Map<String, Object> deleteParams = new HashMap<>();
+                deleteParams.put("applyNo", applyNo);
+                deleteParams.put("message", "");
+                mapper.callDeleteOtConfirm(deleteParams);
+                String deleteMsg = safeString(deleteParams.get("message"));
+                if (isProcedureErrorMessage(deleteMsg)) {
+                    throw new IllegalStateException(deleteMsg);
+                }
+
+                mapper.softDeleteOvertimeApply(applyNo);
+                mapper.deleteApplyResultByApplyNo(applyNo);
+
+                SyAffirmEmailDto affirmEmail = mapper.selectCancelAffirmEmail(applyNo);
+                if (affirmEmail != null) {
+                    Map<String, Object> cancelParams = new HashMap<>();
+                    cancelParams.put("applyNo", affirmEmail.getApplyNo());
+                    cancelParams.put("applyType", affirmEmail.getApplyType());
+                    cancelParams.put("applyFlag", affirmEmail.getApplyFlag());
+                    cancelParams.put("message", "");
+                    mapper.callAffirmCancel(cancelParams);
+                    String cancelMsg = safeString(cancelParams.get("message"));
+                    if (isProcedureErrorMessage(cancelMsg)) {
+                        throw new IllegalStateException(cancelMsg);
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.error("deleteBatchOvertimeApply lỗi tại applyNo={}", applyNo, e);
+                throw e;
+            }
+        }
+    }
+
     @Override
     @Transactional
     public Map<String, Object> cancelBatchOvertimeApply(List<String> applyNos) {

@@ -48,6 +48,9 @@
         <result column="DEPT_NAME" property="deptName" />
         <result column="POST_GRADE_NO" property="postGradeNo" />
         <result column="POST_GRADE_NAME" property="postGradeName" />
+        <result column="VACATION_NO" property="vacationNo" />
+        <result column="DEPT_TEAM" property="deptTeam" />
+        <result column="DATE_STARTED" property="dateStarted" />
     </resultMap>
 
     <select id="selectVacEmpList"
@@ -242,23 +245,135 @@
             HE.DEPTNO AS DEPT_NO,
             GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
             HE.POST_GRADE_NO,
-            GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME
+            GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
+            TO_CHAR(A.VACATION_NO) AS VACATION_NO,
+            GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(HE.DEPTNO, HE.CPNY_ID, '2'), #{lang, jdbcType=VARCHAR}) AS DEPT_TEAM,
+            TO_CHAR(HE.DATE_STARTED, 'DD/MM/YYYY') AS DATE_STARTED
         FROM AR_VAC_EMP A
         INNER JOIN HR_EMPLOYEE HE ON A.PERSON_ID = HE.PERSON_ID
         WHERE A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+          AND A.ACTIVITY = 1
           AND A.VAC_ID = #{vacId, jdbcType=VARCHAR}
         <if test="keyword != null and keyword != ''">
             AND (
                 UPPER(HE.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
                 OR CONVERTTOUNSIGN(UPPER(HE.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+                OR CONVERTTOUNSIGN(UPPER(HE.ENGLISH_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
             )
         </if>
         <if test="deptNos != null and deptNos != ''">
             AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HE.DEPTNO || ',') &gt; 0
         </if>
+        <!-- seach_DEPTNO + seach_SON_FLAG của JSP cũ: có tick thì gồm cả phòng ban con -->
+        <if test="searchDeptNo != null and searchDeptNo != ''">
+            <choose>
+                <when test="sonFlag != null and sonFlag == '1'">
+            AND HE.DEPTNO IN (SELECT D.DEPTNO
+                                FROM HR_DEPARTMENT D
+                               WHERE D.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                               START WITH D.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
+                             CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+                </when>
+                <otherwise>
+            AND HE.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
+                </otherwise>
+            </choose>
+        </if>
         <if test="empOffice != null and empOffice != ''">
             AND HE.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
         </if>
-        ORDER BY HE.DEPTNO, HE.EMPID
+        <if test="searchPostGradeNo != null and searchPostGradeNo != ''">
+            AND HE.POST_GRADE_NO = #{searchPostGradeNo, jdbcType=VARCHAR}
+        </if>
+        ORDER BY HE.EMPID ASC
     </select>
+
+    <!-- Port từ update "saveEmpVacInfo" (sqlCompanyCalendar.xml) dự án cũ.
+         Bản cũ ghi cả MENT_VAC nhưng màn hình không gửi giá trị này (bị xóa thành NULL) - ở đây giữ nguyên MENT_VAC. -->
+    <update id="updateVacEmpInfo" parameterType="map">
+        UPDATE AR_VAC_EMP
+           SET UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP  = #{adminIP, jdbcType=VARCHAR},
+               ADD_VAC     = TO_NUMBER(#{addVac, jdbcType=VARCHAR}),
+               REMARK      = #{remark, jdbcType=VARCHAR}
+         WHERE VACATION_NO = #{vacationNo, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Phép còn lại của năm trước được thanh toán (dùng chung cho insert PA_PARAM_DATA). -->
+    <sql id="clearRemainExpr">
+        CASE WHEN (AR_GET_VAC_FOR_ESS(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '1')
+                 + AR_GET_VAC_FOR_ESS(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '8')
+                 - AR_GET_VAC_FOR_ESS(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '0')
+                 - AR_GET_VAC_FOR_ESS(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '4')) &gt; 0
+             THEN (AR_GET_VAC_FOR_ESS(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '1')
+                 + AR_GET_VAC_FOR_ESS(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '8')
+                 - AR_GET_VAC_FOR_ESS(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '0')
+                 - AR_GET_VAC_FOR_ESS(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '4'))
+             ELSE 0 END
+    </sql>
+
+    <!-- Port từ insert "addVacEmpIntoPaParamData" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <insert id="insertVacClearIntoPaParamData" parameterType="map">
+        INSERT INTO PA_PARAM_DATA
+              (PARAM_DATA_NO, PARAM_NO, PERSON_ID, RETURN_VALUE, CPNY_ID, ACTIVITY,
+               CREATE_DATE, CREATED_BY, CREATED_IP, START_MONTH, END_MONTH, REMARK)
+        SELECT PA_PARAM_DATA_SEQ.NEXTVAL,
+               (SELECT P.PARAM_NO FROM PA_PARAM_ITEM_PARAM P
+                 WHERE P.PARAM_ITEM_NO = '540012' AND P.CPNY_ID = A.CPNY_ID),
+               A.PERSON_ID,
+               A.LAST_YEAR_VAC - <include refid="clearRemainExpr"/>,
+               A.CPNY_ID,
+               1,
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR},
+               #{adminIP, jdbcType=VARCHAR},
+               (SELECT TO_CHAR(SC.PAY_DATE, 'MMYYYY') FROM PA_PAY_SCHEDULE SC WHERE SC.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}),
+               (SELECT TO_CHAR(SC.PAY_DATE, 'MMYYYY') FROM PA_PAY_SCHEDULE SC WHERE SC.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}),
+               'Cleared of last year''s Annual leave'
+          FROM AR_VAC_EMP A, PA_PAY_OBJECT PPO, HR_EMPLOYEE HE
+         WHERE PPO.PERSON_ID = HE.PERSON_ID
+           AND A.PERSON_ID = HE.PERSON_ID
+           AND PPO.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}
+           AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND A.VAC_ID = #{clearYear, jdbcType=VARCHAR}
+           AND A.ACTIVITY = 1
+           AND PPO.ACTIVITY = 1
+           AND A.LAST_YEAR_VAC - <include refid="clearRemainExpr"/> &gt; 0
+    </insert>
+
+    <!-- Port từ update "updateVacEmpAfterClear" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <update id="updateVacEmpAfterClear" parameterType="map">
+        UPDATE AR_VAC_EMP A
+           SET A.MENT_VAC = NVL((SELECT SUM(PA.RETURN_VALUE)
+                                   FROM PA_PARAM_DATA PA
+                                  WHERE PA.PARAM_NO = (SELECT P.PARAM_NO FROM PA_PARAM_ITEM_PARAM P
+                                                        WHERE P.PARAM_ITEM_NO = '540012' AND P.CPNY_ID = A.CPNY_ID)
+                                    AND PA.PERSON_ID = A.PERSON_ID
+                                    AND (SELECT TO_CHAR(SC.PAY_DATE, 'YYYYMM') FROM PA_PAY_SCHEDULE SC
+                                          WHERE SC.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR})
+                                        BETWEEN TO_CHAR(TO_DATE(PA.START_MONTH, 'MMYYYY'), 'YYYYMM')
+                                            AND TO_CHAR(TO_DATE(PA.END_MONTH, 'MMYYYY'), 'YYYYMM')), 0),
+               A.LAST_YEAR_VAC = A.LAST_YEAR_VAC
+                   - NVL((SELECT SUM(PA.RETURN_VALUE)
+                            FROM PA_PARAM_DATA PA
+                           WHERE PA.PARAM_NO = (SELECT P.PARAM_NO FROM PA_PARAM_ITEM_PARAM P
+                                                 WHERE P.PARAM_ITEM_NO = '540012' AND P.CPNY_ID = A.CPNY_ID)
+                             AND PA.PERSON_ID = A.PERSON_ID
+                             AND (SELECT TO_CHAR(SC.PAY_DATE, 'YYYYMM') FROM PA_PAY_SCHEDULE SC
+                                   WHERE SC.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR})
+                                 BETWEEN TO_CHAR(TO_DATE(PA.START_MONTH, 'MMYYYY'), 'YYYYMM')
+                                     AND TO_CHAR(TO_DATE(PA.END_MONTH, 'MMYYYY'), 'YYYYMM')), 0)
+         WHERE A.VAC_ID = #{clearYear, jdbcType=VARCHAR}
+           AND A.ACTIVITY = 1
+           AND A.LAST_YEAR_VAC &gt; 0
+           AND EXISTS (SELECT PPO.PERSON_ID
+                         FROM PA_PAY_OBJECT PPO, HR_EMPLOYEE HE
+                        WHERE PPO.PERSON_ID = HE.PERSON_ID
+                          AND A.PERSON_ID = HE.PERSON_ID
+                          AND PPO.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}
+                          AND PPO.ACTIVITY = 1
+                          AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR})
+    </update>
 </mapper>

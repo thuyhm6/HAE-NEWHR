@@ -2,139 +2,99 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface ShiftRow {
-  shiftNo?: string;
+import { SyLanguageName } from '../../../shared/sy-language-names/sy-language-names.service';
+
+export interface ShiftParamRow {
+  pkNo: string;
   shiftId?: string;
-  nameVi?: string;
-  nameEn?: string;
-  nameZh?: string;
-  nameKo?: string;
-  companyName?: string;
-  shiftShortname?: string;
-  datatype?: number;
-  deptDistinguishNo?: string;
-  deductTime?: number;
-  otTimeStart?: string;
-  otAllowance?: number;
-  shiftLength?: number;
-  orderno?: number;
-  activity?: number;
-}
-
-export interface ShiftSavePayload {
-  shiftNo: string | null;
-  shiftId: string | null;
-  nameVi: string;
-  nameEn: string;
-  nameZh: string;
-  nameKo: string;
-  shiftShortname: string | null;
-  datatype: number | null;
-  deptDistinguishNo: string | null;
-  deductTime: number | null;
-  otTimeStart: string | null;
-  otAllowance: number | null;
-  shiftLength: number | null;
-  orderno: number;
-  activity: number;
-}
-
-export interface ShiftDetailRow {
-  pkNo?: number;
-  shiftNo?: string;
   itemNo?: string;
   itemName?: string;
+  /** -1 hôm qua, 0 hôm nay, 1 ngày tiếp theo */
   beginDayOffset?: number;
-  fromTimeStr?: string;
+  /** HH:mm */
+  fromTime?: string;
   endDayOffset?: number;
-  toTimeStr?: string;
-  orderno?: number;
-  activity?: number;
+  toTime?: string;
+  otTimeStart?: string;
 }
 
-export interface ShiftDetailSavePayload {
-  pkNo: number | null;
+export interface ShiftRow {
   shiftNo: string;
+  shiftId?: string;
+  shiftName?: string;
+  datatype?: string;
+  datatypeName?: string;
+  deductTime?: number | null;
+  /** HH:mm */
+  otTimeStart?: string;
+  /** HHMM-HHMM (có thể kèm hậu tố 休) */
+  shiftShortName?: string;
+  names?: SyLanguageName[];
+  params?: ShiftParamRow[];
+}
+
+export interface ShiftParamItem {
   itemNo: string;
+  fromTime: string;
+  toTime: string;
   beginDayOffset: number;
-  fromTimeStr: string | null;
   endDayOffset: number;
-  toTimeStr: string | null;
-  orderno: number;
-  activity: number;
 }
 
-export interface SaveResponse {
+export interface ShiftSaveRequest {
+  shiftNo: string | null;
+  shiftId: string;
+  datatype: string | null;
+  deductTime: number | null;
+  otTimeStart: string;
+  workFrom: string;
+  workTo: string;
+  names: SyLanguageName[];
+  params: ShiftParamItem[];
+}
+
+export interface ShiftResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
-  error?: string;
 }
 
-export interface ArItemOption {
-  itemNo: string;
-  nameVi?: string;
-  shortName?: string;
-  activity?: number;
-}
+/** Tính chất ca (SY_CODE) - <ait:SelectSyCodeByCpnyID parentNo="1439"/> bản cũ. */
+export const SHIFT_DATATYPE_PARENT_CODE = '1439';
+/** Hạng mục mặc định khi thêm dòng tham số ca (bản cũ chọn sẵn ITEM_NO = 15). */
+export const SHIFT_DEFAULT_ITEM_NO = '15';
 
-const SHIFT_URL = '/ar/attendanceSettings/api/shift';
-const SHIFT_SAVE_URL = '/ar/attendanceSettings/api/shift/save';
-const SHIFT_DETAIL_URL = '/ar/attendanceSettings/api/shiftDetail';
-const SHIFT_DETAIL_SAVE_URL = '/ar/attendanceSettings/api/shiftDetail/save';
-const ITEM_LIST_URL = '/ar/attendanceSettings/api/arItem';
+const LIST_URL = '/ar/attendanceSettings/api/shiftSetting/list';
+const DETAIL_URL = '/ar/attendanceSettings/api/shiftSetting/detail';
+const PARAMS_URL = '/ar/attendanceSettings/api/shiftSetting/params';
+const SAVE_URL = '/ar/attendanceSettings/api/shiftSetting/save';
+const DELETE_URL = '/ar/attendanceSettings/api/shiftSetting/delete';
 
 /**
- * Quản lý Ca làm việc (master AR_SHIFT010) + Chi tiết tham số ca
- * (detail AR_SHIFT020) - port lại từ ar/attendanceSettings/viewShift.html
- * (đã xoá). Cấu trúc master-detail: cây phẳng Ca làm việc bên trái, bảng
- * chi tiết bên phải lọc theo ca đã chọn.
- *
- * Bug có thật đã tìm thấy và sửa ở backend khi migrate (không phải do
- * Angular gây ra): `ArShiftServiceImpl.saveShiftDetail()` dùng
- * `LocalDateTime.parse(fromTimeStr)` trong khi `fromTimeStr` chỉ là chuỗi
- * "HH:mm" (không có phần ngày) - luôn ném `DateTimeParseException`, bị nuốt
- * bởi catch nên giờ bắt đầu/kết thúc KHÔNG BAO GIỜ được lưu ở bản gốc. Đã
- * sửa dùng `LocalTime.parse(...)` ghép với ngày mốc cố định.
+ * Ca làm việc (AR_SHIFT010/AR_SHIFT020) - port từ ar/attendanceSettings/viewShift.jsp.
+ * Backend: ArShiftSettingController.
  */
 @Injectable({ providedIn: 'root' })
 export class ShiftService {
   private readonly http = inject(HttpClient);
 
-  getShiftList(searchText?: string): Promise<ShiftRow[]> {
-    const params: Record<string, string> = {};
-    if (searchText) params['searchText'] = searchText;
-    return firstValueFrom(this.http.get<ShiftRow[]>(SHIFT_URL, { params }));
+  getList(): Promise<ShiftRow[]> {
+    return firstValueFrom(this.http.get<ShiftRow[]>(LIST_URL));
   }
 
-  getShiftById(shiftNo: string): Promise<ShiftRow> {
-    return firstValueFrom(this.http.get<ShiftRow>(`${SHIFT_URL}/${shiftNo}`));
+  getDetail(shiftNo: string): Promise<ShiftRow> {
+    return firstValueFrom(this.http.get<ShiftRow>(DETAIL_URL, { params: { shiftNo } }));
   }
 
-  saveShift(payload: ShiftSavePayload): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(SHIFT_SAVE_URL, payload));
+  getParams(shiftNo: string): Promise<ShiftParamRow[]> {
+    return firstValueFrom(this.http.get<ShiftParamRow[]>(PARAMS_URL, { params: { shiftNo } }));
   }
 
-  deleteShift(shiftNo: string): Promise<SaveResponse> {
-    return firstValueFrom(this.http.delete<SaveResponse>(`${SHIFT_URL}/delete/${shiftNo}`));
+  save(payload: ShiftSaveRequest): Promise<ShiftResponse> {
+    return firstValueFrom(this.http.post<ShiftResponse>(SAVE_URL, payload));
   }
 
-  getShiftDetailList(shiftNo: string): Promise<ShiftDetailRow[]> {
-    return firstValueFrom(this.http.get<ShiftDetailRow[]>(SHIFT_DETAIL_URL, { params: { shiftNo } }));
-  }
-
-  getShiftDetailById(pkNo: number): Promise<ShiftDetailRow> {
-    return firstValueFrom(this.http.get<ShiftDetailRow>(`${SHIFT_DETAIL_URL}/${pkNo}`));
-  }
-
-  saveShiftDetail(payload: ShiftDetailSavePayload): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(SHIFT_DETAIL_SAVE_URL, payload));
-  }
-
-  deleteShiftDetail(pkNo: number): Promise<SaveResponse> {
-    return firstValueFrom(this.http.delete<SaveResponse>(`${SHIFT_DETAIL_URL}/delete/${pkNo}`));
-  }
-
-  getItemList(): Promise<ArItemOption[]> {
-    return firstValueFrom(this.http.get<ArItemOption[]>(ITEM_LIST_URL));
+  delete(shiftNo: string): Promise<ShiftResponse> {
+    return firstValueFrom(this.http.post<ShiftResponse>(DELETE_URL, null, { params: { shiftNo } }));
   }
 }

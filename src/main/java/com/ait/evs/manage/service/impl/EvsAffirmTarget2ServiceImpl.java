@@ -166,4 +166,23 @@ public class EvsAffirmTarget2ServiceImpl implements EvsAffirmTarget2Service {
             throw e instanceof RuntimeException ? (RuntimeException) e : new RuntimeException(e);
         }
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void copyEvsGrade(String resumeSeq) {
+        try {
+            EvsAffirmTarget2Dto dto = new EvsAffirmTarget2Dto();
+            dto.setResumeSeq(resumeSeq);
+            // EVS_STEP = 14015071 như viewAffirmTarget2.jsp bản cũ.
+            dto.setFlag("14015071");
+            mapper.callCopyEvsGrade(dto);
+            log.info("PR_COPY_EVS_GRADE: resumeSeq={}, message={}", resumeSeq, dto.getMessage());
+            if (dto.getMessage() != null && !dto.getMessage().isEmpty() && !"OK".equals(dto.getMessage())) {
+                throw new RuntimeException(dto.getMessage());
+            }
+        } catch (Exception e) {
+            log.error("Lỗi khi sao chép cấp đánh giá: resumeSeq={}, {}", resumeSeq, e.getMessage(), e);
+            throw e instanceof RuntimeException ? (RuntimeException) e : new RuntimeException(e);
+        }
+    }
 }

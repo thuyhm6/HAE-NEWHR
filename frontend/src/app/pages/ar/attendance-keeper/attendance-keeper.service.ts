@@ -2,69 +2,70 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface SupervisorRow {
+export interface AttendanceKeeperRow {
   personId: string;
   empId?: string;
-  empName?: string;
+  localName?: string;
   deptName?: string;
-  orderno?: number;
-  modifyYn?: number;
-  activity?: number;
+  createDate?: string;
+  createdName?: string;
+  modifyYn?: string;
 }
 
-export interface DeptTreeNode {
-  id: string;
-  parent: string;
-  text: string;
+export interface AttendanceKeeperFilter {
+  keyword?: string;
+  deptNo?: string;
+  empOffice?: string;
 }
 
-export interface SupervisorSavePayload {
+export interface KeeperDeptNode {
+  deptNo: string;
+  parentDeptNo?: string;
+  deptName?: string;
+  deptLevel?: number;
+  checked?: number;
+}
+
+export interface AttendanceKeeperSaveRequest {
   personId: string;
-  orderno: number | null;
-  modifyYn: number;
-  activity: number;
+  deptNos: string[];
+  edit: boolean;
 }
 
-export interface SaveResponse {
+export interface AttendanceKeeperSaveResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
-  error?: string;
 }
 
-const BASE_URL = '/ar/attendanceSettings/api/arSupervisor';
+const LIST_URL = '/ar/attendanceSettings/api/attendanceKeeper/list';
+const DEPT_TREE_URL = '/ar/attendanceSettings/api/attendanceKeeper/deptTree';
+const SAVE_URL = '/ar/attendanceSettings/api/attendanceKeeper/save';
+const DELETE_URL = '/ar/attendanceSettings/api/attendanceKeeper/delete';
 
-/**
- * Quản lý "Người chấm công" (nhân viên được phân quyền quản lý phòng ban) -
- * port lại từ ar/attendanceSettings/viewAttendanceKeeper.html (đã xoá). Cây
- * phòng ban dùng cascade check (chọn cha tự chọn hết con, chọn con tự chọn
- * hết tổ tiên) - khớp hành vi mặc định của `nz-tree` checkable, không cần tự
- * viết logic cascade như bản gốc (jQuery thao tác DOM trực tiếp).
- */
+/** Người chấm công - xem ArSupervisorController. */
 @Injectable({ providedIn: 'root' })
 export class AttendanceKeeperService {
   private readonly http = inject(HttpClient);
 
-  getAllSupervisors(): Promise<SupervisorRow[]> {
-    return firstValueFrom(this.http.get<SupervisorRow[]>(BASE_URL));
+  getList(filter: AttendanceKeeperFilter): Promise<AttendanceKeeperRow[]> {
+    const params: Record<string, string> = {};
+    Object.entries(filter).forEach(([k, v]) => {
+      if (v) params[k] = v;
+    });
+    return firstValueFrom(this.http.get<AttendanceKeeperRow[]>(LIST_URL, { params }));
   }
 
-  getDepartmentTree(): Promise<DeptTreeNode[]> {
-    return firstValueFrom(this.http.get<DeptTreeNode[]>(`${BASE_URL}/departments`));
+  getDeptTree(personId?: string | null): Promise<KeeperDeptNode[]> {
+    const params: Record<string, string> = personId ? { personId } : {};
+    return firstValueFrom(this.http.get<KeeperDeptNode[]>(DEPT_TREE_URL, { params }));
   }
 
-  getSupervisorDepartments(personId: string): Promise<string[]> {
-    return firstValueFrom(this.http.get<string[]>(`${BASE_URL}/${personId}/departments`));
+  save(request: AttendanceKeeperSaveRequest): Promise<AttendanceKeeperSaveResponse> {
+    return firstValueFrom(this.http.post<AttendanceKeeperSaveResponse>(SAVE_URL, request));
   }
 
-  save(payload: SupervisorSavePayload): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(`${BASE_URL}/save`, payload));
-  }
-
-  delete(personId: string): Promise<SaveResponse> {
-    return firstValueFrom(this.http.delete<SaveResponse>(`${BASE_URL}/delete/${personId}`));
-  }
-
-  saveDepartments(personId: string, deptNoList: string[]): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(`${BASE_URL}/${personId}/saveDepartments`, deptNoList));
+  delete(personId: string): Promise<AttendanceKeeperSaveResponse> {
+    return firstValueFrom(this.http.post<AttendanceKeeperSaveResponse>(DELETE_URL, null, { params: { personId } }));
   }
 }

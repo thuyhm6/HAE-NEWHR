@@ -1,79 +1,283 @@
-<div class="hae-hrmhome-welcome" *ngIf="authService.currentUser() as u">
-  <i class="hae-hrmhome-welcome-icon">🏢</i>
-  <div>
-    <h5>{{ i18n.t('hrm.welcome.title', 'Chào mừng đến với HR Management System') }}</h5>
-    <p>Chào mừng {{ u.employeeName || u.username }} đến với hệ thống HR!</p>
+<div class="hrh-page">
+  <!-- Truy cập nhanh các phân hệ (main_hub.jsp cũ) - đặt đầu trang, không tiêu đề -->
+  <div class="hrh-modules" id="hrh-modules">
+    @for (m of modules(); track m.id) {
+      <button
+        type="button"
+        class="hrh-module"
+        [id]="m.id"
+        [class.hrh-module-disabled]="!m.active"
+        [disabled]="!m.active"
+        (click)="openModule(m)"
+      >
+        <i nz-icon [nzType]="m.icon"></i>
+        <span>{{ i18n.t(m.labelKey, m.label) }}</span>
+      </button>
+    }
   </div>
-</div>
 
-<div class="hae-hrmhome-row">
-  <nz-card
-    id="hae-hrmhome-alerts-card"
-    class="hae-hrmhome-alerts"
-    [nzTitle]="i18n.t('hrm.alerts.title', 'Cảnh báo')"
-  >
-    <nz-table [nzData]="[1, 2]" [nzShowPagination]="false" [nzSize]="'small'">
-      <thead>
-        <tr>
-          <th>{{ i18n.t('common.name', 'Tên') }}</th>
-          <th>{{ i18n.t('dashboard.col.quantity', 'Số lượng') }}</th>
-          <th>{{ i18n.t('common.status', 'Trạng thái') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>{{ i18n.t('dashboard.contract.expiringDetail', 'Hợp đồng sắp hết hạn (7 ngày tới)') }}</td>
-          <td>{{ expiringContractsCount() ?? '-' }}</td>
-          <td>
-            @if (expiringContractsCount() === null) {
-              <span>-</span>
-            } @else if (expiringContractsCount()! > 0) {
-              <nz-tag nzColor="warning">{{ i18n.t('dashboard.status.needAction', 'Cần xử lý') }}</nz-tag>
-            } @else {
-              <nz-tag nzColor="success">{{ i18n.t('dashboard.status.stable', 'Ổn định') }}</nz-tag>
+  <!-- Tiêu đề + ngày + làm mới -->
+  <div class="hrh-header">
+    <div>
+      <div class="hrh-subtitle">
+        {{ i18n.t('hrmh.dataAsOf', 'Số liệu tính đến') }} {{ today | date: 'dd/MM/yyyy' }}
+      </div>
+    </div>
+    <button id="hrh-reload-btn" nz-button (click)="reload()" [nzLoading]="loading()">
+      <i nz-icon nzType="reload"></i>
+      {{ i18n.t('hrmh.reload', 'Làm mới') }}
+    </button>
+  </div>
+
+  <!-- KPI -->
+  <nz-spin [nzSpinning]="loading() && !kpis().length">
+    <div class="hrh-kpis" id="hrh-kpis">
+      @for (k of kpis(); track k.id) {
+        <div
+          class="hrh-kpi"
+          [id]="k.id"
+          [class.hrh-kpi-clickable]="!!k.drill"
+          (click)="onKpiClick(k)"
+        >
+          <div class="hrh-kpi-head">
+            <span class="hrh-kpi-label">{{ k.label }}</span>
+            <i nz-icon [nzType]="k.icon" class="hrh-kpi-icon"></i>
+          </div>
+          <div class="hrh-kpi-value">{{ k.value }}</div>
+          <div class="hrh-kpi-sub">
+            @if (k.trend === 'up') {
+              <i nz-icon nzType="arrow-up"></i>
+            } @else if (k.trend === 'down') {
+              <i nz-icon nzType="arrow-down"></i>
             }
-          </td>
-        </tr>
-        <tr>
-          <td>{{ i18n.t('hrm.alert.noContract', 'Nhân viên chưa có hợp đồng') }}</td>
-          <td>-</td>
-          <td><span>-</span></td>
-        </tr>
-      </tbody>
-    </nz-table>
-  </nz-card>
+            {{ k.sub }}
+          </div>
+        </div>
+      }
+    </div>
+  </nz-spin>
 
+  <!-- Biến động nhân sự theo năm: 2 biểu đồ riêng, chung 1 bộ lọc năm -->
   <nz-card
-    id="hae-hrmhome-chart-card"
-    class="hae-hrmhome-chart"
-    [nzTitle]="i18n.t('hrm.chart.personnel.title', 'Tình hình nhân sự')"
-    [nzExtra]="chartExtra"
+    id="hrh-trend-card"
+    [nzTitle]="i18n.t('hrmh.section.trend', 'Biến động nhân sự')"
+    [nzExtra]="trendExtra"
   >
-    <ng-template #chartExtra>
-      <div class="hae-hrmhome-chart-actions">
+    <ng-template #trendExtra>
+      <div class="hrh-card-actions">
         <nz-select
-          id="hae-hrmhome-year-select"
+          id="hrh-year-select"
           [ngModel]="selectedYear()"
           (ngModelChange)="onYearChange($event)"
           style="width: 100px"
         >
-          <nz-option *ngFor="let y of yearOptions" [nzValue]="y" [nzLabel]="y.toString()"></nz-option>
+          @for (y of yearOptions; track y) {
+            <nz-option [nzValue]="y" [nzLabel]="y.toString()"></nz-option>
+          }
         </nz-select>
-        <a id="hae-hrmhome-export-btn" nz-button nzSize="small" [href]="exportUrl">
+        <a id="hrh-export-btn" nz-button nzSize="small" [href]="exportUrl">
+          <i nz-icon nzType="file-excel"></i>
           {{ i18n.t('hrm.chart.export', 'Xuất Excel') }}
         </a>
       </div>
     </ng-template>
-    <apx-chart
-      [series]="chartOptions.series"
-      [chart]="chartOptions.chart"
-      [xaxis]="chartOptions.xaxis"
-      [yaxis]="chartOptions.yaxis"
-      [plotOptions]="chartOptions.plotOptions"
-      [dataLabels]="chartOptions.dataLabels"
-      [colors]="chartOptions.colors"
-      [legend]="chartOptions.legend"
-      [grid]="chartOptions.grid"
-    ></apx-chart>
+    <div class="hrh-grid-2">
+      <div>
+        <div class="hrh-chart-title">{{ i18n.t('hrmh.chart.headcountEndOfMonth', 'Nhân viên cuối tháng') }}</div>
+        <ng-container *ngTemplateOutlet="chartTpl; context: { $implicit: headcountChart() }"></ng-container>
+      </div>
+      <div>
+        <div class="hrh-chart-title">{{ i18n.t('hrmh.chart.flow', 'Vào / nghỉ việc theo tháng') }}</div>
+        <ng-container *ngTemplateOutlet="chartTpl; context: { $implicit: flowChart() }"></ng-container>
+      </div>
+    </div>
   </nz-card>
+
+  <!-- Phòng ban + Việc cần xử lý / cảnh báo -->
+  <div class="hrh-grid-main">
+    <nz-card id="hrh-dept-card" [nzTitle]="i18n.t('hrmh.chart.dept', 'Nhân sự theo phòng ban')">
+      <ng-container *ngTemplateOutlet="chartTpl; context: { $implicit: deptChart() }"></ng-container>
+    </nz-card>
+
+    <div class="hrh-side">
+      @if (pendingLinks().length) {
+        <nz-card id="hrh-pending-card" class="hrh-list-card" [nzTitle]="pendingTitle">
+          <ng-template #pendingTitle>
+            <i nz-icon nzType="bell" class="hrh-card-title-icon"></i>
+            {{ i18n.t('hrmh.pending.title', 'Việc cần xử lý') }}
+          </ng-template>
+          <ul class="hrh-link-list">
+            @for (p of pendingLinks(); track p.id) {
+              <li>
+                <a [id]="p.id" (click)="openLink(p)">
+                  <span>{{ i18n.t(p.labelKey, p.label) }}</span>
+                  <span class="hrh-count" [class.hrh-count-zero]="!p.count">{{ p.count ?? 0 }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </nz-card>
+      }
+
+      @if (warnings().length) {
+        <nz-card id="hrh-warn-card" class="hrh-list-card" [nzTitle]="warnTitle">
+          <ng-template #warnTitle>
+            <i nz-icon nzType="warning" class="hrh-card-title-icon"></i>
+            {{ i18n.t('hrmh.warn.title', 'Cảnh báo nhân sự') }}
+          </ng-template>
+          <ul class="hrh-link-list">
+            @for (w of warnings(); track w.id) {
+              <li>
+                <a [id]="w.id" (click)="openLink(w)">
+                  <span>{{ i18n.t(w.labelKey, w.label) }}</span>
+                  <span class="hrh-count" [class.hrh-count-zero]="!w.count">{{ w.count ?? 0 }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </nz-card>
+      }
+    </div>
+  </div>
+
+  <!-- Cơ cấu nhân sự -->
+  <div class="hrh-grid-4">
+    <nz-card id="hrh-gender-card" [nzTitle]="i18n.t('hrmh.chart.gender', 'Giới tính')">
+      <ng-container *ngTemplateOutlet="chartTpl; context: { $implicit: genderChart() }"></ng-container>
+    </nz-card>
+    <nz-card id="hrh-age-card" [nzTitle]="i18n.t('hrmh.chart.age', 'Độ tuổi')">
+      <ng-container *ngTemplateOutlet="chartTpl; context: { $implicit: ageChart() }"></ng-container>
+    </nz-card>
+    <nz-card id="hrh-seniority-card" [nzTitle]="i18n.t('hrmh.chart.seniority', 'Thâm niên')">
+      <ng-container *ngTemplateOutlet="chartTpl; context: { $implicit: seniorityChart() }"></ng-container>
+    </nz-card>
+    <nz-card id="hrh-emptype-card" [nzTitle]="i18n.t('hrmh.chart.empType', 'Loại nhân viên')">
+      <ng-container *ngTemplateOutlet="chartTpl; context: { $implicit: empTypeChart() }"></ng-container>
+    </nz-card>
+  </div>
+
+  <!-- Tăng ca + thống kê kỳ -->
+  <div class="hrh-grid-2">
+    <nz-card id="hrh-ot-card" [nzTitle]="i18n.t('hrmh.chart.otMonthly', 'Giờ tăng ca đã duyệt - 12 tháng gần nhất')">
+      <ng-container *ngTemplateOutlet="chartTpl; context: { $implicit: otChart() }"></ng-container>
+    </nz-card>
+
+    <nz-card id="hrh-stat-card" [nzTitle]="i18n.t('hrmh.stat.title', 'Thống kê nhân sự')">
+      <nz-table
+        #statTable
+        id="hrh-stat-table"
+        [nzData]="summary()?.empStats ?? []"
+        [nzShowPagination]="false"
+        [nzFrontPagination]="false"
+        nzSize="middle"
+        nzBordered
+      >
+        <thead>
+          <tr>
+            <th>{{ i18n.t('hrmh.stat.category', 'Phân loại') }}</th>
+            @for (f of statFlags; track f.flag) {
+              <th nzAlign="center">{{ i18n.t(f.key, f.label) }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of statTable.data; track row.type) {
+            <tr>
+              <td>{{ i18n.t(statRowLabels[row.type].key, statRowLabels[row.type].label) }}</td>
+              @for (f of statFlags; track f.flag) {
+                <td nzAlign="center">
+                  <a
+                    class="hrh-stat-num"
+                    [id]="'hrh-stat-' + row.type + '-' + f.flag"
+                    (click)="openPersonList(row.type, f.flag)"
+                    >{{ row[f.flag] }}</a
+                  >
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+      <div class="hrh-hint">{{ i18n.t('hrmh.stat.hint', 'Bấm vào con số để xem danh sách nhân viên') }}</div>
+    </nz-card>
+  </div>
 </div>
+
+<!-- Template dùng chung cho mọi biểu đồ -->
+<ng-template #chartTpl let-c>
+  <apx-chart
+    [series]="c.series"
+    [chart]="c.chart"
+    [xaxis]="c.xaxis"
+    [yaxis]="c.yaxis"
+    [plotOptions]="c.plotOptions"
+    [dataLabels]="c.dataLabels"
+    [colors]="c.colors"
+    [legend]="c.legend"
+    [grid]="c.grid"
+    [stroke]="c.stroke"
+    [fill]="c.fill"
+    [tooltip]="c.tooltip"
+    [markers]="c.markers"
+    [labels]="c.labels"
+  ></apx-chart>
+</ng-template>
+
+<!-- Danh sách nhân viên - thay cho dialog /login/getPersonInfo của dự án cũ -->
+<nz-modal
+  [nzVisible]="personModalVisible()"
+  [nzTitle]="personModalTitle()"
+  [nzFooter]="null"
+  nzWidth="1000px"
+  (nzOnCancel)="closePersonModal()"
+>
+  <ng-container *nzModalContent>
+    <nz-table
+      #personTable
+      id="hrh-person-table"
+      [nzData]="personList()"
+      [nzLoading]="personLoading()"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzPageSize]="defaultPageSize"
+      nzShowSizeChanger
+      nzSize="small"
+      nzBordered
+      [nzScroll]="{ y: '50vh' }"
+    >
+      <thead>
+        <tr>
+          <th nzWidth="60px" nzAlign="center">{{ i18n.t('common.stt', 'STT') }}</th>
+          <th>{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
+          <th>{{ i18n.t('common.name', 'Tên') }}</th>
+          <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
+          <th>{{ i18n.t('hrmh.col.postGrade', 'Cấp bậc') }}</th>
+          <th>{{ i18n.t('hrmh.col.mainBusiness', 'Công việc chính') }}</th>
+          <th>{{ i18n.t('hrmh.col.empType', 'Loại nhân viên') }}</th>
+          <th>{{ i18n.t('hrmh.col.empOffice', 'Trạng thái') }}</th>
+          <th nzAlign="center">
+            @if (personModalType() === 'QUIT') {
+              {{ i18n.t('hrmh.col.dateLeft', 'Ngày nghỉ việc') }}
+            } @else {
+              {{ i18n.t('hrmh.col.dateStarted', 'Ngày vào công ty') }}
+            }
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of personTable.data; track p.empId; let i = $index) {
+          <tr>
+            <td nzAlign="center">{{ (personTable.nzPageIndex - 1) * personTable.nzPageSize + i + 1 }}</td>
+            <td>{{ p.empId }}</td>
+            <td>{{ p.localName }}</td>
+            <td>{{ p.deptName }}</td>
+            <td>{{ p.postGrade }}</td>
+            <td>{{ p.mainBusiness }}</td>
+            <td>{{ p.empType }}</td>
+            <td>{{ p.empOffice }}</td>
+            <td nzAlign="center">{{ personModalType() === 'QUIT' ? p.dateLeft : p.dateStarted }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </ng-container>
+</nz-modal>

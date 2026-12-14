@@ -2,130 +2,103 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ait.ar.attendanceSettings.mapper.ArStatisticDateParamMapper">
 
-    <resultMap id="BaseResultMap" type="com.ait.ar.attendanceSettings.model.ArStatisticDateParam">
+    <resultMap id="ParamResultMap" type="com.ait.ar.attendanceSettings.dto.ArStatisticDateParamDto">
         <id column="PARAM_NO" jdbcType="VARCHAR" property="paramNo" />
         <result column="STAT_NO" jdbcType="VARCHAR" property="statNo" />
+        <result column="STAT_NAME" jdbcType="VARCHAR" property="statName" />
         <result column="CPNY_ID" jdbcType="VARCHAR" property="cpnyId" />
-        <result column="START_DATE" jdbcType="DATE" property="startDate" />
-        <result column="END_DATE" jdbcType="DATE" property="endDate" />
-        <result column="CREATE_DATE" jdbcType="TIMESTAMP" property="createDate" />
-        <result column="CREATED_BY" jdbcType="VARCHAR" property="createdBy" />
-        <result column="UPDATE_DATE" jdbcType="TIMESTAMP" property="updateDate" />
-        <result column="UPDATED_BY" jdbcType="VARCHAR" property="updatedBy" />
+        <result column="CPNY_NAME" jdbcType="VARCHAR" property="cpnyName" />
+        <result column="START_DATE" jdbcType="VARCHAR" property="startDate" />
+        <result column="END_DATE" jdbcType="VARCHAR" property="endDate" />
         <result column="ACTIVITY" jdbcType="NUMERIC" property="activity" />
-        <result column="ORDERNO" jdbcType="NUMERIC" property="orderno" />
     </resultMap>
 
-    <sql id="Base_Column_List">
-        PARAM_NO, STAT_NO, CPNY_ID, TO_CHAR(START_DATE, 'YYYY-MM-DD') as START_DATE, TO_CHAR(END_DATE, 'YYYY-MM-DD') as END_DATE, 
-        CREATE_DATE, CREATED_BY, UPDATE_DATE, UPDATED_BY, ACTIVITY, ORDERNO
+    <sql id="paramSelect">
+        SELECT S2.CONTENT CPNY_NAME,
+               S1.CONTENT STAT_NAME,
+               TO_CHAR(T.START_DATE, 'DD/MM/YYYY') START_DATE,
+               TO_CHAR(T.END_DATE, 'DD/MM/YYYY') END_DATE,
+               T.ACTIVITY,
+               T.PARAM_NO,
+               T.STAT_NO,
+               C.CPNY_ID
+          FROM AR_STATISTIC_DATE_PARAM T
+          JOIN HR_COMPANY C
+            ON T.CPNY_ID = C.CPNY_ID
+          LEFT JOIN SY_GLOBAL_NAME S1
+            ON T.STAT_NO = S1.NO
+           AND S1.LANGUAGE = #{lang, jdbcType=VARCHAR}
+          LEFT JOIN SY_GLOBAL_NAME S2
+            ON C.CPNY_NO = S2.NO
+           AND S2.LANGUAGE = #{lang, jdbcType=VARCHAR}
     </sql>
 
-    <!-- Tìm kiếm -->
-    <select id="selectCycleParams" resultMap="BaseResultMap">
-        SELECT 
-        <include refid="Base_Column_List" />
-        FROM AR_STATISTIC_DATE_PARAM
-        <where>
-            <if test="cpnyId != null and cpnyId != ''">
-                AND CPNY_ID LIKE '%' || #{cpnyId, jdbcType=VARCHAR} || '%'
-            </if>
-            <if test="statNo != null and statNo != ''">
-                AND STAT_NO LIKE '%' || #{statNo} || '%'
-            </if>
-        </where>
-        ORDER BY CPNY_ID, ORDERNO, STAT_NO
+    <!-- Port từ select "getCycleParamList" (sqlCycle.xml) dự án cũ. -->
+    <select id="selectParamList" resultMap="ParamResultMap">
+        <include refid="paramSelect" />
+         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <if test="aliasName != null and aliasName != ''">
+           AND UPPER(S1.CONTENT) LIKE '%' || UPPER(#{aliasName, jdbcType=VARCHAR}) || '%'
+        </if>
+         ORDER BY TO_NUMBER(T.PARAM_NO) DESC
     </select>
 
-    <!-- Chi tiết -->
-    <select id="selectCycleParamById" resultMap="BaseResultMap">
-        SELECT 
-        <include refid="Base_Column_List" />
-        FROM AR_STATISTIC_DATE_PARAM
-        WHERE PARAM_NO = #{paramNo}
+    <!-- Port từ select "getCycleParamList" (NO = ...) (sqlCycle.xml) dự án cũ. -->
+    <select id="selectParamByNo" resultMap="ParamResultMap">
+        <include refid="paramSelect" />
+         WHERE T.PARAM_NO = #{paramNo, jdbcType=VARCHAR}
     </select>
 
-    <!-- Thêm mới -->
-    <insert id="insertCycleParam" parameterType="com.ait.ar.attendanceSettings.model.ArStatisticDateParam">
-        <!-- Lấy giá trị seq tự tăng -->
-        <selectKey keyProperty="paramNo" resultType="java.lang.String" order="BEFORE">
-            SELECT TO_CHAR(AR_STATISTIC_DATE_PARAM_SEQ.NEXTVAL) FROM DUAL
-        </selectKey>
+    <!-- Port từ select "checkCycleUnique" (sqlCycle.xml) dự án cũ. -->
+    <select id="countDuplicate" resultType="int">
+        SELECT COUNT(T.PARAM_NO)
+          FROM AR_STATISTIC_DATE_PARAM T
+         WHERE T.STAT_NO = #{statNo, jdbcType=VARCHAR}
+           AND T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <if test="paramNo != null and paramNo != ''">
+           AND T.PARAM_NO &lt;&gt; #{paramNo, jdbcType=VARCHAR}
+        </if>
+    </select>
 
+    <!-- Port từ insert "addCycleParamInfo" (sqlCycle.xml) dự án cũ. -->
+    <insert id="insertParam">
         INSERT INTO AR_STATISTIC_DATE_PARAM (
-            PARAM_NO, 
-            STAT_NO, 
-            CPNY_ID, 
-            START_DATE, 
-            END_DATE, 
-            ACTIVITY, 
-            ORDERNO, 
-            CREATE_DATE, 
-            CREATED_BY, 
-            UPDATE_DATE, 
-            UPDATED_BY
+            STAT_NO, CPNY_ID, START_DATE, END_DATE, CREATE_DATE, CREATED_BY, ACTIVITY, PARAM_NO
         ) VALUES (
-            #{paramNo},
-            #{statNo},
+            #{statNo, jdbcType=VARCHAR},
             #{cpnyId, jdbcType=VARCHAR},
-            <choose>
-                <when test="startDate != null and startDate != ''">TO_DATE(#{startDate}, 'YYYY-MM-DD')</when>
-                <otherwise>NULL</otherwise>
-            </choose>,
-            <choose>
-                <when test="endDate != null and endDate != ''">TO_DATE(#{endDate}, 'YYYY-MM-DD')</when>
-                <otherwise>NULL</otherwise>
-            </choose>,
-            #{activity, jdbcType=NUMERIC},
-            #{orderno, jdbcType=NUMERIC},
+            TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
             SYSDATE,
             #{adminID, jdbcType=VARCHAR},
-            SYSDATE,
-            #{adminID, jdbcType=VARCHAR}
+            #{activity, jdbcType=NUMERIC},
+            AR_STATISTIC_DATE_PARAM_SEQ.NEXTVAL
         )
     </insert>
 
-    <!-- Cập nhật -->
-    <update id="updateCycleParam" parameterType="com.ait.ar.attendanceSettings.model.ArStatisticDateParam">
+    <!-- Port từ update "updateCycleParamInfo" (sqlCycle.xml) dự án cũ (CPNY_ID giữ nguyên - ô readonly). -->
+    <update id="updateParam">
         UPDATE AR_STATISTIC_DATE_PARAM
-        <set>
-            <if test="statNo != null">
-                STAT_NO = #{statNo},
-            </if>
-            <if test="cpnyId != null">
-                CPNY_ID = #{cpnyId, jdbcType=VARCHAR},
-            </if>
-            <choose>
-                <when test="startDate != null and startDate != ''">
-                    START_DATE = TO_DATE(#{startDate}, 'YYYY-MM-DD'),
-                </when>
-                <when test="startDate == ''">
-                    START_DATE = NULL,
-                </when>
-            </choose>
-            <choose>
-                <when test="endDate != null and endDate != ''">
-                    END_DATE = TO_DATE(#{endDate}, 'YYYY-MM-DD'),
-                </when>
-                <when test="endDate == ''">
-                    END_DATE = NULL,
-                </when>
-            </choose>
-            <if test="activity != null">
-                ACTIVITY = #{activity, jdbcType=NUMERIC},
-            </if>
-            <if test="orderno != null">
-                ORDERNO = #{orderno, jdbcType=NUMERIC},
-            </if>
-            UPDATE_DATE = SYSDATE,
-            UPDATED_BY = #{adminID, jdbcType=VARCHAR}
-        </set>
-        WHERE PARAM_NO = #{paramNo}
+           SET STAT_NO = #{statNo, jdbcType=VARCHAR},
+               START_DATE = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               END_DATE = TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               ACTIVITY = #{activity, jdbcType=NUMERIC},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}
+         WHERE PARAM_NO = #{paramNo, jdbcType=VARCHAR}
     </update>
 
-    <!-- Xóa -->
-    <delete id="deleteCycleParam">
-        DELETE FROM AR_STATISTIC_DATE_PARAM WHERE PARAM_NO = #{paramNo}
+    <!-- Port từ delete "deleteCycleParamInfo" (sqlCycle.xml) dự án cũ. -->
+    <delete id="deleteParam">
+        DELETE AR_STATISTIC_DATE_PARAM WHERE PARAM_NO = #{paramNo, jdbcType=VARCHAR}
     </delete>
 
+    <select id="selectCurrentCompanyName" resultType="String">
+        SELECT NVL(S.CONTENT, C.CPNY_ID)
+          FROM HR_COMPANY C
+          LEFT JOIN SY_GLOBAL_NAME S
+            ON C.CPNY_NO = S.NO
+           AND S.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE C.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
 </mapper>

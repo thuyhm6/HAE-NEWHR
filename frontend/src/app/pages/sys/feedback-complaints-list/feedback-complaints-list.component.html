@@ -1,0 +1,139 @@
+<div class="fbl-page">
+  <nz-card>
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
+      <div nz-row [nzGutter]="16">
+        <div nz-col [nzSpan]="6">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('sys.notice.feedback.list.col.title', 'Tiêu đề') }}</nz-form-label>
+            <nz-form-control>
+              <input nz-input id="fbl-search-title" name="fblSearchTitle" [ngModel]="searchTitle()" (ngModelChange)="searchTitle.set($event)" />
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('sys.notice.feedback.list.col.type', 'Loại góp ý/ khiếu nại') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select
+                id="fbl-search-type"
+                name="fblSearchType"
+                [ngModel]="searchType()"
+                (ngModelChange)="searchType.set($event)"
+                [nzAllowClear]="true"
+                [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')"
+              >
+                @for (opt of typeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="4">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('sys.notice.feedback.list.search.fromDate', 'Từ ngày') }}</nz-form-label>
+            <nz-form-control>
+              <nz-date-picker id="fbl-search-from-date" name="fblSearchFromDate" nzFormat="dd/MM/yyyy" [ngModel]="searchFromDate()" (ngModelChange)="searchFromDate.set($event)" style="width: 100%"></nz-date-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="4">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('sys.notice.feedback.list.search.toDate', 'Đến ngày') }}</nz-form-label>
+            <nz-form-control>
+              <nz-date-picker id="fbl-search-to-date" name="fblSearchToDate" nzFormat="dd/MM/yyyy" [ngModel]="searchToDate()" (ngModelChange)="searchToDate.set($event)" style="width: 100%"></nz-date-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+      </div>
+      <div class="fbl-toolbar">
+        <button id="fbl-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
+        <button id="fbl-clear-btn" nz-button type="button" (click)="clearSearch()">
+          <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
+        </button>
+      </div>
+    </form>
+  </nz-card>
+
+  <nz-card>
+    <nz-table
+      #fblTable
+      id="fbl-table"
+      [nzData]="rows()"
+      [nzLoading]="loading()"
+      [nzPageIndex]="pageIndex()"
+      (nzPageIndexChange)="pageIndex.set($event)"
+      [nzPageSize]="pageSize()"
+      (nzPageSizeChange)="pageSize.set($event)"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzScroll]="{ x: '1000px' }"
+      nzSize="small"
+      nzBordered
+    >
+      <thead>
+        <tr>
+          <th nzWidth="5%" class="fbl-col-center">{{ i18n.t('sys.notice.feedback.list.col.stt', 'STT') }}</th>
+          <th nzWidth="18%">{{ i18n.t('sys.notice.feedback.list.col.title', 'Tiêu đề') }}</th>
+          <th nzWidth="15%">{{ i18n.t('sys.notice.feedback.list.col.type', 'Loại góp ý/ khiếu nại') }}</th>
+          <th nzWidth="32%">{{ i18n.t('sys.notice.feedback.list.col.content', 'Nội dung') }}</th>
+          <th nzWidth="15%" class="fbl-col-center">{{ i18n.t('sys.notice.feedback.list.col.sendDate', 'Ngày gửi') }}</th>
+          <th nzWidth="15%" class="fbl-col-center">{{ i18n.t('sys.notice.feedback.list.col.sender', 'Người gửi') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of fblTable.data; track row.feedbackId; let idx = $index) {
+          <tr class="fbl-row" (click)="openDetail(row)">
+            <td class="fbl-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
+            <td><a class="fbl-link">{{ row.title }}</a></td>
+            <td>{{ row.feedbackTypeName }}</td>
+            <td>{{ preview(row.content) }}</td>
+            <td class="fbl-col-center">{{ row.createDate }}</td>
+            <td class="fbl-col-center">{{ row.createdName }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </nz-card>
+</div>
+
+<!-- Chi tiết góp ý/khiếu nại - thay dialog /sys/notice/viewFeedbackDetail?ID=... bản cũ -->
+<nz-modal
+  [nzVisible]="detailVisible()"
+  [nzTitle]="i18n.t('sys.notice.feedback.detail.title', 'Chi tiết Góp ý/ Khiếu nại')"
+  [nzWidth]="640"
+  [nzFooter]="null"
+  (nzOnCancel)="detailVisible.set(false)"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="detailLoading()">
+      @if (detail(); as d) {
+        <table class="fbl-detail" id="fbl-detail">
+          <tbody>
+            <tr>
+              <td class="fbl-detail-label">{{ i18n.t('sys.notice.feedback.list.col.title', 'Tiêu đề') }}</td>
+              <td>{{ d.title }}</td>
+            </tr>
+            <tr>
+              <td class="fbl-detail-label">{{ i18n.t('sys.notice.feedback.list.col.type', 'Loại góp ý/ khiếu nại') }}</td>
+              <td>{{ d.feedbackTypeName }}</td>
+            </tr>
+            <tr>
+              <td class="fbl-detail-label">{{ i18n.t('sys.notice.feedback.list.col.sendDate', 'Ngày gửi') }}</td>
+              <td>{{ d.createDate }}</td>
+            </tr>
+            <tr>
+              <td class="fbl-detail-label">{{ i18n.t('sys.notice.feedback.list.col.sender', 'Người gửi') }}</td>
+              <td>{{ d.createdName }}</td>
+            </tr>
+            <tr>
+              <td class="fbl-detail-label">{{ i18n.t('sys.notice.feedback.list.col.content', 'Nội dung') }}</td>
+              <td class="fbl-detail-content">{{ d.content }}</td>
+            </tr>
+          </tbody>
+        </table>
+      }
+    </nz-spin>
+  </ng-container>
+</nz-modal>

@@ -116,7 +116,8 @@ export class PaWorkFlowComponent implements OnInit {
     { url: '/pa/workManagement/payStub', titleKey: 'pa.workFlow.step.report.slip', fallback: 'Phiếu lương' },
     { url: '/pa/workManagement/viewPaResultList', titleKey: 'pa.workFlow.step.report.totalEmp', fallback: 'Tổng lương (cá nhân)' },
     { url: '/pa/workManagement/viewDeptPaResultList', titleKey: 'pa.workFlow.step.report.totalDept', fallback: 'Tổng lương (phòng ban)' },
-    { url: '/report/ar/viewArReportsList', titleKey: 'pa.workFlow.step.report.table', fallback: 'Bảng lương' },
+    // menuNo=14013782 (báo cáo lương) giống viewPaWorkFlow.jsp bản gốc - ArReportsListComponent cần menuNo để lấy cây báo cáo
+    { url: '/report/ar/viewArReportsList?menuNo=14013782', titleKey: 'pa.workFlow.step.report.table', fallback: 'Bảng lương' },
   ];
 
   async ngOnInit(): Promise<void> {
@@ -126,7 +127,6 @@ export class PaWorkFlowComponent implements OnInit {
       this.scheduleOptions.set(schedules);
       if (schedules.length) {
         this.searchPayScheduleNo.set(schedules[0].payScheduleNo ?? null);
-        await this.search();
       }
     } catch {
       this.message.warning(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));

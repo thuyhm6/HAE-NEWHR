@@ -1,98 +1,90 @@
 <div class="wg-page">
-  <nz-card class="wg-search-card">
-    <form nz-form [nzLayout]="'inline'">
+  <nz-card nzSize="small">
+    <form nz-form nzLayout="inline" class="wg-form" (ngSubmit)="search()">
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('wg.label.shiftNo', 'Ca làm') }}</nz-form-label>
+        <nz-form-label nzFor="wg-shift-no">{{ i18n.t('hr.viewPersonalInfo.title.banzu', 'Ca') }}</nz-form-label>
         <nz-form-control>
           <nz-select
-            id="wg-search-shift-no"
+            id="wg-shift-no"
+            class="wg-select"
+            name="wgShiftNo"
+            nzAllowClear
+            nzShowSearch
+            [nzPlaceHolder]="i18n.t('ess.infoApply.whole', 'Tất cả')"
             [ngModel]="shiftNo()"
             (ngModelChange)="shiftNo.set($event)"
-            name="wgSearchShiftNo"
-            [nzAllowClear]="true"
-            [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
-            style="min-width: 180px"
           >
-            <nz-option *ngFor="let opt of shiftOptions()" [nzValue]="opt.codeNo" [nzLabel]="shiftLabel(opt)"></nz-option>
+            @for (opt of shiftOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="shiftLabel(opt)"></nz-option>
+            }
           </nz-select>
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('wg.label.fromDate', 'Thời gian từ') }}</nz-form-label>
+        <nz-form-label nzFor="wg-from-date">{{ i18n.t('ess.workgroup.title.duration', 'Thời gian') }}</nz-form-label>
         <nz-form-control>
-          <nz-date-picker
-            id="wg-from-date"
-            [ngModel]="fromDate()"
-            (ngModelChange)="fromDate.set($event)"
-            name="wgFromDate"
-            nzFormat="dd/MM/yyyy"
-          ></nz-date-picker>
+          <div class="wg-range">
+            <nz-date-picker id="wg-from-date" name="wgFromDate" nzFormat="dd/MM/yyyy" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)"></nz-date-picker>
+            <span>~</span>
+            <nz-date-picker id="wg-to-date" name="wgToDate" nzFormat="dd/MM/yyyy" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)"></nz-date-picker>
+          </div>
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('wg.label.toDate', 'Thời gian đến') }}</nz-form-label>
-        <nz-form-control>
-          <nz-date-picker
-            id="wg-to-date"
-            [ngModel]="toDate()"
-            (ngModelChange)="toDate.set($event)"
-            name="wgToDate"
-            nzFormat="dd/MM/yyyy"
-          ></nz-date-picker>
-        </nz-form-control>
-      </nz-form-item>
-
-      <nz-form-item>
-        <nz-form-control>
-          <button id="wg-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-            <span nz-icon nzType="search"></span>
-            {{ i18n.t('wg.btn.search', 'Tra cứu') }}
-          </button>
-          <button id="wg-clear-btn" nz-button (click)="clearSearch()" class="wg-clear-btn">
-            <span nz-icon nzType="close"></span>
-            {{ i18n.t('wg.btn.clearFilter', 'Xóa lọc') }}
-          </button>
-        </nz-form-control>
+        <button id="wg-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
       </nz-form-item>
     </form>
   </nz-card>
 
-  <nz-card class="wg-table-card">
+  <nz-card nzSize="small">
+    <div class="wg-toolbar">
+      <input
+        id="wg-quick-filter"
+        class="wg-quick-filter"
+        nz-input
+        [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
+        [ngModel]="quickFilter()"
+        (ngModelChange)="quickFilter.set($event)"
+      />
+    </div>
+
     <nz-table
-      #wgTable
       id="wg-data-table"
-      [nzData]="rows()"
+      #wgTable
+      nzBordered
+      nzSize="small"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
-      [nzPageSize]="defaultPageSize"
+      [nzPageSize]="50"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
-      nzSize="small"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
+      [nzShowTotal]="wgTotalTpl"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
     >
       <thead>
         <tr>
-          <th nzWidth="60px" class="wg-col-center">{{ i18n.t('wg.col.seq', 'STT') }}</th>
-          <th nzWidth="140px" class="wg-col-center">{{ i18n.t('wg.col.startDate', 'Ngày bắt đầu') }}</th>
-          <th>{{ i18n.t('wg.col.shift', 'Ca') }}</th>
-          <th>{{ i18n.t('wg.col.reason', 'Nguyên nhân') }}</th>
+          <th nzWidth="10%" nzAlign="center" [nzSortFn]="sortSeq">{{ i18n.t('ess.workgroup.title.Seq', 'NO') }}</th>
+          <th nzWidth="20%" nzAlign="center" [nzSortFn]="sortStartDate">{{ i18n.t('public.title.startDate', 'Ngày bắt đầu') }}</th>
+          <th nzWidth="30%" nzAlign="center" [nzSortFn]="sortShift">{{ i18n.t('hr.viewPersonalInfo.title.banzu', 'Ca') }}</th>
+          <th nzWidth="40%" nzAlign="center" [nzSortFn]="sortRemark">{{ i18n.t('ess.workgroup.title.reason', 'Nguyên nhân') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of wgTable.data; track $index; let idx = $index) {
+        @for (row of wgTable.data; track row.seq) {
           <tr>
-            <td class="wg-col-center">{{ idx + 1 }}</td>
-            <td class="wg-col-center">{{ row.startDate }}</td>
-            <td>{{ shiftNameOf(row.shiftNo) }}</td>
+            <td nzAlign="center">{{ row.seq }}</td>
+            <td nzAlign="center">{{ row.startDate }}</td>
+            <td nzAlign="center">{{ row.shiftName }}</td>
             <td>{{ row.remark }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="4" class="wg-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #wgTotalTpl let-total let-range="range">{{ range[0] }}-{{ range[1] }} / {{ total }}</ng-template>
   </nz-card>
 </div>

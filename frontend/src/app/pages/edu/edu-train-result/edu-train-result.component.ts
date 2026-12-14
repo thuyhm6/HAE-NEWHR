@@ -103,7 +103,6 @@ export class EduTrainResultComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.search();
   }
 
   protected unitLabel(unit?: string | null): string {

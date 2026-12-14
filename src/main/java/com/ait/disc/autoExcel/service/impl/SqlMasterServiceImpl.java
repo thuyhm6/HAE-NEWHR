@@ -7,13 +7,14 @@ import com.ait.disc.autoExcel.model.ParamBySql;
 import com.ait.disc.autoExcel.model.SqlMaster;
 import com.ait.disc.autoExcel.service.SqlMasterService;
 
+import com.ait.util.excel.ExcelTemplateEngine;
+import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.IndexedColors;
-import org.apache.poi.xssf.usermodel.XSSFCell;
-import org.apache.poi.xssf.usermodel.XSSFRow;
-import org.apache.poi.xssf.usermodel.XSSFSheet;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.xssf.streaming.SXSSFSheet;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,9 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +39,11 @@ import java.util.Map;
 public class SqlMasterServiceImpl implements SqlMasterService {
     private static final Logger log = LoggerFactory.getLogger(SqlMasterServiceImpl.class);
     private static final DateTimeFormatter INPUT_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    /** Độ rộng cột cố định (đơn vị 1/256 ký tự) cho file xuất mặc định. */
+    private static final int DEFAULT_COLUMN_WIDTH = 20 * 256;
+
+    @Autowired
+    private ExcelTemplateEngine templateEngine;
 
     @Autowired
     private SqlMasterMapper sqlMasterMapper;
@@ -170,30 +179,42 @@ public class SqlMasterServiceImpl implements SqlMasterService {
             paramSource.addValue(def.getParam(), convertParamValue(raw, def.getSqlParamTp()));
         }
 
-        try (XSSFWorkbook wb = new XSSFWorkbook()) {
-            XSSFSheet sheet = wb.createSheet(sanitizeSheetName(master.getSqlNm()));
+        // Báo cáo đặc biệt (IS_SPECIAL = 'Y') có file mẫu riêng templates/report/<SQL_SEQ>.xlsx
+        // (port từ RetrieveMasterListCtroller#runForSqlWrite - dự án cũ dùng jXLS + <SQL_SEQ>.xls).
+        if ("Y".equalsIgnoreCase(master.getIsSpecial())) {
+            if (templateEngine.exists(sqlSeq)) {
+                return exportByTemplate(master, paramSource, paramValues);
+            }
+            log.warn("Truy van SQL {} danh dau IS_SPECIAL=Y nhung khong co file mau {}{}.xlsx, xuat dang mac dinh.",
+                    sqlSeq, ExcelTemplateEngine.TEMPLATE_DIR, sqlSeq);
+        }
+
+        // Xuất mặc định (tương đương mẫu exl_autoExcel: 1 dòng tiêu đề + dữ liệu) - dùng SXSSF để chịu được dữ liệu lớn
+        SXSSFWorkbook wb = new SXSSFWorkbook(500);
+        try {
+            SXSSFSheet sheet = wb.createSheet(sanitizeSheetName(master.getSqlNm()));
 
             CellStyle headerStyle = wb.createCellStyle();
             headerStyle.setFillForegroundColor(IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex());
             headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
 
-            int[] colCount = {0};
             int[] rowIdx = {0};
 
             namedParameterJdbcTemplate.query(master.getSqlStmt(), paramSource, (ResultSet rs) -> {
                 ResultSetMetaData meta = rs.getMetaData();
                 int columns = meta.getColumnCount();
                 if (rowIdx[0] == 0) {
-                    XSSFRow headerRow = sheet.createRow(0);
+                    Row headerRow = sheet.createRow(0);
                     for (int c = 1; c <= columns; c++) {
-                        XSSFCell cell = headerRow.createCell(c - 1);
+                        Cell cell = headerRow.createCell(c - 1);
                         cell.setCellValue(meta.getColumnLabel(c));
                         cell.setCellStyle(headerStyle);
+                        // Server headless: không dùng autoSizeColumn, set độ rộng cố định
+                        sheet.setColumnWidth(c - 1, DEFAULT_COLUMN_WIDTH);
                     }
-                    colCount[0] = columns;
                     rowIdx[0] = 1;
                 }
-                XSSFRow dataRow = sheet.createRow(rowIdx[0]++);
+                Row dataRow = sheet.createRow(rowIdx[0]++);
                 for (int c = 1; c <= columns; c++) {
                     Object value = rs.getObject(c);
                     dataRow.createCell(c - 1).setCellValue(value != null ? value.toString() : "");
@@ -202,10 +223,6 @@ public class SqlMasterServiceImpl implements SqlMasterService {
 
             if (rowIdx[0] == 0) {
                 sheet.createRow(0).createCell(0).setCellValue("Khong co du lieu");
-            } else {
-                for (int i = 0; i < colCount[0]; i++) {
-                    sheet.autoSizeColumn(i);
-                }
             }
 
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -216,6 +233,52 @@ public class SqlMasterServiceImpl implements SqlMasterService {
         } catch (Exception e) {
             log.error("Loi khi xuat Excel cho truy van SQL, sqlSeq={}", sqlSeq, e);
             throw new RuntimeException("Loi he thong khi xuat Excel.", e);
+        } finally {
+            wb.dispose();
+            try {
+                wb.close();
+            } catch (Exception ignored) {
+                // bỏ qua lỗi đóng workbook
+            }
+        }
+    }
+
+    /**
+     * Xuất theo file mẫu templates/report/&lt;SQL_SEQ&gt;.xlsx. Dữ liệu truyền vào mẫu giữ đúng tên biến của dự án cũ
+     * (SqlParamSerImpl#writeExcel): ValueList (kết quả truy vấn), NameList (tên cột, '_' → ' '), SQL_NM, SQL_SEQ,
+     * searchMap (tham số tìm kiếm) và từng tham số ở cấp gốc (VD ${month}, ${year}).
+     */
+    private byte[] exportByTemplate(SqlMaster master, MapSqlParameterSource paramSource, Map<String, String> paramValues) {
+        String sqlSeq = master.getSqlSeq();
+        try {
+            List<Map<String, Object>> rows = namedParameterJdbcTemplate.queryForList(master.getSqlStmt(), paramSource);
+            List<String> nameList = new ArrayList<>();
+            if (!rows.isEmpty()) {
+                for (String key : rows.get(0).keySet()) {
+                    nameList.add(key.replace("_", " "));
+                }
+            }
+            Map<String, Object> searchMap = new LinkedHashMap<>();
+            for (String name : paramSource.getParameterNames()) {
+                searchMap.put(name, paramSource.getValue(name));
+            }
+            if (paramValues != null) {
+                for (Map.Entry<String, String> e : paramValues.entrySet()) {
+                    searchMap.putIfAbsent(e.getKey(), e.getValue());
+                }
+            }
+
+            Map<String, Object> data = new HashMap<>(searchMap);
+            data.put("searchMap", searchMap);
+            data.put("ValueList", rows);
+            data.put("NameList", nameList);
+            data.put("SQL_NM", master.getSqlNm());
+            data.put("SQL_SEQ", sqlSeq);
+            log.info("Xuat Excel theo file mau, sqlSeq={}, so dong={}", sqlSeq, rows.size());
+            return templateEngine.renderToBytes(sqlSeq, data);
+        } catch (Exception e) {
+            log.error("Loi khi xuat Excel theo file mau, sqlSeq={}", sqlSeq, e);
+            throw new RuntimeException("Loi he thong khi xuat Excel theo file mau.", e);
         }
     }
 

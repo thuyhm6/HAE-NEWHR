@@ -14,6 +14,7 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
 
 import { I18nService } from '../../../i18n/i18n.service';
+import { EvsCommonService } from '../shared/evs-common.service';
 import { EvsItem, EvsItemPanelService, EvsItemParam, EvsResumeOption, SyCodeOption } from './evs-item-panel.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -48,6 +49,7 @@ export class EvsItemPanelComponent implements OnInit {
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
 
   private readonly service = inject(EvsItemPanelService);
+  private readonly common = inject(EvsCommonService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   private readonly route = inject(ActivatedRoute);
@@ -58,6 +60,9 @@ export class EvsItemPanelComponent implements OnInit {
   protected readonly resumeOptions = signal<EvsResumeOption[]>([]);
   protected readonly searchResumeSeq = signal<string | null>(null);
   protected readonly searchGroupNo = signal<string | null>(null);
+  /** Nhóm đánh giá / Nhóm nghề (ait:evsCodeMulti EVS_GROUP / EVS_OCC_GROUP bản cũ) - chọn nhiều. */
+  protected readonly searchEvsGroups = signal<string[]>([]);
+  protected readonly searchOccGroups = signal<string[]>([]);
   protected readonly activeTabIndex = signal(0);
 
   protected readonly groupNoOptions = signal<SyCodeOption[]>([]);
@@ -68,13 +73,12 @@ export class EvsItemPanelComponent implements OnInit {
   protected readonly paramRows = signal<EvsItemParam[]>([]);
   protected readonly tabLoading = signal(false);
 
-  protected readonly criteriaGroupOptions = computed(() => {
-    const seen = new Map<string, string>();
-    this.itemRows().forEach((r) => {
-      if (r.groupNo && !seen.has(r.groupNo)) seen.set(r.groupNo, r.groupName || r.groupNo);
-    });
-    return Array.from(seen.entries()).map(([codeNo, codeName]) => ({ codeNo, codeName }));
-  });
+  /** Nhóm chỉ tiêu - SY_CODE 14015376 (ait:SelectSyCodeByCpnyID bản cũ). */
+  protected readonly criteriaGroupOptions = computed(() => this.groupNoOptions());
+
+  protected readonly resumeClosed = computed(
+    () => this.resumeOptions().find((r) => r.seq === this.searchResumeSeq())?.activity === '4',
+  );
 
   protected readonly itemCodeOptions = computed(() => this.itemRows().map((r) => ({ codeNo: r.itemCode!, codeName: `${r.itemCode} - ${r.itemName || ''}` })));
 
@@ -97,6 +101,7 @@ export class EvsItemPanelComponent implements OnInit {
   protected readonly formParamEvsGroup = signal<string | null>(null);
   protected readonly formParamEvsOccGroup = signal<string | null>(null);
   protected readonly formParamItemScore = signal<number | null>(null);
+  protected readonly formParamRemark = signal('');
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -105,17 +110,46 @@ export class EvsItemPanelComponent implements OnInit {
       this.groupNoOptions.set(await this.service.getCodeList(GROUP_NO_PARENT));
       const resumeList = await this.service.getResumeOptions(this.evsType);
       this.resumeOptions.set(resumeList);
-      if (resumeList.length) {
-        this.searchResumeSeq.set(resumeList[0].seq ?? null);
-        await this.search();
-      }
+      this.searchResumeSeq.set(this.common.pickResumeSeq(resumeList));
     } catch {
       // im lặng bỏ qua - danh sách tùy chọn trống không chặn chức năng chính
     }
+    await this.loadGroupOptions();
+    await this.search();
   }
 
-  notImplemented(): void {
-    this.message.info(this.i18n.t('evs.manage.viewEvsItemPanel.msg.notImplemented', 'Chức năng tìm kiếm chưa được triển khai.'));
+  /** Đổi đợt đánh giá: bản cũ submit form ngay; nhóm đánh giá / nhóm nghề phụ thuộc đợt nên nạp lại. */
+  async onResumeChange(seq: string | null): Promise<void> {
+    this.searchResumeSeq.set(seq);
+    this.common.rememberResumeSeq(seq);
+    this.searchEvsGroups.set([]);
+    this.searchOccGroups.set([]);
+    await this.loadGroupOptions();
+    await this.search();
+  }
+
+  private async loadGroupOptions(): Promise<void> {
+    const resumeSeq = this.searchResumeSeq();
+    if (!resumeSeq) return;
+    try {
+      const [groupOpts, occGroupOpts] = await Promise.all([
+        this.service.getEvsParamOptions(resumeSeq, 'GROUP'),
+        this.service.getEvsParamOptions(resumeSeq, 'FAMILY'),
+      ]);
+      this.evsGroupOptions.set(groupOpts);
+      this.evsOccGroupOptions.set(occGroupOpts);
+    } catch {
+      this.evsGroupOptions.set([]);
+      this.evsOccGroupOptions.set([]);
+    }
+  }
+
+  private paramFilter(): [string | undefined, string | undefined, string | undefined] {
+    return [
+      this.searchGroupNo() ?? undefined,
+      this.searchEvsGroups().join(',') || undefined,
+      this.searchOccGroups().join(',') || undefined,
+    ];
   }
 
   async search(): Promise<void> {
@@ -123,16 +157,12 @@ export class EvsItemPanelComponent implements OnInit {
     if (!resumeSeq) return;
     this.tabLoading.set(true);
     try {
-      const [items, params, groupOpts, occGroupOpts] = await Promise.all([
+      const [items, params] = await Promise.all([
         this.service.getItemList(resumeSeq, this.searchGroupNo() ?? undefined),
-        this.service.getItemParamList(resumeSeq, this.searchGroupNo() ?? undefined),
-        this.service.getEvsParamOptions(resumeSeq, 'GROUP'),
-        this.service.getEvsParamOptions(resumeSeq, 'FAMILY'),
+        this.service.getItemParamList(resumeSeq, ...this.paramFilter()),
       ]);
       this.itemRows.set(items);
       this.paramRows.set(params);
-      this.evsGroupOptions.set(groupOpts);
-      this.evsOccGroupOptions.set(occGroupOpts);
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
@@ -149,7 +179,7 @@ export class EvsItemPanelComponent implements OnInit {
   private async reloadParams(): Promise<void> {
     const resumeSeq = this.searchResumeSeq();
     if (!resumeSeq) return;
-    this.paramRows.set(await this.service.getItemParamList(resumeSeq, this.searchGroupNo() ?? undefined));
+    this.paramRows.set(await this.service.getItemParamList(resumeSeq, ...this.paramFilter()));
   }
 
   // ── Chỉ tiêu đánh giá ──
@@ -219,6 +249,7 @@ export class EvsItemPanelComponent implements OnInit {
     this.formParamEvsGroup.set(null);
     this.formParamEvsOccGroup.set(null);
     this.formParamItemScore.set(null);
+    this.formParamRemark.set('');
     this.paramModalVisible.set(true);
   }
 
@@ -228,6 +259,7 @@ export class EvsItemPanelComponent implements OnInit {
     this.formParamEvsGroup.set(row.evsGroup ?? null);
     this.formParamEvsOccGroup.set(row.evsOccGroup ?? null);
     this.formParamItemScore.set(row.itemScore != null ? Number(row.itemScore) : null);
+    this.formParamRemark.set(row.remark ?? '');
     this.paramModalVisible.set(true);
   }
 
@@ -243,6 +275,7 @@ export class EvsItemPanelComponent implements OnInit {
         evsGroup: this.formParamEvsGroup() ?? undefined,
         evsOccGroup: this.formParamEvsOccGroup() ?? undefined,
         itemScore: this.formParamItemScore() != null ? String(this.formParamItemScore()) : undefined,
+        remark: this.formParamRemark() || undefined,
       });
       this.paramModalVisible.set(false);
       await this.reloadParams();

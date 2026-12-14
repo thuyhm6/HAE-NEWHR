@@ -81,7 +81,6 @@ export class CardTemporaryComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.search();
   }
 
   async search(): Promise<void> {
@@ -107,9 +106,9 @@ export class CardTemporaryComponent implements OnInit {
   }
 
   activityLabel(value: string | undefined): string {
-    return String(value) === '1'
-      ? this.i18n.t('common.active', 'Đang hoạt động')
-      : this.i18n.t('common.inactive', 'Ngừng hoạt động');
+    // Giống JSP: 1 = Sử dụng, 0 = Không sử dụng, giá trị khác để trống
+    const v = String(value ?? '');
+    return v === '1' ? this.i18n.t('empsubject.useY', 'Sử dụng') : v === '0' ? this.i18n.t('empsubject.useN', 'Không sử dụng') : '';
   }
 
   // ── Thêm / Sửa ───────────────────────────────────────────────────────

@@ -21,8 +21,15 @@ public class ArShiftGroupManagementServiceImpl implements ArShiftGroupManagement
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public List<ArShiftGroupManagementDto> getListByPersonId(ArShiftGroupManagementDto dto) {
-        return mapper.selectByPersonId(dto);
+        try {
+            return mapper.selectByPersonId(dto);
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(ArShiftGroupManagementServiceImpl.class)
+                    .error("Lỗi khi tải lịch sử nhóm ca personId={}", dto.getPersonId(), e);
+            throw e;
+        }
     }
 
     @Override

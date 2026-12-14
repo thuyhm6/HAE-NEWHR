@@ -3,7 +3,6 @@ package com.ait.ar.attendanceMintenance.controller;
 import com.ait.ar.attendanceMintenance.dto.ArScheduleHaeDto;
 import com.ait.ar.attendanceMintenance.model.ArScheduleHae;
 import com.ait.ar.attendanceMintenance.service.ArScheduleHaeService;
-import com.ait.util.AngularIndexService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,8 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletResponse;
-import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
@@ -27,14 +24,8 @@ public class ArScheduleHaeController {
     @Autowired
     private ArScheduleHaeService service;
 
-    @Autowired
-    private AngularIndexService angularIndexService;
-
-    @GetMapping("/addEmpShiftView")
-    public String addEmpShiftView(HttpServletResponse response) throws IOException {
-        angularIndexService.writeIndexHtml(response);
-        return null;
-    }
+    // View /addEmpShiftView đã chuyển sang ArEmpShiftController (giao diện xếp ca giống dự án cũ);
+    // controller này chỉ giữ các API CRUD AR_SCHEDULE_HAE.
 
     @GetMapping("/api/scheduleHae/list")
     public ResponseEntity<List<ArScheduleHaeDto>> getList(

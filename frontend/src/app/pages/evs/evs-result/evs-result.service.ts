@@ -44,12 +44,51 @@ export interface EvsResultRow {
   updateDate?: string;
 }
 
+/** Một dòng chỉ tiêu trên phiếu in (EvsResultPrintItemDto). */
+export interface EvsResultPrintItem {
+  seq?: string;
+  itemName?: string;
+  itemContent?: string;
+  remark?: string;
+  itemComment?: string;
+  itemScore?: string;
+  evsScore?: string;
+  affirmScore?: string;
+}
+
+/** Phiếu in kết quả đánh giá của 1 người (EvsResultPrintDto). */
+export interface EvsResultPrintInfo {
+  seq?: string;
+  evsYear?: string;
+  localName?: string;
+  postGradeName?: string;
+  mainBusinessName?: string;
+  deptname?: string;
+  dateStarted?: string;
+  evsStartDate?: string;
+  evsEndDate?: string;
+  localName1?: string;
+  localName2?: string;
+  localName3?: string;
+  evsPoint0?: string;
+  evsPoint1?: string;
+  evsGrade1?: string;
+  evsGrade2?: string;
+  affirmContent0?: string;
+  affirmContent1?: string;
+  affirmContent2?: string;
+  strategicItems?: EvsResultPrintItem[];
+  operationItems?: EvsResultPrintItem[];
+}
+
 export interface EvsResultListParams {
   resumeSeq: string;
   deptNos?: string;
   personId?: string;
   statusFilter?: string;
   evsType?: string;
+  /** Nhóm đánh giá, chuỗi "a,b,c". */
+  evsGroups?: string;
 }
 
 export interface EvsResultSaveItem {
@@ -61,6 +100,8 @@ export interface EvsResultSaveItem {
 interface ActionResponse {
   success?: boolean;
   message?: string;
+  messageKey?: string;
+  errors?: string[];
 }
 
 const EVS_GRADE_PARENT = '14015161';
@@ -94,6 +135,21 @@ export class EvsResultService {
 
   getList(params: EvsResultListParams): Promise<EvsResultRow[]> {
     return firstValueFrom(this.http.get<EvsResultRow[]>('/evs/manage/api/evsResult/list', { params: { ...params } }));
+  }
+
+  /** Import điểm/ý kiến người đánh giá từ Excel - port insertFile (viewEvsResult) bản cũ. */
+  importExcel(resumeSeq: string, file: File): Promise<ActionResponse> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('resumeSeq', resumeSeq);
+    return firstValueFrom(this.http.post<ActionResponse>('/evs/manage/api/evsResult/importExcel', form));
+  }
+
+  /** Dữ liệu phiếu in cho các đối tượng đã tick (viewConfirmTargetInfoPrint bản cũ). */
+  getPrintInfo(resumeSeq: string, seqList: string[]): Promise<EvsResultPrintInfo[]> {
+    return firstValueFrom(
+      this.http.post<EvsResultPrintInfo[]>('/evs/manage/api/evsResult/printInfo', { resumeSeq, seqList }),
+    );
   }
 
   getStdRate(resumeSeq: string): Promise<Record<string, unknown>> {

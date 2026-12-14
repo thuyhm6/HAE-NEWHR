@@ -2,69 +2,57 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { SyLanguageName } from '../../../shared/sy-language-names/sy-language-names.service';
+
 export interface SummaryItemRow {
-  itemNo?: string;
-  unit?: string;
+  itemNo: string;
   staItemId?: string;
+  itemName?: string;
+  datatypeName?: string;
   activity?: number;
-  orderno?: number;
-  showYn?: string;
-  showOrder?: number;
-  nameVi?: string;
-  nameEn?: string;
-  nameZh?: string;
-  nameKo?: string;
+  names?: SyLanguageName[];
 }
 
-export interface SummaryItemSavePayload {
+export interface SummaryItemSaveRequest {
   itemNo: string | null;
-  nameVi: string;
-  nameEn: string;
-  nameZh: string;
-  nameKo: string;
-  unit: string;
   staItemId: string;
-  orderno: number | null;
-  showYn: string;
-  showOrder: number | null;
-  activity: number;
+  names: SyLanguageName[];
 }
 
-export interface SaveResponse {
+export interface SummaryItemResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
-  error?: string;
 }
 
-const LIST_URL = '/ar/attendanceSettings/api/arStaItem';
-const SAVE_URL = '/ar/attendanceSettings/api/arStaItem/save';
-const DELETE_URL = '/ar/attendanceSettings/api/arStaItem/delete';
+const LIST_URL = '/ar/attendanceSettings/api/staItem/list';
+const DETAIL_URL = '/ar/attendanceSettings/api/staItem/detail';
+const SAVE_URL = '/ar/attendanceSettings/api/staItem/save';
+const DELETE_URL = '/ar/attendanceSettings/api/staItem/delete';
 
 /**
- * CRUD phẳng danh mục "Hạng mục tổng hợp" (AR_STA_ITEM) - port lại từ
- * ar/attendanceSettings/viewSummaryItem.html (đã xoá). `itemNo` tự sinh khi
- * thêm mới (cùng cơ chế sequence với ArItem/Cycle). `datatype` luôn cố định
- * '1492' phía backend, không cần gửi từ client.
+ * Hạng mục tổng hợp (AR_STA_ITEM) - port từ ar/attendanceSettings/viewSummaryItem.jsp (dự án cũ).
+ * Backend: ArStaItemController.
  */
 @Injectable({ providedIn: 'root' })
 export class SummaryItemService {
   private readonly http = inject(HttpClient);
 
-  getList(searchText?: string): Promise<SummaryItemRow[]> {
+  getList(itemName?: string): Promise<SummaryItemRow[]> {
     const params: Record<string, string> = {};
-    if (searchText) params['searchText'] = searchText;
+    if (itemName) params['itemName'] = itemName;
     return firstValueFrom(this.http.get<SummaryItemRow[]>(LIST_URL, { params }));
   }
 
-  getById(itemNo: string): Promise<SummaryItemRow> {
-    return firstValueFrom(this.http.get<SummaryItemRow>(`${LIST_URL}/${itemNo}`));
+  getDetail(itemNo: string): Promise<SummaryItemRow> {
+    return firstValueFrom(this.http.get<SummaryItemRow>(DETAIL_URL, { params: { itemNo } }));
   }
 
-  save(payload: SummaryItemSavePayload): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(SAVE_URL, payload));
+  save(payload: SummaryItemSaveRequest): Promise<SummaryItemResponse> {
+    return firstValueFrom(this.http.post<SummaryItemResponse>(SAVE_URL, payload));
   }
 
-  delete(itemNo: string): Promise<SaveResponse> {
-    return firstValueFrom(this.http.delete<SaveResponse>(`${DELETE_URL}/${itemNo}`));
+  delete(itemNo: string): Promise<SummaryItemResponse> {
+    return firstValueFrom(this.http.post<SummaryItemResponse>(DELETE_URL, null, { params: { itemNo } }));
   }
 }

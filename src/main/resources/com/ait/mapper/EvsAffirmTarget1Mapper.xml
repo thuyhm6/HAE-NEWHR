@@ -40,6 +40,20 @@
     </resultMap>
 
     <!-- ── SQL base query ───────────────────────────────────────────────────── -->
+    <!-- Port điều kiện lọc của select "viewAffirmTarget" (sqlEvsManage.xml) dự án cũ: phòng ban (gồm con) + nhóm đánh giá. -->
+    <sql id="searchFilter">
+        <if test="searchDeptNo != null and searchDeptNo != ''">
+            AND OBJECT.DEPTNO IN (SELECT DEPTNO
+                                    FROM HR_DEPARTMENT
+                                   START WITH DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
+                                 CONNECT BY PRIOR DEPTNO = PARENT_DEPT_NO)
+        </if>
+        <if test="evsGroups != null and evsGroups.size() > 0">
+            AND OBJECT.EVS_GROUP IN
+            <foreach collection="evsGroups" item="g" open="(" separator="," close=")">#{g, jdbcType=VARCHAR}</foreach>
+        </if>
+    </sql>
+
     <sql id="baseQuery">
         SELECT OBJECT.SEQ,
                RESUME.EVS_YEAR,
@@ -83,6 +97,7 @@
                               WHERE AFF.RESUME_SEQ   = #{resumeSeq,   jdbcType=VARCHAR}
                                 AND AFF.AFFIRMOR_ID  = #{adminID,     jdbcType=VARCHAR}
                                 AND AFF.AFFIRM_LEVEL = #{affirmLevel, jdbcType=VARCHAR})
+        <include refid="searchFilter"/>
     </sql>
 
     <!-- ── countList: đếm tổng bản ghi ─────────────────────────────────────── -->
@@ -97,6 +112,7 @@
                               WHERE AFF.RESUME_SEQ   = #{resumeSeq,   jdbcType=VARCHAR}
                                 AND AFF.AFFIRMOR_ID  = #{adminID,     jdbcType=VARCHAR}
                                 AND AFF.AFFIRM_LEVEL = #{affirmLevel, jdbcType=VARCHAR})
+        <include refid="searchFilter"/>
     </select>
 
     <!-- ── selectListPage: lấy danh sách phân trang ─────────────────────────── -->

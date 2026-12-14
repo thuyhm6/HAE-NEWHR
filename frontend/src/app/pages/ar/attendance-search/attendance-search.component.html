@@ -1,18 +1,18 @@
 <div class="as-page">
   <nz-card class="as-search-card">
-    <form nz-form [nzLayout]="'vertical'">
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
       <div nz-row [nzGutter]="12">
         <div nz-col [nzSpan]="5">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.search.empIdOrName', 'Mã nhân viên / Họ tên') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</nz-form-label>
             <nz-form-control>
-              <input id="as-keyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" name="asKeyword" [placeholder]="i18n.t('common.placeholder.enterEmpId', 'Nhập mã hoặc họ tên')" (keydown.enter)="search()" />
+              <input id="as-keyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" name="asKeyword" />
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="5">
+        <div nz-col [nzSpan]="7">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.deptName', 'Phòng ban') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
               <nz-tree-select
                 id="as-dept"
@@ -23,123 +23,132 @@
                 nzMultiple
                 nzCheckable
                 nzShowSearch
-                [nzPlaceHolder]="i18n.t('common.select', 'Chọn phòng ban')"
+                [nzMaxTagCount]="2"
+                [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')"
                 style="width: 100%"
               ></nz-tree-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="3">
+        <div nz-col [nzSpan]="7">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.fromDate', 'Ngày bắt đầu') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('pa.salary.title.date', 'Ngày') }}</nz-form-label>
             <nz-form-control>
-              <nz-date-picker id="as-from-date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" name="asFromDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
+              <div class="as-range">
+                <nz-date-picker id="as-from-date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" name="asFromDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
+                <span>~</span>
+                <nz-date-picker id="as-to-date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" name="asToDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
+              </div>
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="3">
+      </div>
+      <div nz-row [nzGutter]="12">
+        <div nz-col [nzSpan]="5">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.toDate', 'Ngày kết thúc') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.empInfo.zhiqun', 'Nhóm chức vụ') }}</nz-form-label>
             <nz-form-control>
-              <nz-date-picker id="as-to-date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" name="asToDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('attSearch.empGroup', 'Nhóm nhân viên') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="as-post-family" [ngModel]="postFamily()" (ngModelChange)="postFamily.set($event)" name="asPostFamily" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('attSearch.selectAttCode', '-- Chọn mã chấm công --')">
-                <nz-option *ngFor="let opt of postFamilyOptions()" [nzValue]="opt.codeNo" [nzLabel]="opt.nameVi || opt.codeName || opt.codeNo"></nz-option>
+              <nz-select id="as-post-family" [ngModel]="postFamily()" (ngModelChange)="postFamily.set($event)" name="asPostFamily" nzAllowClear [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')">
+                @for (opt of postFamilyOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.nameVi || opt.codeName || opt.codeNo"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="7">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('attSearch.shiftType', 'Ca làm việc') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.banzu', 'Ca') }}</nz-form-label>
             <nz-form-control>
-              <nz-select id="as-shift" [ngModel]="shiftNo()" (ngModelChange)="shiftNo.set($event)" name="asShift" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                <nz-option *ngFor="let opt of shiftOptions()" [nzValue]="opt.shiftNo" [nzLabel]="opt.nameVi || opt.shiftNo || ''"></nz-option>
+              <nz-select id="as-shift" [ngModel]="shiftNo()" (ngModelChange)="shiftNo.set($event)" name="asShift" nzAllowClear nzShowSearch [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')">
+                @for (opt of shiftOptions(); track opt.shiftNo) {
+                  <nz-option [nzValue]="opt.shiftNo" [nzLabel]="opt.nameVi || opt.shiftNo || ''"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="7">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('attSearch.leaveType', 'Loại nghỉ phép') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.infoApply.attendance_type', 'Loại chấm công') }}</nz-form-label>
             <nz-form-control>
-              <nz-select id="as-item" [ngModel]="itemNo()" (ngModelChange)="itemNo.set($event)" name="asItem" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                <nz-option *ngFor="let opt of itemOptions()" [nzValue]="opt.itemNo" [nzLabel]="opt.itemName || opt.itemNo || ''"></nz-option>
+              <nz-select id="as-item" [ngModel]="itemNos()" (ngModelChange)="itemNos.set($event)" name="asItem" nzMode="multiple" nzAllowClear nzShowSearch [nzMaxTagCount]="2" [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')">
+                @for (opt of itemOptions(); track opt.itemNo) {
+                  <nz-option [nzValue]="opt.itemNo" [nzLabel]="opt.itemName || opt.itemNo || ''"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
       </div>
-      <div class="as-toolbar-actions">
-        <button id="as-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="listLoading()">
-          <span nz-icon nzType="search"></span>
-          {{ i18n.t('common.search', 'Tra cứu') }}
-        </button>
-        <button id="as-clear-btn" nz-button (click)="clearSearch()">
-          <span nz-icon nzType="close"></span>
-          {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-        </button>
-        <button id="as-export-btn" nz-button (click)="exportExcel()">
-          <span nz-icon nzType="export"></span>
-          {{ i18n.t('common.exportExcel', 'Xuất excel') }}
-        </button>
-        @if (syncTestEnabled()) {
-          <button id="as-sync-cleverse-btn" nz-button (click)="openSyncModal()">
-            <span nz-icon nzType="swap"></span>
-            {{ i18n.t('attSearch.syncCleverseDev', 'Test Đồng Bộ Cleverse') }}
-          </button>
-        }
-      </div>
+      <!-- Nút submit ẩn để Enter trong ô tìm kiếm thực hiện Tra cứu -->
+      <button type="submit" hidden></button>
     </form>
+    <div class="as-toolbar-actions">
+      <button id="as-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="listLoading()">
+        <span nz-icon nzType="search"></span>{{ i18n.t('hrm.empinfo.QUERY', 'Tra cứu') }}
+      </button>
+      <button id="as-export-btn" nz-button (click)="exportExcel()">
+        <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+      </button>
+      @if (syncTestEnabled()) {
+        <button id="as-sync-cleverse-btn" nz-button (click)="openSyncModal()">
+          <span nz-icon nzType="swap"></span>{{ i18n.t('attSearch.syncCleverseDev', 'Test Đồng Bộ Cleverse') }}
+        </button>
+      }
+    </div>
   </nz-card>
 
   <nz-card class="as-table-card">
-    <nz-table #asTable id="as-data-table" [nzData]="rows()" [nzLoading]="listLoading()" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }" nzSize="small">
+    <nz-table
+      #asTable
+      id="as-data-table"
+      [nzData]="rows()"
+      [nzLoading]="listLoading()"
+      [nzPageSize]="defaultPageSize"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="asTotalTpl"
+      [nzScroll]="{ x: '1300px' }"
+      nzBordered
+      nzSize="small"
+    >
       <thead>
         <tr>
-          <th nzWidth="60px" class="as-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th class="as-col-center">{{ i18n.t('attSearch.workDate', 'Ngày công') }}</th>
-          <th class="as-col-center">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('common.empName', 'Tên nhân viên') }}</th>
-          <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-          <th>{{ i18n.t('attSearch.position', 'Chức vụ') }}</th>
-          <th class="as-col-center">{{ i18n.t('attSearch.shiftType', 'Ca làm việc') }}</th>
-          <th>{{ i18n.t('attSearch.leaveType', 'Loại nghỉ phép') }}</th>
-          <th class="as-col-center">{{ i18n.t('attSearch.fromTime', 'Từ thời gian') }}</th>
-          <th class="as-col-center">{{ i18n.t('attSearch.toTime', 'Đến thời gian') }}</th>
-          <th class="as-col-right">{{ i18n.t('attSearch.quantity', 'Số lượng') }}</th>
-          <th class="as-col-center">{{ i18n.t('attSearch.unit', 'Đơn vị') }}</th>
+          <th nzWidth="50px" class="as-col-center">NO</th>
+          <th nzWidth="90px" class="as-col-center">{{ i18n.t('ess.infoApply.EMPID', 'Mã nhân viên') }}</th>
+          <th nzWidth="150px" class="as-col-center">{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
+          <th nzWidth="200px" class="as-col-center">{{ i18n.t('ess.infoApply.DEPT_NAME', 'Phòng ban') }}</th>
+          <th nzWidth="110px" class="as-col-center">{{ i18n.t('sys.postManage.title.postGrade', 'Chức vụ') }}</th>
+          <th nzWidth="110px" class="as-col-center">{{ i18n.t('hr.viewPersonalInfo.title.banzu', 'Ca') }}</th>
+          <th nzWidth="100px" class="as-col-center">{{ i18n.t('ess.infoApply.attendance_date', 'Ngày công') }}</th>
+          <th nzWidth="90px" class="as-col-center">{{ i18n.t('ess.infoApply.week', 'Thứ') }}</th>
+          <th nzWidth="150px" class="as-col-center">{{ i18n.t('ess.infoApply.localyn', 'Trạng thái chấm công') }}</th>
+          <th nzWidth="80px" class="as-col-center">{{ i18n.t('ess.infoApply.title.startTime', 'Thời gian bắt đầu') }}</th>
+          <th nzWidth="80px" class="as-col-center">{{ i18n.t('ess.infoApply.title.endTime', 'Thời gian kết thúc') }}</th>
+          <th nzWidth="90px" class="as-col-center">{{ i18n.t('ess.infoApply.duration', 'Thời lượng') }}</th>
         </tr>
       </thead>
       <tbody>
         @for (row of asTable.data; track $index; let idx = $index) {
           <tr>
-            <td class="as-col-center">{{ idx + 1 }}</td>
-            <td class="as-col-center">{{ row.arDateStr }}</td>
+            <td class="as-col-center">{{ (asTable.nzPageIndex - 1) * asTable.nzPageSize + idx + 1 }}</td>
             <td class="as-col-center">{{ row.empId }}</td>
-            <td>{{ row.localName }}</td>
-            <td>{{ row.deptName }}</td>
-            <td>{{ row.postGradeName }}</td>
+            <td class="as-col-center">{{ row.localName }}</td>
+            <td class="as-col-center">{{ row.deptName }}</td>
+            <td class="as-col-center">{{ row.postGradeName }}</td>
             <td class="as-col-center">{{ row.shiftName }}</td>
-            <td>{{ row.itemName }}</td>
+            <td class="as-col-center">{{ row.arDateStr }}</td>
+            <td class="as-col-center">{{ weekText(row) }}</td>
+            <td class="as-col-center">{{ row.itemName }}</td>
             <td class="as-col-center">{{ row.fromTime }}</td>
             <td class="as-col-center">{{ row.toTime }}</td>
-            <td class="as-col-right">{{ row.quantity }}</td>
-            <td class="as-col-center">{{ row.unit }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="12" class="as-col-center">{{ i18n.t('essCwa.noData', 'Không có dữ liệu') }}</td>
+            <td class="as-col-center">{{ durationText(row) }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #asTotalTpl let-total>Total: {{ total }}</ng-template>
   </nz-card>
 </div>
 

@@ -18,21 +18,62 @@
         <result column="ITEM_NAME" property="itemName" jdbcType="VARCHAR" />
     </resultMap>
 
-    <resultMap id="OtApplyPersonalSelfDetailResultMap" type="com.ait.ess.viewDept.dto.OtApplyPersonalSelfDetailDto">
-        <id     column="PK_NO"         property="pkNo"        jdbcType="VARCHAR" />
-        <result column="PERSON_ID"     property="personId"    jdbcType="VARCHAR" />
-        <result column="EMPID"         property="empId"       jdbcType="VARCHAR" />
-        <result column="LOCAL_NAME"    property="localName"   jdbcType="VARCHAR" />
-        <result column="SHIFT_NO"      property="shiftNo"     jdbcType="VARCHAR" />
-        <result column="SHIFT_NAME"    property="shiftName"   jdbcType="VARCHAR" />
-        <result column="WORK_TIME"     property="workTime"    jdbcType="VARCHAR" />
-        <result column="AR_DATE_STR"   property="arDateStr"   jdbcType="VARCHAR" />
-        <result column="ITEM_NO"       property="itemNo"      jdbcType="VARCHAR" />
-        <result column="ITEM_NAME"     property="itemName"    jdbcType="VARCHAR" />
-        <result column="FROM_TIME_STR" property="fromTimeStr" jdbcType="VARCHAR" />
-        <result column="TO_TIME_STR"   property="toTimeStr"   jdbcType="VARCHAR" />
-        <result column="QUANTITY"      property="quantity"    jdbcType="VARCHAR" />
+    <resultMap id="OtApplyPersonalSelfSumResultMap" type="com.ait.ess.viewDept.dto.OtApplyPersonalSelfSumDto">
+        <id     column="PERSON_ID"          property="personId"         jdbcType="VARCHAR" />
+        <result column="EMPID"              property="empId"            jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME"         property="localName"        jdbcType="VARCHAR" />
+        <result column="OT_TOTAIL"          property="otTotal"          jdbcType="VARCHAR" />
+        <result column="WEEKDAY_OT_TOTAIL"  property="weekdayOtTotal"   jdbcType="VARCHAR" />
+        <result column="SATURDAY_OT_TOTAIL" property="saturdayOtTotal"  jdbcType="VARCHAR" />
+        <result column="WEEKEND_OT_TOTAIL"  property="weekendOtTotal"   jdbcType="VARCHAR" />
+        <result column="HOILDAY_OT_TOTAIL"  property="holidayOtTotal"   jdbcType="VARCHAR" />
     </resultMap>
+
+    <resultMap id="OtApplyPersonalSelfDetailResultMap" type="com.ait.ess.viewDept.dto.OtApplyPersonalSelfDetailDto">
+        <id     column="PK_NO"            property="pkNo"           jdbcType="VARCHAR" />
+        <result column="PERSON_ID"        property="personId"       jdbcType="VARCHAR" />
+        <result column="EMPID"            property="empId"          jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME"       property="localName"      jdbcType="VARCHAR" />
+        <result column="SHIFT_NO"         property="shiftNo"        jdbcType="VARCHAR" />
+        <result column="SHIFT_NAME"       property="shiftName"      jdbcType="VARCHAR" />
+        <result column="AR_DATE_STR"      property="arDateStr"      jdbcType="VARCHAR" />
+        <result column="ITEM_NO"          property="itemNo"         jdbcType="VARCHAR" />
+        <result column="ITEM_NAME"        property="itemName"       jdbcType="VARCHAR" />
+        <result column="FROM_TIME_STR"    property="fromTimeStr"    jdbcType="VARCHAR" />
+        <result column="TO_TIME_STR"      property="toTimeStr"      jdbcType="VARCHAR" />
+        <result column="QUANTITY"         property="quantity"       jdbcType="VARCHAR" />
+        <result column="SHIFT_START_TIME" property="shiftStartTime" jdbcType="VARCHAR" />
+        <result column="SHIFT_END_TIME"   property="shiftEndTime"   jdbcType="VARCHAR" />
+        <result column="INDOOR_TIME"      property="indoorTime"     jdbcType="VARCHAR" />
+        <result column="OUTDOOR_TIME"     property="outdoorTime"    jdbcType="VARCHAR" />
+        <result column="REMARK"           property="remark"         jdbcType="VARCHAR" />
+    </resultMap>
+
+    <!-- Port từ select "viewOtApplyPersonalList" (sqlDeptPer.xml) dự án cũ, trường hợp viewOtApplyPersonalSelfList
+         (chỉ chính người đăng nhập). Ngày dạng DD/MM/YYYY (bắt buộc). -->
+    <select id="selectSummaryFixed" resultMap="OtApplyPersonalSelfSumResultMap">
+        SELECT HR.PERSON_ID,
+               HR.EMPID,
+               HR.LOCAL_NAME,
+               TO_CHAR(GET_AR_OT_TOTAIL_INTERVAL(TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       HR.CPNY_ID, HR.PERSON_ID, '200')) AS OT_TOTAIL,
+               TO_CHAR(GET_AR_OT_TOTAIL_INTERVAL(TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       HR.CPNY_ID, HR.PERSON_ID, '141444')) AS WEEKDAY_OT_TOTAIL,
+               TO_CHAR(GET_AR_OT_TOTAIL_INTERVAL(TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       HR.CPNY_ID, HR.PERSON_ID, '141447')) AS SATURDAY_OT_TOTAIL,
+               TO_CHAR(GET_AR_OT_TOTAIL_INTERVAL(TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       HR.CPNY_ID, HR.PERSON_ID, '141445')) AS WEEKEND_OT_TOTAIL,
+               TO_CHAR(GET_AR_OT_TOTAIL_INTERVAL(TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD'),
+                       HR.CPNY_ID, HR.PERSON_ID, '141446')) AS HOILDAY_OT_TOTAIL
+          FROM HR_EMPLOYEE HR
+         WHERE HR.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           AND HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
 
     <!-- Tổng hợp tăng ca của chính người dùng đang đăng nhập (ITEM_GROUP_CODE = '1433') -->
     <select id="selectSummaryList" parameterType="com.ait.ess.viewDept.dto.OtApplyPersonalSelfDto"
@@ -74,36 +115,41 @@
         ORDER BY AIP.ITEM_NO
     </select>
 
-    <!-- Chi tiết từng bản ghi tăng ca của 1 nhân viên + 1 loại -->
+    <!-- Port từ select "viewOtApplySingleList" (sqlDeptPer.xml) dự án cũ - chỉ dữ liệu chính người đăng nhập, bỏ dòng QUANTITY = 0. -->
     <select id="selectDetailList" parameterType="com.ait.ess.viewDept.dto.OtApplyPersonalSelfDetailDto"
             resultMap="OtApplyPersonalSelfDetailResultMap">
-        SELECT TO_CHAR(D.PK_NO)                                                AS PK_NO,
+        SELECT TO_CHAR(D.PK_NO) AS PK_NO,
                D.PERSON_ID,
                HE.EMPID,
                HE.LOCAL_NAME,
                D.SHIFT_NO,
-               GET_GLOBAL_NAME(D.SHIFT_NO, #{lang, jdbcType=VARCHAR})           AS SHIFT_NAME,
-               (SELECT TO_CHAR(MIN(S.FROM_TIME), 'HH24:MI')
-                           || ' - ' || TO_CHAR(MAX(S.TO_TIME), 'HH24:MI')
-                FROM AR_SHIFT020 S
-                WHERE S.SHIFT_NO = D.SHIFT_NO)                                  AS WORK_TIME,
-               D.AR_DATE_STR,
+               GET_GLOBAL_NAME(D.SHIFT_NO, #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
+               TO_CHAR(TO_DATE(D.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS AR_DATE_STR,
                D.ITEM_NO,
-               GET_GLOBAL_NAME(D.ITEM_NO, #{lang, jdbcType=VARCHAR})            AS ITEM_NAME,
-               TO_CHAR(D.FROM_TIME, 'HH24:MI')                                  AS FROM_TIME_STR,
-               TO_CHAR(D.TO_TIME,   'HH24:MI')                                  AS TO_TIME_STR,
-               TO_CHAR(D.QUANTITY)                                               AS QUANTITY
+               GET_GLOBAL_NAME(D.ITEM_NO, #{lang, jdbcType=VARCHAR}) AS ITEM_NAME,
+               TO_CHAR(D.FROM_TIME, 'HH24:MI') AS FROM_TIME_STR,
+               TO_CHAR(D.TO_TIME, 'HH24:MI') AS TO_TIME_STR,
+               TO_CHAR(D.QUANTITY) AS QUANTITY,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_START_TIME(D.PERSON_ID, D.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'HH24:MI') AS SHIFT_START_TIME,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_END_TIME(D.PERSON_ID, D.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'HH24:MI') AS SHIFT_END_TIME,
+               GET_AR_TIME_BY_CPNYID(D.PERSON_ID, D.AR_DATE_STR, 'IN', #{cpnyId, jdbcType=VARCHAR}) AS INDOOR_TIME,
+               GET_AR_TIME_BY_CPNYID(D.PERSON_ID, D.AR_DATE_STR, 'OUT', #{cpnyId, jdbcType=VARCHAR}) AS OUTDOOR_TIME,
+               D.REMARK
         FROM AR_DETAIL_HAE D, HR_EMPLOYEE HE
         WHERE HE.PERSON_ID = D.PERSON_ID
-          AND D.PERSON_ID  = #{personId, jdbcType=VARCHAR}
-          AND D.ITEM_NO    = #{itemNo,   jdbcType=VARCHAR}
+          AND D.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+          AND NVL(D.QUANTITY, 0) &lt;&gt; 0
+          AND D.ITEM_NO IN
+        <foreach collection="itemNos" item="no" open="(" separator="," close=")">
+            #{no, jdbcType=VARCHAR}
+        </foreach>
         <if test="startDate != null and startDate != ''">
           AND D.AR_DATE_STR &gt;= TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
         </if>
         <if test="endDate != null and endDate != ''">
           AND D.AR_DATE_STR &lt;= TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
         </if>
-        ORDER BY D.AR_DATE_STR
+        ORDER BY D.AR_DATE_STR ASC
     </select>
 
 </mapper>

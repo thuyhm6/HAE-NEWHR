@@ -1,0 +1,326 @@
+@let s = stub();
+@let v = view();
+@let isAdmin = mode() === 'admin';
+<div class="pss-sheet">
+  <!-- Tiêu đề -->
+  <div class="pss-header">
+    <div class="pss-header-side"><img src="/assets/images/logo.png" alt="Logo" /></div>
+    <div class="pss-title">
+      {{ i18n.t('ess.empInfo.pay_roll', 'PHIẾU LƯƠNG') }}
+      <span class="pss-title-date">{{ s.payDateText }}</span>
+    </div>
+    <div class="pss-header-side"></div>
+  </div>
+
+  <!-- I/ Thông tin cơ bản -->
+  <div class="pss-section">I/&nbsp;&nbsp;{{ i18n.t('ess.empInfo.basic_matters', 'Thông tin Cơ bản') }}</div>
+  <table class="pss-table">
+    <colgroup><col style="width: 13%" /><col /><col style="width: 11%" /><col /><col style="width: 11%" /><col /><col style="width: 11%" /><col /></colgroup>
+    <tr>
+      <td class="pss-th pss-c">{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</td>
+      <td class="pss-c">{{ s.localName }}</td>
+      <td class="pss-th pss-c">{{ i18n.t('ess.infoApply.EMP_ID', 'Mã nhân viên') }}</td>
+      <td class="pss-c">{{ s.empId }}</td>
+      <td class="pss-th pss-c">{{ i18n.t('ess.infoApply.DEPT', 'Phòng ban') }}</td>
+      <td class="pss-c">{{ s.deptName }}</td>
+      <td class="pss-th pss-c">{{ i18n.t('hrm.empinfo.EMP_TYPE_CODE_NAME', 'Loại nhân viên') }}</td>
+      <td class="pss-c">{{ s.empTypeName }}</td>
+    </tr>
+    <tr>
+      <td class="pss-th pss-c">{{ i18n.t('hrm.empinfo.POST_FAMILY', 'Nhóm nhân viên') }}</td>
+      <td class="pss-c">{{ s.postFamilyName }}</td>
+      <td class="pss-th pss-c">{{ i18n.t('sys.postManage.title.postGrade', 'Chức vụ') }}</td>
+      <td class="pss-c">{{ s.postGradeName }}</td>
+      <td class="pss-th pss-c">{{ i18n.t('ess.trans.title.dutyName', 'Chức danh') }}</td>
+      <td class="pss-c">{{ s.positionName }}</td>
+      <td class="pss-th pss-c">{{ i18n.t('org.title.OFFICE_NAME', 'Trạng thái') }}</td>
+      <td class="pss-c">{{ s.empOfficeName }}</td>
+    </tr>
+  </table>
+
+  @if (v.isBonus) {
+    <!-- ===== Kỳ thưởng Tết ===== -->
+    <!-- II/ Thông tin hợp đồng -->
+    <div class="pss-section">II/&nbsp;&nbsp;{{ i18n.t('pa.payStub.CONTRACT_INFO', 'Thông tin hợp đồng') }}</div>
+    <table class="pss-table">
+      <tr>
+        <td class="pss-th pss-c">{{ i18n.t('ess.empInfo.project', 'Hạng mục') }}</td>
+        <td class="pss-th pss-c">{{ i18n.t('ess.empInfo.amount_of_money', 'Số tiền') }}</td>
+      </tr>
+      @for (item of v.contractItems; track $index) {
+        <tr>
+          <td class="pss-c">{{ item.itemName }}</td>
+          <td class="pss-r">{{ money(item.itemValue) }}</td>
+        </tr>
+      }
+    </table>
+    <table class="pss-table pss-sum" style="margin-top: 6px">
+      <tr>
+        <td class="pss-c pss-b" style="width: 50%">{{ i18n.t('pa.payStub.JIBENGONGZI_JIA_JINTIE.b', 'Tổng lương + Phụ cấp') }}</td>
+        <td class="pss-r pss-b">{{ money(v.contractTotal) }}</td>
+      </tr>
+    </table>
+
+    <!-- III/ Chi tiết lương (thưởng Tết) -->
+    <div class="pss-section">III/&nbsp;&nbsp;{{ i18n.t('ess.empInfo.salary_detail', 'Chi tiết lương') }}</div>
+    <table class="pss-table">
+      <tr>
+        <td class="pss-c pss-b" style="width: 30%">{{ i18n.t('ess.empInfo.project', 'Hạng mục') }}</td>
+        @if (v.showBonusExtra) {
+          @if (v.bonusByDay) {
+            <td class="pss-c">{{ i18n.t('pa.payStub.tetBonusDaysInYear', 'Số ngày được tính thưởng Tết trong năm') }}</td>
+            <td class="pss-c">{{ i18n.t('pa.payStub.standardDaysInYear', 'Số ngày tiêu chuẩn trong năm') }}</td>
+          } @else {
+            <td class="pss-c">{{ i18n.t('pa.payStub.tetBonusMonthsInYear', 'Số tháng được tính thưởng Tết trong năm') }}</td>
+          }
+        }
+        <td class="pss-c" style="width: 20%">{{ i18n.t('ess.empInfo.amount_of_money', 'Số tiền') }}</td>
+      </tr>
+      <tr>
+        <td class="pss-th" [class.pss-c]="!isAdmin">{{ i18n.t('pa.payStub.tetBonus', 'Thưởng Tết') }} (1)</td>
+        @if (v.showBonusExtra) {
+          <td class="pss-r">{{ num(v.bonusDays?.itemValue) }}</td>
+          @if (v.bonusByDay) {
+            <td class="pss-r">{{ num(v.bonusStdDays?.itemValue) }}</td>
+          }
+        }
+        <td class="pss-r">{{ money(v.bonusAmount?.itemValue) }}</td>
+      </tr>
+      @if (v.showBonusExtra) {
+        <tr>
+          <td class="pss-th" [class.pss-c]="!isAdmin" [attr.colspan]="v.bonusByDay ? 3 : 2">{{ i18n.t('pa.payStub.tetBonus', 'Thưởng Tết') }} (2)</td>
+          <td class="pss-r">{{ money(tetBonus2) }}</td>
+        </tr>
+        <tr>
+          <td class="pss-th" [class.pss-c]="!isAdmin" [attr.colspan]="v.bonusByDay ? 3 : 2">{{ v.bonusDeduct?.itemName }} (3)</td>
+          <td class="pss-r">{{ money(v.bonusDeduct?.itemValue) }}</td>
+        </tr>
+        <tr>
+          <td class="pss-th pss-c pss-b" [attr.colspan]="v.bonusByDay ? 3 : 2">{{ i18n.t('pa.payStub.tetBonusNet', 'Thưởng Tết thực lĩnh (1 + 2 - 3)') }}</td>
+          <td class="pss-r pss-b">{{ money(v.bonusNet?.itemValue) }}</td>
+        </tr>
+      }
+    </table>
+  } @else {
+    <!-- ===== Kỳ lương tháng ===== -->
+    <!-- II/ Thông tin nghỉ phép năm -->
+    <div class="pss-section">II/&nbsp;&nbsp;{{ i18n.t('ess.infoApply.year_leave_information', 'Thông tin nghỉ phép năm') }}</div>
+    <table class="pss-table">
+      <tr>
+        <td class="pss-th pss-c">{{ i18n.t('ess.infoApply.sum_year_leave_days', 'Tổng phép năm') }}</td>
+        <td class="pss-th pss-c">{{ i18n.t('ess.infoApply.already_used', 'Đã sử dụng') }}</td>
+        <td class="pss-th pss-c">{{ i18n.t('ess.infoApply.nianjiashengyu', 'Phép năm còn lại') }}</td>
+      </tr>
+      @for (vac of v.vacRows; track $index) {
+        <tr>
+          <td class="pss-c">{{ num(vac.total) }}</td>
+          <td class="pss-c">{{ num(vac.used) }}</td>
+          <td class="pss-c">{{ num(vac.remain) }}</td>
+        </tr>
+      }
+    </table>
+
+    <!-- III/ Tài khoản -->
+    <div class="pss-section">III/&nbsp;&nbsp;{{ i18n.t('hr.viewAccount.title.CARD_NO', 'Tài khoản') }}</div>
+    <table class="pss-table">
+      @for (acc of s.accounts ?? []; track $index) {
+        <tr>
+          <td class="pss-c">{{ acc.accountType }}</td>
+          <td class="pss-c">{{ acc.accountNo }}</td>
+        </tr>
+      } @empty {
+        <tr><td class="pss-c pss-empty">-</td></tr>
+      }
+    </table>
+
+    <!-- IV/ Thông tin hợp đồng (payStub) | Hạng mục tiêu chuẩn (ESS) -->
+    <div class="pss-section">
+      IV/&nbsp;&nbsp;{{
+        isAdmin
+          ? i18n.t('pa.payStub.CONTRACT_INFO', 'Thông tin hợp đồng')
+          : i18n.t('pa.viewSalaryCodeList.BIAOZHUNXIANGMU.b', 'Hạng mục tiêu chuẩn')
+      }}
+    </div>
+    <table class="pss-table">
+      <tr>
+        <td class="pss-th pss-c">{{ i18n.t('ess.empInfo.project', 'Hạng mục') }}</td>
+        <td class="pss-th pss-c">{{ i18n.t('ess.empInfo.amount_of_money', 'Số tiền') }}</td>
+      </tr>
+      @for (row of v.standardRows; track $index) {
+        <tr>
+          <td class="pss-c">{{ row.name }}</td>
+          <td class="pss-r">{{ money(row.value) }}</td>
+        </tr>
+      }
+    </table>
+    <table class="pss-table pss-sum" style="margin-top: 6px">
+      <tr>
+        <td class="pss-c" [class.pss-b]="isAdmin" style="width: 50%">{{ i18n.t('pa.payStub.JIBENGONGZI_JIA_JINTIE.b', 'Tổng lương + Phụ cấp') }}</td>
+        <td class="pss-r" [class.pss-b]="isAdmin">{{ money(v.standardTotal) }}</td>
+      </tr>
+    </table>
+
+    <!-- V/ Chi tiết chấm công (A–F) -->
+    <div class="pss-section">V/&nbsp;&nbsp;{{ i18n.t('ess.empInfo.attendance_detail', 'Chi tiết chấm công') }}</div>
+    <table class="pss-table">
+      <colgroup><col style="width: 10%" /><col style="width: 50%" /><col style="width: 15%" /><col style="width: 25%" /></colgroup>
+      @if (v.stdDays) {
+        <tr>
+          <td colspan="2" class="pss-c pss-b">{{ i18n.t('ess.infoApply.yingchuqintianshu', 'Ngày công chuẩn') }}</td>
+          <td class="pss-c">{{ num(v.stdDays.itemValue) }} {{ i18n.t('ar.viewsummaryparameteritem.title.day', 'Ngày') }}</td>
+          <td class="pss-c">{{ v.stdHoursText }} {{ i18n.t('ar.viewsummaryparameteritem.title.hour', 'Tiếng') }}</td>
+        </tr>
+      }
+      <tr>
+        <td colspan="2" class="pss-th pss-b" [class.pss-c]="!isAdmin">{{ i18n.t('ess.empInfo.attendance_item', 'Hạng mục chấm công') }}</td>
+        <td class="pss-th pss-b" [class.pss-c]="!isAdmin">{{ i18n.t('pa.payStub.HOURS', 'Số giờ') }}</td>
+        <td class="pss-th pss-b" [class.pss-c]="!isAdmin">{{ i18n.t('pa.detailItemCountInfo.SHIJIQUFEN.b', 'Số tiền') }}</td>
+      </tr>
+
+      <!-- A - Tổng giờ làm việc -->
+      <tr class="pss-b">
+        <td class="pss-c">A</td>
+        <td class="pss-l">{{ i18n.t('ess.title.HUIZONGGONGSHI', 'Tổng giờ làm việc') }}</td>
+        <td class="pss-r">{{ v.aHours }}</td>
+        <td class="pss-r">{{ money(s.basicSalary) }}</td>
+      </tr>
+
+      <!-- B - Tổng tăng ca -->
+      <tr class="pss-b">
+        <td class="pss-c">B</td>
+        <td class="pss-l">{{ i18n.t('ess.infoApply.jiabanshishu', 'Tổng tăng ca') }}</td>
+        <td class="pss-r">{{ v.bHours }}</td>
+        <td class="pss-r">{{ money(v.bMoney) }}</td>
+      </tr>
+      @for (row of v.bRows; track $index) {
+        <tr>
+          <td></td>
+          <td class="pss-l">{{ row.name }}</td>
+          <td class="pss-r">{{ row.hours }}</td>
+          <td class="pss-r">{{ money(row.money) }}</td>
+        </tr>
+      }
+
+      <!-- C - Số giờ làm đêm -->
+      <tr class="pss-b">
+        <td class="pss-c">C</td>
+        <td class="pss-l">{{ i18n.t('pa.payStub.NIGHT_WORK_HOURS', 'Số giờ làm đêm') }}</td>
+        <td class="pss-r">{{ v.cHours }}</td>
+        <td class="pss-r">{{ money(v.cMoney) }}</td>
+      </tr>
+      @for (row of v.cRows; track $index) {
+        <tr>
+          <td></td>
+          <td class="pss-l">{{ row.name }}</td>
+          <td class="pss-r">{{ row.hours }}</td>
+          <td class="pss-r">{{ money(row.money) }}</td>
+        </tr>
+      }
+
+      <!-- D - Tổng các khoản phụ cấp -->
+      <tr class="pss-b">
+        <td class="pss-c">D</td>
+        <td class="pss-l">{{ i18n.t('pa.payStub.ALLOWANCE_TOTAL', 'Tổng các khoản phụ cấp') }}</td>
+        <td></td>
+        <td class="pss-r">{{ money(v.dMoney) }}</td>
+      </tr>
+      @for (row of v.dRows; track $index) {
+        <tr>
+          <td></td>
+          <td class="pss-l">{{ row.name }}</td>
+          <td class="pss-r">{{ row.hours }}</td>
+          <td class="pss-r">{{ money(row.money) }}</td>
+        </tr>
+      }
+
+      <!-- E - Tổng A+B+C+D + Phúc lợi khác + G (nếu có) -->
+      <tr class="pss-b pss-sum">
+        <td class="pss-c">E</td>
+        <td colspan="2" class="pss-l">
+          {{ i18n.t('hrm.approve.AMOUNT', 'Tổng') }} A+B+C+D + {{ i18n.t('pa.paSummary.P_CONDOLENCES.b', 'Phúc lợi khác') }} + G
+          {{ i18n.t('sys.basic.title.ifAny', '(nếu có)') }}
+        </td>
+        <td class="pss-r">{{ money(v.eMoney) }}</td>
+      </tr>
+
+      <!-- F - Các khoản giảm trừ -->
+      <tr class="pss-b pss-sum">
+        <td class="pss-c">F</td>
+        <td colspan="2" class="pss-l">{{ i18n.t('pa.payStub.DEDUCT_TOTAL', 'Các khoản giảm trừ') }}</td>
+        <td class="pss-r">{{ money(v.fMoney) }}</td>
+      </tr>
+      @for (item of v.fType7Rows; track $index) {
+        <tr>
+          <td></td>
+          <td class="pss-l">{{ item.itemName }}</td>
+          <td class="pss-r">{{ item.itemParam }}</td>
+          <td class="pss-r">{{ money(item.itemValue) }}</td>
+        </tr>
+      }
+      @for (row of v.fType3Rows; track $index) {
+        <tr>
+          <td></td>
+          <td colspan="2" class="pss-l">{{ row.name }}</td>
+          <td class="pss-r">{{ money(row.value) }}</td>
+        </tr>
+      }
+    </table>
+
+    <!-- G, H - Lương thực lĩnh -->
+    <div class="pss-gap"></div>
+    <table class="pss-table">
+      <colgroup><col style="width: 10%" /><col style="width: 50%" /><col style="width: 15%" /><col style="width: 25%" /></colgroup>
+      @for (item of v.gRows; track $index) {
+        <tr>
+          <td class="pss-c pss-b">G</td>
+          <td class="pss-b" [class.pss-c]="isAdmin" [class.pss-l]="!isAdmin">{{ item.remark }}</td>
+          <td></td>
+          <td class="pss-r pss-b">{{ money(item.itemValue) }}</td>
+        </tr>
+      }
+      <tr class="pss-net" [class.pss-b]="isAdmin">
+        <td class="pss-c pss-b">H</td>
+        <td colspan="2" class="pss-c">
+          {{ i18n.t('ess.empInfo.actual_payment_amount', 'Lương thực lĩnh') }}
+          @if (v.excludeLeave) {
+            (E - F ({{ i18n.t('pa.payStub.excludeAnnualLeave', 'Không bao gồm Lương nghỉ phép năm') }}))
+          } @else {
+            (E - F)
+          }
+        </td>
+        <td class="pss-r">{{ money(s.realWages) }}</td>
+      </tr>
+    </table>
+
+    <!-- VI/ Phúc lợi khác -->
+    <div class="pss-section">
+      @if (isAdmin) {
+        VI/&nbsp;&nbsp;
+      }
+      {{ i18n.t('pa.paSummary.P_CONDOLENCES.b', 'Phúc lợi khác') }}
+    </div>
+    <table class="pss-table">
+      <tr>
+        <td class="pss-th pss-c" style="width: 50%">{{ i18n.t('hrm.empinfo.REMARK', 'Ghi chú') }}</td>
+        <td class="pss-th pss-c">{{ i18n.t('ess.empInfo.amount_of_money', 'Số tiền') }}</td>
+      </tr>
+      @if (v.leaveDays || v.leaveMoney) {
+        <tr>
+          <td class="pss-c">
+            @if (v.leaveDays) {
+              {{ i18n.t('pa.payStub.annualLeaveSalary', 'Lương nghỉ phép năm') }} ({{ num(v.leaveDays.itemValue) }}
+              {{ i18n.t('ar.viewsummaryparameteritem.title.day', 'Ngày') }})
+            }
+          </td>
+          <td class="pss-r">{{ money(v.leaveMoney?.itemValue) }}</td>
+        </tr>
+      }
+      @for (other of s.inputItems ?? []; track $index) {
+        <tr>
+          <td class="pss-c">{{ other.remark }}</td>
+          <td class="pss-r">{{ money(other.returnValue) }}</td>
+        </tr>
+      }
+    </table>
+  }
+</div>

@@ -1,5 +1,6 @@
 package com.ait.pa.salary.controller;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.util.CollectionUtil;
 import com.ait.exception.BusinessException;
 
@@ -264,9 +265,9 @@ public class PaInputItemDataController {
                 return ResponseEntity.badRequest().body(result);
             }
             String filename = file.getOriginalFilename();
-            if (filename == null || (!filename.toLowerCase().endsWith(".xlsx") && !filename.toLowerCase().endsWith(".xls"))) {
+            if (!ExcelUploadUtil.isXlsxFileName(filename)) {
                 result.put("success", false);
-                result.put("message", "Chỉ hỗ trợ file Excel .xlsx hoặc .xls.");
+                result.put("message", ExcelUploadUtil.MSG_ONLY_XLSX);
                 return ResponseEntity.badRequest().body(result);
             }
             if (paramNo == null || paramNo.trim().isEmpty()) {

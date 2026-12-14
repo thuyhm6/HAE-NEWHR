@@ -1,0 +1,83 @@
+<div class="opei-page">
+  <div class="opei-filter">
+    <label for="opei-resume">{{ i18n.t('org.title.VERSION_NAME', 'Tên phiên bản') }}</label>
+    <nz-select id="opei-resume" class="opei-resume" [ngModel]="resumeNo()" nzDisabled>
+      <nz-option *ngFor="let r of resumes()" [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
+    </nz-select>
+  </div>
+
+  <div class="opei-toolbar">
+    <button nz-button nzType="primary" id="opei-search" (click)="search()">
+      <span nz-icon nzType="search"></span>{{ i18n.t('org.title.SELECT', 'Tra cứu') }}
+    </button>
+    <button *ngIf="!confirmed()" nz-button id="opei-save" [nzLoading]="saving()" (click)="save()">
+      <span nz-icon nzType="save"></span>{{ i18n.t('org.title.SAVE', 'Lưu') }}
+    </button>
+    <button nz-button id="opei-next" (click)="nextStage()">
+      {{ i18n.t('org.title.NEXT_STAGE', 'Tiếp theo') }}<span nz-icon nzType="arrow-right"></span>
+    </button>
+  </div>
+
+  <div class="opei-total">Total: {{ rows().length }}</div>
+  <nz-table
+    #table
+    [nzData]="rows()"
+    [nzLoading]="loading()"
+    [nzPageSizeOptions]="pageSizeOptions"
+    [nzPageSize]="defaultPageSize"
+    nzShowSizeChanger
+    nzSize="small"
+    nzBordered
+    [nzScroll]="{ x: '1500px', y: 'calc(100vh - 330px)' }"
+  >
+    <thead>
+      <tr>
+        <th rowspan="2" nzWidth="50px">No.</th>
+        <th rowspan="2" nzWidth="40px" [nzChecked]="allChecked()" [nzIndeterminate]="someChecked()"
+          (nzCheckedChange)="toggleAll($event)"></th>
+        <th rowspan="2" nzWidth="130px">{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
+        <th rowspan="2" nzWidth="100px">{{ i18n.t('org.title.EMPID', 'Mã nhân viên') }}</th>
+        <th rowspan="2" nzWidth="110px">{{ i18n.t('org.title.POST_GRADE_NAME', 'Chức vụ') }}</th>
+        <th rowspan="2" nzWidth="100px">{{ i18n.t('org.title.ORSER_START_DATE', 'Thời gian') }}</th>
+        <th rowspan="2" nzWidth="120px">{{ i18n.t('org.title.EXPERIENCE_TYPE_NAME', 'Quyết định') }}</th>
+        <th rowspan="2" nzWidth="150px">{{ i18n.t('org.title.TRANS_REASON_NAME', 'Lý do') }}</th>
+        <th colspan="2" class="opei-center">{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+        <th rowspan="2" nzWidth="170px">{{ i18n.t('org.title.UPDATED_IP', 'Người thay đổi') }}</th>
+        <th rowspan="2" nzWidth="110px">{{ i18n.t('org.title.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+      </tr>
+      <tr>
+        <th nzWidth="180px">{{ i18n.t('org.title.before', 'Trước') }}</th>
+        <th nzWidth="260px">{{ i18n.t('org.title.NOW', 'Hiện tại') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let row of table.data; let i = index">
+        <td class="opei-center">{{ (table.nzPageIndex - 1) * table.nzPageSize + i + 1 }}</td>
+        <td [nzChecked]="isChecked(row.seq)" (nzCheckedChange)="toggleRow(row.seq, $event)"></td>
+        <td>{{ row.localName }}</td>
+        <td class="opei-center">{{ row.empId }}</td>
+        <td>{{ row.postGradeName }}</td>
+        <td class="opei-center">{{ row.startDate }}</td>
+        <td>{{ row.transCodeName }}</td>
+        <td>{{ row.remark }}</td>
+        <td>{{ row.deptName }}</td>
+        <td>
+          <nz-select
+            class="opei-now-dept"
+            [ngModel]="nowDept[row.seq] ?? null"
+            (ngModelChange)="onNowDeptChange(row.seq, $event)"
+            nzShowSearch
+            nzAllowClear
+            nzSize="small"
+            [nzDisabled]="confirmed()"
+            [nzPlaceHolder]="'--'"
+          >
+            <nz-option *ngFor="let d of depts()" [nzValue]="d.code" [nzLabel]="d.code + ' > ' + (d.name ?? '')"></nz-option>
+          </nz-select>
+        </td>
+        <td>{{ row.updatedBy }} {{ row.updatedIp }}</td>
+        <td class="opei-center">{{ row.updateDate }}</td>
+      </tr>
+    </tbody>
+  </nz-table>
+</div>

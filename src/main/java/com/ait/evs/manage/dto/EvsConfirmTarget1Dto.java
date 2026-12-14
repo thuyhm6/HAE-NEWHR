@@ -42,4 +42,8 @@ public class EvsConfirmTarget1Dto {
     private String flag;
     private String message; // OUT param từ stored procedure
     private String affirmLevel;
+
+    // Bộ lọc seach_EVS_DEPT / seach_EVS_GROUP (ait:evsCodeMulti) của JSP cũ - danh sách mã, phân cách dấu phẩy
+    private String evsDepts;
+    private String evsGroups;
 }

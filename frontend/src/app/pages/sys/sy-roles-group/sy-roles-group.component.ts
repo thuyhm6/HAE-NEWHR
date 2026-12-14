@@ -86,7 +86,6 @@ export class SyRolesGroupComponent implements OnInit {
     } catch {
       this.treeNodes.set([]);
     }
-    await this.search();
   }
 
   private buildTree(flat: SyMenuTreeSource[]): NzTreeNodeOptions[] {

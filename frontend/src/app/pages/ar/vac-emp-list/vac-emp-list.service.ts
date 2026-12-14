@@ -1,12 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { toHttpParams } from '../../ess/leave-confirm/leave-confirm.service';
 
 export interface VacEmpRow {
+  vacationNo?: string;
   empId?: string;
   localName?: string;
+  deptTeam?: string;
   deptName?: string;
   postGradeName?: string;
+  dateStarted?: string;
   totVacCnt?: string;
   lastYearVac?: string;
   addVac?: string;
@@ -25,47 +29,57 @@ export interface VacEmpRow {
   useVac10?: string;
   useVac11?: string;
   useVac12?: string;
-  mentVac?: string;
-  workMonth?: string;
-  isLocked?: string;
   remark?: string;
 }
 
 export interface VacEmpFilter {
   keyword?: string;
-  deptNos?: string;
+  /** Phòng ban chọn trên cây */
+  deptNo?: string;
+  /** '1' = gồm phòng ban con */
+  sonFlag?: string;
   vacId?: string;
   empOffice?: string;
+  postGradeNo?: string;
 }
 
+export interface VacEmpSaveItem {
+  vacationNo: string;
+  addVac: string;
+  remark: string;
+}
+
+export interface VacEmpResponse {
+  success: boolean;
+  messageKey?: string;
+  message?: string;
+}
+
+/** Trạng thái làm việc (SY_CODE) - seach_EMP_OFFICE của JSP cũ. */
+export const EMP_OFFICE_PARENT_CODE = '15118';
+
 const LIST_URL = '/ar/attendanceSettings/api/vacEmp/list';
+const SAVE_URL = '/ar/attendanceSettings/api/vacEmp/save';
+const CLEAR_URL = '/ar/attendanceSettings/api/vacEmp/clear';
 
 /**
- * Tra cứu tổng hợp phép năm của nhân viên (chỉ xem + xuất Excel, không CRUD)
- * - port lại từ ar/attendanceSettings/viewVacEmpList.html (đã xoá). "Năm
- * phép" luôn là năm hiện tại, không có UI cho phép đổi năm ở bản gốc (input
- * readonly) - giữ nguyên hành vi này.
- *
- * Lỗi backend đã phát hiện và sửa: `ArVacEmpController#getVacEmpList` thiếu
- * tham số `empOffice` dù `ArVacEmpDto`/mapper đã hỗ trợ đầy đủ - khiến filter
- * "Trạng thái làm việc" ở bản gốc chưa từng có tác dụng. Đã bổ sung tham số
- * này vào controller khi migrate.
+ * Quản lý sử dụng phép năm - port từ JSP viewVacEmpList.jsp (CompanyCalendarCtroller#viewVacEmpList) dự án cũ.
  */
 @Injectable({ providedIn: 'root' })
 export class VacEmpListService {
   private readonly http = inject(HttpClient);
 
   getList(filter: VacEmpFilter): Promise<VacEmpRow[]> {
-    return firstValueFrom(this.http.get<VacEmpRow[]>(LIST_URL, { params: this.toHttpParams(filter) }));
+    return firstValueFrom(this.http.get<VacEmpRow[]>(LIST_URL, { params: toHttpParams({ ...filter }) }));
   }
 
-  private toHttpParams(filter: object): Record<string, string> {
-    const params: Record<string, string> = {};
-    Object.entries(filter).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        params[key] = String(value);
-      }
-    });
-    return params;
+  /** Lưu Phép đặc biệt + Ghi chú các dòng đã sửa (saveEmpVacInfo). */
+  save(items: VacEmpSaveItem[]): Promise<VacEmpResponse> {
+    return firstValueFrom(this.http.post<VacEmpResponse>(SAVE_URL, { items }));
+  }
+
+  /** Thanh toán phép năm trước theo kế hoạch trả lương (executeVacClear). */
+  clear(clearYear: string, payScheduleNo: string): Promise<VacEmpResponse> {
+    return firstValueFrom(this.http.post<VacEmpResponse>(CLEAR_URL, { clearYear, payScheduleNo }));
   }
 }

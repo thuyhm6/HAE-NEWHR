@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, isDevMode, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -58,6 +58,12 @@ export class LoginComponent implements OnInit {
     { code: 'zh', flag: '🇨🇳', label: '中文' },
   ];
 
+  /**
+   * Chỉ cho phép "Ghi nhớ đăng nhập" khi chạy dev (ng serve).
+   * Bản build ra target (production) ẩn checkbox và không lưu username/password vào localStorage.
+   */
+  protected readonly rememberEnabled = isDevMode();
+
   protected readonly username = signal('');
   protected readonly password = signal('');
   protected readonly rememberMe = signal(false);
@@ -71,7 +77,14 @@ export class LoginComponent implements OnInit {
   protected readonly feedbackSubmitting = signal(false);
 
   async ngOnInit(): Promise<void> {
-    this.restoreSavedCredentials();
+    // Đăng xuất từ cửa sổ HR Management System quay về đây -> trả lại tiêu đề mặc định (ESS).
+    document.title = 'HAE HR ESS System';
+    if (this.rememberEnabled) {
+      this.restoreSavedCredentials();
+    } else {
+      // Bản production: xóa thông tin đăng nhập có thể đã lưu từ trước (có cả mật khẩu).
+      this.clearSavedCredentials();
+    }
     await Promise.all([this.i18n.load(), this.authService.prepareLogin()]);
   }
 
@@ -114,7 +127,7 @@ export class LoginComponent implements OnInit {
       return;
     }
 
-    if (this.rememberMe()) {
+    if (this.rememberEnabled && this.rememberMe()) {
       this.saveCredentials(this.username().trim(), this.password());
     } else {
       this.clearSavedCredentials();

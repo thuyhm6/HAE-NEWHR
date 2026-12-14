@@ -1,5 +1,6 @@
 package com.ait.ar.attendanceMintenance.controller;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.ar.attendanceMintenance.dto.ArOverTimeLimitDto;
 import com.ait.ar.attendanceMintenance.dto.ArOverTimeLimitSaveRequest;
 import com.ait.ar.attendanceMintenance.service.ArOverTimeLimitService;
@@ -112,9 +113,9 @@ public class ArOverTimeLimitController {
         Map<String, Object> result = new HashMap<>();
         String fileName = file == null ? null : file.getOriginalFilename();
         if (file == null || file.isEmpty() || fileName == null || file.getSize() > MAX_UPLOAD_SIZE_BYTES
-                || !(fileName.toLowerCase(Locale.ROOT).endsWith(".xlsx") || fileName.toLowerCase(Locale.ROOT).endsWith(".xls"))) {
+                || !ExcelUploadUtil.isXlsxFileName(fileName)) {
             result.put("success", false);
-            result.put("message", "Chi ho tro file Excel .xlsx/.xls, toi da 5MB.");
+            result.put("message", "Chỉ hỗ trợ file Excel .xlsx, tối đa 5MB.");
             return ResponseEntity.badRequest().body(result);
         }
         try {

@@ -20,6 +20,14 @@ public class ArPersonalSelfDetailDto {
     private String fromTimeStr;
     private String toTimeStr;
     private String quantity;
+    /** HH24:MI */
+    private String shiftStartTime;
+    private String shiftEndTime;
+    private String indoorTime;
+    private String outdoorTime;
+    /** Thời lượng đã định dạng (x Day / x Hour / x Hour y Min) như bản cũ */
+    private String applyLength;
+    private String remark;
 
     private String startDate;
     private String endDate;

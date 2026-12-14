@@ -12,6 +12,7 @@
         <result column="USE_VAC"        property="useVac"        jdbcType="VARCHAR" />
         <result column="AFFIRM_USE_VAC" property="affirmUseVac"  jdbcType="VARCHAR" />
         <result column="REMAIN_VAC"     property="remainVac"     jdbcType="VARCHAR" />
+        <result column="REMARK"         property="remark"        jdbcType="VARCHAR" />
     </resultMap>
 
     <resultMap id="LeaveUsageResultMap" type="com.ait.ess.viewDept.dto.YearUseLeaveUsageDto">
@@ -27,51 +28,58 @@
         <result column="CONFIRM_FLAG_NAME"    property="confirmFlagName" jdbcType="VARCHAR" />
     </resultMap>
 
-    <!-- Thông tin nghỉ phép năm theo từng dòng AR_VAC_EMP, lọc theo năm của STRT_DATE -->
+    <!-- Port từ select "yearInfo" (sqlDeptPer.xml) dự án cũ: gộp các dòng AR_VAC_EMP của năm (VAC_ID = năm) thành 1 dòng.
+         Tổng = LAST_YEAR_VAC + TOT_VAC_CNT + ADD_VAC; Còn lại = Tổng - đang duyệt - đã nghỉ (đã nghỉ gồm USE_VAC_CNT) như JSP. -->
     <select id="selectVacationRowsByYear" resultMap="VacationRowResultMap">
-        SELECT TO_CHAR(A.STRT_DATE, 'DD/MM/YYYY')  AS STRT_DATE,
-               TO_CHAR(A.END_DATE,  'DD/MM/YYYY')  AS END_DATE,
-               TO_CHAR(A.TOT_VAC_CNT)              AS TOT_VAC_CNT,
-               TO_CHAR(A.ADD_VAC)                  AS ADD_VAC,
-               TO_CHAR(A.LAST_YEAR_VAC)            AS LAST_YEAR_VAC,
-               TO_CHAR(A.TOT_VAC_CNT + A.ADD_VAC + A.LAST_YEAR_VAC) AS TOTAL,
-               TO_CHAR(AR_USE_VACATION(
-                   TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'),
-                   TO_CHAR(A.END_DATE,  'YYYY/MM/DD'),
-                   A.CPNY_ID, A.PERSON_ID, 'CONFIRM'))               AS USE_VAC,
-               TO_CHAR(AR_USE_VACATION(
-                   TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'),
-                   TO_CHAR(A.END_DATE,  'YYYY/MM/DD'),
-                   A.CPNY_ID, A.PERSON_ID, 'AFFIRM'))                AS AFFIRM_USE_VAC,
-               TO_CHAR(A.TOT_VAC_CNT + A.ADD_VAC + A.LAST_YEAR_VAC
-                   - AR_USE_VACATION(TO_CHAR(A.STRT_DATE,'YYYY/MM/DD'), TO_CHAR(A.END_DATE,'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, 'CONFIRM')
-                   - AR_USE_VACATION(TO_CHAR(A.STRT_DATE,'YYYY/MM/DD'), TO_CHAR(A.END_DATE,'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, 'AFFIRM')
-                   - A.USE_VAC_CNT)                                   AS REMAIN_VAC
-        FROM AR_VAC_EMP A
-        WHERE A.PERSON_ID = #{adminID, jdbcType=VARCHAR}
-          AND A.ACTIVITY  = 1
-          AND TO_CHAR(A.STRT_DATE, 'YYYY') = #{year, jdbcType=VARCHAR}
-        ORDER BY A.STRT_DATE
+        SELECT Q.STRT_DATE,
+               Q.END_DATE,
+               Q.REMARK,
+               TO_CHAR(Q.TOT_VAC_CNT) AS TOT_VAC_CNT,
+               TO_CHAR(Q.ADD_VAC) AS ADD_VAC,
+               TO_CHAR(Q.LAST_YEAR_VAC) AS LAST_YEAR_VAC,
+               TO_CHAR(NVL(Q.LAST_YEAR_VAC, 0) + NVL(Q.TOT_VAC_CNT, 0) + NVL(Q.ADD_VAC, 0)) AS TOTAL,
+               TO_CHAR(Q.USE_VAC) AS USE_VAC,
+               TO_CHAR(Q.AFFIRM_USE_VAC) AS AFFIRM_USE_VAC,
+               TO_CHAR(NVL(Q.LAST_YEAR_VAC, 0) + NVL(Q.TOT_VAC_CNT, 0) + NVL(Q.ADD_VAC, 0)
+                       - NVL(Q.AFFIRM_USE_VAC, 0) - NVL(Q.USE_VAC, 0)) AS REMAIN_VAC
+          FROM (SELECT MAX(TO_CHAR(A.END_DATE, 'DD/MM/YYYY')) AS END_DATE,
+                       MAX(TO_CHAR(A.STRT_DATE, 'DD/MM/YYYY')) AS STRT_DATE,
+                       MAX(A.REMARK) AS REMARK,
+                       MAX(A.TOT_VAC_CNT) AS TOT_VAC_CNT,
+                       MAX(A.ADD_VAC) AS ADD_VAC,
+                       MAX(A.LAST_YEAR_VAC) AS LAST_YEAR_VAC,
+                       SUM(AR_USE_VACATION(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), TO_CHAR(A.END_DATE, 'YYYY/MM/DD'),
+                                           A.CPNY_ID, A.PERSON_ID, 'CONFIRM') + NVL(A.USE_VAC_CNT, 0)) AS USE_VAC,
+                       SUM(AR_USE_VACATION(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), TO_CHAR(A.END_DATE, 'YYYY/MM/DD'),
+                                           A.CPNY_ID, A.PERSON_ID, 'AFFIRM')) AS AFFIRM_USE_VAC,
+                       COUNT(1) AS CNT
+                  FROM AR_VAC_EMP A
+                 WHERE A.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+                   AND A.ACTIVITY = 1
+                   AND A.VAC_ID = #{year, jdbcType=VARCHAR}) Q
+         WHERE Q.CNT &gt; 0
     </select>
 
-    <!-- Tình trạng sử dụng phép năm (LEAVE_TYPE_CODE = 26) lọc theo năm bắt đầu nghỉ -->
+    <!-- Port từ select "yearUseInfo" (sqlDeptPer.xml) dự án cũ: phép năm (LEAVE_TYPE_CODE = 26) nằm trong kỳ AR_VAC_EMP của năm (VAC_ID). -->
     <select id="selectLeaveUsageByYear" resultMap="LeaveUsageResultMap">
-        SELECT A.APPLY_NO,
-               TO_CHAR(A.LEAVE_FROM_TIME, 'DD/MM/YYYY') AS LEAVE_FROM_DATE,
-               TO_CHAR(A.LEAVE_FROM_TIME, 'HH24:MI')    AS LEAVE_FROM_TIME_ONLY,
-               TO_CHAR(A.LEAVE_TO_TIME,   'DD/MM/YYYY') AS LEAVE_TO_DATE,
-               TO_CHAR(A.LEAVE_TO_TIME,   'HH24:MI')    AS LEAVE_TO_TIME_ONLY,
-               TO_CHAR(A.APPLY_LENGTH)                  AS APPLY_LENGTH,
-               A.AFFIRM_FLAG,
-               GET_GLOBAL_NAME(A.AFFIRM_FLAG,  #{lang, jdbcType=VARCHAR}) AS AFFIRM_FLAG_NAME,
-               A.CONFIRM_FLAG,
-               GET_GLOBAL_NAME(A.CONFIRM_FLAG, #{lang, jdbcType=VARCHAR}) AS CONFIRM_FLAG_NAME
-        FROM ESS_LEAVE_APPLY_TB A
-        WHERE A.PERSON_ID       = #{adminID, jdbcType=VARCHAR}
-          AND A.ACTIVITY        = 1
-          AND A.LEAVE_TYPE_CODE = '26'
-          AND TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY') = #{year, jdbcType=VARCHAR}
-        ORDER BY A.LEAVE_FROM_TIME
+        SELECT ESS.APPLY_NO,
+               TO_CHAR(ESS.LEAVE_FROM_TIME, 'DD/MM/YYYY') AS LEAVE_FROM_DATE,
+               TO_CHAR(ESS.LEAVE_FROM_TIME, 'HH24:MI')    AS LEAVE_FROM_TIME_ONLY,
+               TO_CHAR(ESS.LEAVE_TO_TIME,   'DD/MM/YYYY') AS LEAVE_TO_DATE,
+               TO_CHAR(ESS.LEAVE_TO_TIME,   'HH24:MI')    AS LEAVE_TO_TIME_ONLY,
+               TO_CHAR(ESS.APPLY_LENGTH)                  AS APPLY_LENGTH,
+               ESS.AFFIRM_FLAG,
+               GET_GLOBAL_NAME(ESS.AFFIRM_FLAG,  #{lang, jdbcType=VARCHAR}) AS AFFIRM_FLAG_NAME,
+               ESS.CONFIRM_FLAG,
+               GET_GLOBAL_NAME(ESS.CONFIRM_FLAG, #{lang, jdbcType=VARCHAR}) AS CONFIRM_FLAG_NAME
+          FROM ESS_LEAVE_APPLY_TB ESS, AR_VAC_EMP AR
+         WHERE ESS.PERSON_ID = AR.PERSON_ID
+           AND ESS.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           AND ESS.ACTIVITY = 1
+           AND ESS.LEAVE_TYPE_CODE = '26'
+           AND ESS.LEAVE_FROM_TIME BETWEEN AR.STRT_DATE AND AR.END_DATE
+           AND AR.VAC_ID = #{year, jdbcType=VARCHAR}
+         ORDER BY ESS.LEAVE_FROM_TIME
     </select>
 
 </mapper>

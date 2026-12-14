@@ -39,7 +39,7 @@ public class EduCommonServiceImpl implements EduCommonService {
 
     /** Chỉ cho phép thao tác file thuộc các màn đào tạo. */
     private static final Set<String> ALLOWED_FILE_TYPES = new HashSet<>(
-            Arrays.asList(FILE_TYPE_PLAN, FILE_TYPE_ORGAN, FILE_TYPE_AGREEMENT, FILE_TYPE_RESULT, FILE_TYPE_COST));
+            Arrays.asList(FILE_TYPE_PLAN, FILE_TYPE_ORGAN, FILE_TYPE_AGREEMENT, FILE_TYPE_RESULT, FILE_TYPE_COST, FILE_TYPE_ORG_RESUME));
 
     /** Oracle giới hạn 1000 phần tử trong mệnh đề IN. */
     private static final int IN_CLAUSE_LIMIT = 900;

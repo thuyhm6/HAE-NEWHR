@@ -94,7 +94,6 @@ export class EduTrainCalendarComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.load();
   }
 
   async load(): Promise<void> {

@@ -133,7 +133,6 @@ export class ArCountInfoListComponent implements OnInit {
     } catch {
       // Danh sách bộ lọc trống không chặn việc tra cứu chính.
     }
-    await this.search();
   }
 
   private setDefaultDateRange(): void {

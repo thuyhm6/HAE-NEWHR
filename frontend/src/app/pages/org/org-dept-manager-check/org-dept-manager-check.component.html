@@ -1,98 +1,109 @@
 <div class="odmc-page">
-  <div class="odmc-header">
-    <span class="odmc-label">{{ i18n.t('org.compose.versionLabel', 'Phiên bản thay đổi') }}</span>
-    <nz-select
-      style="width: 360px"
-      [ngModel]="selectedResumeNo()"
-      (ngModelChange)="onResumeChange($event)"
-      [nzLoading]="loadingResume()"
-      nzShowSearch
-      nzAllowClear
-      [nzPlaceHolder]="i18n.t('org.compose.versionPlaceholder', '-- Chọn phiên bản thay đổi --')"
-    >
-      <nz-option *ngFor="let r of resumeOptions()" [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
-    </nz-select>
-    <button nz-button class="odmc-export-btn" (click)="exportExcel()">
-      <span nz-icon nzType="download"></span>{{ i18n.t('common.exportExcel', 'Xuất Excel') }}
+  <div class="odmc-filter">
+    <div class="odmc-field">
+      <label for="odmc-resume">{{ i18n.t('org.title.VERSION_NAME', 'Tên phiên bản') }}</label>
+      <nz-select id="odmc-resume" class="odmc-resume" [ngModel]="selectedResumeNo()" (ngModelChange)="onResumeChange($event)" nzShowSearch>
+        <nz-option *ngFor="let r of resumeOptions()" [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
+      </nz-select>
+    </div>
+    <div class="odmc-field">
+      <label for="odmc-dept">{{ i18n.t('org.title.dept', 'Phòng ban') }}</label>
+      <nz-tree-select id="odmc-dept" class="odmc-dept" [nzNodes]="deptNodes()" [(ngModel)]="deptNo" nzShowSearch nzAllowClear
+        [nzDropdownMatchSelectWidth]="false" [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"></nz-tree-select>
+    </div>
+    <div class="odmc-field">
+      <label for="odmc-keyword">{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</label>
+      <input id="odmc-keyword" nz-input class="odmc-keyword" [(ngModel)]="keyword" (keyup.enter)="loadRows()" />
+    </div>
+    <div class="odmc-field">
+      <label for="odmc-error">{{ i18n.t('org.title.ERROR_DISCRIMINATION', 'Lỗi') }}</label>
+      <nz-select id="odmc-error" class="odmc-error" [(ngModel)]="errorType" nzAllowClear
+        [nzPlaceHolder]="i18n.t('org.title.PLEASE_SELECT', 'Lựa chọn')">
+        <nz-option nzValue="D" [nzLabel]="'D - ' + i18n.t('org.title.REPEAT_SERVICE', 'Trùng lặp người nhậm chức')"></nz-option>
+        <nz-option nzValue="N" [nzLabel]="'N - ' + i18n.t('org.title.NOT_CONFIGURED_SECTOR', 'Chưa có trưởng bộ phận')"></nz-option>
+        <nz-option nzValue="F" [nzLabel]="'F - ' + i18n.t('org.title.ONLY_EXIST_PARTTIME', 'Chỉ có kiêm nhiệm')"></nz-option>
+      </nz-select>
+    </div>
+  </div>
+
+  <div class="odmc-toolbar">
+    <button nz-button nzType="primary" id="odmc-search" (click)="loadRows()">
+      <span nz-icon nzType="search"></span>{{ i18n.t('org.title.SELECT', 'Tra cứu') }}
+    </button>
+    <button *ngIf="!confirmed()" nz-button id="odmc-save" [nzLoading]="saving()" (click)="save()">
+      <span nz-icon nzType="save"></span>{{ i18n.t('org.title.SAVE', 'Lưu') }}
+    </button>
+    <button nz-button id="odmc-print" (click)="print()">
+      <span nz-icon nzType="printer"></span>{{ i18n.t('org.title.PRINT', 'In') }}
+    </button>
+    <button nz-button id="odmc-export" (click)="exportExcel()">
+      <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+    </button>
+    <button nz-button id="odmc-next" (click)="nextStage()">
+      {{ i18n.t('org.title.NEXT_STAGE', 'Tiếp theo') }}<span nz-icon nzType="arrow-right"></span>
     </button>
   </div>
 
-  <div class="odmc-table-wrap">
-    <nz-table [nzData]="rows()" [nzLoading]="loadingRows()" [nzScroll]="{ y: '600px' }" [nzFrontPagination]="false" nzSize="small" nzBordered>
+  <div #printArea>
+    <div class="odmc-total">Total: {{ rows().length }}</div>
+    <!-- Không phân trang: dạng cây cần thấy đủ nhánh (bản cũ bPaginate = false). -->
+    <nz-table #table [nzData]="visibleRows()" [nzLoading]="loadingRows()" [nzFrontPagination]="false" [nzShowPagination]="false"
+      nzSize="small" nzBordered [nzScroll]="{ x: '1400px', y: 'calc(100vh - 330px)' }">
       <thead>
         <tr>
-          <th nzWidth="30%">{{ i18n.t('org.deptMgr.deptColumn', 'Mã bộ phận - Tên bộ phận') }}</th>
-          <th>{{ i18n.t('org.orgManage.DEPARTMENT_INFORMATION.Z', 'Trưởng phòng') }}</th>
-          <th>{{ i18n.t('org.title.BUSINESS_NAME', 'Chức vụ') }}</th>
-          <th>{{ i18n.t('org.title.POSITION_NO', 'Chức danh') }}</th>
-          <th class="odmc-col-center">{{ i18n.t('org.compose.isPartTime', 'Kiêm nhiệm') }}</th>
-          <th class="odmc-col-center">{{ i18n.t('org.deptMgr.vacancyColumn', 'Trống (Vacancy)') }}</th>
-          <th class="odmc-col-center" nzWidth="80px">{{ i18n.t('common.action', 'Thao tác') }}</th>
+          <th nzWidth="280px" nzLeft>{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+          <th nzWidth="200px" class="odmc-editable-head">{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
+          <th nzWidth="70px" class="odmc-center">{{ i18n.t('org.title.Vacancy', 'Trống') }}</th>
+          <th nzWidth="100px">{{ i18n.t('org.title.EMPID', 'Mã nhân viên') }}</th>
+          <th nzWidth="110px">{{ i18n.t('org.title.POST_GRADE_NAME', 'Chức vụ') }}</th>
+          <th nzWidth="110px">{{ i18n.t('org.title.POSITION_NO', 'Chức danh') }}</th>
+          <th nzWidth="100px">{{ i18n.t('org.title.EMP_OFFICE_NAME', 'Trạng thái') }}</th>
+          <th nzWidth="80px" class="odmc-center">{{ i18n.t('org.title.IS_PART_TIME', 'Kiêm nhiệm') }}</th>
+          <th nzWidth="180px">{{ i18n.t('org.title.UPDATED_IP', 'Người thay đổi') }}</th>
+          <th nzWidth="130px">{{ i18n.t('org.title.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let row of rows()">
-          <td><div [style.padding-left]="deptIndentPx(row)">{{ row.DEPTNO }} - {{ row.ORG_NAME_LOCAL }}</div></td>
-          <td>{{ row.MANAGER_NAME || i18n.t('org.deptMgr.noManager', 'Chưa có') }}</td>
-          <td>{{ row.POST_GRADE_NAME }}</td>
-          <td>{{ row.POSITION_NAME }}</td>
-          <td class="odmc-col-center">
-            <span nz-icon nzType="check" nzTheme="outline" class="odmc-check-icon" *ngIf="isPartTimeRow(row)"></span>
+        <tr *ngFor="let row of table.data" [class.odmc-modified]="row.modified">
+          <td nzLeft>
+            <div class="odmc-dept-cell" [style.padding-left]="treeMode() ? indentPx(row) : '0px'">
+              <span *ngIf="treeMode() && row.hasChildren" class="odmc-toggle" (click)="toggleCollapse(row)">
+                <span nz-icon [nzType]="isCollapsed(row) ? 'plus-square' : 'minus-square'"></span>
+              </span>
+              <span *ngIf="treeMode() && !row.hasChildren" class="odmc-toggle-space"></span>
+              {{ row.deptName }}
+            </div>
           </td>
-          <td class="odmc-col-center">
-            <span class="odmc-badge" [class.odmc-badge-danger]="isVacant(row)" [class.odmc-badge-success]="!isVacant(row)">
-              {{ isVacant(row) ? i18n.t('org.deptMgr.vacant', 'Trống') : i18n.t('org.deptMgr.appointed', 'Đã bổ nhiệm') }}
-            </span>
+          <td>
+            <ng-container *ngIf="editingDeptNo() === row.deptNo; else odmcNameView">
+              <nz-select class="odmc-emp-select" nzSize="small" nzShowSearch [nzServerSearch]="true" [nzAutoFocus]="true" [nzOpen]="true"
+                [ngModel]="row.managerEmpId" (ngModelChange)="onEmployeeSelected(row, $event)"
+                (nzOnSearch)="onEmployeeSearch($event)" (nzOpenChange)="onEmpOpenChange($event)" [nzLoading]="employeeSearching()"
+                [nzPlaceHolder]="i18n.t('hrm.editContract.placeholder.selectEmployee', 'Tìm và chọn nhân viên...')">
+                <nz-option *ngFor="let emp of employeeOptions()" [nzValue]="emp.personId" [nzLabel]="emp.empId + ' - ' + emp.localName"></nz-option>
+              </nz-select>
+            </ng-container>
+            <ng-template #odmcNameView>
+              <div class="odmc-name" [class.odmc-clickable]="!confirmed()" [class.odmc-vacant]="!row.managerEmpId" (click)="startEdit(row)">
+                {{ row.localName || vacancyText() }}
+                <span *ngIf="!confirmed()" nz-icon nzType="edit" class="odmc-edit-icon"></span>
+              </div>
+            </ng-template>
           </td>
-          <td class="odmc-col-center">
-            <button nz-button nzSize="small" (click)="openEditModal(row)" [title]="i18n.t('common.edit', 'Sửa')">
-              <span nz-icon nzType="edit"></span>
-            </button>
+          <td class="odmc-center">
+            <label nz-checkbox [ngModel]="row.vacancy" (ngModelChange)="onVacancyChange(row, $event)" [nzDisabled]="confirmed()"></label>
           </td>
+          <td class="odmc-center" [class.odmc-vacant]="!row.managerEmpId">{{ row.empId || vacancyText() }}</td>
+          <td>{{ row.postGradeName }}</td>
+          <td>{{ row.positionNoName }}</td>
+          <td>{{ row.statusCodeName }}</td>
+          <td class="odmc-center">
+            <label nz-checkbox [ngModel]="row.partTime" (ngModelChange)="onPartTimeChange(row, $event)" [nzDisabled]="confirmed()"></label>
+          </td>
+          <td>{{ row.updatedBy }}</td>
+          <td class="odmc-center">{{ row.updateDate }}</td>
         </tr>
       </tbody>
     </nz-table>
   </div>
 </div>
-
-<!-- Modal cập nhật trưởng bộ phận -->
-<nz-modal
-  [(nzVisible)]="modalVisible"
-  [nzTitle]="i18n.t('org.deptMgr.modalTitle', 'Cập nhật trưởng bộ phận')"
-  [nzOkLoading]="saving()"
-  (nzOnOk)="saveManager()"
-  (nzOnCancel)="modalVisible.set(false)"
-  [nzOkText]="i18n.t('common.save', 'Lưu')"
-  [nzCancelText]="i18n.t('common.close', 'Đóng')"
->
-  <ng-container *nzModalContent>
-    <div class="odmc-form-row">
-      <label class="odmc-form-label">{{ i18n.t('org.orgManage.title.deptNo', 'Mã phòng ban') }}</label>
-      <input nz-input [ngModel]="editDeptLabel()" disabled />
-    </div>
-    <div class="odmc-form-row">
-      <label class="odmc-form-label">{{ i18n.t('common.employee', 'Nhân viên') }}</label>
-      <div class="odmc-input-group">
-        <nz-select
-          style="flex: 1"
-          [ngModel]="editManagerEmpId()"
-          (ngModelChange)="onEmployeeSelected($event)"
-          nzShowSearch
-          [nzServerSearch]="true"
-          (nzOnSearch)="onEmployeeSearch($event)"
-          [nzPlaceHolder]="i18n.t('hrm.editContract.placeholder.selectEmployee', 'Tìm và chọn nhân viên...')"
-          [nzLoading]="employeeSearching()"
-        >
-          <nz-option *ngIf="editEmpLabel() && editManagerEmpId()" [nzValue]="editManagerEmpId()" [nzLabel]="editEmpLabel()!"></nz-option>
-          <nz-option *ngFor="let emp of employeeOptions()" [nzValue]="emp.personId" [nzLabel]="emp.empId + ' - ' + emp.localName"></nz-option>
-        </nz-select>
-        <button nz-button (click)="clearSelectedManager()">
-          <span nz-icon nzType="close"></span>
-        </button>
-      </div>
-    </div>
-    <div class="odmc-form-row">
-      <label nz-checkbox [(ngModel)]="editIsPartTime">{{ i18n.t('org.compose.isPartTime', 'Kiêm nhiệm') }}</label>
-    </div>
-  </ng-container>
-</nz-modal>

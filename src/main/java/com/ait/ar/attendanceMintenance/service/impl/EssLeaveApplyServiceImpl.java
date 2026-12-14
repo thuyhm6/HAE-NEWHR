@@ -15,6 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ait.exception.BusinessException;
+
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Collections;
 import java.util.List;
@@ -29,6 +32,8 @@ public class EssLeaveApplyServiceImpl implements EssLeaveApplyService {
     private static final String APPLY_TYPE_NO = "21";
     //private static final String APPLY_TYPE_NO = "31";
     private static final String APPLY_AFFIRM_FLAG = "14014306";
+    /** Trạng thái được phép hủy (giống JSP cũ: chỉ hiện checkbox với 14014306/07/08). */
+    private static final List<String> CANCELABLE_FLAGS = Arrays.asList("14014306", "14014307", "14014308");
 
     @Autowired
     private EssLeaveApplyMapper essLeaveApplymapper;
@@ -236,16 +241,70 @@ public class EssLeaveApplyServiceImpl implements EssLeaveApplyService {
     }
 
     @Override
-    @Transactional
-    public int cancelMyLeaveApplyList(List<String> applyNos) {
-        if (applyNos == null || applyNos.isEmpty()) return 0;
-        log.info("cancelMyLeaveApplyList checking lock for applyNos={}", applyNos);
-        int lockedByDetail = essLeaveApplymapper.countLockedByArDetailHae(applyNos);
-        int lockedByDept   = essLeaveApplymapper.countLockedByArDeptManage(applyNos);
-        if (lockedByDetail > 0 || lockedByDept > 0) {
-            throw new IllegalStateException("Đơn nghỉ phép này đã bị khóa, không thể hủy bỏ!");
+    @Transactional(rollbackFor = Exception.class)
+    public int cancelMyLeaveApplyList(List<String> applyNos, String personId) throws BusinessException {
+        if (applyNos == null || applyNos.isEmpty()) {
+            throw new BusinessException("alert.message.ess.affirmApply.chooseApplyRecordFirstForBatch", "No apply selected");
         }
-        return essLeaveApplymapper.cancelMyLeaveApplyList(applyNos);
+        log.info("cancelMyLeaveApplyList personId={} applyNos={}", personId, applyNos);
+        try {
+            // Kiểm tra toàn bộ trước khi hủy (bản cũ kiểm tra ở JSP: chỉ 14014306/07/08 có checkbox, AR_FLAG -1/-2 = khóa)
+            for (String raw : applyNos) {
+                String applyNo = toTrimmedString(raw);
+                Map<String, Object> check = essLeaveApplymapper.selectMyLeaveCancelCheck(applyNo);
+                if (check == null || !toTrimmedString(check.get("PERSON_ID")).equals(toTrimmedString(personId))
+                        || !CANCELABLE_FLAGS.contains(toTrimmedString(check.get("AFFIRM_FLAG")))) {
+                    throw new BusinessException("alert.message.ess.affirmApply.chooseApplyRecordFirstForBatch",
+                            "Apply not cancelable: " + applyNo);
+                }
+                String arFlag = toTrimmedString(check.get("AR_FLAG"));
+                if ("-1".equals(arFlag) || "-2".equals(arFlag)) {
+                    throw new BusinessException("ar.viewApplyAttenanceManagentInfoList.BAOHANKAOQINGUANBIDESHIJIAN.b",
+                            "Attendance locked: " + applyNo);
+                }
+            }
+            int count = 0;
+            for (String raw : applyNos) {
+                String applyNo = toTrimmedString(raw);
+                // 1. PKG_AFFIRM_EMAIL.PR_DELETE_LEAVE_CONFIRM
+                Map<String, Object> deleteParams = new HashMap<>();
+                deleteParams.put("applyNo", applyNo);
+                deleteParams.put("message", "");
+                essLeaveApplymapper.callDeleteLeaveConfirm(deleteParams);
+                String deleteMsg = toTrimmedString(deleteParams.get("message"));
+                if (isProcedureErrorMessage(deleteMsg)) {
+                    throw new IllegalStateException(deleteMsg);
+                }
+                // 2. AR_SHIFT_CHANGE (tính lại công) - phải chạy khi đơn còn ACTIVITY = 1
+                essLeaveApplymapper.insertArShiftChangeForLeave(applyNo);
+                // 3. AFFIRM_FLAG = 14014310 (updateEssLeaveApplyTable)
+                Map<String, Object> updateParams = new HashMap<>();
+                updateParams.put("applyNo", applyNo);
+                essLeaveApplymapper.updateCancelLeaveApply(updateParams);
+                // 4. PKG_AFFIRM_EMAIL.PR_AFFIRM_CANCEL
+                Map<String, Object> affirmInfo = essLeaveApplymapper.selectAffirmEmailForCancel(applyNo);
+                if (affirmInfo != null) {
+                    Map<String, Object> cancelParams = new HashMap<>();
+                    cancelParams.put("applyNo", toTrimmedString(affirmInfo.get("APPLY_NO")));
+                    cancelParams.put("applyType", toTrimmedString(affirmInfo.get("APPLY_TYPE")));
+                    cancelParams.put("applyFlag", toTrimmedString(affirmInfo.get("APPLY_FLAG")));
+                    cancelParams.put("message", "");
+                    essLeaveApplymapper.callAffirmCancel(cancelParams);
+                    String cancelMsg = toTrimmedString(cancelParams.get("message"));
+                    if (isProcedureErrorMessage(cancelMsg)) {
+                        throw new IllegalStateException(cancelMsg);
+                    }
+                }
+                count++;
+            }
+            return count;
+        } catch (BusinessException e) {
+            log.warn("cancelMyLeaveApplyList bị từ chối: {}", e.getMessage());
+            throw e;
+        } catch (RuntimeException e) {
+            log.error("cancelMyLeaveApplyList lỗi applyNos={}", applyNos, e);
+            throw e;
+        }
     }
 
     @Override
@@ -326,6 +385,56 @@ public class EssLeaveApplyServiceImpl implements EssLeaveApplyService {
             }
         } else {
             log.warn("cancelLeaveApplyByApplyNo: no affirm email record found for applyNo={}", trimmedApplyNo);
+        }
+    }
+
+    /**
+     * Port InfoApplyLeaveDaoImpl#delAttendanceApplyInfoForBatch dự án cũ, với mỗi đơn:
+     * PR_DELETE_LEAVE_CONFIRM -> ghi AR_SHIFT_CHANGE -> ACTIVITY = 0 -> xóa AR_APPLY_RESULT -> PR_AFFIRM_CANCEL.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteLeaveApplyBatch(List<String> applyNos) {
+        if (applyNos == null || applyNos.isEmpty()) {
+            throw new IllegalArgumentException("applyNos is required");
+        }
+        for (String raw : applyNos) {
+            String applyNo = toTrimmedString(raw);
+            if (applyNo.isEmpty()) {
+                continue;
+            }
+            try {
+                log.info("deleteLeaveApplyBatch applyNo={}", applyNo);
+                Map<String, Object> deleteParams = new HashMap<>();
+                deleteParams.put("applyNo", applyNo);
+                deleteParams.put("message", "");
+                essLeaveApplymapper.callDeleteLeaveConfirm(deleteParams);
+                String deleteMsg = toTrimmedString(deleteParams.get("message"));
+                if (isProcedureErrorMessage(deleteMsg)) {
+                    throw new IllegalStateException(deleteMsg);
+                }
+
+                essLeaveApplymapper.insertArShiftChangeForLeave(applyNo);
+                essLeaveApplymapper.softDeleteLeaveApply(applyNo);
+                essLeaveApplymapper.deleteArApplyResult(applyNo);
+
+                Map<String, Object> affirmInfo = essLeaveApplymapper.selectAffirmEmailForCancel(applyNo);
+                if (affirmInfo != null) {
+                    Map<String, Object> cancelParams = new HashMap<>();
+                    cancelParams.put("applyNo", toTrimmedString(affirmInfo.get("APPLY_NO")));
+                    cancelParams.put("applyType", toTrimmedString(affirmInfo.get("APPLY_TYPE")));
+                    cancelParams.put("applyFlag", toTrimmedString(affirmInfo.get("APPLY_FLAG")));
+                    cancelParams.put("message", "");
+                    essLeaveApplymapper.callAffirmCancel(cancelParams);
+                    String cancelMsg = toTrimmedString(cancelParams.get("message"));
+                    if (isProcedureErrorMessage(cancelMsg)) {
+                        throw new IllegalStateException(cancelMsg);
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.error("deleteLeaveApplyBatch lỗi tại applyNo={}", applyNo, e);
+                throw e;
+            }
         }
     }
 

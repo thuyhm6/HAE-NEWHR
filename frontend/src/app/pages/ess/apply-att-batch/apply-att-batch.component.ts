@@ -13,9 +13,15 @@ import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
+import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
+import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { ApplyDetailModalComponent } from '../../../shared/apply-detail-modal/apply-detail-modal.component';
+import { buildDeptTree } from '../../hrm/contract/contract-info.util';
+import { ArPersonalListService } from '../ar-personal-list/ar-personal-list.service';
+import { POST_FAMILY_PARENT_CODE } from '../attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { EmployeeSearchResult, SstOtApplyService } from '../sst-ot-apply/sst-ot-apply.service';
 import { LEAVE_TYPE_PARENT_CODE, MyLeaveApplyListService, SyCodeOption } from '../my-leave-apply-list/my-leave-apply-list.service';
 import {
@@ -52,10 +58,21 @@ interface AttRowVm {
   createDate: string;
   updatedBy: string;
   updateDate: string;
+  applyDate: string;
+  totVacCnt: string;
+  remainVacCnt: string;
+  affirmFlagName: string;
+  confirmFlag: string;
   approvers: ApproverInput[];
 }
 
 type PickerTarget = 'searchFilter' | 'rowEmployee' | 'approver';
+
+/** Mã cha SY_CODE: trạng thái duyệt (14014304), loại ca (400223) - giống JSP cũ. */
+const AFFIRM_FLAG_PARENT_CODE = '14014304';
+const SHIFT_TYPE_PARENT_CODE = '400223';
+/** Đơn bị từ chối / đã hủy: JSP cũ khóa checkbox. */
+const LOCKED_FLAGS = ['14014309', '14014310'];
 
 const FEMALE_ONLY_LEAVE_TYPES = ['141474', '27'];
 const WOMEN_LEAVE_TYPE = '141474';
@@ -63,14 +80,10 @@ const ANNUAL_LEAVE_TYPE = '26';
 const FEMALE_SEX_CODE = '1325';
 const APPROVED_FLAG = '14014308';
 
-function currentWeekRange(): { from: Date; to: Date } {
+/** JSP cũ mặc định khoảng ngày = hôm nay ~ hôm nay. */
+function defaultDateRange(): { from: Date; to: Date } {
   const today = new Date();
-  const day = today.getDay() || 7;
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - day + 1);
-  const sunday = new Date(today);
-  sunday.setDate(today.getDate() - day + 7);
-  return { from: monday, to: sunday };
+  return { from: today, to: new Date(today) };
 }
 
 function parseApiDateTime(value: string | undefined): Date | null {
@@ -100,7 +113,13 @@ function formatDuration(applyLength: string, dayHours: string, i18n: I18nService
 }
 
 /**
- * HR/quản lý xem+xin nghỉ phép hàng loạt thay bất kỳ nhân viên nào - port lại
+ * Màn ar/attendanceMintenance/viewApplyAttManagentByAnyApproverList (JSP cũ cùng tên):
+ * bộ lọc Mã NV/Họ tên, phòng ban (gồm con), nhóm NV, khoảng ngày, loại ca, trạng thái
+ * duyệt (+ "Hủy bỏ" = ẩn đơn đã hủy), trạng thái xác nhận nhân sự, loại nghỉ; khối
+ * "Thực hiện tất cả" áp loại nghỉ/thời gian/lý do cho các dòng đã chọn; nút Tra cứu /
+ * Thêm mới / Xóa (xóa mềm + hủy phê duyệt) / Lưu / Xuất Excel.
+ *
+ * Ghi chú lịch sử: HR/quản lý xem+xin nghỉ phép hàng loạt thay bất kỳ nhân viên nào - port lại
  * từ ess/infoApplyAttendance/viewApplyAttBatchByAnyApproverList.html (đã xoá)
  * sang Angular + NG-ZORRO, dùng nz-table thay jQuery DataTables. Cấu trúc
  * gần giống Batch K (ApplyOtBatchComponent) nhưng đơn giản hơn (không có
@@ -132,6 +151,7 @@ function formatDuration(applyLength: string, dayHours: string, i18n: I18nService
     NzSelectModule,
     NzTableModule,
     NzTagModule,
+    NzTreeSelectModule,
   ],
   templateUrl: './apply-att-batch.component.html',
   styleUrl: './apply-att-batch.component.scss',
@@ -146,22 +166,37 @@ export class ApplyAttBatchComponent implements OnInit {
   private readonly service = inject(ApplyAttBatchService);
   private readonly leaveTypeService = inject(MyLeaveApplyListService);
   private readonly otService = inject(SstOtApplyService);
+  private readonly deptService = inject(ArPersonalListService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly searchEmpKeyword = signal('');
+  protected readonly searchDeptNo = signal<string | null>(null);
+  protected readonly searchPostFamily = signal<string | null>(null);
   protected readonly searchFromDate = signal<Date | null>(null);
   protected readonly searchToDate = signal<Date | null>(null);
+  protected readonly searchShiftNo = signal<string | null>(null);
   protected readonly searchAffirmFlag = signal<string | null>(null);
+  protected readonly searchCancelFlag = signal(false);
   protected readonly searchConfirmFlag = signal<string | null>(null);
   protected readonly searchLeaveTypeCode = signal<string | null>(null);
 
   protected readonly leaveTypeOptions = signal<SyCodeOption[]>([]);
+  protected readonly affirmFlagOptions = signal<SyCodeOption[]>([]);
+  protected readonly postFamilyOptions = signal<SyCodeOption[]>([]);
+  protected readonly shiftTypeOptions = signal<SyCodeOption[]>([]);
+  protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
+
+  // Khối "Thực hiện tất cả" (fillItem JSP cũ).
+  protected readonly fillLeaveTypeCode = signal<string | null>(null);
+  protected readonly fillFromTime = signal<Date | null>(null);
+  protected readonly fillToTime = signal<Date | null>(null);
+  protected readonly fillReason = signal('');
 
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
-  protected readonly cancelling = signal(false);
+  protected readonly deleting = signal(false);
   protected readonly rows = signal<AttRowVm[]>([]);
 
   protected readonly pickerVisible = signal(false);
@@ -178,20 +213,28 @@ export class ApplyAttBatchComponent implements OnInit {
   private calcTokens = new Map<string, number>();
 
   protected readonly allChecked = computed(() => {
-    const cancelable = this.rows().filter((r) => this.isCancelable(r));
-    return cancelable.length > 0 && cancelable.every((r) => r.checked);
+    const checkable = this.rows().filter((r) => this.isCheckable(r));
+    return checkable.length > 0 && checkable.every((r) => r.checked);
   });
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    const { from, to } = currentWeekRange();
+    const { from, to } = defaultDateRange();
     this.searchFromDate.set(from);
     this.searchToDate.set(to);
-    try {
-      this.leaveTypeOptions.set(await this.leaveTypeService.getCodeList(LEAVE_TYPE_PARENT_CODE));
-    } catch {
-      this.leaveTypeOptions.set([]);
-    }
+    const [leaveTypes, affirmFlags, postFamilies, shiftTypes, depts] = await Promise.all([
+      this.leaveTypeService.getCodeList(LEAVE_TYPE_PARENT_CODE).catch(() => [] as SyCodeOption[]),
+      this.deptService.getCodeList(AFFIRM_FLAG_PARENT_CODE).catch(() => [] as SyCodeOption[]),
+      this.deptService.getCodeList(POST_FAMILY_PARENT_CODE).catch(() => [] as SyCodeOption[]),
+      this.deptService.getCodeList(SHIFT_TYPE_PARENT_CODE).catch(() => [] as SyCodeOption[]),
+      this.deptService.getAuthorizedDepartments().catch(() => []),
+    ]);
+    this.leaveTypeOptions.set(leaveTypes);
+    this.affirmFlagOptions.set(affirmFlags);
+    this.postFamilyOptions.set(postFamilies);
+    this.shiftTypeOptions.set(shiftTypes);
+    this.deptTreeNodes.set(buildDeptTree(depts));
+    // JSP cũ mở trang là hiển thị danh sách ngay.
     await this.search();
   }
 
@@ -199,8 +242,21 @@ export class ApplyAttBatchComponent implements OnInit {
     return opt.codeName || opt.nameVi || opt.codeNo;
   }
 
-  isCancelable(row: AttRowVm): boolean {
-    return !row.isNew && row.affirmFlag === APPROVED_FLAG;
+  /** Checkbox: dòng mới hoặc đơn chưa bị từ chối/hủy (JSP cũ disable 14014309/14014310). */
+  isCheckable(row: AttRowVm): boolean {
+    return row.isNew || !LOCKED_FLAGS.includes(row.affirmFlag);
+  }
+
+  /** Trạng thái duyệt + trạng thái xác nhận nhân sự (cột "Trạng thái duyệt" JSP cũ). */
+  confirmLabel(row: AttRowVm): string {
+    if (row.confirmFlag === '1') return this.i18n.t('ess.title.RENSHITONGGUO', 'Nhân sự phê duyệt');
+    if (row.confirmFlag === '2') return this.i18n.t('ess.title.RENSHIFOUJUE', 'Nhân sự từ chối');
+    return this.i18n.t('ess.title.WEIQUEREN', 'Chưa xác nhận');
+  }
+
+  private leaveTypeLabel(code: string): string {
+    const opt = this.leaveTypeOptions().find((o) => o.codeNo === code);
+    return opt ? this.codeLabel(opt) : code;
   }
 
   formatDuration(row: AttRowVm): string {
@@ -240,6 +296,11 @@ export class ApplyAttBatchComponent implements OnInit {
       createDate: r.createDate ?? '',
       updatedBy: r.updatedBy ?? '',
       updateDate: r.updateDate ?? '',
+      applyDate: r.applyDate ?? '',
+      totVacCnt: r.totVacCnt ?? '',
+      remainVacCnt: r.remainVacCnt ?? '',
+      affirmFlagName: r.affirmFlagName ?? '',
+      confirmFlag: r.confirmFlag ?? '',
       approvers: [],
     };
   }
@@ -269,12 +330,27 @@ export class ApplyAttBatchComponent implements OnInit {
       createDate: '',
       updatedBy: '',
       updateDate: '',
+      applyDate: '',
+      totVacCnt: '',
+      remainVacCnt: '',
+      affirmFlagName: '',
+      confirmFlag: '',
       approvers: [],
     };
   }
 
   updateRow(rowKey: string, patch: Partial<AttRowVm>): void {
     this.rows.update((rows) => rows.map((r) => (r.rowKey === rowKey ? { ...r, ...patch } : r)));
+  }
+
+  /** Sửa ô nào thì tự tick dòng đó (giống editable của JSP cũ). */
+  private editRow(rowKey: string, patch: Partial<AttRowVm>): void {
+    const row = this.getRow(rowKey);
+    this.updateRow(rowKey, row && this.isCheckable(row) ? { ...patch, checked: true } : patch);
+  }
+
+  onReasonChange(rowKey: string, value: string): void {
+    this.editRow(rowKey, { leaveReason: value });
   }
 
   private getRow(rowKey: string): AttRowVm | undefined {
@@ -285,10 +361,14 @@ export class ApplyAttBatchComponent implements OnInit {
     this.loading.set(true);
     try {
       const filter: AttBatchFilter = {
-        keyword: this.searchEmpKeyword() || undefined,
+        keyword: this.searchEmpKeyword().trim() || undefined,
+        deptNo: this.searchDeptNo() ?? undefined,
+        postFamily: this.searchPostFamily() ?? undefined,
         fromDate: this.toApiDate(this.searchFromDate()),
         toDate: this.toApiDate(this.searchToDate()),
+        shiftNo: this.searchShiftNo() ?? undefined,
         affirmFlag: this.searchAffirmFlag() ?? undefined,
+        cancelFlag: this.searchCancelFlag() ? '1' : undefined,
         confirmFlag: this.searchConfirmFlag() ?? undefined,
         leaveTypeCode: this.searchLeaveTypeCode() ?? undefined,
       };
@@ -304,13 +384,41 @@ export class ApplyAttBatchComponent implements OnInit {
 
   clearSearch(): void {
     this.searchEmpKeyword.set('');
-    const { from, to } = currentWeekRange();
+    this.searchDeptNo.set(null);
+    this.searchPostFamily.set(null);
+    const { from, to } = defaultDateRange();
     this.searchFromDate.set(from);
     this.searchToDate.set(to);
+    this.searchShiftNo.set(null);
     this.searchAffirmFlag.set(null);
+    this.searchCancelFlag.set(false);
     this.searchConfirmFlag.set(null);
     this.searchLeaveTypeCode.set(null);
     this.search();
+  }
+
+  /** "Thực hiện tất cả" - port fillItem(): áp loại nghỉ (+ lý do, thời gian nếu có) cho dòng đã chọn. */
+  async fillAll(): Promise<void> {
+    const targets = this.rows().filter((r) => r.checked && this.isCheckable(r));
+    if (!targets.length) {
+      this.message.error(this.i18n.t('ar.viewApplyAttenanceManagentInfoList.QINGXUANZEXIUGAINEIRONG.b', 'Xin chọn nội dung sửa'));
+      return;
+    }
+    const leaveTypeCode = this.fillLeaveTypeCode() ?? '';
+    const reason = this.fillReason();
+    const from = this.fillFromTime();
+    const to = this.fillToTime();
+    for (const row of targets) {
+      const patch: Partial<AttRowVm> = {};
+      if (leaveTypeCode) patch.leaveTypeCode = leaveTypeCode;
+      if (reason) patch.leaveReason = reason;
+      if (from && to) {
+        patch.leaveFromTime = new Date(from);
+        patch.leaveToTime = new Date(to);
+      }
+      this.updateRow(row.rowKey, patch);
+    }
+    await Promise.all(targets.map((r) => this.calcLeaveLength(r.rowKey)));
   }
 
   addEmptyRow(): void {
@@ -471,22 +579,22 @@ export class ApplyAttBatchComponent implements OnInit {
   }
 
   async onLeaveTypeChange(rowKey: string, value: string | null): Promise<void> {
-    this.updateRow(rowKey, { leaveTypeCode: value ?? '' });
+    this.editRow(rowKey, { leaveTypeCode: value ?? '' });
     await this.calcLeaveLength(rowKey);
   }
 
   async onFromTimeChange(rowKey: string, value: Date | null): Promise<void> {
-    this.updateRow(rowKey, { leaveFromTime: value });
+    this.editRow(rowKey, { leaveFromTime: value });
     await this.calcLeaveLength(rowKey);
   }
 
   async onToTimeChange(rowKey: string, value: Date | null): Promise<void> {
-    this.updateRow(rowKey, { leaveToTime: value });
+    this.editRow(rowKey, { leaveToTime: value });
     await this.calcLeaveLength(rowKey);
   }
 
   toggleAll(checked: boolean): void {
-    this.rows.update((rows) => rows.map((r) => (this.isCancelable(r) ? { ...r, checked } : r)));
+    this.rows.update((rows) => rows.map((r) => (this.isCheckable(r) ? { ...r, checked } : r)));
   }
 
   openDetail(row: AttRowVm): void {
@@ -553,7 +661,12 @@ export class ApplyAttBatchComponent implements OnInit {
 
   async saveAll(): Promise<void> {
     const newRows = this.rows().filter((r) => r.isNew);
-    const resubmitRows = this.rows().filter((r) => this.isCancelable(r) && r.checked);
+    const resubmitRows = this.rows().filter((r) => !r.isNew && r.checked && this.isCheckable(r));
+    // JSP cũ: đơn đã có chỉ được lưu lại khi trạng thái duyệt = đã duyệt.
+    if (resubmitRows.some((r) => r.affirmFlag !== APPROVED_FLAG)) {
+      this.message.error(this.i18n.t('ar.viewApplyAttenanceManagentInfoList.SHENPIZHUANGTAIWEITONGGUO.b', 'Chỉ có thể lưu khi trạng thái phê duyệt là duyệt'));
+      return;
+    }
 
     for (const row of newRows) {
       if (!row.personId) {
@@ -642,82 +755,101 @@ export class ApplyAttBatchComponent implements OnInit {
     }
   }
 
-  cancelSelected(): void {
-    const checked = this.rows().filter((r) => this.isCancelable(r) && r.checked);
+  /** Nút "Xóa" - port delLeaveApplyCallbackBatch(): xóa mềm các đơn đã chọn + hủy phê duyệt. */
+  deleteSelected(): void {
+    const checked = this.rows().filter((r) => r.checked && this.isCheckable(r));
     if (!checked.length) {
-      this.message.warning(this.i18n.t('applyAtt.msg.selectCancelRow', 'Vui lòng chọn đơn cần hủy!'));
+      this.message.error(this.i18n.t('alert.message.ess.affirmApply.chooseApplyRecordFirstForBatch', 'Lựa chọn danh sách đăng ký sau đó thực hiện hàng loạt!'));
       return;
     }
     this.modal.confirm({
-      nzTitle: this.i18n.t('applyAtt.msg.confirmCancelSelected', 'Bạn có chắc chắn muốn hủy đơn đã chọn không?'),
-      nzOnOk: () => this.doCancelSelected(checked.map((r) => r.applyNo)),
+      nzTitle: this.i18n.t('ar.viewApplyAttenanceManagentInfoList.QUEDINGPILIANGQUXIAOMA.b', 'Đồng ý hủy bỏ không?'),
+      nzOnOk: () => this.doDeleteSelected(checked),
     });
   }
 
-  private async doCancelSelected(applyNos: (string | number)[]): Promise<void> {
-    this.cancelling.set(true);
+  private async doDeleteSelected(checked: AttRowVm[]): Promise<void> {
+    // Dòng mới chưa lưu chỉ cần bỏ khỏi bảng.
+    const newKeys = new Set(checked.filter((r) => r.isNew).map((r) => r.rowKey));
+    if (newKeys.size) {
+      this.rows.update((rows) => rows.filter((r) => !newKeys.has(r.rowKey)));
+    }
+    const applyNos = checked.filter((r) => !r.isNew && r.applyNo).map((r) => r.applyNo);
+    if (!applyNos.length) return;
+    this.deleting.set(true);
     try {
-      const errors: string[] = [];
-      for (const applyNo of applyNos) {
-        const res = await this.service.cancel(applyNo);
-        if (!res.success) errors.push(res.error || this.i18n.t('arOtf.msg.cancelError', 'Lỗi khi gửi yêu cầu hủy đơn'));
-      }
-      if (errors.length) {
-        errors.forEach((e) => this.message.error(e));
-      } else {
-        this.message.success(this.i18n.t('applyAtt.msg.cancelAllSuccess', 'Hủy đơn thành công!'));
-        await this.search();
-      }
-    } finally {
-      this.cancelling.set(false);
-    }
-  }
-
-  resubmitLine(rowKey: string): void {
-    const row = this.getRow(rowKey);
-    if (!row) return;
-    if (!row.personId) {
-      this.message.warning(this.i18n.t('applyAtt.msg.missingEmp', 'Chưa chọn nhân viên!'));
-      return;
-    }
-    if (!row.leaveTypeCode) {
-      this.message.warning(this.i18n.t('applyAtt.msg.missingType', 'Chưa chọn loại nghỉ!'));
-      return;
-    }
-    if (!row.leaveFromTime) {
-      this.message.warning(this.i18n.t('applyAtt.msg.missingFrom', 'Chưa chọn Từ lúc!'));
-      return;
-    }
-    if (!row.leaveToTime) {
-      this.message.warning(this.i18n.t('applyAtt.msg.missingTo', 'Chưa chọn Đến lúc!'));
-      return;
-    }
-    const err = this.validateLeaveRow(row);
-    if (err) {
-      this.message.warning(err);
-      return;
-    }
-
-    this.modal.confirm({
-      nzTitle: this.i18n.t('applyAtt.msg.confirmResubmitLine', 'Bạn có chắc chắn muốn lưu lại đơn này? Hệ thống sẽ xóa đơn cũ và tạo mới đơn với thông tin đã chỉnh sửa.'),
-      nzOnOk: () => this.doResubmitLine(rowKey),
-    });
-  }
-
-  private async doResubmitLine(rowKey: string): Promise<void> {
-    const row = this.getRow(rowKey);
-    if (!row) return;
-    try {
-      const res = await this.service.resubmit(this.buildPayload(row, false));
+      const res = await this.service.deleteBatch(applyNos);
       if (res.success) {
-        this.message.success(res.message || this.i18n.t('applyAtt.msg.resubmitLineSuccess', 'Lưu lại đơn thành công!'));
+        this.message.success(this.i18n.t(res.messageKey || 'alert.message.delete_success', 'Xóa thành công!'));
         await this.search();
       } else {
-        this.message.error(res.error || this.i18n.t('arOtf.msg.saveError', 'Lỗi khi gửi dữ liệu'));
+        this.message.error(res.message || this.i18n.t(res.messageKey || 'alert.message.delete_fail', 'Xóa thất bại!'));
       }
     } catch {
-      this.message.error(this.i18n.t('arOtf.msg.saveError', 'Lỗi khi gửi dữ liệu'));
+      this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
+    } finally {
+      this.deleting.set(false);
     }
+  }
+
+  /** Xuất Excel các cột như bảng (JSP cũ dùng autoExcel SQL_SEQMEAN=122). */
+  exportExcel(): void {
+    const t = (k: string, f: string) => this.i18n.t(k, f);
+    const day = t('ar.viewsummaryparameteritem.title.day', 'Ngày');
+    const fmt = (d: Date | null, p: string) => (d ? formatDate(d, p, 'en-US') : '');
+    const header = [
+      'NO',
+      t('org.title.LOCAL_NAME', 'Họ tên'),
+      t('ess.infoApply.EMPID', 'Mã nhân viên'),
+      t('ess.infoApply.DEPT', 'Phòng ban'),
+      t('ess.viewApply.title.applyDate', 'Ngày xin phép'),
+      t('ess.infoApply.sum_year_leave_days', 'Tổng phép năm'),
+      t('ess.infoApply.nianjiashengyu', 'Còn lại'),
+      t('hr.viewPersonalInfo.title.banzu', 'Ca'),
+      t('ess.infoApply.localyn', 'Loại nghỉ phép'),
+      t('hrm.recruitManage.START_DATE1', 'Ngày bắt đầu'),
+      t('ess.infoApply.title.startTime', 'Thời gian bắt đầu'),
+      t('ess.infoApply.title.evectionEndTime1', 'Ngày kết thúc'),
+      t('ess.infoApply.title.endTime', 'Thời gian kết thúc'),
+      t('ess.infoApply.duration', 'Thời lượng'),
+      t('ess.infoApply.Reason', 'Lý do'),
+      t('hrm.contractInfo.APPROVAL_PERSON', 'Người duyệt'),
+      t('ess.affirmApply.title.remark.shenpizhuangtai', 'Trạng thái duyệt'),
+      t('ar.viewApplyAttenanceManagentInfoList.CHUANGJIANREN.b', 'Người tạo'),
+      t('pa.salary.canShu.chuanJianRiQi', 'Ngày tạo'),
+      t('ar.viewApplyAttenanceManagentInfoList.XIUGAIZHE.b', 'Người sửa'),
+      t('ar.viewApplyAttenanceManagentInfoList.XIUGAIRIQI.b', 'Thời gian sửa'),
+    ];
+    const data = this.rows()
+      .filter((r) => !r.isNew)
+      .map((r, i) => [
+        i + 1,
+        r.localName,
+        r.empId,
+        r.deptName,
+        r.applyDate,
+        r.totVacCnt ? `${r.totVacCnt} ${day}` : '',
+        r.remainVacCnt ? `${r.remainVacCnt} ${day}` : '',
+        r.shiftName,
+        this.leaveTypeLabel(r.leaveTypeCode),
+        fmt(r.leaveFromTime, 'dd/MM/yyyy'),
+        fmt(r.leaveFromTime, 'HH:mm'),
+        fmt(r.leaveToTime, 'dd/MM/yyyy'),
+        fmt(r.leaveToTime, 'HH:mm'),
+        this.formatDuration(r),
+        r.leaveReason,
+        (r.affirmStr || '').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '').trim(),
+        `${r.affirmFlagName} ${this.confirmLabel(r)}`.trim(),
+        r.createdBy,
+        r.createDate,
+        r.updatedBy,
+        r.updateDate,
+      ]);
+    const ws = XLSX.utils.aoa_to_sheet([header, ...data]);
+    ws['!cols'] = [6, 22, 12, 28, 12, 10, 10, 18, 20, 12, 10, 12, 10, 14, 30, 36, 28, 24, 20, 24, 20].map((wch) => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    XLSX.writeFile(wb, `ApplyAttManagent_${formatDate(new Date(), 'yyyyMMddHHmmss', 'en-US')}.xlsx`);
   }
 
   private confirmAsync(title: string): Promise<boolean> {

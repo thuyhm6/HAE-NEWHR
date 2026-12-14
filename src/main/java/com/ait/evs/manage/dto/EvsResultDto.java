@@ -86,6 +86,9 @@ public class EvsResultDto {
 
     // ── Tham số tìm kiếm ─────────────────────────────────────────────────────
     private String deptNos;
+
+    /** Bộ lọc nhóm đánh giá, dạng chuỗi "a,b,c". */
+    private String evsGroups;
     private String empSearch;
     private String statusFilter;
     private String evsType;

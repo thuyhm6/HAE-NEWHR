@@ -1,6 +1,7 @@
 package com.ait.ess.infoApplyAttendance.service.impl;
 
 import com.ait.ar.attendanceMintenance.mapper.EssLeaveApplyMapper;
+import com.ait.ar.attendanceSettings.mapper.ArAttendanceEmpSpecialMapper;
 import com.ait.ar.attendanceMintenance.service.EssLeaveApplyService;
 import com.ait.ess.infoApplyAttendance.dto.EssApplyAttBatchDto;
 import com.ait.ess.infoApplyAttendance.dto.EssApplyAttBatchSaveDto;
@@ -14,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -39,6 +42,10 @@ public class EssApplyAttBatchServiceImpl implements EssApplyAttBatchService {
     private static final List<String> NOT_DELETABLE_FLAGS = Arrays.asList("14014309", "14014310");
     private static final List<String> FEMALE_SEX_CODES = Arrays.asList("1325", "14013823");
     private static final List<String> MALE_SEX_CODES = Arrays.asList("1326", "14013822");
+    /** Nghỉ bổ sung đặc biệt - chỉ NV có trong AR_ATTENDANCE_EMP_SPECIAL */
+    private static final String SPECIAL_LEAVE_CODE = "29";
+    private static final String KEY_NOT_ALLOW_SPECIAL = "alert.message.ess.infoApply.notAllowSpecialLeave";
+    private static final String KEY_SPECIAL_EXCEEDED = "alert.message.ess.infoApply.specialLeaveExceeded";
     /** Oracle giới hạn 1000 phần tử trong mệnh đề IN */
     private static final int IN_CHUNK_SIZE = 900;
 
@@ -50,6 +57,9 @@ public class EssApplyAttBatchServiceImpl implements EssApplyAttBatchService {
 
     @Autowired
     private EssLeaveApplyService leaveApplyService;
+
+    @Autowired
+    private ArAttendanceEmpSpecialMapper empSpecialMapper;
 
     @Autowired
     private SyAffirmEmailService affirmEmailService;
@@ -187,6 +197,8 @@ public class EssApplyAttBatchServiceImpl implements EssApplyAttBatchService {
         if (items == null || items.isEmpty()) {
             throw new BusinessException("ar.alert.message.viewardetail.choosetoadd", null);
         }
+        // Cộng dồn số ngày code 29 theo từng hạn mức trong cùng lần lưu (màn hình batch)
+        Map<String, BigDecimal> pendingSpecialDays = new HashMap<>();
         try {
             for (EssApplyAttBatchSaveDto item : items) {
                 String name = trim(item.getLocalName());
@@ -196,6 +208,8 @@ public class EssApplyAttBatchServiceImpl implements EssApplyAttBatchService {
                 if (sexError != null) {
                     throw new BusinessException(sexError, name);
                 }
+                // Nghỉ bổ sung đặc biệt (code 29): quyền + hạn mức (checkSpecialLeaveAllowed bản cũ)
+                checkSpecialLeaveQuota(item, name, pendingSpecialDays);
                 // Thời lượng không được nhỏ hơn MIN_VALUE của loại nghỉ (AR_ITEM_PARAM)
                 checkMinValue(item, name);
 
@@ -290,6 +304,89 @@ public class EssApplyAttBatchServiceImpl implements EssApplyAttBatchService {
         Map<String, Object> result = new HashMap<>();
         result.put("misDocIds", misDocIds);
         return result;
+    }
+
+    @Override
+    public String checkLeaveType(String personId, String leaveTypeCode, String leaveDate) {
+        log.info("checkLeaveType personId={} leaveTypeCode={} leaveDate={}", personId, leaveTypeCode, leaveDate);
+        try {
+            if (SPECIAL_LEAVE_CODE.equals(trim(leaveTypeCode))) {
+                if (isBlank(personId)) {
+                    return KEY_NOT_ALLOW_SPECIAL;
+                }
+                return empSpecialMapper.countValidByPerson(personId.trim(), toIsoDate(leaveDate)) > 0 ? null : KEY_NOT_ALLOW_SPECIAL;
+            }
+            return checkLeaveSex(personId, leaveTypeCode);
+        } catch (Exception e) {
+            log.error("checkLeaveType error personId={} leaveTypeCode={}", personId, leaveTypeCode, e);
+            throw e;
+        }
+    }
+
+    /**
+     * Port ArAttendanceEmpSpecialSerImpl#checkSpecialLeaveQuota (Hanwha_HAE): NV phải có hạn mức còn hiệu lực
+     * tại ngày bắt đầu nghỉ và (đã dùng + xin lần này) không vượt ALLOW_DAYS.
+     */
+    private void checkSpecialLeaveQuota(EssApplyAttBatchSaveDto item, String name, Map<String, BigDecimal> pendingDays) {
+        if (!SPECIAL_LEAVE_CODE.equals(trim(item.getLeaveTypeCode()))) {
+            return;
+        }
+        String personId = trim(item.getPersonId());
+        if (personId.isEmpty()) {
+            throw new BusinessException(KEY_NOT_ALLOW_SPECIAL, name);
+        }
+        String from = trim(item.getLeaveFromTime());
+        Map<String, Object> quota = empSpecialMapper.selectQuotaByPerson(personId, toIsoDate(from), trim(item.getApplyNo()));
+        if (quota == null) {
+            throw new BusinessException(KEY_NOT_ALLOW_SPECIAL, name);
+        }
+        BigDecimal requestDays = toDecimal(empSpecialMapper.selectSpecialLeaveDays(personId, from, trim(item.getLeaveToTime())));
+        String quotaId = trim(quota.get("ID"));
+        BigDecimal allowDays = toDecimal(quota.get("ALLOW_DAYS"));
+        BigDecimal usedDays = toDecimal(quota.get("USED_DAYS"));
+        BigDecimal pending = pendingDays.get(quotaId);
+        if (pending != null) {
+            usedDays = usedDays.add(pending);
+        }
+        // So sánh làm tròn 2 chữ số để tránh sai số chia giờ/ngày (giống bản cũ)
+        if (usedDays.add(requestDays).setScale(2, RoundingMode.HALF_UP).compareTo(allowDays.setScale(2, RoundingMode.HALF_UP)) > 0) {
+            throw new BusinessException(KEY_SPECIAL_EXCEEDED, name,
+                    new Object[] {fmtDays(allowDays), fmtDays(usedDays), fmtDays(requestDays)});
+        }
+        pendingDays.put(quotaId, (pending == null ? BigDecimal.ZERO : pending).add(requestDays));
+    }
+
+    /** "YYYY-MM-DD[ HH:MI]" hoặc "DD/MM/YYYY[ ...]" -> "YYYY-MM-DD"; không hợp lệ -> "" (SQL dùng ngày hiện tại). */
+    private static String toIsoDate(String value) {
+        String v = trim(value);
+        if (v.length() >= 10) {
+            v = v.substring(0, 10);
+        }
+        if (v.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            return v;
+        }
+        if (v.matches("\\d{2}[/-]\\d{2}[/-]\\d{4}")) {
+            return v.substring(6, 10) + "-" + v.substring(3, 5) + "-" + v.substring(0, 2);
+        }
+        return "";
+    }
+
+    private static BigDecimal toDecimal(Object value) {
+        String s = trim(value);
+        if (s.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        try {
+            return new BigDecimal(s);
+        } catch (NumberFormatException e) {
+            return BigDecimal.ZERO;
+        }
+    }
+
+    /** Tối đa 2 chữ số thập phân, bỏ số 0 thừa. */
+    private static String fmtDays(BigDecimal value) {
+        BigDecimal v = value.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
+        return v.signum() == 0 ? "0" : v.toPlainString();
     }
 
     /** Port đoạn so sánh MIN_VALUE trong InfoApplyLeaveDaoImpl#saveAttApplyInfoByAnyApproverForBatch */

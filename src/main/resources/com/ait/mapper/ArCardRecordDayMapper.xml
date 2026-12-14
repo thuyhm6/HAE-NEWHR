@@ -16,6 +16,7 @@
         <result property="shiftNo"            column="SHIFT_NO"/>
         <result property="shiftName"          column="SHIFT_NAME"/>
         <result property="shiftTime"          column="SHIFT_TIME"/>
+        <result property="groupName"          column="GROUP_NAME"/>
         <result property="changeShiftPerson"  column="CHANGE_SHIFT_PERSON"/>
         <result property="eatTimes"           column="EAT_TIMES"/>
         <result property="leaveContent"       column="LEAVE_CONTENT"/>
@@ -44,11 +45,22 @@
         <if test="shiftNoFilter != null and shiftNoFilter != ''">
             AND D.SHIFT_NO = #{shiftNoFilter, jdbcType=VARCHAR}
         </if>
-        <if test="missingCard != null and missingCard == '1'">
-            AND (D.IN_TIME IS NULL OR D.OUT_TIME IS NULL)
+        <!-- Port điều kiện CARD_FLAG (getArCardRecordDayList - sqlArCardRecord.xml) dự án cũ:
+             1 thiếu thẻ vào, 2 thiếu thẻ ra, 3 thiếu cả hai, 4 đủ thẻ. -->
+        <if test="cardFlag != null and cardFlag == '1'">
+            AND D.IN_TIME IS NULL
         </if>
-        <if test="missingCard != null and missingCard == '2'">
+        <if test="cardFlag != null and cardFlag == '2'">
+            AND D.OUT_TIME IS NULL
+        </if>
+        <if test="cardFlag != null and cardFlag == '3'">
+            AND D.IN_TIME IS NULL AND D.OUT_TIME IS NULL
+        </if>
+        <if test="cardFlag != null and cardFlag == '4'">
             AND D.IN_TIME IS NOT NULL AND D.OUT_TIME IS NOT NULL
+        </if>
+        <if test="groupNo != null and groupNo != ''">
+            AND D.GROUP_NO = #{groupNo, jdbcType=VARCHAR}
         </if>
     </sql>
 
@@ -60,6 +72,7 @@
                HR.CPNY_ID,
                HR.EMP_TYPE_CODE,
                HR.DEPTNO,
+               HR.SHIFT_NO                                                                      AS GROUP_NO,
                TO_CHAR(HR.DATE_LEFT, 'YYYY/MM/DD')                                              AS DATE_LEFT,
                GET_DEPT_NAME(HR.DEPTNO, #{lang, jdbcType=VARCHAR})                              AS DEPTNAME,
                GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(HR.DEPTNO, HR.CPNY_ID, '2'),
@@ -86,6 +99,17 @@
         </if>
         <if test="deptNos != null and deptNos != ''">
            AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || TO_CHAR(HR.DEPTNO) || ',') &gt; 0
+        </if>
+        <if test="deptNo != null and deptNo != ''">
+           AND EXISTS (SELECT 1
+                         FROM HR_DEPARTMENT DP
+                        WHERE DP.DEPTNO = HR.DEPTNO
+                          AND DP.ACTIVITY = 1
+                        START WITH DP.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                      CONNECT BY PRIOR DP.DEPTNO = DP.PARENT_DEPT_NO)
+        </if>
+        <if test="postGradeNo != null and postGradeNo != ''">
+           AND HR.POST_GRADE_NO = #{postGradeNo, jdbcType=VARCHAR}
         </if>
     </sql>
 
@@ -143,6 +167,7 @@
                        D.SHIFT_NO,
                        GET_GLOBAL_NAME(D.SHIFT_NO, #{lang, jdbcType=VARCHAR})                  AS SHIFT_NAME,
                        GET_AR_SHIFTNO_WORKTIME(D.SHIFT_NO)                                    AS SHIFT_TIME,
+                       GET_GLOBAL_NAME(D.GROUP_NO, #{lang, jdbcType=VARCHAR})                  AS GROUP_NAME,
                        GET_AR_EATDEDUCT_TIMES(D.AR_DATE_STR, D.AR_DATE_STR, D.PERSON_ID, 'EAT_TIME') AS EAT_TIMES,
                        (SELECT GET_GLOBAL_NAME(E.LEAVE_TYPE_CODE, #{lang, jdbcType=VARCHAR}) || ' (' ||
                                TO_CHAR(E.LEAVE_FROM_TIME, 'DD/MM/YYYY HH24:MI') || ' - ' ||
@@ -206,6 +231,7 @@
                D.SHIFT_NO,
                GET_GLOBAL_NAME(D.SHIFT_NO, #{lang, jdbcType=VARCHAR})                         AS SHIFT_NAME,
                GET_AR_SHIFTNO_WORKTIME(D.SHIFT_NO)                                           AS SHIFT_TIME,
+               GET_GLOBAL_NAME(D.GROUP_NO, #{lang, jdbcType=VARCHAR})                  AS GROUP_NAME,
                GET_AR_EATDEDUCT_TIMES(D.AR_DATE_STR, D.AR_DATE_STR, D.PERSON_ID, 'EAT_TIME') AS EAT_TIMES,
                (SELECT GET_GLOBAL_NAME(E.LEAVE_TYPE_CODE, #{lang, jdbcType=VARCHAR}) || ' (' ||
                        TO_CHAR(E.LEAVE_FROM_TIME, 'DD/MM/YYYY HH24:MI') || ' - ' ||

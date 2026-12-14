@@ -28,4 +28,5 @@ public interface EvsAffirmTarget2Mapper {
     List<EvsItemSstDto> selectItemListByObjectSeq(EvsItemSstDto params);
 
     void updateItemScore2(EvsItemSstDto dto);
+    void callCopyEvsGrade(EvsAffirmTarget2Dto dto);
 }

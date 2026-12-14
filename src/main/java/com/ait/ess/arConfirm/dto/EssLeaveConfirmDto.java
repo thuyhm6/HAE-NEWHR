@@ -36,6 +36,12 @@ public class EssLeaveConfirmDto {
     private String postFamily;
     private String postFamilyName;
     private String confirmBy;
+    /** Số phép năm còn lại (AR_GET_VAC_FOR_ESS) - cột "Còn lại" màu đỏ của JSP cũ. */
+    private String shengyuVacCnt;
+    /** Trạng thái nộp giấy tờ nghỉ ốm (0 chưa nộp / 1 đã nộp) - viewSickLeaveProofConfirmList. */
+    private String proofYn;
+    /** Người xác nhận nộp giấy tờ nghỉ ốm. */
+    private String proofConfirmBy;
 
     // Tham số tìm kiếm
     private String searchEmpId;
@@ -44,6 +50,12 @@ public class EssLeaveConfirmDto {
     private String toDate;
     private String searchLeaveTypeCode;
     private String searchConfirmFlag;
+    /** Phòng ban - lọc cả phòng ban con (CONNECT BY) giống JSP cũ. */
+    private String searchDeptNo;
+    /** Loại nhân viên (SY_CODE 13864). */
+    private String searchEmpTypeCode;
+    /** Trạng thái nộp giấy tờ (0/1) - chỉ dùng cho Sick Leave Proof. */
+    private String searchProofYn;
 
     // Phân trang DataTables
     private int draw;

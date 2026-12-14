@@ -26,6 +26,11 @@ public class EssCoordApplyOtInfoDto {
     private String statusName;
     private String indoorTime;
     private String outdoorTime;
+    /** Thứ trong tuần (AR_CALENDER.IWEEK, 0 = Chủ nhật). */
+    private String iweek;
+    /** Giờ bắt đầu / kết thúc ca (HH24:MI) - cột "Thời gian làm việc". */
+    private String shiftStartTime;
+    private String shiftEndTime;
 
     // Search params
     private String keyword;
@@ -36,6 +41,12 @@ public class EssCoordApplyOtInfoDto {
     private String itemNoSearch;
     private String statusCode;
     private String postFamily;
+    /** Bộ lọc trang viewCoordApplyOtInfoList (port JSP cũ). Nhiều giá trị nối bằng dấu phẩy. */
+    private String postFamilies;
+    private String otTypeCode;
+    private String shiftNameSearch;
+    private String empTypeCode;
+    private String empOffice;
 
     // Pagination
     private int draw;

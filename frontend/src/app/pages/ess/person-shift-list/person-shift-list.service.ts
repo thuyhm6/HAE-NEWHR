@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 export interface PersonShiftRow {
+  /** Số thứ tự theo ngày - cột NO của JSP cũ. */
+  seq?: number;
   ddateStr?: string;
   overTypeIdName?: string;
   shiftName?: string;
@@ -10,28 +12,21 @@ export interface PersonShiftRow {
   dateName?: string;
   shiftStartTime?: string;
   shiftEndTime?: string;
-  indoorTime?: string;
-  outdoorTime?: string;
-  workHours?: string;
 }
 
 const MY_LIST_URL = '/ess/workgroup/api/personShift/myList';
 
 /**
- * Gọi lại nguyên vẹn API JSON sẵn có của trang viewPersonShiftList (không đổi
- * backend) - port lại từ ess/workgroup/viewPersonShiftList.html (Thymeleaf,
- * đã xoá) sang Angular + NG-ZORRO. Đây là trang xem lịch sử ca làm của chính
- * người đang đăng nhập (personId lấy từ session ở backend) nên không cần
- * truyền personId từ client.
+ * Lịch ca làm của chính user đăng nhập (personId lấy từ session ở backend).
+ * Port từ WorkGroupExpericeCtroller#viewPersonShiftList + viewPersonShiftList.jsp dự án cũ.
  */
 @Injectable({ providedIn: 'root' })
 export class PersonShiftListService {
   private readonly http = inject(HttpClient);
 
+  /** Ngày gửi dạng yyyy-MM-dd; bỏ trống cả 2 thì backend mặc định tháng hiện tại. */
   getMyList(startDate?: string, endDate?: string): Promise<PersonShiftRow[]> {
-    return firstValueFrom(
-      this.http.get<PersonShiftRow[]>(MY_LIST_URL, { params: this.toHttpParams({ startDate, endDate }) }),
-    );
+    return firstValueFrom(this.http.get<PersonShiftRow[]>(MY_LIST_URL, { params: this.toHttpParams({ startDate, endDate }) }));
   }
 
   private toHttpParams(filter: Record<string, string | undefined>): Record<string, string> {

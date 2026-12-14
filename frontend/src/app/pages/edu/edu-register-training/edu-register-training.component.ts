@@ -131,7 +131,6 @@ export class EduRegisterTrainingComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     this.typeOptions.set(await this.common.getCodeListSafe(EDU_CODE_TRAINING_TYPE));
-    await this.search();
   }
 
   protected codeLabel(opt: SyCodeOption): string {

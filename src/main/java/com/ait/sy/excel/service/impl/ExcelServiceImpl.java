@@ -1,5 +1,6 @@
 package com.ait.sy.excel.service.impl;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.sy.excel.mapper.ExcelMapper;
 import com.ait.sy.excel.service.ExcelService;
 import org.apache.poi.ss.usermodel.Cell;
@@ -9,7 +10,6 @@ import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
@@ -97,7 +97,7 @@ public class ExcelServiceImpl implements ExcelService {
     private List<String> importScheduleHaeTemplate(MultipartFile file) throws IOException {
         List<String> errors = new ArrayList<>();
 
-        try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+        try (Workbook wb = ExcelUploadUtil.open(file)) {
             Sheet sheet = wb.getSheet("Template");
             if (sheet == null) {
                 sheet = wb.getSheetAt(0);
@@ -171,7 +171,7 @@ public class ExcelServiceImpl implements ExcelService {
         Map<String, Object> clearParams = new HashMap<>();
         mapper.deleteAttendanceApplyTempByUploader(clearParams);
 
-        try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+        try (Workbook wb = ExcelUploadUtil.open(file)) {
             Sheet sheet = wb.getSheet("Template");
             if (sheet == null) {
                 sheet = wb.getSheetAt(0);
@@ -252,7 +252,7 @@ public class ExcelServiceImpl implements ExcelService {
         Map<String, Object> clearParams = new HashMap<>();
         mapper.deleteOvertimeApplyTempByUploader(clearParams);
 
-        try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+        try (Workbook wb = ExcelUploadUtil.open(file)) {
             Sheet sheet = wb.getSheet("Template");
             if (sheet == null) {
                 sheet = wb.getSheetAt(0);

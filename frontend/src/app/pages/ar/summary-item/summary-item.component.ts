@@ -1,79 +1,67 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
-import { NzSwitchModule } from 'ng-zorro-antd/switch';
+import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTagModule } from 'ng-zorro-antd/tag';
 
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
-import { SummaryItemRow, SummaryItemSavePayload, SummaryItemService } from './summary-item.service';
+import { SyLanguageNamesComponent } from '../../../shared/sy-language-names/sy-language-names.component';
+import { SyLanguageName, SyLanguageNamesService } from '../../../shared/sy-language-names/sy-language-names.service';
+import { SummaryItemRow, SummaryItemService } from './summary-item.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 /**
- * CRUD phẳng danh mục "Hạng mục tổng hợp" - port lại từ
- * ar/attendanceSettings/viewSummaryItem.html (đã xoá). Cùng cấu trúc với
- * ArItemComponent (Batch R): itemNo tự sinh, dùng nz-switch cho Trạng thái
- * và "Có hiển thị (Y/N)" thay input/select thô của bản gốc.
+ * Hạng mục tổng hợp - port từ ar/attendanceSettings/viewSummaryItem.jsp, addSummaryItemView.jsp,
+ * updateSummaryItemView.jsp (dự án cũ): tìm theo tên, bảng ID/Tên, Thêm/Sửa (ID + tên đa ngôn ngữ), Xóa (xóa mềm).
  */
 @Component({
   selector: 'app-summary-item',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     NzButtonModule,
     NzCardModule,
     NzFormModule,
-    NzGridModule,
     NzIconModule,
     NzInputModule,
-    NzInputNumberModule,
     NzModalModule,
-    NzSwitchModule,
+    NzSpinModule,
     NzTableModule,
-    NzTagModule,
+    SyLanguageNamesComponent,
   ],
   templateUrl: './summary-item.component.html',
   styleUrl: './summary-item.component.scss',
 })
 export class SummaryItemComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
-  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
-  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
-
   private readonly service = inject(SummaryItemService);
+  private readonly languageService = inject(SyLanguageNamesService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly keyword = signal('');
+  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
-  protected readonly listLoading = signal(false);
+  protected readonly itemName = signal('');
+  protected readonly loading = signal(false);
   protected readonly rows = signal<SummaryItemRow[]>([]);
+  protected readonly selectedNo = signal<string | null>(null);
 
-  protected readonly modalVisible = signal(false);
-  protected readonly modalIsEdit = signal(false);
-  protected readonly savingRecord = signal(false);
+  protected readonly editVisible = signal(false);
+  protected readonly editLoading = signal(false);
+  protected readonly saving = signal(false);
   protected readonly formItemNo = signal<string | null>(null);
-  protected readonly formNameVi = signal('');
-  protected readonly formNameEn = signal('');
-  protected readonly formNameZh = signal('');
-  protected readonly formNameKo = signal('');
-  protected readonly formUnit = signal('');
   protected readonly formStaItemId = signal('');
-  protected readonly formOrderno = signal<number | null>(null);
-  protected readonly formShowYn = signal(true);
-  protected readonly formShowOrder = signal<number | null>(null);
-  protected readonly formActive = signal(true);
+  protected readonly formNames = signal<SyLanguageName[]>([]);
+  protected readonly modalTitle = computed(() =>
+    this.formItemNo() ? this.i18n.t('common.edit', 'Sửa') : this.i18n.t('common.add', 'Thêm'),
+  );
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -81,114 +69,105 @@ export class SummaryItemComponent implements OnInit {
   }
 
   async search(): Promise<void> {
-    this.listLoading.set(true);
+    this.loading.set(true);
     try {
-      this.rows.set(await this.service.getList(this.keyword() || undefined));
+      this.rows.set(await this.service.getList(this.itemName().trim()));
+      if (!this.rows().some((r) => r.itemNo === this.selectedNo())) this.selectedNo.set(null);
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
-      this.listLoading.set(false);
+      this.loading.set(false);
     }
   }
 
-  clearSearch(): void {
-    this.keyword.set('');
-    this.search();
-  }
-
-  openAddModal(): void {
-    this.modalIsEdit.set(false);
-    this.formItemNo.set(null);
-    this.formNameVi.set('');
-    this.formNameEn.set('');
-    this.formNameZh.set('');
-    this.formNameKo.set('');
-    this.formUnit.set('');
-    this.formStaItemId.set('');
-    this.formOrderno.set(null);
-    this.formShowYn.set(true);
-    this.formShowOrder.set(null);
-    this.formActive.set(true);
-    this.modalVisible.set(true);
-  }
-
-  async openEditModal(itemNo: string | undefined): Promise<void> {
-    if (!itemNo) return;
+  async openAdd(): Promise<void> {
+    this.editLoading.set(true);
     try {
-      const d = await this.service.getById(itemNo);
-      this.modalIsEdit.set(true);
-      this.formItemNo.set(d.itemNo ?? itemNo);
-      this.formNameVi.set(d.nameVi ?? '');
-      this.formNameEn.set(d.nameEn ?? '');
-      this.formNameZh.set(d.nameZh ?? '');
-      this.formNameKo.set(d.nameKo ?? '');
-      this.formUnit.set(d.unit ?? '');
-      this.formStaItemId.set(d.staItemId ?? '');
-      this.formOrderno.set(d.orderno ?? null);
-      this.formShowYn.set((d.showYn ?? 'Y') === 'Y');
-      this.formShowOrder.set(d.showOrder ?? null);
-      this.formActive.set((d.activity ?? 1) === 1);
-      this.modalVisible.set(true);
+      this.formNames.set(await this.languageService.getLanguageNames());
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+      return;
+    } finally {
+      this.editLoading.set(false);
     }
+    this.formItemNo.set(null);
+    this.formStaItemId.set('');
+    this.editVisible.set(true);
   }
 
-  closeModal(): void {
-    this.modalVisible.set(false);
-  }
-
-  async saveRecord(): Promise<void> {
-    if (!this.formNameVi().trim()) {
-      this.message.warning(this.i18n.t('common.msg.enterNameVi', 'Vui lòng nhập Tên tiếng Việt'));
+  async openEdit(itemNo?: string): Promise<void> {
+    const target = itemNo ?? this.selectedNo();
+    if (!target) {
+      this.message.warning(this.i18n.t('common.selectRowRequired', 'Vui lòng chọn một bản ghi!'));
       return;
     }
-    const payload: SummaryItemSavePayload = {
-      itemNo: this.formItemNo(),
-      nameVi: this.formNameVi().trim(),
-      nameEn: this.formNameEn().trim(),
-      nameZh: this.formNameZh().trim(),
-      nameKo: this.formNameKo().trim(),
-      unit: this.formUnit().trim(),
-      staItemId: this.formStaItemId().trim(),
-      orderno: this.formOrderno(),
-      showYn: this.formShowYn() ? 'Y' : 'N',
-      showOrder: this.formShowOrder(),
-      activity: this.formActive() ? 1 : 0,
-    };
-    this.savingRecord.set(true);
+    this.selectedNo.set(target);
+    this.editLoading.set(true);
     try {
-      const res = await this.service.save(payload);
-      if (res.success) {
-        this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-        this.modalVisible.set(false);
-        await this.search();
-      } else {
-        this.message.error(res.error || this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
-      }
+      const d = await this.service.getDetail(target);
+      this.formItemNo.set(d.itemNo);
+      this.formStaItemId.set(d.staItemId ?? '');
+      this.formNames.set(d.names ?? []);
+      this.editVisible.set(true);
     } catch {
-      this.message.error(this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
-      this.savingRecord.set(false);
+      this.editLoading.set(false);
     }
   }
 
-  deleteOne(itemNo: string | undefined): void {
-    if (!itemNo) return;
+  async save(): Promise<void> {
+    if (!this.formStaItemId().trim() || !SyLanguageNamesService.isComplete(this.formNames())) {
+      this.message.warning(this.i18n.t('common.requiredFields', 'Vui lòng nhập đầy đủ thông tin bắt buộc'));
+      return;
+    }
+    const isNew = !this.formItemNo();
+    this.saving.set(true);
+    try {
+      const res = await this.service.save({
+        itemNo: this.formItemNo(),
+        staItemId: this.formStaItemId().trim(),
+        names: this.formNames(),
+      });
+      const fallback = res.success ? (isNew ? 'Thêm thành công!' : 'Sửa thành công!') : isNew ? 'Lưu thất bại!' : 'Sửa thất bại!';
+      const text = this.i18n.t(res.messageKey ?? '', fallback);
+      if (res.success) {
+        this.message.success(text);
+        this.editVisible.set(false);
+        await this.search();
+      } else {
+        this.message.error(text);
+      }
+    } catch {
+      this.message.error(this.i18n.t(isNew ? 'alert.message.add_fail' : 'alert.message.update_fail', 'Lưu thất bại!'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  deleteSelected(): void {
+    const itemNo = this.selectedNo();
+    if (!itemNo) {
+      this.message.warning(this.i18n.t('common.selectRowRequired', 'Vui lòng chọn một bản ghi!'));
+      return;
+    }
     this.modal.confirm({
-      nzTitle: this.i18n.t('ar.viewSummaryItem.confirm.delete', 'Bạn có chắc chắn muốn xóa hạng mục này?'),
+      nzTitle: this.i18n.t('common.confirmDelete', 'Bạn có chắc muốn xóa không?'),
       nzOkDanger: true,
       nzOnOk: async () => {
         try {
           const res = await this.service.delete(itemNo);
+          const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Xóa thành công!' : 'Xóa thất bại!');
           if (res.success) {
+            this.message.success(text);
+            this.selectedNo.set(null);
             await this.search();
           } else {
-            this.message.error(res.error || this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+            this.message.error(text);
           }
         } catch {
-          this.message.error(this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+          this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
         }
       },
     });

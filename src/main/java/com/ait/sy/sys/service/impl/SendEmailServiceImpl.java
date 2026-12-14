@@ -121,8 +121,7 @@ public class SendEmailServiceImpl implements SendEmailService{
 	             result+=new String(ch,0,data);
 			}
 		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
+			log.error("Lỗi đọc file template email", e);
 		}
 		
 		//String result = MailManager.composeTemplateByParam(template, resultMap);
@@ -376,9 +375,9 @@ public class SendEmailServiceImpl implements SendEmailService{
 								}
 								affirmMap.put("Userkey", orgUsers[0].getUserKey());
 							} catch (WsException e) {
-								e.printStackTrace();
+								log.error("Lỗi WS tra cứu user theo empId={}", affirmMap.get("AFFIRM_EMPID"), e);
 							} catch (RemoteException e) {
-								e.printStackTrace();
+								log.error("Lỗi kết nối WS tra cứu user theo empId={}", affirmMap.get("AFFIRM_EMPID"), e);
 							}
 						}
 					}
@@ -393,9 +392,9 @@ public class SendEmailServiceImpl implements SendEmailService{
 								}
 								receiverMap.put("Userkey", orgUsers[0].getUserKey());
 							} catch (WsException e) {
-								e.printStackTrace();
+								log.error("Lỗi WS tra cứu user theo empId={}", receiverMap.get("AFFIRM_EMPID"), e);
 							} catch (RemoteException e) {
-								e.printStackTrace();
+								log.error("Lỗi kết nối WS tra cứu user theo empId={}", receiverMap.get("AFFIRM_EMPID"), e);
 							}
 						}
 					}
@@ -464,6 +463,31 @@ public class SendEmailServiceImpl implements SendEmailService{
 	 * @param request
 	 * @return List
 	 */
+	@Override
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	public List getNeedCancelApprovalInfo(List<String> applyNos) {
+		// APPLY_NOS được ghép vào IN (${APPLY_NOS}) nên chỉ nhận giá trị số để tránh SQL injection.
+		StringBuilder sb = new StringBuilder();
+		if (applyNos != null) {
+			for (String no : applyNos) {
+				String v = no == null ? "" : no.trim();
+				if (!v.matches("\\d+")) {
+					continue;
+				}
+				if (sb.length() > 0) {
+					sb.append(',');
+				}
+				sb.append(v);
+			}
+		}
+		if (sb.length() == 0) {
+			return new java.util.ArrayList<>();
+		}
+		LinkedHashMap paramMap = new LinkedHashMap<>();
+		paramMap.put("APPLY_NOS", sb.toString());
+		return this.sendEmailMapper.getNeedCancelApprovalInfo(paramMap);
+	}
+
 	public List getNeedCancelApprovalInfo(HttpServletRequest request,String type){
 		
 		LinkedHashMap paramMap = new LinkedHashMap<>();
@@ -590,7 +614,8 @@ public class SendEmailServiceImpl implements SendEmailService{
 				continue;
 			}
 			SignerInfo signer = findSigner(affirmMap, signerInfos);
-			if (signer == null) {
+			// Không tìm thấy hoặc người duyệt chưa xử lý (status 0) trên Clever
+			if (signer == null || signer.getStatus() == SIGNER_STATUS_PENDING) {
 				continue;
 			}
 
@@ -624,23 +649,33 @@ public class SendEmailServiceImpl implements SendEmailService{
 	}
 
 	/**
-	 * Tìm người ký trên Clever tương ứng với một bước duyệt (khớp theo email hoặc thứ tự cấp duyệt).
-	 * Chỉ trả về người ký đã xử lý (status != 0).
+	 * Tìm người ký trên Clever tương ứng với một bước duyệt.
+	 * Port từ SendEmailSerImpl#findSigner (dự án cũ): ưu tiên khớp theo email; chỉ fallback theo
+	 * sequence (AFFIRM_LEVEL) khi không có signer nào khớp email và sequence đó là duy nhất.
+	 * Không lọc status ở đây (bên gọi tự bỏ qua signer chưa xử lý), tránh việc signer khớp email
+	 * đang chờ duyệt bị bỏ qua rồi khớp nhầm sang signer khác cùng sequence đã duyệt.
 	 */
 	private SignerInfo findSigner(Map<String, Object> affirmMap, SignerInfo[] signerInfos) {
-		String email = checkNull(affirmMap.get("EMAIL"));
-		String affirmLevel = checkNull(affirmMap.get("AFFIRM_LEVEL"));
-		for (SignerInfo signer : signerInfos) {
-			if (signer == null || signer.getStatus() == SIGNER_STATUS_PENDING) {
-				continue;
-			}
-			boolean emailMatch = email.length() > 0 && email.equalsIgnoreCase(checkNull(signer.getEmailAddr()));
-			boolean levelMatch = affirmLevel.equals(checkNull(signer.getSequence())); //hms 2019/10ROW_LEVEL
-			if (emailMatch || levelMatch) {
-				return signer;
+		String email = checkNull(affirmMap.get("EMAIL")).trim();
+		if (email.length() > 0) {
+			for (SignerInfo signer : signerInfos) {
+				if (signer != null && email.equalsIgnoreCase(checkNull(signer.getEmailAddr()).trim())) {
+					return signer;
+				}
 			}
 		}
-		return null;
+
+		String affirmLevel = checkNull(affirmMap.get("AFFIRM_LEVEL"));
+		SignerInfo matched = null;
+		for (SignerInfo signer : signerInfos) {
+			if (signer != null && affirmLevel.equals(String.valueOf(signer.getSequence()))) {
+				if (matched != null) {
+					return null; // nhiều signer cùng sequence -> không xác định được
+				}
+				matched = signer;
+			}
+		}
+		return matched;
 	}
 	
 	/**
@@ -650,11 +685,16 @@ public class SendEmailServiceImpl implements SendEmailService{
 	 * @return List
 	 */
 	public List getNeedCancelApprovaledInfo(List<String> applyNos){
-		
-		List resultList;
-		
-		resultList = sendEmailMapper.getNeedCancelApprovaledInfo(applyNos);
-		return resultList;
+		// Danh sách rỗng sẽ sinh "IN ()" -> lỗi SQL, trả về rỗng luôn
+		if (applyNos == null || applyNos.isEmpty()) {
+			return new ArrayList<Object>();
+		}
+		try {
+			return sendEmailMapper.getNeedCancelApprovaledInfo(applyNos);
+		} catch (Exception e) {
+			log.error("[CancelApprovaled] Lỗi lấy danh sách đơn cần hủy trên Clever, applyNos={}", applyNos, e);
+			throw e;
+		}
 	}
 	
 	public void sendAttendanceEmail(Map mapParameter){

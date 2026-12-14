@@ -17,4 +17,5 @@ public class YearUseVacationDto {
     private String useVac;
     private String affirmUseVac;
     private String remainVac;
+    private String remark;
 }

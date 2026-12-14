@@ -2,226 +2,245 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface EssPersonalInfoDto {
-  empId?: string;
+/** Thông tin cơ bản + cá nhân (PersonalInfoEssDtos.BasicInfo). */
+export interface PieBasicInfo {
   personId?: string;
+  empId?: string;
   localName?: string;
+  englishName?: string;
   deptName?: string;
-  dutyName?: string;
-  positionNoName?: string;
-  postFamily?: string;
-  postFamilyName?: string;
   postGradeName?: string;
+  mainBusinessName?: string;
+  positionName?: string;
+  costCenterName?: string;
+  payStepName?: string;
+  empTypeName?: string;
   headDepartment?: string;
   dateStarted?: string;
-  englishName?: string;
-  dob?: string;
-  sexCode?: string;
-  sexName?: string;
-  maritalStatusCode?: string;
-  maritalStatusName?: string;
-  weddingDate?: string;
-  nationCode?: string;
-  nationName?: string;
-  nationalityCode?: string;
-  nationalityName?: string;
-  houseTp?: string;
-  homePhone?: string;
-  companyPhone?: string;
-  cellphone?: string;
-  residentialDistinction?: string;
-  existSingle?: string;
-  email?: string;
-  emailSecond?: string;
-  singId?: string;
-  homeAddress?: string;
-  officePhone?: string;
+  empOfficeName?: string;
+  experience?: string;
+  workTime?: string;
+  workTimeMonth?: string;
+  photoPath?: string;
   idcardNo?: string;
   idcardStartDate?: string;
   issuingAuthority?: string;
   regPlace?: string;
-  finalDegreeCode?: string;
-  finalDegreeName?: string;
-  religion?: string;
-  politicalStatus?: string;
-  cvUpdateStatus?: string;
-  armyOrNot?: string;
-  obstacleOrNot?: string;
-  photoPath?: string;
+  dob?: string;
+  age?: string;
+  ageMonth?: string;
+  origin?: string;
+  sexName?: string;
+  institutionName?: string;
+  degreeName?: string;
+  nationalityName?: string;
+  nationName?: string;
+  cellphone?: string;
+  emailSecond?: string;
+  maritalStatusName?: string;
+  weddingDate?: string;
+  existSingleName?: string;
+  singId?: string;
+  officePhone?: string;
+  email?: string;
+  homePhone?: string;
+  height?: string;
+  weight?: string;
+  residentialDistinctionName?: string;
 }
 
-export interface HrEmergencyAddress {
-  emergencyNo?: number;
-  personId?: string;
+export interface PieMenuTab {
+  menuNo: string;
+  menuCode?: string;
+  menuName?: string;
+}
+
+export interface PieEmergency {
+  emerTypeName?: string;
   emerName?: string;
   emerPhone?: string;
   emerPhoneSecond?: string;
   emerEmail?: string;
   mainLiaisonOffice?: string;
   emerAddress?: string;
-  emerTypeCode?: string;
-  emerTypeName?: string;
-  isEmergencyAddress?: string;
 }
 
-export interface HrAddressMatters {
-  addressNo?: number;
-  personId?: string;
-  addressType?: string;
+export interface PieAddress {
   addressTypeName?: string;
   effectiveStartDate?: string;
   addressContent?: string;
 }
 
-export interface HrFamily {
-  familyNo?: number;
-  personId?: string;
-  famTypeCode?: string;
+export interface PieFamily {
   famTypeName?: string;
   famName?: string;
   famBorndate?: string;
   famPhone?: string;
-  gender?: string;
-  genderName?: string;
+  famEmail?: string;
+  famCompanyName?: string;
+  famEducationName?: string;
+  famAddress?: string;
 }
 
-export interface HrEducation {
-  educNo?: number;
-  personId?: string;
-  degreeCode?: string;
-  degreeName?: string;
-  institutionName?: string;
-  subject?: string;
+export interface PieStartPoint {
   startDate?: string;
-  endDate?: string;
+  transCodeName?: string;
+  transResourceName?: string;
+  deptName?: string;
+  postGradeName?: string;
+  mainBusinessName?: string;
+  empOfficeName?: string;
+  empTypeName?: string;
+  headDepartmentName?: string;
+  positionName?: string;
+  costCenterName?: string;
   remark?: string;
 }
 
-export interface HrReward {
-  rewardNo?: number;
-  personId?: string;
-  rewardType?: string;
-  rewardTypeCode?: string;
-  rewardDate?: string;
-  rewardCnpy?: string;
-  reward?: string;
-  remarks?: string;
+export interface PieContract {
+  contractTypeName?: string;
+  totalPeriod?: string;
+  startContractDate?: string;
+  endContractDate?: string;
 }
 
-export interface HrPunishment {
-  punishNo?: number;
-  personId?: string;
-  punishDate?: string;
-  punishCode?: string;
-  punishReason?: string;
-  releaseDate?: string;
-  punishDepartment?: string;
-  remarks?: string;
+export interface PieExperience {
+  cpnyName?: string;
+  startDate?: string;
+  endDate?: string;
+  deptName?: string;
+  payYear?: string;
+  resignReason?: string;
+  remark?: string;
 }
 
-export interface EvsObjectDto {
-  seq?: string;
-  personId?: string;
-  evsYear?: string;
-  evsCycleName?: string;
-  evsTypeName?: string;
-  evsGroupName?: string;
-  finalGrade?: string;
-  finalAffirmContent?: string;
-}
-
-export interface HrSpecialMatter {
-  specialNo?: string;
-  personId?: string;
-  registrationDate?: string;
-  inforDisCode?: string;
-  generationTitle?: string;
-  specialContent?: string;
+export interface PieEducation {
+  institutionName?: string;
+  degreeName?: string;
+  subject?: string;
   startDate?: string;
   endDate?: string;
 }
 
-export interface ManageEmpPositionInsideDto {
-  personId?: string;
-  startDate?: string;
-  deptName?: string;
-  mainBusiness?: string;
-  postGrade?: string;
-  transCode?: string;
+export interface PieQualification {
+  qualName?: string;
+  qualLevel?: string;
+  dateObtained?: string;
+  validityDate?: string;
+  qualCardNo?: string;
+  qualInstitute?: string;
 }
 
-export interface EmployeeSearchResult {
+export interface PieLanguage {
+  languageType?: string;
+  combinedName?: string;
+  listenName?: string;
+  sayName?: string;
+  readName?: string;
+  writeName?: string;
+}
+
+export interface PieTrain {
+  trainAddress?: string;
+  trainDiffName?: string;
+  courseName?: string;
+  trainFormName?: string;
+  impleStartDate?: string;
+  impleEndDate?: string;
+  evaResult?: string;
+}
+
+export interface PieReward {
+  rewardTypeName?: string;
+  rewardDate?: string;
+  rewardCnpy?: string;
+  reward?: string;
+}
+
+export interface PiePunishment {
+  punishDate?: string;
+  punishCodeName?: string;
+  releaseDate?: string;
+  punishDepartment?: string;
+  paycutStartDate?: string;
+  paycutEndDate?: string;
+}
+
+export interface PieEvsResult {
+  evsYear?: string;
+  [month: string]: string | undefined;
+}
+
+export interface PieSpecialMatter {
+  registrationDate?: string;
+  inforDisName?: string;
+  generationTitle?: string;
+  updatedBy?: string;
+  updatedIp?: string;
+  updateDate?: string;
+}
+
+export interface PiePassport {
+  relationName?: string;
+  relation?: string;
+  certificateTypeName?: string;
+  certificateNum?: string;
+  certificateDate?: string;
+  officeName?: string;
+  remark?: string;
+}
+
+/** Toàn bộ dữ liệu trang (PersonalInfoEssDtos.Detail). */
+export interface PieDetail {
+  personInfo?: PieBasicInfo | null;
+  menuList: PieMenuTab[];
+  emergencyList: PieEmergency[];
+  addressList: PieAddress[];
+  familyList: PieFamily[];
+  startPointList: PieStartPoint[];
+  contractList: PieContract[];
+  experienceList: PieExperience[];
+  educationList: PieEducation[];
+  qualificationList: PieQualification[];
+  languageList: PieLanguage[];
+  trainList: PieTrain[];
+  rewardList: PieReward[];
+  punishmentList: PiePunishment[];
+  evsList: PieEvsResult[];
+  specialMatterList: PieSpecialMatter[];
+  passportList: PiePassport[];
+}
+
+export interface PieEmployeeSearchResult {
   personId?: string;
   empId?: string;
   localName?: string;
   deptName?: string;
   position?: string;
+  positionName?: string;
 }
 
-const BASE_URL = '/ess/viewDept/api/personalInfoEss';
-const INSIDE_EXPERIENCE_URL = '/ess/viewDept/api/manageEmpPositionInfo/insideExperience';
+const DETAIL_URL = '/ess/viewDept/api/personalInfoEss/detail';
 const EMPLOYEE_SEARCH_URL = '/hrm/empinfo/api/employee/search';
 
 /**
- * Gọi lại nguyên vẹn các API JSON đã có sẵn của trang Hồ sơ nhân viên
- * (viewPersonalInfoEss) - port lại từ ess/viewDept/viewPersonalInfoEss.html
- * (Thymeleaf + jQuery) sang Angular + NG-ZORRO. Các endpoint reward/
- * punishment/evsObject/specialMatter đã có sẵn ở backend (EssViewDeptController,
- * mục "Hồ sơ nhân viên (viewPersonalInfoEss)") nhưng trang Thymeleaf cũ chưa
- * dùng tới (3 tab tương ứng chỉ hiển thị "Không có dữ liệu") - trang Angular
- * này tận dụng luôn để không bỏ phí API đã viết.
+ * Hồ sơ tổng hợp (/ess/viewDept/viewPersonalInfoEss) - 1 request lấy toàn bộ dữ liệu giống
+ * viewDeptPerCtroller#getPersonalInfo dự án cũ; tìm nhân viên dùng lại API /hrm/empinfo/api/employee/search
+ * (thay cho popup viewEmpInfoListTanchu cũ).
  */
 @Injectable({ providedIn: 'root' })
 export class PersonalInfoEssService {
   private readonly http = inject(HttpClient);
 
-  getProfile(personId?: string): Promise<EssPersonalInfoDto> {
+  getDetail(personId?: string | null): Promise<PieDetail> {
     return firstValueFrom(
-      this.http.get<EssPersonalInfoDto>(`${BASE_URL}/profile`, {
-        params: personId ? { personId } : {},
-      }),
+      this.http.get<PieDetail>(DETAIL_URL, { params: personId ? { personId } : {} }),
     );
   }
 
-  getEmergencyList(personId: string): Promise<HrEmergencyAddress[]> {
-    return firstValueFrom(this.http.get<HrEmergencyAddress[]>(`${BASE_URL}/emergency`, { params: { personId } }));
-  }
-
-  getAddressList(personId: string): Promise<HrAddressMatters[]> {
-    return firstValueFrom(this.http.get<HrAddressMatters[]>(`${BASE_URL}/address`, { params: { personId } }));
-  }
-
-  getFamilyList(personId: string): Promise<HrFamily[]> {
-    return firstValueFrom(this.http.get<HrFamily[]>(`${BASE_URL}/family`, { params: { personId } }));
-  }
-
-  getEducationList(personId: string): Promise<HrEducation[]> {
-    return firstValueFrom(this.http.get<HrEducation[]>(`${BASE_URL}/education`, { params: { personId } }));
-  }
-
-  getRewardList(personId: string): Promise<HrReward[]> {
-    return firstValueFrom(this.http.get<HrReward[]>(`${BASE_URL}/reward`, { params: { personId } }));
-  }
-
-  getPunishmentList(personId: string): Promise<HrPunishment[]> {
-    return firstValueFrom(this.http.get<HrPunishment[]>(`${BASE_URL}/punishment`, { params: { personId } }));
-  }
-
-  getEvsObjectList(personId: string): Promise<EvsObjectDto[]> {
-    return firstValueFrom(this.http.get<EvsObjectDto[]>(`${BASE_URL}/evsObject`, { params: { personId } }));
-  }
-
-  getSpecialMatterList(personId: string): Promise<HrSpecialMatter[]> {
-    return firstValueFrom(this.http.get<HrSpecialMatter[]>(`${BASE_URL}/specialMatter`, { params: { personId } }));
-  }
-
-  getInsideExperienceList(personId: string): Promise<ManageEmpPositionInsideDto[]> {
+  searchEmployees(keyword: string): Promise<PieEmployeeSearchResult[]> {
     return firstValueFrom(
-      this.http.get<ManageEmpPositionInsideDto[]>(INSIDE_EXPERIENCE_URL, { params: { personId } }),
+      this.http.get<PieEmployeeSearchResult[]>(EMPLOYEE_SEARCH_URL, { params: { keyword } }),
     );
-  }
-
-  searchEmployees(keyword: string): Promise<EmployeeSearchResult[]> {
-    return firstValueFrom(this.http.get<EmployeeSearchResult[]>(EMPLOYEE_SEARCH_URL, { params: { keyword } }));
   }
 }

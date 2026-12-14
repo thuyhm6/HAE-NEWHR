@@ -1,5 +1,6 @@
 package com.ait.edu.trainEducation.controller;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.edu.trainEducation.model.EduBasicInformation;
 import com.ait.edu.trainEducation.model.EduEvalCourse;
 import com.ait.edu.trainEducation.model.EduFreeEmployee;
@@ -183,6 +184,12 @@ public class EduEvaluateController {
 
     private Map<String, Object> doImport(String what, String basicNo, MultipartFile file, ImportAction action) {
         Map<String, Object> result = new HashMap<>();
+        String fileError = ExcelUploadUtil.validate(file);
+        if (fileError != null) {
+            result.put("success", false);
+            result.put("message", fileError);
+            return result;
+        }
         try (InputStream in = file.getInputStream()) {
             EduImportResult r = action.run(in);
             result.put("success", r.isSuccess());

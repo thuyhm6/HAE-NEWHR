@@ -282,7 +282,6 @@ export class ApplyOtBatchApproverComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     await this.loadOptions();
-    await this.search();
   }
 
   private async loadOptions(): Promise<void> {

@@ -4,31 +4,37 @@
 
 <mapper namespace="com.ait.ess.workgroup.mapper.PersonShiftMapper">
 
-    <select id="selectPersonShift" resultType="com.ait.ess.workgroup.dto.PersonShiftDto">
-        SELECT
-            TO_CHAR(TO_DATE(AC.DDATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY')                                        AS ddateStr,
-            GET_GLOBAL_NAME(GET_AR_SHIFTNO(#{adminID, jdbcType=VARCHAR}, TO_CHAR(AC.DDATE, 'yyyy/mm/dd'), AC.CPNY_ID), #{lang, jdbcType=VARCHAR}) AS overTypeIdName,
-            GET_GLOBAL_NAME(SHIFT.SHIFT_NO, #{lang, jdbcType=VARCHAR})                                                           AS shiftName,
-            GET_AR_ALL_DATETYPE(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID)                                         AS dateType,
-            GET_GLOBAL_NAME(GET_AR_ALL_DATETYPE(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID), #{lang, jdbcType=VARCHAR})               AS dateName,
-            TO_CHAR(
-                TO_DATE(GET_AR_SHIFT_START_TIME(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID), 'YYYY-MM-DD HH24:MI'),
-                'DD/MM/YYYY HH24:MI'
-            )                                                                                                   AS shiftStartTime,
-            TO_CHAR(
-                TO_DATE(GET_AR_SHIFT_END_TIME(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID), 'YYYY-MM-DD HH24:MI'),
-                'DD/MM/YYYY HH24:MI'
-            )                                                                                                   AS shiftEndTime,
-            GET_AR_MAC_TIME(#{adminID, jdbcType=VARCHAR},AC.DDATE_STR,'IN') INDOOR_TIME,
-            GET_AR_MAC_TIME(#{adminID, jdbcType=VARCHAR},AC.DDATE_STR,'OUT') OUTDOOR_TIME
-        FROM AR_CALENDER AC
-        JOIN AR_SHIFT020 SHIFT
-          ON GET_AR_SHIFTNO(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID) = SHIFT.SHIFT_NO
-        WHERE AC.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-          AND AC.DDATE_STR &gt;= TO_CHAR(TO_DATE(#{startDate}, 'YYYY-MM-DD'), 'YYYY/MM/DD')
-          AND AC.DDATE_STR &lt;= TO_CHAR(TO_DATE(#{endDate},   'YYYY-MM-DD'), 'YYYY/MM/DD')
-        GROUP BY AC.DDATE_STR, SHIFT.SHIFT_NO, AC.CPNY_ID, AC.OVERTYPEID, AC.DDATE
-        ORDER BY AC.DDATE_STR
+    <resultMap id="PersonShiftResultMap" type="com.ait.ess.workgroup.dto.PersonShiftDto">
+        <result property="ddateStr"       column="DDATE_STR"/>
+        <result property="overTypeIdName" column="OVERTYPEID_NAME"/>
+        <result property="shiftName"      column="SHIFT_NAME"/>
+        <result property="dateType"       column="DATE_TYPE"/>
+        <result property="dateName"       column="DATE_NAME"/>
+        <result property="shiftStartTime" column="SHIFT_START_TIME"/>
+        <result property="shiftEndTime"   column="SHIFT_END_TIME"/>
+    </resultMap>
+
+    <!-- Port từ select "getPersonShift" (sqlPersonShfit.xml) dự án cũ.
+         Người xem = chính user đăng nhập (#{adminID}); tham số ngày dạng YYYY-MM-DD. -->
+    <select id="selectPersonShift" resultMap="PersonShiftResultMap">
+        SELECT TO_CHAR(TO_DATE(AC.DDATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS DDATE_STR,
+               GET_GLOBAL_NAME(GET_AR_SHIFTNO(#{adminID, jdbcType=VARCHAR}, TO_CHAR(AC.DDATE, 'yyyy/mm/dd'), AC.CPNY_ID), #{lang, jdbcType=VARCHAR}) AS OVERTYPEID_NAME,
+               GET_GLOBAL_NAME(SHIFT.SHIFT_NO, #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
+               GET_AR_ALL_DATETYPE(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID) AS DATE_TYPE,
+               GET_GLOBAL_NAME(GET_AR_ALL_DATETYPE(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID), #{lang, jdbcType=VARCHAR}) AS DATE_NAME,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_START_TIME(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID), 'YYYY-MM-DD HH24:MI'), 'DD/MM/YYYY HH24:MI') AS SHIFT_START_TIME,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_END_TIME(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID), 'YYYY-MM-DD HH24:MI'), 'DD/MM/YYYY HH24:MI') AS SHIFT_END_TIME
+          FROM AR_CALENDER AC, AR_SHIFT020 SHIFT
+         WHERE GET_AR_SHIFTNO(#{adminID, jdbcType=VARCHAR}, AC.DDATE_STR, AC.CPNY_ID) = SHIFT.SHIFT_NO
+           AND AC.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <if test="startDate != null and startDate != ''">
+           AND AC.DDATE_STR &gt;= TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD')
+        </if>
+        <if test="endDate != null and endDate != ''">
+           AND AC.DDATE_STR &lt;= TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD')
+        </if>
+         GROUP BY AC.DDATE_STR, SHIFT.SHIFT_NO, AC.CPNY_ID, AC.OVERTYPEID, AC.DDATE
+         ORDER BY AC.DDATE_STR
     </select>
 
 </mapper>

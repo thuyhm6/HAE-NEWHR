@@ -105,7 +105,7 @@ export class EduSystemManagerComponent implements OnInit {
     if (!this.authService.currentUser()) {
       await this.authService.loadCurrentUser();
     }
-    await Promise.all([this.loadDiffOptions(), this.search()]);
+    await this.loadDiffOptions();
   }
 
   private async loadDiffOptions(): Promise<void> {

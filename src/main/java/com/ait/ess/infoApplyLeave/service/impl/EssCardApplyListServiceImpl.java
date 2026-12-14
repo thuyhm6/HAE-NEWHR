@@ -1,5 +1,6 @@
 package com.ait.ess.infoApplyLeave.service.impl;
 
+import com.ait.exception.BusinessException;
 import com.ait.ess.infoApplyLeave.dto.EssCardApplyListDto;
 import com.ait.ess.infoApplyLeave.mapper.EssCardApplyListMapper;
 import com.ait.ess.infoApplyLeave.service.EssCardApplyListService;
@@ -13,6 +14,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 @Service
@@ -25,6 +28,7 @@ public class EssCardApplyListServiceImpl implements EssCardApplyListService {
     private EssCardApplyListMapper mapper;
 
     @Override
+    @Transactional(readOnly = true)
     public List<EssCardApplyListDto> getMyList(EssCardApplyListDto dto) {
         try {
             EssCardApplyListDto params = dto != null ? dto : new EssCardApplyListDto();
@@ -46,20 +50,44 @@ public class EssCardApplyListServiceImpl implements EssCardApplyListService {
     }
 
     @Override
-    @Transactional
-    public int cancelMyList(List<String> applyNos) {
-        if (applyNos == null || applyNos.isEmpty()) return 0;
-        int lockedDetail = mapper.countLockedByArDetail(applyNos);
-        log.debug("countLockedByArDetail={}", lockedDetail);
-        if (lockedDetail > 0) {
-            throw new IllegalStateException("essLeave.error.locked");
+    @Transactional(rollbackFor = Exception.class)
+    public int cancelMyList(List<String> applyNos) throws BusinessException {
+        if (applyNos == null || applyNos.isEmpty()) {
+            throw new BusinessException("alert.message.ess.affirmApply.chooseApplyRecordFirstForBatch", "No apply selected");
         }
-        int lockedDept = mapper.countLockedByDeptManage(applyNos);
-        log.debug("countLockedByDeptManage={}", lockedDept);
-        if (lockedDept > 0) {
-            throw new IllegalStateException("essLeave.error.locked");
+        log.info("cancelMyList applyNos={}", applyNos);
+        try {
+            if (mapper.countCancelableMyCardApply(applyNos) != applyNos.size()) {
+                throw new BusinessException("alert.message.ess.affirmApply.chooseApplyRecordFirstForBatch", "Apply not cancelable");
+            }
+            if (mapper.countLockedByArDetail(applyNos) > 0 || mapper.countLockedByDeptManage(applyNos) > 0) {
+                throw new BusinessException("ar.viewApplyAttenanceManagentInfoList.BAOHANKAOQINGUANBIDESHIJIAN.b", "Attendance locked");
+            }
+            int count = 0;
+            for (String raw : applyNos) {
+                String applyNo = raw == null ? "" : raw.trim();
+                // 1. PKG_AFFIRM_EMAIL.PR_DELETE_ATTENDANCEEX_CONFIRM
+                Map<String, Object> params = new HashMap<>();
+                params.put("applyNo", applyNo);
+                params.put("message", "");
+                mapper.callDeleteAttendanceExConfirm(params);
+                log.debug("PR_DELETE_ATTENDANCEEX_CONFIRM applyNo={} message={}", applyNo, params.get("message"));
+                // 2. ESS_CARD_APPLY_TB -> AFFIRM_FLAG = 14014310
+                mapper.updateCancelCardApply(applyNo);
+                // 3. Xóa chuỗi phê duyệt SY_AFFIRM_EMAIL
+                mapper.deleteSyAffirmEmailByApplyNo(applyNo);
+                // 4. AR_DETAIL_HAE.ACTIVITY = 1 theo PK_NO
+                mapper.updateArDetailActivityByPkNo(applyNo);
+                count++;
+            }
+            return count;
+        } catch (BusinessException e) {
+            log.warn("cancelMyList bị từ chối: {}", e.getMessage());
+            throw e;
+        } catch (RuntimeException e) {
+            log.error("cancelMyList lỗi applyNos={}", applyNos, e);
+            throw e;
         }
-        return mapper.cancelMyCardApplyList(applyNos);
     }
 
     private boolean isEmpty(String s) {

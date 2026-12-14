@@ -1,123 +1,101 @@
 <div class="lc-page">
   <nz-card class="lc-search-card">
-    <form nz-form [nzLayout]="'vertical'">
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
       <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="5">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.search.empIdOrName', 'Mã nhân viên / Họ tên') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
-              <input
-                id="lc-search-emp-id"
-                nz-input
-                [ngModel]="searchEmpId()"
-                (ngModelChange)="searchEmpId.set($event)"
-                name="lcSearchEmpId"
-                [placeholder]="i18n.t('common.placeholder.empId', 'Nhập mã hoặc họ tên')"
-              />
+              <nz-tree-select
+                id="lc-dept"
+                name="lcDept"
+                [nzNodes]="deptTreeNodes()"
+                [ngModel]="deptNo()"
+                (ngModelChange)="deptNo.set($event)"
+                nzShowSearch
+                nzAllowClear
+                [nzDropdownStyle]="{ 'max-height': '360px' }"
+                [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+              ></nz-tree-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-
         <div nz-col [nzSpan]="4">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.fromDate', 'Từ ngày') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</nz-form-label>
             <nz-form-control>
-              <nz-date-picker
-                id="lc-from-date"
-                [ngModel]="fromDate()"
-                (ngModelChange)="fromDate.set($event)"
-                name="lcFromDate"
-                nzFormat="dd/MM/yyyy"
-                style="width: 100%"
-              ></nz-date-picker>
+              <input id="lc-keyword" name="lcKeyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
             </nz-form-control>
           </nz-form-item>
         </div>
-
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="6">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.toDate', 'Đến ngày') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.infoApply.Period', 'Thời gian') }}</nz-form-label>
             <nz-form-control>
-              <nz-date-picker
-                id="lc-to-date"
-                [ngModel]="toDate()"
-                (ngModelChange)="toDate.set($event)"
-                name="lcToDate"
-                nzFormat="dd/MM/yyyy"
-                style="width: 100%"
-              ></nz-date-picker>
+              <div class="lc-range">
+                <nz-date-picker id="lc-from-date" name="lcFromDate" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
+                <span>~</span>
+                <nz-date-picker id="lc-to-date" name="lcToDate" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
+              </div>
             </nz-form-control>
           </nz-form-item>
         </div>
-
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="3">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('applyAtt.leaveTypeFull', 'Loại nghỉ phép') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.infoApply.employee_type', 'Loại nhân viên') }}</nz-form-label>
             <nz-form-control>
-              <nz-select
-                id="lc-search-leave-type"
-                [ngModel]="searchLeaveTypeCode()"
-                (ngModelChange)="searchLeaveTypeCode.set($event)"
-                name="lcSearchLeaveTypeCode"
-                [nzAllowClear]="true"
-                [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
-              >
-                <nz-option
-                  *ngFor="let opt of leaveTypeOptions()"
-                  [nzValue]="opt.codeNo"
-                  [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"
-                ></nz-option>
+              <nz-select id="lc-emp-type" name="lcEmpType" [ngModel]="empTypeCode()" (ngModelChange)="empTypeCode.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')">
+                @for (opt of empTypeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="3">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('applyAtt.search.confirmFlag', 'Trạng thái xác nhận') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.infoApply.attendance_type', 'Loại nghỉ phép') }}</nz-form-label>
             <nz-form-control>
-              <nz-select
-                id="lc-search-confirm-flag"
-                [ngModel]="confirmFlag()"
-                (ngModelChange)="confirmFlag.set($event)"
-                name="lcConfirmFlag"
-              >
-                <nz-option nzValue="" [nzLabel]="i18n.t('common.selectAll', '-- Tất cả --')"></nz-option>
-                <nz-option nzValue="0" [nzLabel]="i18n.t('applyAtt.confirmFlag.notConfirmed', 'Chưa xác nhận')"></nz-option>
-                <nz-option nzValue="1" [nzLabel]="i18n.t('applyAtt.confirmFlag.confirmed', 'Đã xác nhận')"></nz-option>
-                <nz-option nzValue="2" [nzLabel]="i18n.t('applyAtt.confirmFlag.rejected', 'Từ chối')"></nz-option>
+              <nz-select id="lc-leave-type" name="lcLeaveType" [ngModel]="leaveTypeCode()" (ngModelChange)="leaveTypeCode.set($event)" nzAllowClear nzShowSearch [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')">
+                @for (opt of leaveTypeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-      </div>
-
-      <div nz-row>
-        <div nz-col [nzSpan]="24" class="lc-search-actions">
-          <button id="lc-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-            <span nz-icon nzType="search"></span>
-            {{ i18n.t('common.search', 'Tìm kiếm') }}
-          </button>
-          <button id="lc-clear-btn" nz-button (click)="clearSearch()">
-            <span nz-icon nzType="close"></span>
-            {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-          </button>
-          <button id="lc-batch-approve-btn" nz-button nzType="primary" (click)="batchAction('1')">
-            <span nz-icon nzType="check-circle"></span>
-            {{ i18n.t('lc.btn.batchApprove', 'Duyệt hàng loạt') }}
-          </button>
-          <button id="lc-batch-reject-btn" nz-button nzDanger (click)="batchAction('2')">
-            <span nz-icon nzType="close-circle"></span>
-            {{ i18n.t('lc.btn.batchReject', 'Từ chối hàng loạt') }}
-          </button>
+        <div nz-col [nzSpan]="3">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('ess.infoApply.confirm_status', 'Trạng thái') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="lc-confirm-flag" name="lcConfirmFlag" [ngModel]="confirmFlag()" (ngModelChange)="confirmFlag.set($event)">
+                <nz-option nzValue="" [nzLabel]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"></nz-option>
+                <nz-option nzValue="0" [nzLabel]="i18n.t('ess.title.WEIQUEREN', 'Chưa xác nhận')"></nz-option>
+                <nz-option nzValue="1" [nzLabel]="i18n.t('ess.infoApply.adopt', 'Duyệt')"></nz-option>
+                <nz-option nzValue="2" [nzLabel]="i18n.t('ess.infoApply.veto', 'Từ chối')"></nz-option>
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
         </div>
       </div>
     </form>
+    <div class="lc-toolbar">
+      <button id="lc-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
+        <span nz-icon nzType="search"></span>{{ i18n.t('hrm.empinfo.QUERY', 'Tra cứu') }}
+      </button>
+      <button id="lc-batch-approve-btn" nz-button nzType="primary" (click)="batchAction('1')">
+        <span nz-icon nzType="check-circle"></span>{{ i18n.t('ess.trans.title.passInBatch', 'Duyệt hàng loạt') }}
+      </button>
+      <button id="lc-batch-reject-btn" nz-button nzDanger (click)="batchAction('2')">
+        <span nz-icon nzType="close-circle"></span>{{ i18n.t('ess.title.rejectInBatch', 'Từ chối hàng loạt') }}
+      </button>
+    </div>
   </nz-card>
 
   <nz-card class="lc-table-card">
     <nz-table
       id="lc-data-table"
+      #lcTable
       [nzData]="rows()"
       [nzLoading]="loading()"
       [nzFrontPagination]="false"
@@ -126,196 +104,87 @@
       [nzPageSize]="pageSize()"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="lcTotalTpl"
       (nzQueryParams)="onQueryParamsChange($event)"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
+      [nzScroll]="{ x: '1900px' }"
+      nzBordered
       nzSize="small"
     >
       <thead>
         <tr>
-          <th nzWidth="40px" class="lc-col-center">
-            <label nz-checkbox [ngModel]="checkAll()" (ngModelChange)="toggleCheckAll($event)"></label>
+          <th nzWidth="50px" class="lc-center">NO.</th>
+          <th nzWidth="40px" class="lc-center">
+            <label nz-checkbox [ngModel]="checkAll()" (ngModelChange)="toggleCheckAll($event)" [nzDisabled]="!selectableRows().length"></label>
           </th>
-          <th nzWidth="50px" class="lc-col-center">{{ i18n.t('common.no.serial', 'NO.') }}</th>
-          <th class="lc-col-center">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('applyAtt.applicant', 'Người xin phép') }}</th>
-          <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-          <th>{{ i18n.t('common.position', 'Chức vụ') }}</th>
-          <th class="lc-col-center">{{ i18n.t('lc.col.applyDate', 'Ngày xin phép') }}</th>
-          <th>{{ i18n.t('applyAtt.leaveTypeFull', 'Loại nghỉ phép') }}</th>
-          <th>{{ i18n.t('lc.col.leaveTime', 'Thời gian') }}</th>
-          <th class="lc-col-center">{{ i18n.t('ess.viewApply.title.length', 'Thời lượng') }}</th>
-          <th>{{ i18n.t('common.reason', 'Lý do') }}</th>
-          <th>{{ i18n.t('lc.col.representative', 'Người đại diện') }}</th>
-          <th class="lc-col-center">{{ i18n.t('lc.col.affirmStatus', 'Trạng thái duyệt') }}</th>
-          <th>{{ i18n.t('lc.col.hrComment', 'Ý kiến nhân sự') }}</th>
-          <th class="lc-col-center">{{ i18n.t('lc.col.hrConfirm', 'Nhân sự xác nhận') }}</th>
+          <th nzWidth="100px">{{ i18n.t('hr.viewPersonalInfo.title.EMPID', 'Mã nhân viên') }}</th>
+          <th nzWidth="160px">{{ i18n.t('ess.viewApply.title.applyName', 'Người xin phép') }}</th>
+          <th nzWidth="180px">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</th>
+          <th nzWidth="110px">{{ i18n.t('hrm.empinfo.POST_FAMILY', 'Nhóm nhân viên') }}</th>
+          <th nzWidth="110px">{{ i18n.t('sys.postManage.title.postGrade', 'Chức vụ') }}</th>
+          <th nzWidth="100px">{{ i18n.t('ess.viewApply.title.applyDate', 'Ngày xin phép') }}</th>
+          <th nzWidth="80px" class="lc-red">{{ i18n.t('ess.infoApply.nianjiashengyu', 'Còn lại') }}</th>
+          <th nzWidth="150px">{{ i18n.t('ess.viewApply.title.leaveApplyType', 'Loại nghỉ phép') }}</th>
+          <th nzWidth="260px">{{ i18n.t('ar.viewLeaveConfirmList.SHENQINGSHIDUAN.b', 'Thời gian') }}</th>
+          <th nzWidth="110px">{{ i18n.t('ar.viewLeaveConfirmList.XIUJIASHICHANG.b', 'Thời lượng') }}</th>
+          <th nzWidth="200px">{{ i18n.t('ar.viewLeaveConfirmList.SHENQINGXIUJIAYUANYIN.b', 'Lý do') }}</th>
+          <th nzWidth="130px">{{ i18n.t('ar.viewLeaveConfirmList.DAISHENQINGREN.b', 'Người đại diện') }}</th>
+          <th nzWidth="100px">{{ i18n.t('ess.viewApply.title.affirmCondition', 'Trạng thái duyệt') }}</th>
+          <th nzWidth="180px">{{ i18n.t('lc.col.hrComment', 'Ý kiến nhân sự') }}</th>
+          <th nzWidth="190px">{{ i18n.t('ess.viewApply.title.humanAffirm', 'Nhân sự xác nhận') }}</th>
         </tr>
       </thead>
       <tbody>
         @for (row of rows(); track row.applyNo; let idx = $index) {
           <tr>
-            <td class="lc-col-center">
-              <label nz-checkbox [(ngModel)]="row.checked"></label>
+            <td class="lc-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
+            <td class="lc-center">
+              @if (isPending(row)) {
+                <label nz-checkbox [(ngModel)]="row.checked" (ngModelChange)="onRowCheck()"></label>
+              }
             </td>
-            <td class="lc-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
-            <td class="lc-col-center">{{ row.empId }}</td>
-            <td>
-              <a class="lc-name-link" (click)="openDetail(row)">{{ row.localName }}</a>
-            </td>
-            <td>{{ row.deptName }}</td>
-            <td>{{ row.postGradeName }}</td>
-            <td class="lc-col-center">{{ row.applyTime }}</td>
-            <td>{{ row.leaveTypeCodeName }}</td>
-            <td>{{ row.leaveFromTime }} ~ {{ row.leaveToTime }}</td>
-            <td class="lc-col-center">{{ formatDuration(row.applyLength, row.dayHours) }}</td>
+            <td class="lc-center">{{ row.empId }}</td>
+            <td class="lc-center">{{ row.localName }}</td>
+            <td class="lc-center">{{ row.deptName }}</td>
+            <td class="lc-center">{{ row.postFamilyName }}</td>
+            <td class="lc-center">{{ row.postGradeName }}</td>
+            <td class="lc-center">{{ row.applyTime }}</td>
+            <td class="lc-center lc-red">{{ row.shengyuVacCnt }}</td>
+            <td class="lc-center">{{ row.leaveTypeCodeName }}</td>
+            <td class="lc-center">{{ row.leaveFromTime }} ~ {{ row.leaveToTime }}</td>
+            <td class="lc-center">{{ formatDuration(row) }}</td>
             <td>{{ row.leaveReason }}</td>
-            <td>{{ row.createdName }}</td>
-            <td class="lc-col-center">
-              <nz-tag nzColor="success">{{ i18n.t('lc.status.approved', 'Đã duyệt') }}</nz-tag>
+            <td class="lc-center">{{ proxyName(row) }}</td>
+            <td class="lc-center">
+              <a class="lc-link" (click)="openDetail(row)">{{ i18n.t('ess.infoApply.adopt', 'Duyệt') }}</a>
             </td>
             <td>
-              <input nz-input nzSize="small" [(ngModel)]="row.editHrComment" placeholder="Nhập ý kiến..." />
+              @if (isPending(row)) {
+                <input nz-input nzSize="small" [(ngModel)]="row.editHrComment" />
+              } @else {
+                {{ row.hrComment }}
+              }
             </td>
-            <td class="lc-col-center">
-              <button nz-button nzType="primary" nzSize="small" (click)="confirmLine(row, '1')">
-                <span nz-icon nzType="check"></span>
-              </button>
-              <button nz-button nzDanger nzSize="small" (click)="confirmLine(row, '2')">
-                <span nz-icon nzType="close"></span>
-              </button>
+            <td class="lc-center">
+              @switch (row.confirmFlag) {
+                @case ('1') {
+                  <span>{{ row.confirmBy }}</span>&nbsp;&nbsp;<span class="lc-green">{{ i18n.t('ess.infoApply.adopt', 'Duyệt') }}</span>
+                }
+                @case ('2') {
+                  <span>{{ row.confirmBy }}</span>&nbsp;&nbsp;<span class="lc-red">{{ i18n.t('ess.infoApply.veto', 'Từ chối') }}</span>
+                }
+                @default {
+                  <a class="lc-link" (click)="confirmLine(row, '1')">{{ i18n.t('ess.infoApply.adopt', 'Duyệt') }}</a>
+                  <span class="lc-sep">|</span>
+                  <a class="lc-link lc-red" (click)="confirmLine(row, '2')">{{ i18n.t('ess.infoApply.veto', 'Từ chối') }}</a>
+                }
+              }
             </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="15" class="lc-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #lcTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
   </nz-card>
 </div>
 
-<nz-modal
-  id="lc-detail-modal"
-  [nzVisible]="showDetailModal()"
-  [nzTitle]="i18n.t('applyAtt.applyTitle', 'Thông tin phê duyệt')"
-  [nzWidth]="900"
-  (nzOnCancel)="closeDetail()"
-  (nzVisibleChange)="showDetailModal.set($event)"
-  [nzFooter]="lcDetailFooter"
->
-  <ng-container *nzModalContent>
-    @if (detail(); as d) {
-      <div class="lc-detail-body">
-        <table class="lc-detail-info-table">
-          <tr>
-            <th>{{ i18n.t('applyAtt.subject', 'Tiêu đề') }}</th>
-            <td>{{ d.leaveInfo?.leaveTypeName }}</td>
-          </tr>
-          <tr>
-            <th>{{ i18n.t('applyAtt.applicant', 'Người xin phép') }}</th>
-            <td>{{ (d.employeeInfo?.localName || d.leaveInfo?.localName) }} / {{ d.employeeInfo?.postGradeName || d.leaveInfo?.postGradeName }} / {{ d.employeeInfo?.deptName || d.leaveInfo?.deptName }}</td>
-          </tr>
-        </table>
-
-        <nz-table [nzData]="d.approvalList ?? []" [nzLoading]="detailLoading()" [nzShowPagination]="false" nzSize="small" class="lc-approval-table">
-          <thead>
-            <tr>
-              <th nzWidth="50px" class="lc-col-center">{{ i18n.t('common.no.serial', 'STT') }}</th>
-              <th nzWidth="90px" class="lc-col-center">{{ i18n.t('applyAtt.approvalSeq', 'Trình tự duyệt') }}</th>
-              <th nzWidth="110px" class="lc-col-center">{{ i18n.t('applyAtt.approvalStatus', 'Trạng thái duyệt') }}</th>
-              <th>{{ i18n.t('common.empName', 'Họ tên') }}</th>
-              <th>{{ i18n.t('applyAtt.opinion', 'Ý kiến') }}</th>
-              <th nzWidth="170px" class="lc-col-center">{{ i18n.t('applyAtt.actionTime', 'Thời gian thực hiện') }}</th>
-              <th nzWidth="120px">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of d.approvalList; track $index; let idx = $index) {
-              <tr>
-                <td class="lc-col-center">{{ approvalStt(item, idx) }}</td>
-                <td class="lc-col-center">{{ item.affirmTypeName }}</td>
-                <td class="lc-col-center">{{ item.affirmFlagName }}</td>
-                <td>{{ item.affirmName }}</td>
-                <td>{{ item.affirmContent }}</td>
-                <td class="lc-col-center">{{ item.updateDate }}</td>
-                <td>{{ item.deptName }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="lc-col-center">{{ i18n.t('applyAtt.noApprovalData', 'Không có dữ liệu phê duyệt') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-
-        <h4 class="lc-section-title">{{ i18n.t('applyAtt.empInfo', 'Thông tin nhân viên') }}</h4>
-        <table class="lc-detail-info-table">
-          <tr>
-            <th>{{ i18n.t('common.empName', 'Họ tên') }}</th>
-            <td>{{ d.employeeInfo?.localName }}</td>
-            <th>{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-            <td>{{ d.employeeInfo?.empId }}</td>
-          </tr>
-          <tr>
-            <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-            <td>{{ d.employeeInfo?.deptName }}</td>
-            <th>{{ i18n.t('common.position', 'Chức vụ') }}</th>
-            <td>{{ d.employeeInfo?.postGradeName }}</td>
-          </tr>
-        </table>
-
-        <h4 class="lc-section-title">{{ i18n.t('applyAtt.leaveInfo', 'Thông tin xin phép') }}</h4>
-        <table class="lc-detail-info-table">
-          <thead>
-            <tr>
-              <th>{{ i18n.t('applyAtt.leaveTypeFull', 'Loại nghỉ phép') }}</th>
-              <th>{{ i18n.t('common.startTime', 'Thời gian bắt đầu') }}</th>
-              <th>{{ i18n.t('common.endTime', 'Thời gian kết thúc') }}</th>
-              <th>{{ i18n.t('applyAtt.leaveDuration', 'Thời lượng') }}</th>
-              <th>{{ i18n.t('common.reason', 'Lý do') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="lc-col-center">{{ d.leaveInfo?.leaveTypeName }}</td>
-              <td class="lc-col-center">{{ d.leaveInfo?.leaveFromTime }}</td>
-              <td class="lc-col-center">{{ d.leaveInfo?.leaveToTime }}</td>
-              <td class="lc-col-center">{{ formatDuration(d.leaveInfo?.applyLength, d.leaveInfo?.dayHours) }}</td>
-              <td class="lc-col-center">{{ d.leaveInfo?.leaveReason }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    }
-  </ng-container>
-</nz-modal>
-
-<ng-template #lcDetailFooter>
-  <button nz-button (click)="closeDetail()">{{ i18n.t('common.close', 'Đóng') }}</button>
-</ng-template>
-
-<nz-modal
-  id="lc-reject-modal"
-  [nzVisible]="showRejectModal()"
-  [nzTitle]="i18n.t('lc.btn.batchReject', 'Từ chối hàng loạt')"
-  (nzOnCancel)="closeRejectModal()"
-  (nzVisibleChange)="showRejectModal.set($event)"
-  [nzFooter]="lcRejectFooter"
->
-  <ng-container *nzModalContent>
-    <label class="lc-form-label">{{ i18n.t('lc.dialog.hrComment', 'Nhập ý kiến') }}</label>
-    <textarea
-      nz-input
-      rows="3"
-      [ngModel]="rejectComment()"
-      (ngModelChange)="rejectComment.set($event)"
-      placeholder="Nhập ý kiến từ chối..."
-    ></textarea>
-  </ng-container>
-</nz-modal>
-
-<ng-template #lcRejectFooter>
-  <button nz-button (click)="closeRejectModal()">{{ i18n.t('common.no', 'Không') }}</button>
-  <button nz-button nzType="primary" nzDanger (click)="confirmBatchReject()">{{ i18n.t('lc.btn.reject', 'Từ chối') }}</button>
-</ng-template>
+<app-apply-detail-modal #lcDetailModal variant="leave"></app-apply-detail-modal>

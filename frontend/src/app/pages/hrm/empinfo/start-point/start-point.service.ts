@@ -45,6 +45,12 @@ export interface DecisionRow {
   position?: string;
   empId?: string;
   localName?: string;
+  // Cột bảng danh sách (viewStartPoint.jsp cũ)
+  postGradeName?: string;
+  mainBusinessName?: string;
+  empOfficeName?: string;
+  /** '1': Có hiệu lực, còn lại: Chưa hiệu lực. */
+  activity?: string;
 }
 
 export interface DecisionSavePayload {

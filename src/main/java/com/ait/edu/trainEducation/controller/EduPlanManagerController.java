@@ -1,5 +1,6 @@
 package com.ait.edu.trainEducation.controller;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.edu.trainEducation.model.EduPlanManager;
 import com.ait.edu.trainEducation.model.EduTrainSyllabus;
 import com.ait.edu.trainEducation.service.EduPlanManagerService;
@@ -151,6 +152,12 @@ public class EduPlanManagerController {
     @ResponseBody
     public Map<String, Object> importSyllabus(@RequestParam String planNo, @RequestParam("file") MultipartFile file) {
         Map<String, Object> result = new HashMap<>();
+        String fileError = ExcelUploadUtil.validate(file);
+        if (fileError != null) {
+            result.put("success", false);
+            result.put("message", fileError);
+            return result;
+        }
         try (InputStream in = file.getInputStream()) {
             List<String> errors = eduPlanManagerService.importSyllabus(planNo, in);
             result.put("success", errors.isEmpty());

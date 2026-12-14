@@ -1,104 +1,102 @@
 <div class="yuif-page">
-  <nz-card class="yuif-search-card">
-    <div class="yuif-search-row">
-      <span class="yuif-search-label">{{ i18n.t('essDept.year', 'Năm') }}</span>
-      <nz-input-number
-        id="yuif-year"
-        [ngModel]="year()"
-        (ngModelChange)="year.set($event)"
-        [nzMin]="2000"
-        [nzMax]="2099"
-        [nzStep]="1"
-        [nzPrecision]="0"
-      ></nz-input-number>
-      <button id="yuif-search-btn" nz-button nzType="primary" (click)="search()">
-        <span nz-icon nzType="search"></span>
-        {{ i18n.t('yuif.btn.search', 'Tra cứu') }}
-      </button>
-    </div>
+  <nz-card nzSize="small">
+    <form nz-form nzLayout="inline" (ngSubmit)="search()">
+      <nz-form-item>
+        <nz-form-label nzFor="yuif-year">{{ i18n.t('pa.payear.title.payear', 'Năm') }}</nz-form-label>
+        <nz-form-control>
+          <nz-select nzId="yuif-year" class="yuif-year" name="yuifYear" [ngModel]="year()" (ngModelChange)="year.set($event)">
+            @for (y of yearOptions; track y) {
+              <nz-option [nzValue]="y" [nzLabel]="y"></nz-option>
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <button id="yuif-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
+      </nz-form-item>
+    </form>
   </nz-card>
 
-  <nz-card class="yuif-section-card" [nzTitle]="i18n.t('yuif.section.vacInfo', 'Thông tin nghỉ phép năm')">
+  <nz-card nzSize="small" [nzTitle]="i18n.t('ess.infoApply.year_leave_information', 'Thông tin nghỉ phép năm')">
     <nz-table
       id="yuif-vac-table"
-      [nzData]="vacationRows()"
-      [nzLoading]="vacLoading()"
-      [nzShowPagination]="false"
-      [nzScroll]="{ x: 'max-content' }"
+      nzBordered
       nzSize="small"
+      [nzData]="vacationRows()"
+      [nzLoading]="loading()"
+      [nzShowPagination]="false"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
     >
       <thead>
         <tr>
-          <th class="yuif-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.startDate', 'Ngày bắt đầu') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.endDate', 'Ngày kết thúc') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.totalVac', 'Tổng phép năm') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.lastYearVac', 'Phép năm ngoài') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.addVac', 'Đặc biệt') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.useVac', 'Đã nghỉ') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.pendingVac', 'Chờ duyệt') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.remainVac', 'Còn lại') }}</th>
+          <th nzWidth="5%" nzAlign="center">No</th>
+          <th nzWidth="10%" nzAlign="center">{{ i18n.t('org.title.STARTDATE', 'Ngày bắt đầu') }}</th>
+          <th nzWidth="10%" nzAlign="center">{{ i18n.t('hrm.recruitManage.END_DATE1', 'Ngày kết thúc') }}</th>
+          <th nzWidth="10%" nzAlign="center">{{ i18n.t('ess.infoApply.nianjiazongtianshu', 'Tổng phép năm') }}</th>
+          <th nzWidth="10%" nzAlign="center">{{ i18n.t('ess.infoApply.yiniannianjiatianshu', 'Phép năm năm ngoái') }}</th>
+          <th nzWidth="10%" nzAlign="center">{{ i18n.t('ar.yearUseInfo.TESHUNIANJIATIANSHU.b', 'Đặc biệt') }}</th>
+          <th nzWidth="10%" nzAlign="center">{{ i18n.t('ess.infoApply.yixiunianjiatianshu', 'Đã nghỉ') }}</th>
+          <th nzWidth="10%" nzAlign="center">{{ i18n.t('ess.infoApply.shenpizhongnianjiatianshu', 'Chờ duyệt') }}</th>
+          <th nzWidth="10%" nzAlign="center">{{ i18n.t('ess.infoApply.nianjiashengyu', 'Còn lại') }}</th>
+          <th nzWidth="15%" nzAlign="center">{{ i18n.t('org.title.REMARK', 'Ghi chú') }}</th>
         </tr>
       </thead>
       <tbody>
         @for (row of vacationRows(); track $index; let idx = $index) {
           <tr>
-            <td class="yuif-col-center">{{ idx + 1 }}</td>
-            <td class="yuif-col-center">{{ row.strtDate }}</td>
-            <td class="yuif-col-center">{{ row.endDate }}</td>
-            <td class="yuif-col-center">{{ row.total }}</td>
-            <td class="yuif-col-center">{{ row.lastYearVac }}</td>
-            <td class="yuif-col-center">{{ row.addVac }}</td>
-            <td class="yuif-col-center">{{ row.useVac }}</td>
-            <td class="yuif-col-center">{{ row.affirmUseVac }}</td>
-            <td class="yuif-col-center">{{ row.remainVac }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="9" class="yuif-col-center">{{ i18n.t('yuif.msg.noData', 'Không có dữ liệu') }}</td>
+            <td nzAlign="center">{{ idx + 1 }}</td>
+            <td nzAlign="center">{{ row.strtDate }}</td>
+            <td nzAlign="center">{{ row.endDate }}</td>
+            <td nzAlign="center"><strong>{{ num(row.total) }}</strong></td>
+            <td nzAlign="center">{{ num(row.lastYearVac) }}</td>
+            <td nzAlign="center">{{ num(row.addVac) }}</td>
+            <td nzAlign="center">{{ num(row.useVac) }}</td>
+            <td nzAlign="center">{{ num(row.affirmUseVac) }}</td>
+            <td nzAlign="center" class="yuif-remain">{{ num(row.remainVac) }}</td>
+            <td>{{ row.remark }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
   </nz-card>
 
-  <nz-card class="yuif-table-card" [nzTitle]="i18n.t('yuif.section.leaveUsage', 'Tình trạng sử dụng phép năm')">
+  <nz-card nzSize="small" [nzTitle]="i18n.t('ess.infoApply.nianjiashiyongqingkuang', 'Tình trạng sử dụng phép năm')">
     <nz-table
       id="yuif-leave-table"
+      #yuifLeaveTable
+      nzBordered
+      nzSize="small"
       [nzData]="leaveUsageRows()"
-      [nzLoading]="leaveLoading()"
+      [nzLoading]="loading()"
       [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
-      nzSize="small"
-      #yuifLeaveTable
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
     >
       <thead>
         <tr>
-          <th class="yuif-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.startDate', 'Ngày bắt đầu') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.startTime', 'Thời gian bắt đầu') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.endDate', 'Ngày kết thúc') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.endTime', 'Thời gian kết thúc') }}</th>
-          <th class="yuif-col-center">{{ i18n.t('yuif.col.duration', 'Thời lượng') }}</th>
-          <th>{{ i18n.t('yuif.col.approvalStatus', 'Trạng thái duyệt') }}</th>
+          <th nzWidth="5%" nzAlign="center">No</th>
+          <th nzAlign="center">{{ i18n.t('hr.viewTranslate.title.PUBLIC_START_DATE', 'Ngày bắt đầu') }}</th>
+          <th nzAlign="center">{{ i18n.t('ess.infoApply.title.startTime', 'Thời gian bắt đầu') }}</th>
+          <th nzAlign="center">{{ i18n.t('hrm.recruitManage.END_DATE1', 'Ngày kết thúc') }}</th>
+          <th nzAlign="center">{{ i18n.t('ess.infoApply.end_time', 'Thời gian kết thúc') }}</th>
+          <th nzAlign="center">{{ i18n.t('ess.infoApply.duration', 'Thời lượng') }}</th>
+          <th nzAlign="center">{{ i18n.t('ess.infoApply.approval_status', 'Trạng thái duyệt') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of yuifLeaveTable.data; track $index; let idx = $index) {
+        @for (row of yuifLeaveTable.data; track row.applyNo; let idx = $index) {
           <tr>
-            <td class="yuif-col-center">{{ idx + 1 }}</td>
-            <td class="yuif-col-center">{{ row.leaveFromDate }}</td>
-            <td class="yuif-col-center">{{ row.leaveFromTime }}</td>
-            <td class="yuif-col-center">{{ row.leaveToDate }}</td>
-            <td class="yuif-col-center">{{ row.leaveToTime }}</td>
-            <td class="yuif-col-center">{{ row.applyLength }}</td>
-            <td>{{ row.affirmFlagName }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="7" class="yuif-col-center">{{ i18n.t('yuif.msg.noData', 'Không có dữ liệu') }}</td>
+            <td nzAlign="center">{{ (yuifLeaveTable.nzPageIndex - 1) * yuifLeaveTable.nzPageSize + idx + 1 }}</td>
+            <td nzAlign="center">{{ row.leaveFromDate }}</td>
+            <td nzAlign="center">{{ row.leaveFromTime }}</td>
+            <td nzAlign="center">{{ row.leaveToDate }}</td>
+            <td nzAlign="center">{{ row.leaveToTime }}</td>
+            <td nzAlign="center">{{ num(row.applyLength) }}</td>
+            <td nzAlign="center">{{ row.affirmFlagName }}</td>
           </tr>
         }
       </tbody>

@@ -2,8 +2,24 @@
   <div class="vat-search-card">
     <div class="vat-search-left">
       <span class="vat-inline-label">{{ t('evalName', 'Tên đánh giá') }}</span>
-      <nz-select style="min-width: 280px" [(ngModel)]="searchResumeSeq" (ngModelChange)="search()">
+      <nz-select id="vat-resume" nzSize="small" style="min-width: 260px" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
         <nz-option *ngFor="let opt of resumeOptions()" [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
+      </nz-select>
+      <span class="vat-inline-label">{{ tc('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</span>
+      <nz-tree-select
+        id="vat-dept"
+        nzSize="small"
+        style="width: 220px"
+        [nzNodes]="deptTree()"
+        nzShowSearch
+        nzAllowClear
+        [nzDropdownMatchSelectWidth]="false"
+        [ngModel]="searchDeptNo()"
+        (ngModelChange)="searchDeptNo.set($event)"
+      ></nz-tree-select>
+      <span class="vat-inline-label">{{ tc('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</span>
+      <nz-select id="vat-evs-group" nzSize="small" nzMode="multiple" nzAllowClear [nzMaxTagCount]="2" style="min-width: 180px" [ngModel]="searchEvsGroups()" (ngModelChange)="searchEvsGroups.set($event)">
+        <nz-option *ngFor="let g of evsGroupOptions()" [nzValue]="g.code" [nzLabel]="g.name"></nz-option>
       </nz-select>
       <button nz-button nzType="primary" nzSize="small" (click)="search()">
         <span nz-icon nzType="search"></span>
@@ -11,6 +27,10 @@
       </button>
     </div>
     <div class="vat-search-right">
+      <button nz-button nzSize="small" *ngIf="config.level === '2' && hasEditableRows()" [nzLoading]="copying()" (click)="copyGrade()">
+        <span nz-icon nzType="copy"></span>
+        {{ tc('evs.viewAffirmTarget2.FUZHIPINGJIADENGJI.a', 'Sao chép cấp đánh giá') }}
+      </button>
       <button nz-button nzSize="small" *ngIf="hasEditableRows()" [nzLoading]="savingDraft()" (click)="saveDraft()">
         <span nz-icon nzType="save"></span>
         {{ t('btnSaveDraft', 'Lưu tạm thời') }}

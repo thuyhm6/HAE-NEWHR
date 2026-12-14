@@ -83,7 +83,6 @@ export class PaPayObjComponent implements OnInit {
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     }
-    await this.loadList();
   }
 
   scheduleLabel(sch: PaPayScheduleRow): string {

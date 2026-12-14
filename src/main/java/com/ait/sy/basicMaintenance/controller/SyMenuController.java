@@ -37,8 +37,9 @@ public class SyMenuController {
 
     @GetMapping("/api/menu/list")
     @ResponseBody
-    public List<SyMenuDto> getList(@RequestParam(required = false) String keyword) {
-        return syMenuService.findAll(keyword);
+    public List<SyMenuDto> getList(@RequestParam(required = false) String keyword,
+                                   @RequestParam(required = false) String parentNo) {
+        return syMenuService.findAll(keyword, parentNo);
     }
 
     @PostMapping("/api/menu/save")

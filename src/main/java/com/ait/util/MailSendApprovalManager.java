@@ -158,6 +158,23 @@ public class MailSendApprovalManager {
 
 
 	
+	/** Hủy trên EagleOffice các đơn chờ duyệt theo danh sách APPLY_NO (bản dùng cho API JSON). */
+	@SuppressWarnings("unchecked")
+	public boolean cancelMailApprovalInfo(List<String> applyNos){
+		boolean resultBool = false;
+		if(mailManger.isApprovalSendEnabled()){
+			List<Object> cacelList = sendEmailService.getNeedCancelApprovalInfo(applyNos);
+			if(cacelList != null){
+				for(int i=0;i<cacelList.size();i++){
+					Map<String, Object> cancelMap = (Map<String, Object>) cacelList.get(i);
+					this.cancelApproval((String) cancelMap.get("MISDOCID"), " ");
+				}
+				resultBool = true;
+			}
+		}
+		return resultBool;
+	}
+
 	/**
 	 *  获取需要到eagleoffice取消的待审批信息
 	 * @param request
@@ -232,7 +249,6 @@ public class MailSendApprovalManager {
 				result = true;
 			} catch(Exception e){
 				log.error("取消申请操作异常:",e);
-				e.printStackTrace();
 				result = false;
 			}
 		}
@@ -320,8 +336,7 @@ public class MailSendApprovalManager {
 			message = approvalServiceProxy.submitApproval(apprDoc);
 			result = true;
 		} catch(Exception e){
-			log.info("审批邮件发送异常:",e);
-			e.printStackTrace();
+			log.error("审批邮件发送异常:",e);
 			result = false;
 		}
 		return result;

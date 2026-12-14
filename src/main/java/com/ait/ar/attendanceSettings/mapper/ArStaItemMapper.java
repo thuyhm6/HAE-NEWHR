@@ -1,20 +1,27 @@
 package com.ait.ar.attendanceSettings.mapper;
 
-import com.ait.ar.attendanceSettings.dto.ArStaItemDto;
-import com.ait.ar.attendanceSettings.model.ArStaItem;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import com.ait.ar.attendanceSettings.dto.ArStaItemDto;
+
+/** Hạng mục tổng hợp (AR_STA_ITEM). */
 @Mapper
 public interface ArStaItemMapper {
-    List<ArStaItemDto> findAll(@Param("searchText") String searchText);
 
-    ArStaItem selectByItemNo(@Param("itemNo") String itemNo);
+    List<ArStaItemDto> selectItemList(@Param("itemName") String itemName);
 
-    int insert(ArStaItem arStaItem);
+    ArStaItemDto selectItemByNo(@Param("itemNo") String itemNo);
 
-    int update(ArStaItem arStaItem);
+    int countStaItemId(@Param("staItemId") String staItemId, @Param("itemNo") String itemNo);
 
-    int delete(@Param("itemNo") String itemNo);
+    int insertItem(@Param("itemNo") String itemNo, @Param("staItemId") String staItemId);
+
+    int updateItem(@Param("itemNo") String itemNo, @Param("staItemId") String staItemId);
+
+    int countParamByItemNo(@Param("itemNo") String itemNo);
+
+    int deactivateItem(@Param("itemNo") String itemNo);
 }

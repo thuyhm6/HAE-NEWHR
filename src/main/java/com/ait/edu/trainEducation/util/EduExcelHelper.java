@@ -1,5 +1,6 @@
 package com.ait.edu.trainEducation.util;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
@@ -11,7 +12,6 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.ByteArrayOutputStream;
@@ -74,7 +74,7 @@ public final class EduExcelHelper {
         DataFormatter formatter = new DataFormatter();
         SimpleDateFormat dateFmt = new SimpleDateFormat("dd/MM/yyyy");
         SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm");
-        try (Workbook wb = WorkbookFactory.create(in)) {
+        try (Workbook wb = ExcelUploadUtil.open(in)) {
             Sheet sheet = wb.getSheetAt(0);
             for (int r = 1; r <= sheet.getLastRowNum(); r++) {
                 Row row = sheet.getRow(r);

@@ -9,6 +9,11 @@ export interface MyOtApplyRow {
   applyOtDate?: string;
   otFromTime?: string;
   otToTime?: string;
+  /** DD/MM/YYYY */
+  otFromDate?: string;
+  otToDate?: string;
+  /** AR_GET_OT_CLASH: -1/-2 = đã khóa */
+  arFlag?: string;
   otApplyHour?: string;
   deductYn?: string;
   applyOtRemark?: string;
@@ -35,6 +40,7 @@ export interface SyCodeOption {
 
 export interface CancelResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
   error?: string;
 }
@@ -46,14 +52,8 @@ export const AFFIRM_FLAG_PARENT_CODE = '14014304';
 export const CANCELABLE_AFFIRM_FLAGS = ['14014306', '14014307', '14014308'];
 
 /**
- * Danh sách đơn xin tăng ca của chính nhân viên đang đăng nhập (thường/vượt),
- * hủy đơn, xem chi tiết duyệt - dùng chung cho 2 trang gần như trùng lặp
- * 100%: ess/infoApply/viewPOtApplyInfoList.html (tăng ca thường) và
- * viewPiciOtAffirmPBatchList.html (tăng ca vượt), cả 2 đã xoá, chỉ khác URL
- * API (chọn qua route data `apiBase` - xem app.routes.ts). Modal chi tiết
- * tái sử dụng ApplyDetailModalComponent (variant="ot"/"otOver", đã port ở
- * Batch A/F) thay vì viết lại modal riêng gần như trùng lặp. Gọi lại nguyên
- * vẹn API JSON sẵn có.
+ * Danh sách đơn xin tăng ca của chính NV - port viewPOtApplyInfoList.jsp (ESS_APPLY_OT) và
+ * viewSSTOtApplyInfoList.jsp (ESS_APPLY_OT_OVER); chọn bộ API qua route data `apiBase`.
  */
 @Injectable({ providedIn: 'root' })
 export class MyOtApplyListService {

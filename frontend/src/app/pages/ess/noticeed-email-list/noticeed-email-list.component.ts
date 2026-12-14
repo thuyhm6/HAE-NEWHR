@@ -87,7 +87,6 @@ export class NoticeedEmailListComponent implements OnInit {
     if (typeCode) {
       this.applyTypeSearch.set(typeCode);
     }
-    await this.loadList();
   }
 
   private async loadList(): Promise<void> {

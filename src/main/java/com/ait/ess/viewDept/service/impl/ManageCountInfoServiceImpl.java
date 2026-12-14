@@ -9,8 +9,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class ManageCountInfoServiceImpl implements ManageCountInfoService {
@@ -46,6 +48,17 @@ public class ManageCountInfoServiceImpl implements ManageCountInfoService {
             return new DataTablesResponse<>(params.getDraw(), total, total, list);
         } catch (Exception e) {
             log.error("Lỗi khi lấy danh sách nhân viên thống kê: {}", e.getMessage(), e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getCompanyDepartments() {
+        try {
+            return mapper.selectCompanyDepartments();
+        } catch (Exception e) {
+            log.error("Lỗi khi lấy danh sách phòng ban toàn công ty: {}", e.getMessage(), e);
             throw e;
         }
     }

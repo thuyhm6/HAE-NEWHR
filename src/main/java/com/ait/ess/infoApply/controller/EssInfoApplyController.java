@@ -22,6 +22,7 @@ import com.ait.ess.infoApply.service.EssPersonOtInfoService;
 import com.ait.sy.sys.dto.DataTablesResponse;
 import com.ait.sy.syAffirm.dto.SyAffirmEmailDto;
 import com.ait.sy.syAffirm.service.SyAffirmEmailService;
+import com.ait.exception.BusinessException;
 import com.ait.util.AngularIndexService;
 import com.ait.util.MailSendApprovalManager;
 import org.slf4j.Logger;
@@ -91,6 +92,13 @@ public class EssInfoApplyController {
         return null;
     }
 
+    /** Danh sách đơn tăng ca vượt của chính NV (ESS_APPLY_OT_OVER) - API /api/myOtApplyOver/*. */
+    @GetMapping("/viewSSTOtApplyInfoList")
+    public String viewSSTOtApplyInfoList(HttpServletResponse response) throws IOException {
+        angularIndexService.writeIndexHtml(response);
+        return null;
+    }
+
     @GetMapping("/viewPiciOtAffirmPBatchList")
     public String viewPiciOtAffirmPBatchList(HttpServletResponse response) throws IOException {
         angularIndexService.writeIndexHtml(response);
@@ -115,18 +123,27 @@ public class EssInfoApplyController {
     @PostMapping("/api/myOtApplyOver/cancel")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> cancelMyOtApplyOverList(
-            @RequestBody List<String> applyNos) {
+            @RequestBody List<String> applyNos, HttpSession session) {
         Map<String, Object> response = new HashMap<>();
         try {
-            int count = essOtApplyService.cancelMyOtApplyOverList(applyNos);
+            int count = essOtApplyService.cancelMyOtApplyOverList(applyNos, (String) session.getAttribute("adminID"));
             response.put("success", true);
             response.put("count", count);
-            response.put("message", "Hủy bỏ thành công " + count + " dòng.");
+            response.put("messageKey", "alert.message.JIABANQUXIAOCHENGGONG.b");
+            // Hủy phê duyệt trên EagleOffice (cancelMailApprovalInfo bản cũ) - best-effort
+            try {
+                mailSendApprovalManager.cancelMailApprovalInfo(applyNos);
+            } catch (Exception eagleEx) {
+                log.warn("EagleOffice cancel failed for applyNos={}: {}", applyNos, eagleEx.getMessage());
+            }
+        } catch (BusinessException e) {
+            response.put("success", false);
+            response.put("messageKey", e.getErrorCode());
         } catch (Exception e) {
             log.error("Failed to cancel OT over applications", e);
             response.put("success", false);
-            response.put("error", e.getMessage() == null || e.getMessage().trim().isEmpty()
-                    ? "Hủy bỏ thất bại." : e.getMessage());
+            response.put("messageKey", "alert.message.JIABANQUXIAOSHIBAI.b");
+            response.put("error", e.getMessage());
         }
         return ResponseEntity.ok(response);
     }
@@ -178,18 +195,27 @@ public class EssInfoApplyController {
     @PostMapping("/api/myOtApply/cancel")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> cancelMyOtApplyList(
-            @RequestBody List<String> applyNos) {
+            @RequestBody List<String> applyNos, HttpSession session) {
         Map<String, Object> response = new HashMap<>();
         try {
-            int count = essOtApplyService.cancelMyOtApplyList(applyNos);
+            int count = essOtApplyService.cancelMyOtApplyList(applyNos, (String) session.getAttribute("adminID"));
             response.put("success", true);
             response.put("count", count);
-            response.put("message", "Hủy bỏ thành công " + count + " dòng.");
+            response.put("messageKey", "alert.message.JIABANQUXIAOCHENGGONG.b");
+            // Hủy phê duyệt trên EagleOffice (cancelMailApprovalInfo bản cũ) - best-effort
+            try {
+                mailSendApprovalManager.cancelMailApprovalInfo(applyNos);
+            } catch (Exception eagleEx) {
+                log.warn("EagleOffice cancel failed for applyNos={}: {}", applyNos, eagleEx.getMessage());
+            }
+        } catch (BusinessException e) {
+            response.put("success", false);
+            response.put("messageKey", e.getErrorCode());
         } catch (Exception e) {
             log.error("Failed to cancel OT applications", e);
             response.put("success", false);
-            response.put("error", e.getMessage() == null || e.getMessage().trim().isEmpty()
-                    ? "Hủy bỏ thất bại." : e.getMessage());
+            response.put("messageKey", "alert.message.JIABANQUXIAOSHIBAI.b");
+            response.put("error", e.getMessage());
         }
         return ResponseEntity.ok(response);
     }
@@ -206,8 +232,10 @@ public class EssInfoApplyController {
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) String itemNoSearch,
-            @RequestParam(required = false) String minQuantity) {
+            @RequestParam(required = false) String minQuantity,
+            @RequestParam(required = false) String source) {
         EssPersonOtInfoDto params = new EssPersonOtInfoDto();
+        params.setSource(source);
         params.setStartDate(startDate);
         params.setEndDate(endDate);
         params.setItemNoSearch(itemNoSearch);
@@ -460,6 +488,42 @@ public class EssInfoApplyController {
         dto.setStart(start);
         dto.setLength(length);
         return ResponseEntity.ok(essCoordApplyOtInfoService.getPageList(dto));
+    }
+
+    /**
+     * Toàn bộ danh sách tra cứu tăng ca - trang viewCoordApplyOtInfoList (bản cũ tải hết, DataTables
+     * phân trang phía client). Ngày dạng yyyy/MM/dd; nhiều giá trị nối bằng dấu phẩy.
+     */
+    @GetMapping("/api/coordOt/fullList")
+    @ResponseBody
+    public ResponseEntity<List<EssCoordApplyOtInfoDto>> getCoordApplyOtFullList(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String deptNos,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            @RequestParam(required = false) String postFamilies,
+            @RequestParam(required = false) String otTypeCode,
+            @RequestParam(required = false) String shiftName,
+            @RequestParam(required = false) String empTypeCode,
+            @RequestParam(required = false) String empOffice) {
+        EssCoordApplyOtInfoDto dto = new EssCoordApplyOtInfoDto();
+        dto.setKeyword(keyword);
+        dto.setDeptNos(deptNos);
+        dto.setStartDate(startDate);
+        dto.setEndDate(endDate);
+        dto.setPostFamilies(postFamilies);
+        dto.setOtTypeCode(otTypeCode);
+        dto.setShiftNameSearch(shiftName);
+        dto.setEmpTypeCode(empTypeCode);
+        dto.setEmpOffice(empOffice);
+        return ResponseEntity.ok(essCoordApplyOtInfoService.getFullList(dto));
+    }
+
+    /** Danh sách tên ca cho bộ lọc "Ca" của trang viewCoordApplyOtInfoList. */
+    @GetMapping("/api/coordOt/shiftNames")
+    @ResponseBody
+    public ResponseEntity<List<String>> getCoordOtShiftNames() {
+        return ResponseEntity.ok(essCoordApplyOtInfoService.getShiftNameList());
     }
 
     @GetMapping("/api/coordOt/items")

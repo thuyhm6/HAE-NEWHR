@@ -3,7 +3,6 @@
 <mapper namespace="com.ait.ar.attendanceMintenance.mapper.ArAttendanceSearchMapper">
 
     <resultMap id="AttendanceSearchResultMap" type="com.ait.ar.attendanceMintenance.dto.ArAttendanceSearchDto">
-        <id column="PK_NO" property="pkNo" />
         <result column="PERSON_ID" property="personId" />
         <result column="EMPID" property="empId" />
         <result column="LOCAL_NAME" property="localName" />
@@ -11,190 +10,129 @@
         <result column="DEPT_NAME" property="deptName" />
         <result column="POST_GRADE_NO" property="postGradeNo" />
         <result column="POST_GRADE_NAME" property="postGradeName" />
-        <result column="POST_FAMILY" property="postFamily" />
-        <result column="POST_FAMILY_NAME" property="postFamilyName" />
         <result column="AR_DATE_STR" property="arDateStr" />
-        <result column="AR_MONTH_STR" property="arMonthStr" />
+        <result column="IWEEK" property="iWeek" />
         <result column="FROM_TIME" property="fromTime" />
         <result column="TO_TIME" property="toTime" />
         <result column="QUANTITY" property="quantity" />
         <result column="UNIT" property="unit" />
-        <result column="DATE_TYPE" property="dateType" />
         <result column="ITEM_NO" property="itemNo" />
         <result column="ITEM_NAME" property="itemName" />
         <result column="SHIFT_NO" property="shiftNo" />
         <result column="SHIFT_NAME" property="shiftName" />
-        <result column="STATUS_CODE" property="statusCode" />
-        <result column="STATUS_NAME" property="statusName" />
-        <result column="REMARK" property="remark" />
+        <result column="SHIFT_GROUP_NAME" property="shiftGroupName" />
+        <result column="SHIFT_START_TIME" property="shiftStartTime" />
+        <result column="SHIFT_END_TIME" property="shiftEndTime" />
+        <result column="INDOOR_TIME" property="indoorTime" />
+        <result column="OUTDOOR_TIME" property="outdoorTime" />
         <result column="CREATE_DATE" property="createDate" />
         <result column="CREATED_BY" property="createdBy" />
-        <result column="UPDATE_DATE" property="updateDate" />
-        <result column="UPDATED_BY" property="updatedBy" />
-        <result column="ACTIVITY" property="activity" />
-        <result column="ORDERNO" property="orderNo" />
     </resultMap>
 
+    <!-- Điều kiện chung của 2 màn hình tra cứu (port từ sqlArDetail.xml dự án cũ). -->
+    <sql id="commonFilters">
+          AND HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+          AND EL.PERSON_ID NOT LIKE '111111%'
+          AND EL.ACTIVITY = '1'
+        <if test="keyword != null and keyword != ''">
+          AND (UPPER(HR.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+               OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+               OR UPPER(HR.CHINESE_PINYIN) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%')
+        </if>
+        <!-- DEPTNO_Multi: chọn nhiều phòng ban -->
+        <if test="deptNos != null and deptNos != ''">
+          AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HR.DEPTNO || ',') &gt; 0
+        </if>
+        <!-- Ca làm thực tế của ngày công (bản cũ so sánh theo tên ca, ở đây so theo mã ca) -->
+        <if test="shiftNo != null and shiftNo != ''">
+          AND GET_AR_SHIFTNO(EL.PERSON_ID, EL.AR_DATE_STR, HR.CPNY_ID) = #{shiftNo, jdbcType=VARCHAR}
+        </if>
+        <if test="fromDate != null and fromDate != '' and toDate != null and toDate != ''">
+          AND EL.AR_DATE_STR BETWEEN TO_CHAR(TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD')
+                                 AND TO_CHAR(TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD')
+        </if>
+    </sql>
+
+    <!-- Port từ select "getLeaveManagentForSearchInfoList" (sqlArDetail.xml) dự án cũ. -->
     <select id="selectAttendanceSearchList"
             parameterType="com.ait.ar.attendanceMintenance.dto.ArAttendanceSearchDto"
             resultMap="AttendanceSearchResultMap">
-        SELECT
-            D.PK_NO,
-            D.PERSON_ID,
-            HE.EMPID,
-            HE.LOCAL_NAME,
-            HE.DEPTNO AS DEPT_NO,
-            GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
-            HE.POST_GRADE_NO,
-            GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
-            NVL(D.POST_FAMILY, HE.POST_FAMILY) AS POST_FAMILY,
-            GET_GLOBAL_NAME(NVL(D.POST_FAMILY, HE.POST_FAMILY), #{lang, jdbcType=VARCHAR}) AS POST_FAMILY_NAME,
-            D.AR_DATE_STR,
-            D.AR_MONTH_STR,
-            TO_CHAR(D.FROM_TIME, 'YYYY-MM-DD HH24:MI') AS FROM_TIME,
-            TO_CHAR(D.TO_TIME, 'YYYY-MM-DD HH24:MI') AS TO_TIME,
-            TO_CHAR(D.QUANTITY) AS QUANTITY,
-            D.UNIT,
-            TO_CHAR(D.DATE_TYPE) AS DATE_TYPE,
-            D.ITEM_NO,
-            GET_GLOBAL_NAME(D.ITEM_NO, #{lang, jdbcType=VARCHAR}) AS ITEM_NAME,
-            D.SHIFT_NO,
-            GET_GLOBAL_NAME(D.SHIFT_NO, #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
-            D.STATUS_CODE,
-            D.STATUS_NAME,
-            D.REMARK,
-            TO_CHAR(D.CREATE_DATE, 'YYYY-MM-DD HH24:MI:SS') AS CREATE_DATE,
-            D.CREATED_BY,
-            TO_CHAR(D.UPDATE_DATE, 'YYYY-MM-DD HH24:MI:SS') AS UPDATE_DATE,
-            D.UPDATED_BY,
-            TO_CHAR(D.ACTIVITY) AS ACTIVITY,
-            TO_CHAR(D.ORDERNO) AS ORDERNO
-        FROM AR_DETAIL_HAE D
-        INNER JOIN HR_EMPLOYEE HE
-            ON D.PERSON_ID = HE.PERSON_ID
-        WHERE 1 = 1
-          AND D.ITEM_NO NOT IN (
-                '90000295',
-                '90000296',
-                '90000297',
-                '90000298',
-                '90000299',
-                '90000300',
-                '90000301'
-          )
-          AND EXISTS (
-                SELECT 1
-                FROM AR_SUPERVISOR_INFO SI
-                WHERE SI.DEPTNO = HE.DEPTNO
-                  AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR}
-          )
-          AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        <if test="keyword != null and keyword != ''">
-            AND (
-                CONVERTTOUNSIGN(UPPER(HE.EMPID) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
-                OR CONVERTTOUNSIGN(UPPER(HE.LOCAL_NAME) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
-            )
-        </if>
-        <if test="deptNos != null and deptNos != ''">
-            AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HE.DEPTNO || ',') &gt; 0
-        </if>
-        <if test="fromDate != null and fromDate != ''">
-            AND TO_DATE(REPLACE(D.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-        </if>
-        <if test="toDate != null and toDate != ''">
-            AND TO_DATE(REPLACE(D.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') &lt;= TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-        </if>
+        SELECT HR.LOCAL_NAME,
+               HR.EMPID,
+               HR.PERSON_ID,
+               HR.DEPTNO AS DEPT_NO,
+               GET_DEPT_NAME(HR.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
+               HR.POST_GRADE_NO,
+               GET_GLOBAL_NAME(HR.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
+               GET_AR_SHIFTNO(EL.PERSON_ID, EL.AR_DATE_STR, HR.CPNY_ID) AS SHIFT_NO,
+               GET_GLOBAL_NAME(GET_AR_SHIFTNO(EL.PERSON_ID, EL.AR_DATE_STR, HR.CPNY_ID), #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
+               TO_CHAR(TO_DATE(EL.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS AR_DATE_STR,
+               TO_CHAR(TO_DATE(EL.AR_DATE_STR, 'YYYY/MM/DD'), 'D') AS IWEEK,
+               EL.ITEM_NO,
+               GET_GLOBAL_NAME(EL.ITEM_NO, #{lang, jdbcType=VARCHAR}) AS ITEM_NAME,
+               TO_CHAR(EL.QUANTITY) AS QUANTITY,
+               EL.UNIT,
+               TO_CHAR(EL.FROM_TIME, 'HH24:MI') AS FROM_TIME,
+               TO_CHAR(EL.TO_TIME, 'HH24:MI') AS TO_TIME,
+               TO_CHAR(EL.CREATE_DATE, 'DD/MM/YYYY') AS CREATE_DATE,
+               EL.CREATED_BY
+          FROM AR_DETAIL_HAE EL
+          JOIN HR_EMPLOYEE HR ON EL.PERSON_ID = HR.PERSON_ID
+         WHERE EL.ITEM_NO NOT IN ('90000295', '90000296', '90000297', '90000298', '90000299', '90000300', '90000301')
+        <include refid="commonFilters"/>
+          AND EXISTS (SELECT 1 FROM AR_SUPERVISOR_INFO SI
+                       WHERE SI.DEPTNO = HR.DEPTNO AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR})
         <if test="postFamily != null and postFamily != ''">
-            AND NVL(D.POST_FAMILY, HE.POST_FAMILY) = #{postFamily, jdbcType=VARCHAR}
-        </if>
-        <if test="shiftNo != null and shiftNo != ''">
-            AND D.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+           AND HR.POST_FAMILY = #{postFamily, jdbcType=VARCHAR}
         </if>
         <if test="itemNo != null and itemNo != ''">
-            AND D.ITEM_NO = #{itemNo, jdbcType=VARCHAR}
+           AND EL.ITEM_NO = #{itemNo, jdbcType=VARCHAR}
         </if>
-        ORDER BY TO_DATE(REPLACE(D.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') DESC, HE.EMPID
+        <!-- AR_DETAIL_ITEM: chọn nhiều loại chấm công -->
+        <if test="itemNos != null and itemNos != ''">
+           AND INSTR(',' || #{itemNos, jdbcType=VARCHAR} || ',', ',' || EL.ITEM_NO || ',') &gt; 0
+        </if>
+         ORDER BY EL.AR_DATE_STR DESC, HR.EMPID
     </select>
 
+    <!-- Port từ select "getSearchApplyOtInfoList" (sqlArDetail.xml) dự án cũ. -->
     <select id="selectAttendanceOtSearchList"
             parameterType="com.ait.ar.attendanceMintenance.dto.ArAttendanceSearchDto"
             resultMap="AttendanceSearchResultMap">
-        SELECT
-            D.PK_NO,
-            D.PERSON_ID,
-            HE.EMPID,
-            HE.LOCAL_NAME,
-            HE.DEPTNO AS DEPT_NO,
-            GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
-            HE.POST_GRADE_NO,
-            GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
-            NVL(D.POST_FAMILY, HE.POST_FAMILY) AS POST_FAMILY,
-            GET_GLOBAL_NAME(NVL(D.POST_FAMILY, HE.POST_FAMILY), #{lang, jdbcType=VARCHAR}) AS POST_FAMILY_NAME,
-            D.AR_DATE_STR,
-            D.AR_MONTH_STR,
-            TO_CHAR(D.FROM_TIME, 'YYYY-MM-DD HH24:MI') AS FROM_TIME,
-            TO_CHAR(D.TO_TIME, 'YYYY-MM-DD HH24:MI') AS TO_TIME,
-            TO_CHAR(D.QUANTITY) AS QUANTITY,
-            D.UNIT,
-            TO_CHAR(D.DATE_TYPE) AS DATE_TYPE,
-            D.ITEM_NO,
-            GET_GLOBAL_NAME(D.ITEM_NO, #{lang, jdbcType=VARCHAR}) AS ITEM_NAME,
-            D.SHIFT_NO,
-            GET_GLOBAL_NAME(D.SHIFT_NO, #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
-            D.STATUS_CODE,
-            D.STATUS_NAME,
-            D.REMARK,
-            TO_CHAR(D.CREATE_DATE, 'YYYY-MM-DD HH24:MI:SS') AS CREATE_DATE,
-            D.CREATED_BY,
-            TO_CHAR(D.UPDATE_DATE, 'YYYY-MM-DD HH24:MI:SS') AS UPDATE_DATE,
-            D.UPDATED_BY,
-            TO_CHAR(D.ACTIVITY) AS ACTIVITY,
-            TO_CHAR(D.ORDERNO) AS ORDERNO
-        FROM AR_DETAIL_HAE D
-        INNER JOIN HR_EMPLOYEE HE
-            ON D.PERSON_ID = HE.PERSON_ID
-        WHERE 1 = 1
-          AND D.ITEM_NO IN (
-                '90000295',
-                '90000296',
-                '90000297',
-                '90000298',
-                '90000299',
-                '90000300',
-                '90000301'
-          )
-          AND EXISTS (
-                SELECT 1
-                FROM AR_SUPERVISOR_INFO SI
-                WHERE SI.DEPTNO = HE.DEPTNO
-                  AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR}
-          )
-          AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        <if test="keyword != null and keyword != ''">
-            AND (
-                CONVERTTOUNSIGN(UPPER(HE.EMPID) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
-                OR CONVERTTOUNSIGN(UPPER(HE.LOCAL_NAME) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
-            )
-        </if>
-        <if test="deptNos != null and deptNos != ''">
-            AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HE.DEPTNO || ',') &gt; 0
-        </if>
-        <if test="fromDate != null and fromDate != ''">
-            AND TO_DATE(REPLACE(D.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-        </if>
-        <if test="toDate != null and toDate != ''">
-            AND TO_DATE(REPLACE(D.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') &lt;= TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-        </if>
-        <if test="postFamily != null and postFamily != ''">
-            AND NVL(D.POST_FAMILY, HE.POST_FAMILY) = #{postFamily, jdbcType=VARCHAR}
-        </if>
-        <if test="shiftNo != null and shiftNo != ''">
-            AND D.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
-        </if>
+        SELECT HR.EMPID,
+               HR.LOCAL_NAME,
+               HR.PERSON_ID,
+               HR.DEPTNO AS DEPT_NO,
+               GET_DEPT_NAME(HR.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
+               HR.POST_GRADE_NO,
+               GET_GLOBAL_NAME(HR.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
+               GET_GLOBAL_NAME(GET_AR_SHIFTNO(EL.PERSON_ID, EL.AR_DATE_STR, HR.CPNY_ID), #{lang, jdbcType=VARCHAR}) AS SHIFT_GROUP_NAME,
+               TO_CHAR(TO_DATE(EL.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS AR_DATE_STR,
+               TO_CHAR(TO_DATE(EL.AR_DATE_STR, 'YYYY/MM/DD'), 'D') AS IWEEK,
+               EL.ITEM_NO,
+               GET_GLOBAL_NAME(EL.ITEM_NO, #{lang, jdbcType=VARCHAR}) AS ITEM_NAME,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_START_TIME(HR.PERSON_ID, EL.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'HH24:MI') AS SHIFT_START_TIME,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_END_TIME(HR.PERSON_ID, EL.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'HH24:MI') AS SHIFT_END_TIME,
+               GET_AR_TIME_BY_CPNYID(EL.PERSON_ID, EL.AR_DATE_STR, 'IN', #{cpnyId, jdbcType=VARCHAR}) AS INDOOR_TIME,
+               GET_AR_TIME_BY_CPNYID(EL.PERSON_ID, EL.AR_DATE_STR, 'OUT', #{cpnyId, jdbcType=VARCHAR}) AS OUTDOOR_TIME,
+               TO_CHAR(EL.FROM_TIME, 'DD/MM/YYYY HH24:MI:SS') AS FROM_TIME,
+               TO_CHAR(EL.TO_TIME, 'DD/MM/YYYY HH24:MI:SS') AS TO_TIME,
+               TO_CHAR(EL.QUANTITY) AS QUANTITY,
+               EL.UNIT
+          FROM AR_DETAIL_HAE EL
+          JOIN HR_EMPLOYEE HR ON EL.PERSON_ID = HR.PERSON_ID
+         WHERE EL.ITEM_NO IN ('90000295', '90000296', '90000297', '90000298', '90000299', '90000300', '90000301', '14015981', '14016213')
+        <include refid="commonFilters"/>
+          AND (EXISTS (SELECT 1 FROM AR_SUPERVISOR_INFO SI
+                        WHERE SI.DEPTNO = HR.DEPTNO AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+               OR HR.PERSON_ID = #{adminID, jdbcType=VARCHAR})
         <if test="itemNo != null and itemNo != ''">
-            AND D.ITEM_NO = #{itemNo, jdbcType=VARCHAR}
+           AND EL.ITEM_NO = #{itemNo, jdbcType=VARCHAR}
         </if>
-        ORDER BY TO_DATE(REPLACE(D.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') DESC, HE.EMPID
+        <if test="otLength != null and otLength != ''">
+           AND EL.QUANTITY &gt;= TO_NUMBER(#{otLength, jdbcType=VARCHAR})
+        </if>
+         ORDER BY EL.AR_DATE_STR DESC, HR.EMPID
     </select>
 
     <delete id="deleteArDetail">

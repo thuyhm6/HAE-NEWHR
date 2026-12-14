@@ -3,34 +3,36 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
-import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
+import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
-import { ArPersonalListService, AuthorizedDeptNode } from '../../ess/ar-personal-list/ar-personal-list.service';
-import { ImportFromDeviceResponse } from '../card-record-for-self/card-record-for-self.service';
+import { ArPersonalListService } from '../../ess/ar-personal-list/ar-personal-list.service';
+import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { CardRecordCompanyFilter, CardRecordCompanyRow, CardRecordCompanyService } from './card-record-company.service';
-
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 
 function today(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
+function toApiDate(value: Date | null): string | undefined {
+  return value ? formatDate(value, 'yyyy-MM-dd', 'en-US') : undefined;
+}
+
 /**
- * Dữ liệu quẹt thẻ ra/vào cổng công ty - port từ
- * ar/attendanceMintenance/viewArCardRecordCompany.jsp của dự án cũ.
- * Cùng pattern phân trang server-side + modal đọc dữ liệu từ máy chủ như
- * CardRecordMealComponent.
+ * Quẹt thẻ ra/vào cổng công ty - port từ JSP WEB-INF/view/ar/attendanceMintenance/viewArCardRecordCompany.jsp
+ * (ArCardRecordCtroller#viewArCardRecordCompanyList) dự án cũ.
+ * Bộ lọc: Mã NV-Họ tên / Thời gian (mặc định hôm nay) / Phòng ban.
+ * Thanh công cụ: Đọc dữ liệu quẹt thẻ (insertMacRecordCompanyList) / Tra cứu / Xuất Excel.
  */
 @Component({
   selector: 'app-card-record-company',
@@ -45,7 +47,6 @@ function today(): Date {
     NzGridModule,
     NzIconModule,
     NzInputModule,
-    NzModalModule,
     NzTableModule,
     NzTreeSelectModule,
   ],
@@ -53,82 +54,43 @@ function today(): Date {
   styleUrl: './card-record-company.component.scss',
 })
 export class CardRecordCompanyComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
 
   private readonly service = inject(CardRecordCompanyService);
-  private readonly deptService = inject(ArPersonalListService);
+  private readonly commonService = inject(ArPersonalListService);
   private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
+  // Bộ lọc
   protected readonly keyword = signal('');
-  protected readonly selectedDeptCodes = signal<string[]>([]);
+  protected readonly deptNo = signal<string | null>(null);
   protected readonly fromDate = signal<Date | null>(today());
   protected readonly toDate = signal<Date | null>(today());
-
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
 
-  protected readonly listLoading = signal(false);
+  // Danh sách
+  protected readonly loading = signal(false);
+  protected readonly importing = signal(false);
   protected readonly rows = signal<CardRecordCompanyRow[]>([]);
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
-  protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
-  private listBootstrapped = false;
+  protected readonly pageSize = signal(50);
   private drawCounter = 0;
-
-  protected readonly importModalVisible = signal(false);
-  protected readonly importFromDate = signal<Date | null>(null);
-  protected readonly importToDate = signal<Date | null>(null);
-  protected readonly importing = signal(false);
-  protected readonly importResult = signal<ImportFromDeviceResponse | null>(null);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    try {
-      this.deptTreeNodes.set(this.buildDeptTree(await this.deptService.getAuthorizedDepartments()));
-    } catch {
-      this.deptTreeNodes.set([]);
-    }
-    await this.search();
-  }
-
-  private buildDeptTree(flatList: AuthorizedDeptNode[]): NzTreeNodeOptions[] {
-    const nodeMap = new Map<string, NzTreeNodeOptions>();
-    const childKeys = new Map<string, string[]>();
-    flatList.forEach((item) => {
-      nodeMap.set(item.id, { key: item.id, title: item.text, isLeaf: true });
-    });
-    const roots: NzTreeNodeOptions[] = [];
-    flatList.forEach((item) => {
-      if (item.parent && item.parent !== '0' && nodeMap.has(item.parent)) {
-        const siblings = childKeys.get(item.parent) ?? [];
-        siblings.push(item.id);
-        childKeys.set(item.parent, siblings);
-      } else {
-        const node = nodeMap.get(item.id);
-        if (node) roots.push(node);
-      }
-    });
-    nodeMap.forEach((node, id) => {
-      const children = childKeys.get(id);
-      if (children && children.length) {
-        node.isLeaf = false;
-        node.children = children.map((childId) => nodeMap.get(childId)!).filter(Boolean);
-      }
-    });
-    return roots;
-  }
-
-  private toApiDate(value: Date | null): string | undefined {
-    return value ? formatDate(value, 'yyyy-MM-dd', 'en-US') : undefined;
+    const depts = await this.commonService.getAuthorizedDepartments().catch(() => []);
+    this.deptTreeNodes.set(buildDeptTree(depts));
+    await this.loadPage();
   }
 
   private buildFilter(): CardRecordCompanyFilter {
     return {
       keyword: this.keyword().trim() || undefined,
-      deptNos: this.selectedDeptCodes().join(',') || undefined,
-      fromDate: this.toApiDate(this.fromDate()),
-      toDate: this.toApiDate(this.toDate()),
+      // Backend nhận danh sách phòng ban (deptNos), JSP cũ chỉ chọn 1 phòng ban (gồm cả phòng ban con)
+      deptNos: this.deptNo() ?? undefined,
+      fromDate: toApiDate(this.fromDate()),
+      toDate: toApiDate(this.toDate()),
     };
   }
 
@@ -137,72 +99,55 @@ export class CardRecordCompanyComponent implements OnInit {
     await this.loadPage();
   }
 
-  clearSearch(): void {
-    this.keyword.set('');
-    this.selectedDeptCodes.set([]);
-    this.fromDate.set(today());
-    this.toDate.set(today());
-    this.search();
-  }
-
   async onQueryParamsChange(params: NzTableQueryParams): Promise<void> {
-    this.pageIndex.set(params.pageIndex);
-    this.pageSize.set(params.pageSize);
-    if (!this.listBootstrapped) {
-      this.listBootstrapped = true;
+    if (params.pageIndex === this.pageIndex() && params.pageSize === this.pageSize()) {
       return;
     }
+    this.pageIndex.set(params.pageIndex);
+    this.pageSize.set(params.pageSize);
     await this.loadPage();
   }
 
   private async loadPage(): Promise<void> {
-    this.listLoading.set(true);
+    this.loading.set(true);
     try {
       const start = (this.pageIndex() - 1) * this.pageSize();
       const res = await this.service.getPageList(this.buildFilter(), ++this.drawCounter, start, this.pageSize());
       this.rows.set(res.data ?? []);
       this.total.set(res.recordsTotal ?? 0);
     } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+      this.message.error(this.i18n.t('common.loadFail', 'Tải dữ liệu thất bại!'));
     } finally {
-      this.listLoading.set(false);
+      this.loading.set(false);
     }
   }
 
-  exportExcel(): void {
-    window.location.href = this.service.buildExportUrl(this.buildFilter());
-  }
-
-  openImportModal(): void {
-    this.importFromDate.set(this.fromDate() ?? today());
-    this.importToDate.set(this.toDate() ?? today());
-    this.importResult.set(null);
-    this.importModalVisible.set(true);
-  }
-
-  closeImportModal(): void {
-    this.importModalVisible.set(false);
-  }
-
-  async runImport(): Promise<void> {
-    const fromDate = this.toApiDate(this.importFromDate());
-    const toDate = this.toApiDate(this.importToDate());
-    if (!fromDate || !toDate) {
-      this.message.warning(this.i18n.t('acr.imp.msg.selectDate', 'Vui lòng chọn khoảng thời gian cần đọc dữ liệu'));
+  /** "Đọc dữ liệu quẹt thẻ" - insertMacRecordCompanyList của JSP (đọc máy quẹt thẻ cổng trong khoảng thời gian). */
+  async importFromDevice(): Promise<void> {
+    const from = toApiDate(this.fromDate());
+    const to = toApiDate(this.toDate());
+    if (!from || !to) {
+      this.message.warning(this.i18n.t('acr.imp.msg.dateRequired', 'Vui lòng nhập khoảng thời gian cần đọc dữ liệu.'));
       return;
     }
     this.importing.set(true);
-    this.importResult.set(null);
     try {
-      const res = await this.service.importFromDevice(fromDate, toDate);
-      this.importResult.set(res);
+      const res = await this.service.importFromDevice(from, to);
       if (res.success) {
-        await this.loadPage();
+        this.message.success(res.message || this.i18n.t('pa.salary.canShu.caozuo_success', 'Thực hiện thành công!'));
+        await this.search();
+      } else {
+        this.message.error(res.message || this.i18n.t('pa.salary.canShu.caozuo_fail', 'Thực hiện thất bại!'));
       }
     } catch {
-      this.importResult.set({ success: false, message: this.i18n.t('acr.imp.msg.connectError', 'Lỗi kết nối máy chủ, vui lòng thử lại.') });
+      this.message.error(this.i18n.t('acr.imp.msg.connectError', 'Lỗi kết nối máy chủ, vui lòng thử lại.'));
     } finally {
       this.importing.set(false);
     }
+  }
+
+  /** Xuất Excel (.xlsx do backend tạo) theo bộ lọc hiện tại. */
+  exportExcel(): void {
+    window.open(this.service.buildExportUrl(this.buildFilter()), '_blank');
   }
 }

@@ -67,6 +67,27 @@ export interface RecruitEmployeeRow {
   recommend?: string;
   remark?: string;
   deptName?: string;
+  // Cột bảng danh sách (viewRecruitList.jsp cũ)
+  joinTypeName?: string;
+  joinDetailName?: string;
+  empTypeName?: string;
+  sexName?: string;
+  nationalityName?: string;
+  promotionDate?: string;
+  dataSources?: string;
+}
+
+/** Bộ lọc danh sách - giống form tìm kiếm viewRecruitList.jsp cũ. */
+export interface RecruitListFilter {
+  /** OBJECT ở bản cũ: '0' đang nhận việc, '1' đã kết thúc nhận việc. */
+  activity: string;
+  searchName?: string;
+  searchEmpId?: string;
+  /** DD/MM/YYYY - lọc theo Ngày vào làm. */
+  searchStartDate?: string;
+  searchEndDate?: string;
+  /** '1' nhập thủ công, '0' tuyển dụng, rỗng: cả hai. */
+  searchDataSources?: string;
 }
 
 export interface RecruitEducationRow {
@@ -141,7 +162,7 @@ export class RecruitListService {
   private readonly http = inject(HttpClient);
 
   getEmployeeList(
-    filter: { activity: string; searchName?: string; searchEmpId?: string },
+    filter: RecruitListFilter,
     draw: number,
     start: number,
     length: number,

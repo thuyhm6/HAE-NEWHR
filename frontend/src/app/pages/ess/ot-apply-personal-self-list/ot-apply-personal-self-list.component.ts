@@ -1,4 +1,4 @@
-import { CommonModule, formatDate } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -11,30 +11,35 @@ import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import * as XLSX from 'xlsx';
 
+import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
+import { firstDayOfMonth, oracleNumber, toDdMmYyyy } from '../../../shared/ess-list-utils';
 import {
   OtApplyPersonalSelfDetailRow,
-  OtApplyPersonalSelfItem,
   OtApplyPersonalSelfListService,
-  OtApplyPersonalSelfSummaryRow,
+  OtApplyPersonalSelfSumRow,
 } from './ot-apply-personal-self-list.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
-interface OtApplyPersonalSelfPivotRow {
-  personId: string;
-  empId?: string;
-  localName?: string;
-  deptName?: string;
-  total: number;
-  items: Record<string, number>;
+interface OtColumn {
+  field: keyof OtApplyPersonalSelfSumRow;
+  key: string;
+  fallback: string;
+  /** Mã tăng ca để xem chi tiết (giống thuộc tính name trong JSP); không có = cột Tổng */
+  itemNos?: string;
 }
 
+const OT_COLUMNS: OtColumn[] = [
+  { field: 'otTotal', key: 'ess.viewpersonalpainfo.heji', fallback: 'Tổng' },
+  { field: 'weekdayOtTotal', key: 'ar.viewitemparameter.title.pingshi', fallback: 'Ngày thường', itemNos: '90000295,90000296,90000297' },
+  { field: 'saturdayOtTotal', key: 'ar.viewComanyCalendar.DAIXINJIA.b', fallback: 'Nghỉ hưởng lương', itemNos: '14015981,14016213' },
+  { field: 'weekendOtTotal', key: 'ar.viewitemparameter.title.zhoumo', fallback: 'Cuối tuần', itemNos: '90000298,90000299' },
+  { field: 'holidayOtTotal', key: 'ar.arForDeptCountInfoList.FADINGJIEJIARI.b', fallback: 'Ngày lễ', itemNos: '90000300,90000301' },
+];
+
 /**
- * Tình hình tăng ca của bản thân - port lại từ
- * ess/viewDept/viewOtApplyPersonalSelfList.html (Thymeleaf, đã xoá) sang
- * Angular + NG-ZORRO, cùng cấu trúc với ArPersonalSelfListComponent nhưng gọi
- * API tăng ca, gọi lại nguyên vẹn API JSON sẵn có, xuất Excel .xlsx bằng
- * SheetJS ở client.
+ * Tình hình tăng ca cá nhân - port ess/viewDept/viewOtApplyPersonalSelfList.jsp (viewDeptPerCtroller#viewOtApplyPersonalSelfList):
+ * lọc Ngày bắt đầu (đầu tháng) ~ Ngày kết thúc (hôm nay), tự tra cứu; 1 dòng: Tổng / Ngày thường / Nghỉ hưởng lương /
+ * Cuối tuần / Ngày lễ (giờ); bấm số mở chi tiết (viewOtApplySingleList) trong modal; Xuất Excel .xlsx ở client.
  */
 @Component({
   selector: 'app-ot-apply-personal-self-list',
@@ -54,128 +59,86 @@ interface OtApplyPersonalSelfPivotRow {
   styleUrl: './ot-apply-personal-self-list.component.scss',
 })
 export class OtApplyPersonalSelfListComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
-  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
+  protected readonly columns = OT_COLUMNS;
 
   private readonly service = inject(OtApplyPersonalSelfListService);
   private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
+  protected readonly startDate = signal<Date | null>(firstDayOfMonth());
+  protected readonly endDate = signal<Date | null>(new Date());
   protected readonly loading = signal(false);
-  protected readonly items = signal<OtApplyPersonalSelfItem[]>([]);
-  protected readonly rows = signal<OtApplyPersonalSelfPivotRow[]>([]);
+  protected readonly rows = signal<OtApplyPersonalSelfSumRow[]>([]);
 
-  protected readonly startDate = signal<Date | null>(null);
-  protected readonly endDate = signal<Date | null>(null);
-
-  protected readonly showDetailModal = signal(false);
+  protected readonly detailVisible = signal(false);
   protected readonly detailTitle = signal('');
   protected readonly detailLoading = signal(false);
   protected readonly detailRows = signal<OtApplyPersonalSelfDetailRow[]>([]);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    this.setDefaultCurrentMonth();
-    try {
-      this.items.set(await this.service.getItems());
-    } catch {
-      this.items.set([]);
-    }
     await this.search();
   }
 
-  private setDefaultCurrentMonth(): void {
-    const now = new Date();
-    this.startDate.set(new Date(now.getFullYear(), now.getMonth(), 1));
-    this.endDate.set(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  protected hourText(): string {
+    return this.i18n.t('ar.viewitemparameter.title.xiaoshi', 'Tiếng');
+  }
+
+  value(row: OtApplyPersonalSelfSumRow, col: OtColumn): string {
+    return oracleNumber(row[col.field]) || '0';
+  }
+
+  private range(): { from: string; to: string } | null {
+    const from = toDdMmYyyy(this.startDate());
+    const to = toDdMmYyyy(this.endDate());
+    return from && to ? { from, to } : null;
   }
 
   async search(): Promise<void> {
+    const r = this.range();
+    if (!r) {
+      this.message.warning(this.i18n.t('ess.infoApply.PLEASE_SELECT_CORRECT_TIME.Z', 'Xin chọn thời gian chính xác'));
+      return;
+    }
     this.loading.set(true);
     try {
-      const raw = await this.service.getSummary(this.toApiDate(this.startDate()), this.toApiDate(this.endDate()));
-      this.rows.set(this.pivot(raw));
+      this.rows.set((await this.service.getSummary(r.from, r.to)) ?? []);
     } catch {
-      this.message.error(this.i18n.t('otsl.msg.loadOtFailed', 'Không tải được dữ liệu tình hình tăng ca.'));
+      this.rows.set([]);
+      this.message.error(this.i18n.t('ess.message.NOT_FOUND_DATA', 'Không tìm thấy dữ liệu!'));
     } finally {
       this.loading.set(false);
     }
   }
 
-  private pivot(rawRows: OtApplyPersonalSelfSummaryRow[]): OtApplyPersonalSelfPivotRow[] {
-    const map = new Map<string, OtApplyPersonalSelfPivotRow>();
-    const order: string[] = [];
-    rawRows.forEach((row) => {
-      const pid = row.personId ?? '';
-      let entry = map.get(pid);
-      if (!entry) {
-        entry = { personId: pid, empId: row.empId, localName: row.localName, deptName: row.deptName, total: 0, items: {} };
-        map.set(pid, entry);
-        order.push(pid);
-      }
-      const qty = parseFloat(row.totalQuantity ?? '0') || 0;
-      entry.items[row.itemNo ?? ''] = qty;
-      entry.total += qty;
-    });
-    return order.map((pid) => map.get(pid)!);
-  }
-
-  private toApiDate(value: Date | null): string | undefined {
-    return value ? formatDate(value, 'dd/MM/yyyy', 'en-US') : undefined;
-  }
-
-  async openDetail(row: OtApplyPersonalSelfPivotRow, item: OtApplyPersonalSelfItem): Promise<void> {
-    const qty = row.items[item.itemNo ?? ''] ?? 0;
-    if (!qty || !row.personId || !item.itemNo) {
-      return;
-    }
-    this.detailTitle.set(item.itemName || this.i18n.t('otsl.msg.modalTitle', 'Chi tiết tăng ca'));
-    this.showDetailModal.set(true);
-    this.detailLoading.set(true);
+  async openDetail(col: OtColumn): Promise<void> {
+    const r = this.range();
+    if (!col.itemNos || !r) return;
+    this.detailTitle.set(this.i18n.t(col.key, col.fallback));
     this.detailRows.set([]);
+    this.detailVisible.set(true);
+    this.detailLoading.set(true);
     try {
-      this.detailRows.set(
-        await this.service.getDetail(row.personId, item.itemNo, this.toApiDate(this.startDate()), this.toApiDate(this.endDate())),
-      );
+      this.detailRows.set((await this.service.getDetail(col.itemNos, r.from, r.to)) ?? []);
     } catch {
-      this.message.error(this.i18n.t('otsl.msg.loadDetailFailed', 'Tải dữ liệu thất bại.'));
+      this.message.error(this.i18n.t('ess.message.NOT_FOUND_DATA', 'Không tìm thấy dữ liệu!'));
     } finally {
       this.detailLoading.set(false);
     }
   }
 
-  closeDetail(): void {
-    this.showDetailModal.set(false);
+  qty(v?: string): string {
+    return oracleNumber(v);
   }
 
   exportExcel(): void {
-    if (!this.rows().length) {
-      this.message.warning(this.i18n.t('otsl.msg.noDataToExport', 'Không có dữ liệu để xuất.'));
-      return;
-    }
-    const header = [
-      this.i18n.t('otsl.msg.stt', 'STT'),
-      this.i18n.t('otsl.msg.empId', 'Mã NV'),
-      this.i18n.t('otsl.msg.empName', 'Họ tên'),
-      this.i18n.t('otsl.msg.deptName', 'Phòng ban'),
-      this.i18n.t('otsl.msg.total', 'Tổng'),
-      ...this.items().map((item) => item.itemName ?? ''),
-    ];
-    const data: (string | number)[][] = [header];
-    this.rows().forEach((row, idx) => {
-      data.push([
-        idx + 1,
-        row.empId ?? '',
-        row.localName ?? '',
-        row.deptName ?? '',
-        row.total,
-        ...this.items().map((item) => row.items[item.itemNo ?? ''] ?? 0),
-      ]);
-    });
-    const worksheet = XLSX.utils.aoa_to_sheet(data);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
-    XLSX.writeFile(workbook, 'tinh_hinh_tang_ca.xlsx');
+    const header = OT_COLUMNS.map((c) => this.i18n.t(c.key, c.fallback));
+    const data = this.rows().map((r) => OT_COLUMNS.map((c) => Number(this.value(r, c)) || 0));
+    const ws = XLSX.utils.aoa_to_sheet([header, ...data]);
+    ws['!cols'] = header.map(() => ({ wch: 18 }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'OT');
+    XLSX.writeFile(wb, `OtApplyPersonalSelf_${toDdMmYyyy(new Date())?.replace(/\//g, '')}.xlsx`);
   }
 }

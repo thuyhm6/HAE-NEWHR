@@ -48,6 +48,9 @@ public class EssLeaveConfirmController {
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false) String confirmFlag,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String postFamily,
+            @RequestParam(required = false) String empTypeCode,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
             @RequestParam(defaultValue = "25") int length) {
@@ -57,6 +60,9 @@ public class EssLeaveConfirmController {
         dto.setFromDate(fromDate);
         dto.setToDate(toDate);
         dto.setSearchConfirmFlag(confirmFlag);
+        dto.setSearchDeptNo(deptNo);
+        dto.setSearchPostFamily(postFamily);
+        dto.setSearchEmpTypeCode(empTypeCode);
         dto.setDraw(draw);
         dto.setStart(start);
         dto.setLength(length);
@@ -140,6 +146,8 @@ public class EssLeaveConfirmController {
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false) String searchLeaveTypeCode,
             @RequestParam(required = false) String confirmFlag,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String empTypeCode,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
             @RequestParam(defaultValue = "25") int length) {
@@ -151,11 +159,77 @@ public class EssLeaveConfirmController {
         dto.setToDate(toDate);
         dto.setSearchLeaveTypeCode(searchLeaveTypeCode);
         dto.setSearchConfirmFlag(confirmFlag);
+        dto.setSearchDeptNo(deptNo);
+        dto.setSearchEmpTypeCode(empTypeCode);
         dto.setDraw(draw);
         dto.setStart(start);
         dto.setLength(length);
 
         return ResponseEntity.ok(service.getPageList(dto));
+    }
+
+    // ── Xác nhận nộp giấy tờ nghỉ ốm (port từ ArConfirmCtroller#viewSickLeaveProofConfirmList dự án cũ) ──
+
+    @GetMapping("/viewSickLeaveProofConfirmList")
+    public String viewSickLeaveProofConfirmList(HttpServletResponse response) throws IOException {
+        angularIndexService.writeIndexHtml(response);
+        return null;
+    }
+
+    @GetMapping("/api/sickLeaveProof/list")
+    @ResponseBody
+    public ResponseEntity<DataTablesResponse<EssLeaveConfirmDto>> getSickLeaveProofList(
+            @RequestParam(required = false) String searchEmpId,
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String empTypeCode,
+            @RequestParam(required = false) String proofYn,
+            @RequestParam(defaultValue = "1") int draw,
+            @RequestParam(defaultValue = "0") int start,
+            @RequestParam(defaultValue = "50") int length) {
+
+        EssLeaveConfirmDto dto = new EssLeaveConfirmDto();
+        dto.setSearchEmpId(searchEmpId);
+        dto.setFromDate(fromDate);
+        dto.setToDate(toDate);
+        dto.setSearchDeptNo(deptNo);
+        dto.setSearchEmpTypeCode(empTypeCode);
+        dto.setSearchProofYn(proofYn);
+        dto.setDraw(draw);
+        dto.setStart(start);
+        dto.setLength(length);
+
+        return ResponseEntity.ok(service.getSickLeaveProofPageList(dto));
+    }
+
+    /** Port từ ArConfirmCtroller#sickLeaveProofConfirm - body: { applyNos: [...], flag: "1" }. */
+    @PostMapping("/api/sickLeaveProof/confirm")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> confirmSickLeaveProof(@RequestBody Map<String, Object> body) {
+        Map<String, Object> response = new HashMap<>();
+        @SuppressWarnings("unchecked")
+        List<String> applyNos = (List<String>) body.get("applyNos");
+        String flag = body.get("flag") != null ? String.valueOf(body.get("flag")) : "1";
+
+        if (applyNos == null || applyNos.isEmpty()) {
+            response.put("success", false);
+            response.put("messageKey", "ar.viewPOtApplyInfoConfirmList.QINGXIANGOUXUANCAOZUOSHUJU.b");
+            response.put("message", "Xin chọn dữ liệu thực hiện");
+            return ResponseEntity.ok(response);
+        }
+        try {
+            service.confirmSickLeaveProof(applyNos, flag);
+            response.put("success", true);
+            response.put("messageKey", "pa.salary.canShu.caozuo_success");
+            response.put("message", "Thực hiện thành công!");
+        } catch (Exception e) {
+            log.error("[EssLeaveConfirmController] confirmSickLeaveProof error, applyNos={}", applyNos, e);
+            response.put("success", false);
+            response.put("messageKey", "pa.salary.canShu.caozuo_fail");
+            response.put("message", "Thực hiện thất bại!");
+        }
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/api/leaveConfirm/confirm")

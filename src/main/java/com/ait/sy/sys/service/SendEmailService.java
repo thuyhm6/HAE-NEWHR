@@ -24,6 +24,9 @@ public interface SendEmailService {
 	 * 获取需要在eagleoffice里面取消申请的信息
 	 */
 	public List<Object> getNeedCancelApprovalInfo(HttpServletRequest request,String type);
+
+	/** Như trên nhưng nhận trực tiếp danh sách APPLY_NO (dùng cho API JSON). */
+	public List<Object> getNeedCancelApprovalInfo(List<String> applyNos);
 	
 	public void synchronizationApprovalStatus();
 	

@@ -1,6 +1,7 @@
 package com.ait.evs.manage.mapper;
 
 import com.ait.evs.manage.dto.EvsResumeDto;
+import com.ait.evs.manage.dto.EvsResumeFileDto;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -17,4 +18,9 @@ public interface EvsResumeMapper {
     void delete(@Param("seq") String seq);
     List<EvsResumeDto> selectEvsResumeList(EvsResumeDto params);
     void callInitEvsParam(Map<String, Object> params);
+
+    // ── File đính kèm (ESS_FILE, APPLY_TYPE = EVS_RESUME) ──
+    List<EvsResumeFileDto> selectResumeFiles(@Param("seq") String seq);
+
+    int deactivateResumeFile(@Param("seq") String seq, @Param("fileNo") String fileNo);
 }

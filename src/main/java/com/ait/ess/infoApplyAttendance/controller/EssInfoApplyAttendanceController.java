@@ -23,6 +23,7 @@ import com.ait.util.MailSendApprovalManager;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
+import com.ait.util.I18nUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +71,13 @@ public class EssInfoApplyAttendanceController {
         return null;
     }
 
+    /** Form xin đi công tác - dùng chung trang Angular với viewSSTApplyAttendance (route data sstMode=business). */
+    @GetMapping("/viewSSTApplyBussiness")
+    public String viewSSTApplyBussiness(HttpServletResponse response) throws IOException {
+        angularIndexService.writeIndexHtml(response);
+        return null;
+    }
+
     @GetMapping("/api/vacationInfo")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> getMyVacationInfo(HttpSession session) {
@@ -106,9 +114,7 @@ public class EssInfoApplyAttendanceController {
                 log.warn("EagleOffice notification failed for applyNo={}: {}", applyNo, eagleEx.getMessage());
             }
         } catch (EssApplyAttBatchService.BusinessException e) {
-            response.put("success", false);
-            response.put("messageKey", e.getMessageKey());
-            response.put("suffix", e.getSuffix());
+            putBusinessError(response, e);
         } catch (EssSstApplyService.CheckException | IllegalArgumentException | IllegalStateException e) {
             response.put("success", false);
             response.put("message", e.getMessage());
@@ -207,21 +213,28 @@ public class EssInfoApplyAttendanceController {
     @PostMapping("/api/myLeaveApply/cancel")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> cancelMyLeaveApplyList(
-            @RequestBody List<String> applyNos) {
+            @RequestBody List<String> applyNos, HttpSession session) {
+        // Port ApplyAttendanceCtroller#delLeaveApplyInBatch (/delAttedanceApplyInBatch) dự án cũ.
         Map<String, Object> response = new HashMap<>();
         try {
-            int count = essLeaveApplyService.cancelMyLeaveApplyList(applyNos);
+            int count = essLeaveApplyService.cancelMyLeaveApplyList(applyNos, (String) session.getAttribute("adminID"));
             response.put("success", true);
             response.put("count", count);
-            response.put("message", "Hủy bỏ thành công " + count + " dòng.");
-
-            boolean cancelApproval = mailSendApprovalManager.cancelMailApprovaledInfo(applyNos);
+            response.put("messageKey", "alert.message.QUXIAOCHENGGONG.b");
+            // Hủy phê duyệt trên EagleOffice (cancelMailApprovalInfo bản cũ) - best-effort
+            try {
+                mailSendApprovalManager.cancelMailApprovalInfo(applyNos);
+            } catch (Exception eagleEx) {
+                log.warn("EagleOffice cancel failed for applyNos={}: {}", applyNos, eagleEx.getMessage());
+            }
+        } catch (com.ait.exception.BusinessException e) {
+            response.put("success", false);
+            response.put("messageKey", e.getErrorCode());
         } catch (Exception e) {
             log.error("Failed to cancel leave applications", e);
             response.put("success", false);
-            response.put("error", e.getMessage() == null || e.getMessage().trim().isEmpty()
-                    ? "Hủy bỏ thất bại."
-                    : e.getMessage());
+            response.put("messageKey", "alert.message.QUXIAOSHIBAI.b");
+            response.put("error", e.getMessage());
         }
         return ResponseEntity.ok(response);
     }
@@ -259,31 +272,27 @@ public class EssInfoApplyAttendanceController {
 
     @GetMapping("/api/coordApply/list")
     @ResponseBody
-    public ResponseEntity<DataTablesResponse<EssCoordApplyAttendanceDto>> getCoordApplyAttendanceList(
+    public ResponseEntity<List<EssCoordApplyAttendanceDto>> getCoordApplyAttendanceList(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String deptNos,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) String shiftNo,
-            @RequestParam(required = false) String itemNoSearch,
-            @RequestParam(required = false) String statusCode,
-            @RequestParam(required = false) String postFamily,
-            @RequestParam(defaultValue = "1") int draw,
-            @RequestParam(defaultValue = "0") int start,
-            @RequestParam(defaultValue = "25") int length) {
+            @RequestParam(required = false) String itemNos,
+            @RequestParam(required = false) String postFamilies,
+            @RequestParam(required = false) String empTypeCode,
+            @RequestParam(required = false) String empOffice) {
         EssCoordApplyAttendanceDto dto = new EssCoordApplyAttendanceDto();
-        dto.setKeyword(keyword);
+        dto.setKeyword(keyword == null ? null : keyword.trim());
         dto.setDeptNos(deptNos);
         dto.setStartDate(startDate);
         dto.setEndDate(endDate);
         dto.setShiftNo(shiftNo);
-        dto.setItemNoSearch(itemNoSearch);
-        dto.setStatusCode(statusCode);
-        dto.setPostFamily(postFamily);
-        dto.setDraw(draw);
-        dto.setStart(start);
-        dto.setLength(length);
-        return ResponseEntity.ok(coordApplyAttendanceService.getPageList(dto));
+        dto.setItemNos(itemNos);
+        dto.setPostFamilies(postFamilies);
+        dto.setEmpTypeCode(empTypeCode);
+        dto.setEmpOffice(empOffice);
+        return ResponseEntity.ok(coordApplyAttendanceService.getList(dto));
     }
 
     @PostMapping("/api/attendanceEx/apply")
@@ -415,9 +424,11 @@ public class EssInfoApplyAttendanceController {
     @ResponseBody
     public ResponseEntity<Map<String, Object>> checkApplyAttBatchLeaveSex(
             @RequestParam String personId,
-            @RequestParam String leaveTypeCode) {
+            @RequestParam String leaveTypeCode,
+            @RequestParam(required = false) String leaveDate) {
         Map<String, Object> response = new HashMap<>();
-        String messageKey = applyAttBatchService.checkLeaveSex(personId, leaveTypeCode);
+        // Giới tính + quyền dùng phép Nghỉ bổ sung đặc biệt (code 29) tại ngày bắt đầu nghỉ (getLeaveDateSST bản cũ)
+        String messageKey = applyAttBatchService.checkLeaveType(personId, leaveTypeCode, leaveDate);
         response.put("valid", messageKey == null);
         response.put("messageKey", messageKey);
         return ResponseEntity.ok(response);
@@ -447,9 +458,7 @@ public class EssInfoApplyAttendanceController {
                 }
             }
         } catch (EssApplyAttBatchService.BusinessException e) {
-            response.put("success", false);
-            response.put("messageKey", e.getMessageKey());
-            response.put("suffix", e.getSuffix());
+            putBusinessError(response, e);
         } catch (Exception e) {
             log.error("Failed to save apply attendance batch", e);
             response.put("success", false);
@@ -469,9 +478,7 @@ public class EssInfoApplyAttendanceController {
             response.put("messageKey", "alert.message.delete_success");
             cancelEagleOfficeApprovals(result.get("misDocIds"));
         } catch (EssApplyAttBatchService.BusinessException e) {
-            response.put("success", false);
-            response.put("messageKey", e.getMessageKey());
-            response.put("suffix", e.getSuffix());
+            putBusinessError(response, e);
         } catch (Exception e) {
             log.error("Failed to delete apply attendance batch applyNos={}", applyNos, e);
             response.put("success", false);
@@ -492,6 +499,18 @@ public class EssInfoApplyAttendanceController {
                 log.warn("EagleOffice cancel failed for misDocId={}: {}", misDocId, eagleEx.getMessage());
             }
         }
+    }
+
+    /** Lỗi nghiệp vụ: messageKey (+ suffix) để frontend dịch; message có tham số {0}.. thì format sẵn. */
+    private void putBusinessError(Map<String, Object> response, EssApplyAttBatchService.BusinessException e) {
+        response.put("success", false);
+        if (e.getArgs() != null) {
+            String msg = I18nUtil.getMessage(e.getMessageKey(), e.getArgs());
+            response.put("message", e.getSuffix() == null || e.getSuffix().isEmpty() ? msg : e.getSuffix() + " " + msg);
+            return;
+        }
+        response.put("messageKey", e.getMessageKey());
+        response.put("suffix", e.getSuffix());
     }
 
     /** Lỗi @Valid của body save - trả về cùng định dạng {success, messageKey, message} */

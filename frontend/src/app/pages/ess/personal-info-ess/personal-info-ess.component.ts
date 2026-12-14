@@ -1,40 +1,62 @@
-import { CommonModule, Location } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
-import { NzCardModule } from 'ng-zorro-antd/card';
-import { NzCollapseModule } from 'ng-zorro-antd/collapse';
-import { NzDescriptionsModule } from 'ng-zorro-antd/descriptions';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { NzModalModule } from 'ng-zorro-antd/modal';
+import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import {
-  EmployeeSearchResult,
-  EssPersonalInfoDto,
-  EvsObjectDto,
-  HrAddressMatters,
-  HrEducation,
-  HrEmergencyAddress,
-  HrFamily,
-  HrPunishment,
-  HrReward,
-  HrSpecialMatter,
-  ManageEmpPositionInsideDto,
   PersonalInfoEssService,
+  PieDetail,
+  PieEmployeeSearchResult,
+  PieMenuTab,
 } from './personal-info-ess.service';
 
+/** MENU_NO các tab của bản cũ (SY_MENU con của 2539) - dùng khi DB không trả menu. */
+const FALLBACK_TABS: { menuNo: string; key: string; fallback: string }[] = [
+  { menuNo: '2540', key: 'pie.tab.2540', fallback: 'Thông tin cơ bản' },
+  { menuNo: '14013949', key: 'pie.tab.14013949', fallback: 'Quyết định/Hợp đồng/Kinh nghiệm' },
+  { menuNo: '14014294', key: 'pie.tab.14014294', fallback: 'Học vấn/Bằng cấp/Ngoại ngữ/Đào tạo' },
+  { menuNo: '14014295', key: 'pie.tab.14014295', fallback: 'Khen thưởng/Kỷ luật' },
+  { menuNo: '14014296', key: 'pie.tab.14014296', fallback: 'Đánh giá' },
+  { menuNo: '14014297', key: 'pie.tab.14014297', fallback: 'Sự việc đặc biệt' },
+  { menuNo: '14014298', key: 'pie.tab.14014298', fallback: 'Giấy tờ' },
+];
+
+const EMPTY_DETAIL: PieDetail = {
+  personInfo: null,
+  menuList: [],
+  emergencyList: [],
+  addressList: [],
+  familyList: [],
+  startPointList: [],
+  contractList: [],
+  experienceList: [],
+  educationList: [],
+  qualificationList: [],
+  languageList: [],
+  trainList: [],
+  rewardList: [],
+  punishmentList: [],
+  evsList: [],
+  specialMatterList: [],
+  passportList: [],
+};
+
 /**
- * Hồ sơ nhân viên (viewDept) - port lại từ
- * ess/viewDept/viewPersonalInfoEss.html (Thymeleaf + jQuery, đã xoá) sang
- * Angular + NG-ZORRO. Ngoài các mục đã có ở bản cũ (thông tin cơ bản, liên hệ
- * khẩn cấp, địa chỉ, gia đình, quá trình nội bộ, học vấn), tận dụng luôn các
- * API reward/punishment/evsObject/specialMatter đã có sẵn ở backend
- * (EssViewDeptController) để lấp đầy 3 tab trước đây chỉ hiển thị
- * "Không có dữ liệu".
+ * Hồ sơ tổng hợp (/ess/viewDept/viewPersonalInfoEss) - port ess/viewDept/viewPersonalInfoEss.jsp
+ * (viewDeptPerCtroller#getPersonalInfo) dự án cũ, bố cục HAE:
+ * - Ô "Mã NV/Họ tên" + kính lúp tìm nhân viên (thay popup viewEmpInfoListTanchu) + dòng tiêu đề tóm tắt.
+ * - Khung "Thông tin cơ bản nhân viên" có ảnh 170x226.
+ * - Các tab lấy từ SY_MENU (con của 2539) theo công ty, mỗi tab gồm các bảng như JSP cũ.
+ * Nút "Cập nhật" (chỉ HR) của bản cũ trỏ tới trang sửa JSP chưa port nên không đưa vào.
  */
 @Component({
   selector: 'app-personal-info-ess',
@@ -43,11 +65,11 @@ import {
     CommonModule,
     FormsModule,
     NzButtonModule,
-    NzCardModule,
-    NzCollapseModule,
-    NzDescriptionsModule,
+    NzCheckboxModule,
     NzIconModule,
     NzInputModule,
+    NzModalModule,
+    NzSpinModule,
     NzTableModule,
     NzTabsModule,
   ],
@@ -57,267 +79,110 @@ import {
 export class PersonalInfoEssComponent implements OnInit {
   private readonly service = inject(PersonalInfoEssService);
   private readonly message = inject(NzMessageService);
-  private readonly location = inject(Location);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly profileLoading = signal(false);
-  protected readonly profile = signal<EssPersonalInfoDto | null>(null);
+  protected readonly keyword = signal('');
+  protected readonly loading = signal(false);
+  protected readonly detail = signal<PieDetail>(EMPTY_DETAIL);
+  protected readonly selectedTab = signal(0);
 
-  protected readonly emergencyList = signal<HrEmergencyAddress[]>([]);
-  protected readonly addressList = signal<HrAddressMatters[]>([]);
-  protected readonly familyList = signal<HrFamily[]>([]);
-
-  protected readonly insideExperienceList = signal<ManageEmpPositionInsideDto[]>([]);
-  protected readonly insideExperienceLoading = signal(false);
-
-  protected readonly educationList = signal<HrEducation[]>([]);
-  protected readonly educationLoading = signal(false);
-
-  protected readonly rewardList = signal<HrReward[]>([]);
-  protected readonly punishmentList = signal<HrPunishment[]>([]);
-  protected readonly rewardPunishmentLoading = signal(false);
-
-  protected readonly evsObjectList = signal<EvsObjectDto[]>([]);
-  protected readonly evsObjectLoading = signal(false);
-
-  protected readonly specialMatterList = signal<HrSpecialMatter[]>([]);
-  protected readonly specialMatterLoading = signal(false);
-
-  protected readonly searchKeyword = signal('');
+  /** Popup chọn nhân viên khi tìm ra nhiều kết quả. */
+  protected readonly searchVisible = signal(false);
   protected readonly searchLoading = signal(false);
-  protected readonly searchResults = signal<EmployeeSearchResult[]>([]);
-  protected readonly searchTouched = signal(false);
+  protected readonly searchResults = signal<PieEmployeeSearchResult[]>([]);
 
-  private currentPersonId: string | null = null;
-  private readonly loadedTabs = new Set<number>();
+  protected readonly info = computed(() => this.detail().personInfo ?? null);
+
+  /** Tab hiển thị: theo SY_MENU (đã dịch theo ngôn ngữ), không có thì dùng danh sách mặc định. */
+  protected readonly tabs = computed<PieMenuTab[]>(() => {
+    const menus = this.detail().menuList ?? [];
+    if (menus.length) return menus;
+    return FALLBACK_TABS.map((t) => ({ menuNo: t.menuNo, menuName: this.i18n.t(t.key, t.fallback) }));
+  });
+
+  /** Dòng tiêu đề giống hàm jzTitle() của JSP: Họ tên / Mã NV / Chức danh / Mã chi phí / Trạng thái. */
+  protected readonly titleLine = computed(() => {
+    const p = this.info();
+    if (!p) return '';
+    return [p.localName, p.empId, p.postGradeName, p.costCenterName, p.empOfficeName]
+      .filter((v) => !!v && String(v).trim() !== '')
+      .join(' / ');
+  });
+
+  protected readonly evsMonths = Array.from({ length: 12 }, (_, i) => i + 1);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.loadPerson(undefined);
+    await this.loadDetail(null);
   }
 
-  goBack(): void {
-    this.location.back();
-  }
-
-  private async loadPerson(personId: string | undefined): Promise<void> {
-    this.profileLoading.set(true);
+  /** Nạp toàn bộ dữ liệu; personId null = nhân viên đang đăng nhập (giống bản cũ). */
+  protected async loadDetail(personId: string | null): Promise<void> {
+    this.loading.set(true);
     try {
-      const profile = await this.service.getProfile(personId);
-      this.profile.set(profile);
-      this.currentPersonId = profile.personId ?? null;
-      this.loadedTabs.clear();
-      this.insideExperienceList.set([]);
-      this.educationList.set([]);
-      this.rewardList.set([]);
-      this.punishmentList.set([]);
-      this.evsObjectList.set([]);
-      this.specialMatterList.set([]);
-      if (this.currentPersonId) {
-        await this.loadBasicInfoLists(this.currentPersonId);
+      const res = await this.service.getDetail(personId);
+      this.detail.set({ ...EMPTY_DETAIL, ...(res ?? {}) });
+      if (!res?.personInfo) {
+        this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
       }
     } catch {
-      this.message.error(this.i18n.t('vpie.msg.loadError', 'Lỗi tải dữ liệu'));
+      this.message.error(this.i18n.t('common.loadFail', 'Tải dữ liệu thất bại'));
     } finally {
-      this.profileLoading.set(false);
+      this.loading.set(false);
     }
   }
 
-  private async loadBasicInfoLists(personId: string): Promise<void> {
-    try {
-      const [emergency, address, family] = await Promise.all([
-        this.service.getEmergencyList(personId),
-        this.service.getAddressList(personId),
-        this.service.getFamilyList(personId),
-      ]);
-      this.emergencyList.set(emergency);
-      this.addressList.set(address);
-      this.familyList.set(family);
-    } catch {
-      this.message.error(this.i18n.t('vpie.msg.loadError', 'Lỗi tải dữ liệu'));
-    }
+  /** Nút "Tra cứu": tải lại hồ sơ đang xem. */
+  protected reload(): void {
+    void this.loadDetail(this.info()?.personId ?? null);
   }
 
-  async onTabChange(index: number | undefined): Promise<void> {
-    if (index === undefined || !this.currentPersonId || this.loadedTabs.has(index)) {
-      return;
-    }
-    this.loadedTabs.add(index);
-    const personId = this.currentPersonId;
-
-    switch (index) {
-      case 1:
-        this.insideExperienceLoading.set(true);
-        try {
-          this.insideExperienceList.set(await this.service.getInsideExperienceList(personId));
-        } catch {
-          this.message.error(this.i18n.t('vpie.msg.loadError', 'Lỗi tải dữ liệu'));
-        } finally {
-          this.insideExperienceLoading.set(false);
-        }
-        break;
-      case 2:
-        this.educationLoading.set(true);
-        try {
-          this.educationList.set(await this.service.getEducationList(personId));
-        } catch {
-          this.message.error(this.i18n.t('vpie.msg.loadError', 'Lỗi tải dữ liệu'));
-        } finally {
-          this.educationLoading.set(false);
-        }
-        break;
-      case 3:
-        this.rewardPunishmentLoading.set(true);
-        try {
-          const [reward, punishment] = await Promise.all([
-            this.service.getRewardList(personId),
-            this.service.getPunishmentList(personId),
-          ]);
-          this.rewardList.set(reward);
-          this.punishmentList.set(punishment);
-        } catch {
-          this.message.error(this.i18n.t('vpie.msg.loadError', 'Lỗi tải dữ liệu'));
-        } finally {
-          this.rewardPunishmentLoading.set(false);
-        }
-        break;
-      case 4:
-        this.evsObjectLoading.set(true);
-        try {
-          this.evsObjectList.set(await this.service.getEvsObjectList(personId));
-        } catch {
-          this.message.error(this.i18n.t('vpie.msg.loadError', 'Lỗi tải dữ liệu'));
-        } finally {
-          this.evsObjectLoading.set(false);
-        }
-        break;
-      case 5:
-        this.specialMatterLoading.set(true);
-        try {
-          this.specialMatterList.set(await this.service.getSpecialMatterList(personId));
-        } catch {
-          this.message.error(this.i18n.t('vpie.msg.loadError', 'Lỗi tải dữ liệu'));
-        } finally {
-          this.specialMatterLoading.set(false);
-        }
-        break;
-    }
-  }
-
-  async searchEmp(): Promise<void> {
-    const keyword = this.searchKeyword().trim();
-    if (!keyword) {
+  /** Enter / kính lúp: tìm nhân viên theo mã hoặc tên; 1 kết quả thì mở luôn, nhiều thì hiện popup chọn. */
+  protected async searchEmployee(): Promise<void> {
+    const kw = this.keyword().trim();
+    if (!kw) {
+      await this.loadDetail(null);
       return;
     }
     this.searchLoading.set(true);
-    this.searchTouched.set(true);
     try {
-      this.searchResults.set(await this.service.searchEmployees(keyword));
+      const list = (await this.service.searchEmployees(kw)) ?? [];
+      if (list.length === 1 && list[0].personId) {
+        await this.loadDetail(list[0].personId);
+        return;
+      }
+      if (!list.length) {
+        this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
+        return;
+      }
+      this.searchResults.set(list);
+      this.searchVisible.set(true);
     } catch {
-      this.message.error(this.i18n.t('vpie.msg.loadError', 'Lỗi tải dữ liệu'));
+      this.message.error(this.i18n.t('common.loadFail', 'Tải dữ liệu thất bại'));
     } finally {
       this.searchLoading.set(false);
     }
   }
 
-  async selectEmployee(emp: EmployeeSearchResult): Promise<void> {
-    if (!emp.personId) {
-      return;
+  protected async pickEmployee(row: PieEmployeeSearchResult): Promise<void> {
+    this.searchVisible.set(false);
+    if (row.personId) {
+      await this.loadDetail(row.personId);
     }
-    this.searchResults.set([]);
-    this.searchTouched.set(false);
-    this.searchKeyword.set(emp.empId ? `${emp.empId} - ${emp.localName ?? ''}` : emp.localName ?? '');
-    await this.loadPerson(emp.personId);
   }
 
-  async resetSearch(): Promise<void> {
-    this.searchKeyword.set('');
-    this.searchResults.set([]);
-    this.searchTouched.set(false);
-    await this.loadPerson(undefined);
+  protected hasTab(menuNo: string): boolean {
+    return this.tabs().some((t) => t.menuNo === menuNo);
   }
 
-  resolvePhotoUrl(photoPath?: string): string | null {
-    if (!photoPath) {
-      return null;
-    }
-    const normalized = photoPath.trim();
-    if (!normalized) {
-      return null;
-    }
-    if (/^(https?:)?\/\//i.test(normalized) || normalized.startsWith('data:')) {
-      return normalized;
-    }
-    return normalized.startsWith('/') ? normalized : '/' + normalized.replace(/^\/+/, '');
+  protected evsValue(row: Record<string, string | undefined>, month: number): string {
+    return row['evsMonth' + month] ?? '';
   }
 
-  getInitials(name?: string): string {
-    const s = (name ?? '').trim();
-    if (!s) {
-      return 'NV';
-    }
-    const words = s.split(/\s+/).filter(Boolean);
-    if (words.length === 1) {
-      return words[0].substring(0, 2).toUpperCase();
-    }
-    return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
-  }
-
-  formatDate(dateStr?: string): string {
-    if (!dateStr) {
-      return '';
-    }
-    if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
-      const p = dateStr.split('-');
-      return p[2].substring(0, 2) + '/' + p[1] + '/' + p[0];
-    }
-    return dateStr;
-  }
-
-  calcAge(dobStr?: string): string {
-    if (!dobStr) {
-      return '';
-    }
-    const dob = new Date(dobStr);
-    if (isNaN(dob.getTime())) {
-      return '';
-    }
-    const now = new Date();
-    let years = now.getFullYear() - dob.getFullYear();
-    let months = now.getMonth() - dob.getMonth();
-    if (months < 0 || (months === 0 && now.getDate() < dob.getDate())) {
-      years--;
-      months += 12;
-    }
-    return years + ' ' + this.i18n.t('common.year', 'Năm') + ' ' + months + ' ' + this.i18n.t('common.month', 'Tháng');
-  }
-
-  calcWorkDuration(startDateStr?: string): string {
-    if (!startDateStr) {
-      return '';
-    }
-    const parts = startDateStr.split('/');
-    let started: Date;
-    if (parts.length === 3) {
-      started = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
-    } else {
-      started = new Date(startDateStr);
-    }
-    if (isNaN(started.getTime())) {
-      return startDateStr;
-    }
-    const now = new Date();
-    let years = now.getFullYear() - started.getFullYear();
-    let months = now.getMonth() - started.getMonth();
-    let days = now.getDate() - started.getDate();
-    if (days < 0) {
-      months--;
-      days += new Date(now.getFullYear(), now.getMonth(), 0).getDate();
-    }
-    if (months < 0) {
-      years--;
-      months += 12;
-    }
-    return years + ' ' + this.i18n.t('common.year', 'Năm') + ' ' + months + ' ' + this.i18n.t('common.month', 'Tháng');
+  protected photoUrl(path?: string): string {
+    const p = (path ?? '').trim();
+    if (!p) return '/resources/photo/default.jpg';
+    if (/^(https?:)?\/\//i.test(p) || p.startsWith('data:') || p.startsWith('/')) return p;
+    return '/' + p;
   }
 }

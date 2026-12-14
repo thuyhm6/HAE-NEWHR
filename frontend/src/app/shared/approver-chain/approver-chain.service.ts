@@ -68,6 +68,8 @@ export class ApproverChainService {
     personId: string,
     applyTypeCode: string,
     applyLength: string,
+    /** true = giữ cả dòng AFFIRM_LEVEL = 0 (JSP xin tăng ca cũ hiển thị toàn bộ danh sách viewAffirmorList trả về) */
+    keepLevel0 = false,
   ): Promise<ApproverChainItem[]> {
     const list = await firstValueFrom(
       this.http.post<DefaultAffirmor[]>(DEFAULT_APPROVERS_URL, null, {
@@ -75,7 +77,7 @@ export class ApproverChainService {
       }),
     );
     return (list ?? [])
-      .filter((a) => a && String(a.affirmLevel ?? '') !== '0')
+      .filter((a) => a && (keepLevel0 || String(a.affirmLevel ?? '') !== '0'))
       .map((a) => ({
         key: newApproverKey(),
         personId: a.affirmorId || a.affirmPersonId || '',

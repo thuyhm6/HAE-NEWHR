@@ -1,0 +1,354 @@
+import { CommonModule, formatDate } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzCardModule } from 'ng-zorro-antd/card';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
+import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
+import { NzFormModule } from 'ng-zorro-antd/form';
+import { NzGridModule } from 'ng-zorro-antd/grid';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { NzInputModule } from 'ng-zorro-antd/input';
+import { NzMessageService } from 'ng-zorro-antd/message';
+import { NzModalModule } from 'ng-zorro-antd/modal';
+import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
+import { NzTagModule } from 'ng-zorro-antd/tag';
+import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
+import * as XLSX from 'xlsx';
+
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
+import { I18nService } from '../../../../i18n/i18n.service';
+import {
+  AttendanceExForBatchService,
+  SyCodeOption,
+} from '../../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
+import {
+  AuthorizedDeptNode,
+  HMCI_DEFAULT_COLUMNS,
+  HMCI_OPTIONAL_GROUPS,
+  HmciColumnDef,
+  HmciFilter,
+  HmciRow,
+  HrManageCountInfoListService,
+} from './hr-manage-count-info-list.service';
+
+const POST_FAMILY_PARENT_CODE = '14015812';
+const EMP_TYPE_PARENT_CODE = '13864';
+const EMP_OFFICE_PARENT_CODE = '15118';
+const EMP_OFFICE_ACTIVE_CODE = '15119';
+/** Lưu lựa chọn cột tùy chọn của người dùng trên trình duyệt. */
+const STORAGE_KEY = 'hmci.selectedColumns';
+
+const ALL_OPTIONAL_KEYS = new Set(HMCI_OPTIONAL_GROUPS.flatMap((g) => g.columns.map((c) => c.key)));
+
+/**
+ * Quản lý thống kê nhân sự (/hrm/approve/ManageCountInfoList) - xem HrManageCountInfoController.
+ * Danh sách nhân viên toàn công ty với cột mặc định + "Chọn thêm cột hiển thị" (backend chỉ tính các cột
+ * được chọn) + "Xuất excel" (.xlsx) theo đúng các cột đang hiển thị.
+ */
+@Component({
+  selector: 'app-hr-manage-count-info-list',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    NzButtonModule,
+    NzCardModule,
+    NzCheckboxModule,
+    NzDatePickerModule,
+    NzFormModule,
+    NzGridModule,
+    NzIconModule,
+    NzInputModule,
+    NzModalModule,
+    NzSelectModule,
+    NzTableModule,
+    NzTagModule,
+    NzTreeSelectModule,
+  ],
+  templateUrl: './hr-manage-count-info-list.component.html',
+  styleUrl: './hr-manage-count-info-list.component.scss',
+})
+export class HrManageCountInfoListComponent implements OnInit {
+  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
+
+  private readonly service = inject(HrManageCountInfoListService);
+  private readonly codeService = inject(AttendanceExForBatchService);
+  private readonly message = inject(NzMessageService);
+  protected readonly i18n = inject(I18nService);
+
+  protected readonly defaultColumns = HMCI_DEFAULT_COLUMNS;
+  protected readonly optionalGroups = HMCI_OPTIONAL_GROUPS;
+
+  // ===== Bộ lọc =====
+  protected readonly keyword = signal('');
+  protected readonly selectedDeptCodes = signal<string[]>([]);
+  protected readonly empOffice = signal<string | null>(EMP_OFFICE_ACTIVE_CODE);
+  protected readonly empTypeCode = signal<string | null>(null);
+  protected readonly postFamily = signal<string | null>(null);
+  protected readonly joinDateRange = signal<Date[]>([]);
+  protected readonly leftDateRange = signal<Date[]>([]);
+
+  protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
+  protected readonly empOfficeOptions = signal<SyCodeOption[]>([]);
+  protected readonly empTypeOptions = signal<SyCodeOption[]>([]);
+  protected readonly postFamilyOptions = signal<SyCodeOption[]>([]);
+
+  // ===== Cột hiển thị =====
+  /** Các cột tùy chọn đang áp dụng (theo thứ tự khai báo HMCI_OPTIONAL_GROUPS). */
+  protected readonly selectedOptionalKeys = signal<string[]>(this.loadSavedColumns());
+  protected readonly optionalColumns = computed<HmciColumnDef[]>(() => {
+    const selected = new Set(this.selectedOptionalKeys());
+    return HMCI_OPTIONAL_GROUPS.flatMap((g) => g.columns).filter((c) => selected.has(c.key));
+  });
+  protected readonly visibleColumns = computed<HmciColumnDef[]>(() => [...HMCI_DEFAULT_COLUMNS, ...this.optionalColumns()]);
+
+  /** Modal chọn cột: bản nháp để có thể Hủy. */
+  protected readonly columnModalVisible = signal(false);
+  protected readonly draftKeys = signal<Set<string>>(new Set());
+
+  // ===== Bảng =====
+  protected readonly listLoading = signal(false);
+  protected readonly exporting = signal(false);
+  protected readonly rows = signal<HmciRow[]>([]);
+  protected readonly pageIndex = signal(1);
+  protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
+  protected readonly total = signal(0);
+
+  private drawCounter = 0;
+
+  async ngOnInit(): Promise<void> {
+    await this.i18n.load();
+    await this.loadFilterOptions();
+    await this.search();
+  }
+
+  private async loadFilterOptions(): Promise<void> {
+    try {
+      const [deptList, empOfficeList, empTypeList, postFamilyList] = await Promise.all([
+        this.service.getDepartments(),
+        this.codeService.getCodeList(EMP_OFFICE_PARENT_CODE),
+        this.codeService.getCodeList(EMP_TYPE_PARENT_CODE),
+        this.codeService.getCodeList(POST_FAMILY_PARENT_CODE),
+      ]);
+      this.deptTreeNodes.set(this.buildDeptTree(deptList));
+      this.empOfficeOptions.set(empOfficeList);
+      this.empTypeOptions.set(empTypeList);
+      this.postFamilyOptions.set(postFamilyList);
+    } catch {
+      // Bỏ qua - danh mục bộ lọc trống không chặn việc tra cứu chính.
+    }
+  }
+
+  private buildDeptTree(flatList: AuthorizedDeptNode[]): NzTreeNodeOptions[] {
+    const nodeMap = new Map<string, NzTreeNodeOptions>();
+    flatList.forEach((item) => nodeMap.set(item.id, { key: item.id, title: item.text, isLeaf: true, children: [] }));
+    const roots: NzTreeNodeOptions[] = [];
+    flatList.forEach((item) => {
+      const node = nodeMap.get(item.id)!;
+      const parent = item.parent && item.parent !== '0' ? nodeMap.get(item.parent) : undefined;
+      if (parent) {
+        parent.children!.push(node);
+        parent.isLeaf = false;
+      } else {
+        roots.push(node);
+      }
+    });
+    return roots;
+  }
+
+  // ===== Tra cứu =====
+  async search(): Promise<void> {
+    this.pageIndex.set(1);
+    await this.loadPage();
+  }
+
+  clearSearch(): void {
+    this.keyword.set('');
+    this.selectedDeptCodes.set([]);
+    this.empOffice.set(EMP_OFFICE_ACTIVE_CODE);
+    this.empTypeCode.set(null);
+    this.postFamily.set(null);
+    this.joinDateRange.set([]);
+    this.leftDateRange.set([]);
+    void this.search();
+  }
+
+  async onQueryParamsChange(params: NzTableQueryParams): Promise<void> {
+    this.pageIndex.set(params.pageIndex);
+    this.pageSize.set(params.pageSize);
+    await this.loadPage();
+  }
+
+  private buildFilter(): HmciFilter {
+    const [joinFrom, joinTo] = this.joinDateRange() ?? [];
+    const [leftFrom, leftTo] = this.leftDateRange() ?? [];
+    return {
+      keyword: this.keyword().trim() || undefined,
+      deptNos: this.selectedDeptCodes().join(',') || undefined,
+      empOffice: this.empOffice() ?? undefined,
+      empTypeCode: this.empTypeCode() ?? undefined,
+      postFamily: this.postFamily() ?? undefined,
+      joinDateFrom: this.toApiDate(joinFrom),
+      joinDateTo: this.toApiDate(joinTo),
+      leftDateFrom: this.toApiDate(leftFrom),
+      leftDateTo: this.toApiDate(leftTo),
+      columns: this.selectedOptionalKeys().join(',') || undefined,
+    };
+  }
+
+  private toApiDate(value: Date | null | undefined): string | undefined {
+    return value ? formatDate(value, 'dd/MM/yyyy', 'en-US') : undefined;
+  }
+
+  private async loadPage(): Promise<void> {
+    this.listLoading.set(true);
+    try {
+      const start = (this.pageIndex() - 1) * this.pageSize();
+      const draw = ++this.drawCounter;
+      const res = await this.service.getPageList(this.buildFilter(), draw, start, this.pageSize());
+      // Bỏ kết quả của request cũ nếu người dùng đã bấm tra cứu/đổi trang tiếp.
+      if (draw !== this.drawCounter) {
+        return;
+      }
+      this.rows.set(res.data ?? []);
+      this.total.set(res.recordsTotal ?? 0);
+    } catch (err) {
+      this.showError(err);
+    } finally {
+      this.listLoading.set(false);
+    }
+  }
+
+  private showError(err: unknown): void {
+    const body = (err as { error?: { messageKey?: string; message?: string } })?.error;
+    if (body?.messageKey) {
+      this.message.error(this.i18n.t(body.messageKey, body.message ?? 'Tải dữ liệu thất bại'));
+    } else {
+      this.message.error(this.i18n.t('hmci.msg.loadFailed', 'Tải dữ liệu thất bại'));
+    }
+  }
+
+  // ===== Hiển thị ô =====
+  protected cellValue(row: HmciRow, col: HmciColumnDef): string | number {
+    if (col.key === 'workMonths') {
+      return this.formatSeniority(row.workMonths);
+    }
+    const value = row[col.key];
+    return value === null || value === undefined ? '' : value;
+  }
+
+  private formatSeniority(months: number | null | undefined): string {
+    if (months === null || months === undefined || months < 0) {
+      return '';
+    }
+    const years = Math.floor(months / 12);
+    const rest = months % 12;
+    return `${years} ${this.i18n.t('hmci.unit.year', 'năm')} ${rest} ${this.i18n.t('hmci.unit.month', 'tháng')}`;
+  }
+
+  // ===== Chọn thêm cột hiển thị =====
+  openColumnModal(): void {
+    this.draftKeys.set(new Set(this.selectedOptionalKeys()));
+    this.columnModalVisible.set(true);
+  }
+
+  isDraftChecked(key: string): boolean {
+    return this.draftKeys().has(key);
+  }
+
+  toggleDraft(key: string, checked: boolean): void {
+    const next = new Set(this.draftKeys());
+    if (checked) {
+      next.add(key);
+    } else {
+      next.delete(key);
+    }
+    this.draftKeys.set(next);
+  }
+
+  groupCheckState(groupIndex: number): 'all' | 'some' | 'none' {
+    const keys = HMCI_OPTIONAL_GROUPS[groupIndex].columns.map((c) => c.key);
+    const count = keys.filter((k) => this.draftKeys().has(k)).length;
+    return count === 0 ? 'none' : count === keys.length ? 'all' : 'some';
+  }
+
+  toggleGroup(groupIndex: number, checked: boolean): void {
+    const next = new Set(this.draftKeys());
+    HMCI_OPTIONAL_GROUPS[groupIndex].columns.forEach((c) => (checked ? next.add(c.key) : next.delete(c.key)));
+    this.draftKeys.set(next);
+  }
+
+  clearDraft(): void {
+    this.draftKeys.set(new Set());
+  }
+
+  cancelColumnModal(): void {
+    this.columnModalVisible.set(false);
+  }
+
+  async applyColumns(): Promise<void> {
+    const draft = this.draftKeys();
+    const ordered = HMCI_OPTIONAL_GROUPS.flatMap((g) => g.columns.map((c) => c.key)).filter((k) => draft.has(k));
+    this.columnModalVisible.set(false);
+    this.selectedOptionalKeys.set(ordered);
+    this.saveColumns(ordered);
+    // Backend chỉ trả dữ liệu cột đã chọn nên phải tải lại trang hiện tại.
+    await this.loadPage();
+  }
+
+  removeColumn(key: string): void {
+    const next = this.selectedOptionalKeys().filter((k) => k !== key);
+    this.selectedOptionalKeys.set(next);
+    this.saveColumns(next);
+  }
+
+  private loadSavedColumns(): string[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string' && ALL_OPTIONAL_KEYS.has(k)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveColumns(keys: string[]): void {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(keys));
+    } catch {
+      // localStorage bị chặn - chỉ mất ghi nhớ lựa chọn, không ảnh hưởng chức năng.
+    }
+  }
+
+  // ===== Xuất Excel =====
+  async exportExcel(): Promise<void> {
+    if (!this.total()) {
+      this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
+      return;
+    }
+    this.exporting.set(true);
+    try {
+      // length = 0: backend trả toàn bộ dòng khớp bộ lọc (không chỉ trang đang xem).
+      const res = await this.service.getPageList(this.buildFilter(), 0, 0, 0);
+      const data = res.data ?? [];
+      const columns = this.visibleColumns();
+      const header = [this.i18n.t('common.stt', 'STT'), ...columns.map((c) => this.i18n.t(c.labelKey, c.fallback))];
+      const aoa: (string | number)[][] = [header];
+      data.forEach((row, idx) => aoa.push([idx + 1, ...columns.map((c) => this.cellValue(row, c))]));
+
+      const worksheet = XLSX.utils.aoa_to_sheet(aoa);
+      worksheet['!cols'] = [{ wch: 6 }, ...columns.map((c) => ({ wch: c.excelWidth ?? 16 }))];
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'HR Statistics');
+      XLSX.writeFile(workbook, `hr_statistics_${formatDate(new Date(), 'yyyyMMdd_HHmm', 'en-US')}.xlsx`);
+    } catch (err) {
+      this.showError(err);
+    } finally {
+      this.exporting.set(false);
+    }
+  }
+}

@@ -32,6 +32,8 @@ public class ArCardRecordDto {
     // Từ AR_SCHEDULE_HAE
     private String shiftNo;
     private String shiftName;
+    /** Giờ làm của ca (GET_AR_SHIFTNO_WORKTIME, 9 ký tự đầu như bản cũ). */
+    private String shiftTime;
 
     // Tham số tìm kiếm
     private String keyword;

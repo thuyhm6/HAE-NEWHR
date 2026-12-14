@@ -10,6 +10,7 @@ import java.util.List;
 public interface EvsConfirmTarget1Mapper {
 
     int countList(EvsConfirmTarget1Dto params);
+    int countFiltered(EvsConfirmTarget1Dto params);
 
     List<EvsConfirmTarget1Dto> selectListPage(EvsConfirmTarget1Dto params);
 

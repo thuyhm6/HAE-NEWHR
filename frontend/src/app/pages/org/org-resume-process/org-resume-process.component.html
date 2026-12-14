@@ -1,32 +1,32 @@
 <div class="orp-page">
   <div class="orp-header">
     <div class="orp-field">
-      <label class="orp-inline-label">{{ i18n.t('org.compose.versionLabel', 'Phiên bản thay đổi') }}</label>
+      <label class="orp-inline-label" for="orp-resume">{{ i18n.t('org.title.VERSION_NAME', 'Tên phiên bản') }}</label>
       <nz-select
+        id="orp-resume"
         style="width: 320px"
         [ngModel]="selectedNo()"
-        (ngModelChange)="selectedNo.set($event)"
+        (ngModelChange)="onResumeChange($event)"
         [nzLoading]="loading()"
         nzShowSearch
-        nzAllowClear
-        [nzPlaceHolder]="i18n.t('org.compose.versionPlaceholder', '-- Chọn phiên bản thay đổi --')"
       >
         <nz-option *ngFor="let r of resumeOptions()" [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
       </nz-select>
     </div>
     <div class="orp-status">
-      <span class="orp-status-label">{{ i18n.t('common.status', 'Trạng thái') }}: </span>
-      <span
-        class="orp-status-value"
-        [class.orp-status-active]="selectedNo() && statusActive()"
-        [class.orp-status-inactive]="selectedNo() && !statusActive()"
-      >
-        {{ !selectedNo() ? '---' : (statusActive() ? i18n.t('common.active', 'Hoạt động') : i18n.t('common.inactive', 'Không hoạt động')) }}
+      <span class="orp-status-label">{{ i18n.t('org.title.status', 'Trạng thái') }}: </span>
+      <span class="orp-status-value" [class.orp-status-active]="confirmed()" [class.orp-status-inactive]="processInfo() && !confirmed()">
+        {{ processInfo()?.activityName || '---' }}
       </span>
     </div>
-    <button nz-button class="orp-btn-execute" [nzLoading]="executing()" (click)="execute()">
-      {{ executing() ? i18n.t('common.processing', 'Đang thực hiện...') : i18n.t('org.resumeProcess.execute', 'Thực hiện') }}
+    <button *ngIf="!confirmed()" nz-button class="orp-btn-execute" id="orp-execute" [nzLoading]="executing()" (click)="execute()">
+      {{ i18n.t('org.title.WORK_EXECUTE', 'Thực hiện') }}
     </button>
+  </div>
+
+  <div class="orp-legend">
+    <span class="orp-done">■ {{ i18n.t('org.resumeProcess.legendDone', 'Đã thực hiện') }}</span>
+    <span class="orp-pending">■ {{ i18n.t('org.resumeProcess.legendPending', 'Chưa thực hiện') }}</span>
   </div>
 
   <div class="orp-process-container">
@@ -35,16 +35,18 @@
       <div class="orp-process-header">{{ i18n.t('org.resumeProcess.groupEditOrgTree', 'Edit Organization Tree') }}</div>
 
       <div class="orp-step-item">
-        <div class="orp-step-btn orp-checkbox-step">
+        <div class="orp-step-btn orp-checkbox-step" [class.orp-done]="done('copyOrg')" [class.orp-pending]="!done('copyOrg')">
           <input type="checkbox" id="orpChkCopyOrg" [(ngModel)]="chkCopyOrg" />
-          <label for="orpChkCopyOrg">{{ i18n.t('org.resumeProcess.step.copyOrg', 'Sao chép tổ chức cũ') }}</label>
+          <label for="orpChkCopyOrg">{{ i18n.t('org.title.COPY_ORG', 'Sao chép tổ chức cũ') }}</label>
         </div>
       </div>
 
       <div class="orp-step-arrow-down">↓</div>
 
       <div class="orp-step-item">
-        <div class="orp-step-btn orp-active-step">{{ i18n.t('org.resumeProcess.step.setupOrg', 'Thiết lập tổ chức') }}</div>
+        <a class="orp-step-btn orp-active-step orp-link" (click)="open('composeOrg')">
+          {{ i18n.t('org.title.ORG_CONSTITUTE', 'Thiết lập tổ chức') }}
+        </a>
       </div>
     </div>
 
@@ -55,28 +57,34 @@
       <div class="orp-process-header">{{ i18n.t('org.resumeProcess.groupMakeActions', 'Make Actions') }}</div>
 
       <div class="orp-step-item">
-        <div class="orp-step-btn orp-active-step">{{ i18n.t('org.resumeProcess.step.checkDeptManager', 'Kiểm tra trưởng bộ phận') }}</div>
+        <a class="orp-step-btn orp-active-step orp-link" (click)="open('deptManager')">
+          {{ i18n.t('org.title.OCCUPANT_CHECK', 'Kiểm tra trưởng bộ phận') }}
+        </a>
       </div>
 
       <div class="orp-step-arrow-down">↓</div>
 
       <div class="orp-step-item">
-        <div class="orp-step-btn orp-checkbox-step">
+        <div class="orp-step-btn orp-checkbox-step" [class.orp-done]="done('scfl')" [class.orp-pending]="!done('scfl')">
           <input type="checkbox" id="orpChkScfl" [(ngModel)]="chkScfl" />
-          <label for="orpChkScfl">{{ i18n.t('org.resumeProcess.step.scfl', 'Tự động tạo ra quyết định') }}</label>
+          <label for="orpChkScfl">{{ i18n.t('org.title.BUILD_BISESDATA', 'Tự động tạo ra quyết định') }}</label>
         </div>
       </div>
 
       <div class="orp-step-arrow-down">↓</div>
 
       <div class="orp-step-item">
-        <div class="orp-step-btn orp-active-step">{{ i18n.t('org.resumeProcess.step.checkDecision', 'Kiểm tra quyết định') }}</div>
+        <a class="orp-step-btn orp-active-step orp-link" (click)="open('experience')">
+          {{ i18n.t('org.title.ORDERS_CHECK', 'Kiểm tra quyết định') }}
+        </a>
       </div>
 
       <div class="orp-step-arrow-down">↓</div>
 
       <div class="orp-step-item">
-        <div class="orp-step-btn orp-active-step">{{ i18n.t('org.resumeProcess.step.checkDraftDecision', 'Kiểm tra quyết định dự kiến') }}</div>
+        <a class="orp-step-btn orp-active-step orp-link" (click)="open('preExperience')">
+          {{ i18n.t('org.title.PRORDERS_CHECK', 'Kiểm tra quyết định dự kiến') }}
+        </a>
       </div>
     </div>
 
@@ -89,16 +97,18 @@
         <div class="orp-process-header">{{ i18n.t('org.resumeProcess.groupOrgHistory', 'Organization History') }}</div>
 
         <div class="orp-step-item">
-          <div class="orp-step-btn orp-checkbox-step">
+          <div class="orp-step-btn orp-checkbox-step" [class.orp-done]="done('sczz')" [class.orp-pending]="!done('sczz')">
             <input type="checkbox" id="orpChkSczz" [(ngModel)]="chkSczz" />
-            <label for="orpChkSczz">{{ i18n.t('org.resumeProcess.step.sczz', 'Tạo ra nội dung thay đổi') }}</label>
+            <label for="orpChkSczz">{{ i18n.t('org.title.BUILD_ORG_UPDATEINFO', 'Tạo ra nội dung thay đổi') }}</label>
           </div>
         </div>
 
         <div class="orp-step-arrow-down">↓</div>
 
         <div class="orp-step-item">
-          <div class="orp-step-btn orp-active-step">{{ i18n.t('org.resumeProcess.step.deptChangeHistory', 'Lịch sử thay đổi-phòng ban') }}</div>
+          <a class="orp-step-btn orp-active-step orp-link" (click)="open('deptChange')">
+            {{ i18n.t('org.title.UPDATE_RESUME_DEPT', 'Lịch sử thay đổi-phòng ban') }}
+          </a>
         </div>
       </div>
 
@@ -107,15 +117,17 @@
         <div class="orp-process-header">{{ i18n.t('org.resumeProcess.groupConfirmation', 'Confirmation') }}</div>
 
         <div class="orp-step-item">
-          <div class="orp-step-btn orp-active-step">{{ i18n.t('org.resumeProcess.step.checkChange', 'Kiểm tra thay đổi') }}</div>
+          <a class="orp-step-btn orp-active-step orp-link" (click)="open('changeCheck')">
+            {{ i18n.t('org.title.UPDATE_CHECK', 'Kiểm tra thay đổi') }}
+          </a>
         </div>
 
         <div class="orp-step-arrow-down">↓</div>
 
         <div class="orp-step-item">
-          <div class="orp-step-btn orp-checkbox-step">
-            <input type="checkbox" id="orpChkQdzz" [(ngModel)]="chkQdzz" />
-            <label for="orpChkQdzz">{{ i18n.t('org.resumeProcess.step.qdzz', 'Hình thành tổ chức mới') }}</label>
+          <div class="orp-step-btn orp-checkbox-step" [class.orp-done]="done('qdzz')" [class.orp-pending]="!done('qdzz')">
+            <input type="checkbox" id="orpChkQdzz" [(ngModel)]="chkQdzz" [disabled]="done('qdzz')" />
+            <label for="orpChkQdzz">{{ i18n.t('org.title.ORG_IS_TRUE', 'Hình thành tổ chức mới') }}</label>
           </div>
         </div>
       </div>

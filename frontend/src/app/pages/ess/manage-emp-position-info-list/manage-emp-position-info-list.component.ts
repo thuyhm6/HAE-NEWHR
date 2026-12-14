@@ -1,43 +1,60 @@
-import { CommonModule, Location, formatDate } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
-import { NzDescriptionsModule } from 'ng-zorro-antd/descriptions';
 import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
+import { AuthService } from '../../../auth/auth.service';
+import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
+import { EmpPositionHistoryModalComponent } from '../../../shared/emp-position-history-modal/emp-position-history-modal.component';
 import {
-  AuthorizedDeptNode,
+  buildDeptTreeNodes,
+  buildSqlMasterExportUrl,
+  quickFilterRows,
+  sortByDate,
+  sortByText,
+  toYyyyMmDdSlash,
+} from '../../../shared/ess-list-utils';
+import {
   ManageEmpPositionFilter,
   ManageEmpPositionInfoDto,
   ManageEmpPositionInfoService,
-  ManageEmpPositionInsideDto,
   SyCodeOption,
 } from './manage-emp-position-info-list.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
-const EMP_OFFICE_ACTIVE_CODE = '15119';
-const POST_FAMILY_PARENT_CODE = '14015812';
 const EMP_TYPE_PARENT_CODE = '13864';
 const EMP_OFFICE_PARENT_CODE = '15118';
 const NATIONALITY_PARENT_CODE = '870';
 
+/** Các nút Excel bản cũ (SQL Master) - nút phụ chỉ hiện cho một số tài khoản giống điều kiện LoginUser.adminID của JSP. */
+interface ExportButton {
+  sqlSeq: string;
+  suffix: string;
+  adminIds?: string[];
+}
+const EXPORT_BUTTONS: ExportButton[] = [
+  { sqlSeq: '143', suffix: '' },
+  { sqlSeq: '357', suffix: ' - Promotion Standard', adminIds: ['35450796', '11111112', '35452578', '35452465', '35452073'] },
+  { sqlSeq: '362', suffix: ' - Education', adminIds: ['35453590', '11111112'] },
+];
+
 /**
- * Danh sách chức vụ nhân viên theo phòng ban - port lại từ
- * ess/viewDept/ManageEmpPositionInfoList.html (Thymeleaf + DataTables, đã
- * xoá) sang Angular + NG-ZORRO, dùng nz-table thay cho DataTables, gọi lại
- * nguyên vẹn API JSON sẵn có + 1 endpoint mới /export để xuất Excel .xlsx.
+ * Chức vụ nhân viên (/ess/viewDept/ManageEmpPositionInfoList) - port ess/viewDept/ManageEmpPositionInfoList.jsp
+ * (viewDeptPerCtroller#viewManageEmpPositionInfoList):
+ * - Lọc: Phòng ban (gồm cấp dưới), Mã NV/Họ tên, Loại NV, Trạng thái, Ngày (từ~đến), Quốc tịch, Tại thời điểm.
+ * - Tự tra cứu khi mở trang; bảng 24 cột, cố định 3 cột trái, lọc nhanh, sắp xếp, 50 dòng/trang.
+ * - Bấm Họ tên mở popup quá trình điều động (ManageEmpPositionSinglList).
+ * - Xuất Excel qua SQL Master 143 (+357/362 cho tài khoản được chỉ định) như bản cũ.
  */
 @Component({
   selector: 'app-manage-emp-position-info-list',
@@ -48,199 +65,127 @@ const NATIONALITY_PARENT_CODE = '870';
     NzButtonModule,
     NzCardModule,
     NzDatePickerModule,
-    NzDescriptionsModule,
     NzFormModule,
-    NzGridModule,
     NzIconModule,
     NzInputModule,
-    NzModalModule,
     NzSelectModule,
     NzTableModule,
     NzTreeSelectModule,
+    EmpPositionHistoryModalComponent,
   ],
   templateUrl: './manage-emp-position-info-list.component.html',
   styleUrl: './manage-emp-position-info-list.component.scss',
 })
 export class ManageEmpPositionInfoListComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
-  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
   private readonly service = inject(ManageEmpPositionInfoService);
+  private readonly auth = inject(AuthService);
   private readonly message = inject(NzMessageService);
-  private readonly location = inject(Location);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly loading = signal(false);
-  protected readonly list = signal<ManageEmpPositionInfoDto[]>([]);
-
+  protected readonly deptNo = signal<string | null>(null);
   protected readonly keyword = signal('');
-  protected readonly selectedDeptCodes = signal<string[]>([]);
-  protected readonly fromDate = signal<Date | null>(null);
-  protected readonly toDate = signal<Date | null>(null);
-  protected readonly postFamily = signal<string | null>(null);
   protected readonly empTypeCode = signal<string | null>(null);
-  protected readonly empOffice = signal<string | null>(EMP_OFFICE_ACTIVE_CODE);
+  protected readonly empOffice = signal<string | null>(null);
+  protected readonly dateFrom = signal<Date | null>(null);
+  protected readonly dateTo = signal<Date | null>(null);
   protected readonly nationalityCode = signal<string | null>(null);
-  protected readonly asOfDate = signal<Date | null>(null);
-
-  protected readonly showAsOfDate = computed(() => this.empOffice() === EMP_OFFICE_ACTIVE_CODE);
+  protected readonly atTheDate = signal<Date | null>(null);
+  protected readonly quickFilter = signal('');
 
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
-  protected readonly postFamilyOptions = signal<SyCodeOption[]>([]);
   protected readonly empTypeOptions = signal<SyCodeOption[]>([]);
   protected readonly empOfficeOptions = signal<SyCodeOption[]>([]);
   protected readonly nationalityOptions = signal<SyCodeOption[]>([]);
 
-  protected readonly showDetailModal = signal(false);
-  protected readonly selectedRow = signal<ManageEmpPositionInfoDto | null>(null);
-  protected readonly insideExperienceList = signal<ManageEmpPositionInsideDto[]>([]);
-  protected readonly insideExperienceLoading = signal(false);
+  protected readonly loading = signal(false);
+  protected readonly rows = signal<ManageEmpPositionInfoDto[]>([]);
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+
+  /** PERSON_ID đang mở popup quá trình điều động. */
+  protected readonly historyPersonId = signal<string | null>(null);
+
+  private readonly adminId = signal<string>('');
+  protected readonly exportButtons = computed(() =>
+    EXPORT_BUTTONS.filter((b) => !b.adminIds || b.adminIds.includes(this.adminId())),
+  );
+
+  protected readonly sortText = (k: keyof ManageEmpPositionInfoDto) => sortByText<ManageEmpPositionInfoDto>(k);
+  protected readonly sortDate = (k: keyof ManageEmpPositionInfoDto) => sortByDate<ManageEmpPositionInfoDto>(k);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await Promise.all([this.loadFilterOptions(), this.search()]);
+    void this.loadAdminId();
+    await this.loadFilterOptions();
+    await this.search();
   }
 
-  goBack(): void {
-    this.location.back();
+  private async loadAdminId(): Promise<void> {
+    const user = this.auth.currentUser() ?? (await this.auth.loadCurrentUser());
+    this.adminId.set(user?.personId ?? '');
   }
 
   private async loadFilterOptions(): Promise<void> {
     try {
-      const [deptList, postFamilyList, empTypeList, empOfficeList, nationalityList] = await Promise.all([
+      const [depts, empTypes, empOffices, nationalities] = await Promise.all([
         this.service.getAuthorizedDepartments(),
-        this.service.getCodeList(POST_FAMILY_PARENT_CODE),
         this.service.getCodeList(EMP_TYPE_PARENT_CODE),
         this.service.getCodeList(EMP_OFFICE_PARENT_CODE),
         this.service.getCodeList(NATIONALITY_PARENT_CODE),
       ]);
-      this.deptTreeNodes.set(this.buildDeptTree(deptList));
-      this.postFamilyOptions.set(postFamilyList);
-      this.empTypeOptions.set(empTypeList);
-      this.empOfficeOptions.set(empOfficeList);
-      this.nationalityOptions.set(nationalityList);
+      this.deptTreeNodes.set(buildDeptTreeNodes(depts) as NzTreeNodeOptions[]);
+      this.empTypeOptions.set(empTypes);
+      this.empOfficeOptions.set(empOffices);
+      this.nationalityOptions.set(nationalities);
     } catch {
-      // im lặng bỏ qua - danh sách bộ lọc trống không chặn việc tra cứu chính
+      // danh mục lọc lỗi không chặn tra cứu
     }
-  }
-
-  private buildDeptTree(flatList: AuthorizedDeptNode[]): NzTreeNodeOptions[] {
-    const nodeMap = new Map<string, NzTreeNodeOptions>();
-    const childKeys = new Map<string, string[]>();
-
-    flatList.forEach((item) => {
-      nodeMap.set(item.id, { key: item.id, title: item.text, isLeaf: true });
-    });
-
-    const roots: NzTreeNodeOptions[] = [];
-    flatList.forEach((item) => {
-      if (item.parent && item.parent !== '0' && nodeMap.has(item.parent)) {
-        const siblings = childKeys.get(item.parent) ?? [];
-        siblings.push(item.id);
-        childKeys.set(item.parent, siblings);
-      } else {
-        const node = nodeMap.get(item.id);
-        if (node) {
-          roots.push(node);
-        }
-      }
-    });
-
-    nodeMap.forEach((node, id) => {
-      const children = childKeys.get(id);
-      if (children && children.length) {
-        node.isLeaf = false;
-        node.children = children.map((childId) => nodeMap.get(childId)!).filter(Boolean);
-      }
-    });
-
-    return roots;
   }
 
   async search(): Promise<void> {
     this.loading.set(true);
     try {
-      const filter = this.buildFilter();
-      this.list.set(await this.service.getList(filter));
+      this.rows.set(await this.service.getList(this.buildFilter()));
     } catch {
-      this.message.error(this.i18n.t('mep.msg.loadListFailed', 'Tải dữ liệu danh sách thất bại.'));
+      this.message.error(this.i18n.t('common.loadFail', 'Tải dữ liệu thất bại!'));
     } finally {
       this.loading.set(false);
     }
   }
 
-  clearSearch(): void {
-    this.keyword.set('');
-    this.selectedDeptCodes.set([]);
-    this.fromDate.set(null);
-    this.toDate.set(null);
-    this.postFamily.set(null);
-    this.empTypeCode.set(null);
-    this.empOffice.set(EMP_OFFICE_ACTIVE_CODE);
-    this.nationalityCode.set(null);
-    this.asOfDate.set(null);
-    this.search();
-  }
-
-  get exportUrl(): string {
-    return this.service.buildExportUrl(this.buildFilter());
-  }
-
   private buildFilter(): ManageEmpPositionFilter {
     return {
-      keyword: this.keyword() || undefined,
-      deptNos: this.selectedDeptCodes().join(',') || undefined,
-      fromDate: this.toApiDate(this.fromDate()),
-      toDate: this.toApiDate(this.toDate()),
-      postFamily: this.postFamily() ?? undefined,
+      deptNo: this.deptNo() ?? undefined,
+      keyword: this.keyword().trim() || undefined,
       empTypeCode: this.empTypeCode() ?? undefined,
       empOffice: this.empOffice() ?? undefined,
+      dateFromStarted: toYyyyMmDdSlash(this.dateFrom()),
+      dateToStarted: toYyyyMmDdSlash(this.dateTo()),
+      atTheDate: toYyyyMmDdSlash(this.atTheDate()),
       nationalityCode: this.nationalityCode() ?? undefined,
-      asOfDate: this.showAsOfDate() ? this.toApiDate(this.asOfDate()) : undefined,
     };
   }
 
-  private toApiDate(value: Date | null): string | undefined {
-    return value ? formatDate(value, 'yyyy-MM-dd', 'en-US') : undefined;
+  /** Bản cũ submit form sang /disc/autoExcel/exportLOtImportExcel?SQL_SEQMEAN=... (tham số = tên field bỏ "seach_"). */
+  exportUrl(sqlSeq: string): string {
+    const f = this.buildFilter();
+    return buildSqlMasterExportUrl(sqlSeq, {
+      CODE_NO: '',
+      defaultRoleGroupName: '',
+      DEPT_NO: f.deptNo,
+      KEY: f.keyword,
+      EMP_TYPE_CODE: f.empTypeCode,
+      EMP_OFFICE: f.empOffice,
+      DATE_FROM_STARTED: f.dateFromStarted,
+      DATE_TO_STARTED: f.dateToStarted,
+      NATIONALITY_CODE: f.nationalityCode,
+      AT_THE_DATE: f.atTheDate,
+      COMPANY_NAME: '',
+    });
   }
 
-  async openDetail(row: ManageEmpPositionInfoDto): Promise<void> {
-    this.selectedRow.set(row);
-    this.showDetailModal.set(true);
-    this.insideExperienceList.set([]);
-
-    if (!row.personId) {
-      return;
-    }
-
-    this.insideExperienceLoading.set(true);
-    try {
-      this.insideExperienceList.set(await this.service.getInsideExperienceList(row.personId));
-    } catch {
-      this.message.error(this.i18n.t('mep.msg.loadInsideEmpFailed', 'Không tải được quá trình nội bộ của nhân viên.'));
-    } finally {
-      this.insideExperienceLoading.set(false);
-    }
-  }
-
-  closeDetail(): void {
-    this.showDetailModal.set(false);
-    this.selectedRow.set(null);
-    this.insideExperienceList.set([]);
-  }
-
-  resolvePhotoUrl(photoPath?: string): string | null {
-    if (!photoPath) {
-      return null;
-    }
-    const normalized = photoPath.trim();
-    if (!normalized) {
-      return null;
-    }
-    if (/^(https?:)?\/\//i.test(normalized) || normalized.startsWith('data:')) {
-      return normalized;
-    }
-    return normalized.startsWith('/') ? normalized : '/' + normalized.replace(/^\/+/, '');
+  codeLabel(opt: SyCodeOption): string {
+    return opt.codeName || opt.nameVi || opt.codeNo;
   }
 }

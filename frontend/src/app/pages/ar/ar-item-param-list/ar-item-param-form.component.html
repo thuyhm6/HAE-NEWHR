@@ -1,0 +1,229 @@
+<nz-modal
+  [nzVisible]="visible()"
+  [nzTitle]="form().arParamNo ? i18n.t('common.edit', 'Sửa') : i18n.t('common.add', 'Thêm')"
+  [nzWidth]="860"
+  [nzMaskClosable]="false"
+  (nzOnCancel)="close()"
+  [nzFooter]="aipfFooter"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="loading()">
+      <form nz-form class="aipf-form" [nzLayout]="'horizontal'">
+        <div nz-row [nzGutter]="16">
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10" nzRequired>{{ i18n.t('ar.viewitemparameter.title.kaoqingxiangmu', 'Hạng mục chấm công') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                @if (itemLocked()) {
+                  <input nz-input [id]="idPrefix() + '-item'" name="aipfItemName" [value]="form().itemName" disabled />
+                } @else {
+                  <nz-select [id]="idPrefix() + '-item'" name="aipfItem" nzShowSearch [ngModel]="form().itemNo" (ngModelChange)="patch({ itemNo: $event })">
+                    @for (it of itemOptions(); track it.itemNo) {
+                      <nz-option [nzValue]="it.itemNo" [nzLabel]="it.itemName || it.itemId || it.itemNo"></nz-option>
+                    }
+                  </nz-select>
+                }
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewcycleparameter.title.gongsi', 'Công ty') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <input nz-input [id]="idPrefix() + '-cpny'" name="aipfCpny" [value]="form().cpnyName" disabled />
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.zumingcheng', 'Tên nhóm') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <input nz-input [id]="idPrefix() + '-group'" name="aipfGroup" [value]="i18n.t('ar.viewitemparameter.title.morenzu', 'Nhóm mặc định')" disabled />
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10" nzRequired>{{ i18n.t('ar.viewitemparameter.title.unit', 'Đơn vị') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-select [id]="idPrefix() + '-unit'" name="aipfUnit" [ngModel]="form().unit" (ngModelChange)="patch({ unit: $event })">
+                  @for (u of unitOptions; track u.value) {
+                    <nz-option [nzValue]="u.value" [nzLabel]="i18n.t(u.key, u.fallback)"></nz-option>
+                  }
+                </nz-select>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.zuixiaodanwei', 'Đơn vị nhỏ nhất') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-input-number [id]="idPrefix() + '-unit-value'" name="aipfUnitValue" [ngModel]="form().unitValue" (ngModelChange)="patch({ unitValue: $event })"></nz-input-number>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.zuixiaozhi', 'Giá trị nhỏ nhất') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-input-number [id]="idPrefix() + '-min-value'" name="aipfMinValue" [ngModel]="form().minValue" (ngModelChange)="patch({ minValue: $event })"></nz-input-number>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.zuidazhi', 'Giá trị lớn nhất') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-input-number [id]="idPrefix() + '-max-value'" name="aipfMaxValue" [ngModel]="form().maxValue" (ngModelChange)="patch({ maxValue: $event })"></nz-input-number>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="24">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="5">{{ i18n.t('ar.viewitemparameter.title.youxiaoriqileixing', 'Loại ngày hiệu lực') }}</nz-form-label>
+              <nz-form-control [nzSpan]="19">
+                @for (d of dateTypeOptions; track d.value) {
+                  <label nz-checkbox [id]="idPrefix() + '-date-type-' + d.value" [name]="'aipfDateType' + d.value" [ngModel]="isDateTypeChecked(d.value)" (ngModelChange)="toggleDateType(d.value, $event)">{{ i18n.t(d.key, d.fallback) }}</label>
+                }
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.cankaoshuaka', 'Tham khảo quẹt thẻ') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <ng-container *ngTemplateOutlet="aipfYesNo; context: { field: 'cardFlag', id: 'card-flag' }"></ng-container>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12"></div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.dakakaishibiaozhi', 'Cờ bắt đầu quẹt') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <ng-container *ngTemplateOutlet="aipfYesNo; context: { field: 'cardFromFlag', id: 'card-from-flag' }"></ng-container>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.dakajieshubiaozhi', 'Cờ kết thúc quẹt') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <ng-container *ngTemplateOutlet="aipfYesNo; context: { field: 'cardToFlag', id: 'card-to-flag' }"></ng-container>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.dakakaishipianyi', 'Quẹt bắt đầu bù trừ') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-input-number [id]="idPrefix() + '-card-from-offset'" name="aipfCardFromOffset" [ngModel]="form().cardFromOffset" (ngModelChange)="patch({ cardFromOffset: $event })"></nz-input-number>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.dakajieshupianyi', 'Quẹt kết thúc bù trừ') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-input-number [id]="idPrefix() + '-card-to-offset'" name="aipfCardToOffset" [ngModel]="form().cardToOffset" (ngModelChange)="patch({ cardToOffset: $event })"></nz-input-number>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.dakakaishipianyifangxiang', 'Chiều bù trừ bắt đầu') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-select [id]="idPrefix() + '-card-from-relation'" name="aipfCardFromRelation" [ngModel]="form().cardFromRelation" (ngModelChange)="patch({ cardFromRelation: $event })">
+                  @for (r of relationOptions; track r.value) {
+                    <nz-option [nzValue]="r.value" [nzLabel]="i18n.t(r.key, r.fallback)"></nz-option>
+                  }
+                </nz-select>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.dakajieshupianyifangxiang', 'Chiều bù trừ kết thúc') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-select [id]="idPrefix() + '-card-to-relation'" name="aipfCardToRelation" [ngModel]="form().cardToRelation" (ngModelChange)="patch({ cardToRelation: $event })">
+                  @for (r of relationOptions; track r.value) {
+                    <nz-option [nzValue]="r.value" [nzLabel]="i18n.t(r.key, r.fallback)"></nz-option>
+                  }
+                </nz-select>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.shifoucankaoshenqing', 'Tham khảo đăng ký') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <ng-container *ngTemplateOutlet="aipfYesNo; context: { field: 'applyFlag', id: 'apply-flag' }"></ng-container>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.shenqingleixing', 'Loại đăng ký') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-select [id]="idPrefix() + '-apply-type'" name="aipfApplyType" nzShowSearch nzAllowClear [ngModel]="form().applyType" (ngModelChange)="patch({ applyType: $event })">
+                  @for (a of applyTypeOptions(); track a.codeNo) {
+                    <nz-option [nzValue]="a.codeNo" [nzLabel]="a.codeName || a.codeNo"></nz-option>
+                  }
+                </nz-select>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.shenqingmanyirishuzhi', 'Giá trị đủ 1 ngày') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-input-number [id]="idPrefix() + '-apply-fullday'" name="aipfApplyFullday" [ngModel]="form().applyFulldayValue" (ngModelChange)="patch({ applyFulldayValue: $event })"></nz-input-number>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewitemparameter.title.shenqingdakayouxianji', 'Ưu tiên đơn/quẹt thẻ') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <nz-select [id]="idPrefix() + '-priority'" name="aipfPriority" [ngModel]="form().applyCardPriority" (ngModelChange)="patch({ applyCardPriority: $event })">
+                  @for (p of priorityOptions; track p.value) {
+                    <nz-option [nzValue]="p.value" [nzLabel]="i18n.t(p.key, p.fallback)"></nz-option>
+                  }
+                </nz-select>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="24">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="5">{{ i18n.t('ar.attend.title.hr_policy', 'Chính sách nhân sự') }}</nz-form-label>
+              <nz-form-control [nzSpan]="19">
+                <textarea nz-input [id]="idPrefix() + '-detail-content'" name="aipfDetailContent" rows="3" [ngModel]="form().detailContent" (ngModelChange)="patch({ detailContent: $event })"></textarea>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+          <div nz-col [nzSpan]="12">
+            <nz-form-item>
+              <nz-form-label [nzSpan]="10">{{ i18n.t('ar.viewcycle.title.huoyuezhuangtai', 'Trạng thái') }}</nz-form-label>
+              <nz-form-control [nzSpan]="14">
+                <ng-container *ngTemplateOutlet="aipfYesNo; context: { field: 'activity', id: 'activity' }"></ng-container>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+        </div>
+      </form>
+    </nz-spin>
+  </ng-container>
+</nz-modal>
+
+<!-- Ô chọn Có/Không dùng chung cho các trường cờ (select 1/0 bản cũ). -->
+<ng-template #aipfYesNo let-field="field" let-id="id">
+  <nz-select [id]="idPrefix() + '-' + id" [name]="'aipf' + field" [ngModel]="$any(form())[field]" (ngModelChange)="setField(field, $event)">
+    <nz-option [nzValue]="1" [nzLabel]="i18n.t('ar.viewcycle.content.yes', 'Có')"></nz-option>
+    <nz-option [nzValue]="0" [nzLabel]="i18n.t('ar.viewcycle.content.no', 'Không')"></nz-option>
+  </nz-select>
+</ng-template>
+
+<ng-template #aipfFooter>
+  <button nz-button (click)="close()">{{ i18n.t('public.title.cancle', 'Hủy bỏ') }}</button>
+  <button nz-button nzType="primary" [id]="idPrefix() + '-save-btn'" [nzLoading]="saving()" [disabled]="loading()" (click)="save()">{{ i18n.t('public.title.submit', 'Lưu') }}</button>
+</ng-template>

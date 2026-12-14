@@ -12,6 +12,7 @@ export interface YearUseVacationRow {
   useVac?: string;
   affirmUseVac?: string;
   remainVac?: string;
+  remark?: string;
 }
 
 export interface YearUseLeaveUsageRow {

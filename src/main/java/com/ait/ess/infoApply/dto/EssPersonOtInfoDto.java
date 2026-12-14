@@ -24,10 +24,15 @@ public class EssPersonOtInfoDto {
     private String otStartTime;   // Thời gian bắt đầu tăng ca - full datetime
     private String otEndTime;     // Thời gian kết thúc         - full datetime
     private String workHour;      // QUANTITY
+    /** Thứ trong tuần (AR_CALENDER.IWEEK, 0 = Chủ nhật) */
+    private String iweek;
+    private String lockYn;
 
     // search params
     private String startDate;
     private String endDate;
     private String itemNoSearch;
     private String minQuantity;
+    /** 'over' = AR_DETAIL_HAE_OT (viewPiciOtAffirmPBatchList), mặc định AR_DETAIL_HAE */
+    private String source;
 }

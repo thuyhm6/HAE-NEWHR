@@ -8,7 +8,10 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { ArEmpCalenderDto, EmpCalendarService } from './emp-calendar.service';
+import { ArEmpCalenderDto, CALENDAR_FILE_DOWNLOAD_URL, CalendarFile, EmpCalendarService } from './emp-calendar.service';
+
+/** Ca nghỉ (ISXIUXI = Y trong SQL getEmpCalendarList bản cũ) */
+const REST_SHIFT_NOS = ['14015838', '217887'];
 
 interface CalendarDayCell {
   isEmpty: boolean;
@@ -16,11 +19,12 @@ interface CalendarDayCell {
   day?: number;
   dayOfWeek?: number;
   isToday?: boolean;
+  /** Ca nghỉ (ISXIUXI) */
   isRest?: boolean;
+  /** Loại ngày nghỉ (1441/1442/90000425) - hiển thị đỏ như bản cũ */
   isHoliday?: boolean;
   statusLabelKey?: string;
   statusLabelFallback?: string;
-  tags?: { labelKey: string; labelFallback: string; cls: string }[];
   shiftTagLabel?: string;
   remark?: string;
 }
@@ -32,11 +36,10 @@ const MONTH_KEYS = [
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
 /**
- * Lịch làm việc cá nhân (chỉ xem, không sửa) - port lại từ
- * ess/viewDept/viewEmpCalendar.html (Thymeleaf, đã xoá) sang Angular. Tái sử
- * dụng đúng 2 API JSON sẵn có (myInfo + calender/emp/month) mà bản Thymeleaf
- * cũ dùng. Không phải dữ liệu dạng bảng nên không dùng nz-table, giữ nguyên
- * kiểu lưới lịch (CSS grid) như bản gốc.
+ * Lịch cá nhân (chỉ xem) - port ess/viewDept/viewEmpCalendar.jsp dự án cũ:
+ * điều hướng tháng trước/sau + chọn tháng/năm, tự tải khi mở; mỗi ô: ngày (nổi bật nếu là ca nghỉ),
+ * loại ngày theo TYPEID (Nghỉ cuối tuần / Nghỉ lễ / Nghỉ hưởng lương màu đỏ, còn lại Ngày làm việc), tên ca;
+ * bên dưới là danh sách file đính kèm Lịch công ty (tải xuống).
  */
 @Component({
   selector: 'app-emp-calendar',
@@ -60,7 +63,8 @@ export class EmpCalendarComponent implements OnInit {
   protected readonly dayKeys = DAY_KEYS;
   protected readonly yearOptions: number[];
 
-  private personId = '';
+  protected readonly files = signal<CalendarFile[]>([]);
+  protected readonly downloadUrl = CALENDAR_FILE_DOWNLOAD_URL;
 
   constructor() {
     const currentYear = new Date().getFullYear();
@@ -69,16 +73,15 @@ export class EmpCalendarComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
+    void this.loadFiles();
+    await this.load();
+  }
+
+  private async loadFiles(): Promise<void> {
     try {
-      const info = await this.service.getMyInfo();
-      if (!info?.personId) {
-        this.errorMessage.set(this.i18n.t('esscal.msg.empNotFound', 'Không tìm thấy thông tin nhân viên.'));
-        return;
-      }
-      this.personId = info.personId;
-      await this.load();
+      this.files.set((await this.service.getFiles()) ?? []);
     } catch {
-      this.message.error(this.i18n.t('esscal.msg.loadEmpFailed', 'Không lấy được thông tin nhân viên!'));
+      this.files.set([]);
     }
   }
 
@@ -107,13 +110,10 @@ export class EmpCalendarComponent implements OnInit {
   }
 
   async load(): Promise<void> {
-    if (!this.personId) {
-      return;
-    }
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      const records = await this.service.getMonth(this.year(), this.month(), this.personId);
+      const records = await this.service.getMonth(this.year(), this.month());
       this.weeks.set(this.buildWeeks(records ?? []));
     } catch {
       this.errorMessage.set(this.i18n.t('esscal.msg.loadError', 'Lỗi tải lịch!'));
@@ -145,30 +145,21 @@ export class EmpCalendarComponent implements OnInit {
       const parts = key.split('/').map(Number);
       const day = parts[2];
       const dow = (firstDow + index) % 7;
-      const isSun = dow === 0;
-      const isSat = dow === 6;
-      const isWeekend = isSun || isSat;
       const isToday = key === todayKey;
-      const isRest = rec.workdayflag === 0;
-      const isHoliday = rec.statutoryFlag === 1;
-
-      const tags: CalendarDayCell['tags'] = [];
-      tags.push(
-        isWeekend
-          ? { labelKey: 'esscal.status.weekend', labelFallback: 'Cuối tuần', cls: 'ecal-tag-we' }
-          : { labelKey: 'esscal.status.weekday', labelFallback: 'Ngày thường', cls: 'ecal-tag-wd' },
-      );
-      if (isHoliday) {
-        tags.push({ labelKey: 'esscal.status.holidayStar', labelFallback: '★ Lễ', cls: 'ecal-tag-hol' });
+      const isRest = REST_SHIFT_NOS.includes(String(rec.shiftNo ?? ''));
+      const typeId = String(rec.typeid ?? '');
+      let statusLabelKey = 'ar.viewempcalender.title.gong';
+      let statusLabelFallback = 'Ngày làm việc';
+      if (typeId === '1441') {
+        statusLabelKey = 'ar.viewempcalender.title.gongxiu';
+        statusLabelFallback = 'Nghỉ cuối tuần';
+      } else if (typeId === '1442') {
+        statusLabelKey = 'ar.viewempcalender.title.jie';
+        statusLabelFallback = 'Nghỉ lễ';
+      } else if (typeId === '90000425') {
+        statusLabelKey = 'ar.viewComanyCalendar.DAIXINJIA.b';
+        statusLabelFallback = 'Nghỉ hưởng lương';
       }
-
-      let shiftTagLabel: string | undefined;
-      if (rec.shiftName || rec.shiftNo) {
-        shiftTagLabel = rec.shiftName || rec.shiftNo;
-      } else if (!isWeekend && !isHoliday) {
-        shiftTagLabel = this.i18n.t('esscal.status.adminShift', 'Ca hành chính');
-      }
-
       cells.push({
         isEmpty: false,
         dateKey: key,
@@ -176,11 +167,10 @@ export class EmpCalendarComponent implements OnInit {
         dayOfWeek: dow,
         isToday,
         isRest,
-        isHoliday,
-        statusLabelKey: isHoliday ? 'esscal.status.holiday' : isRest ? 'esscal.status.rest' : 'esscal.status.work',
-        statusLabelFallback: isHoliday ? 'Ngày lễ' : isRest ? 'Nghỉ' : 'Làm việc',
-        tags,
-        shiftTagLabel,
+        isHoliday: statusLabelKey !== 'ar.viewempcalender.title.gong',
+        statusLabelKey,
+        statusLabelFallback,
+        shiftTagLabel: rec.shiftName || rec.shiftNo || undefined,
         remark: rec.remark,
       });
     });

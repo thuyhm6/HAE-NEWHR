@@ -18,6 +18,15 @@ public class HrEmployeeRecruitDto {
     private String activity;
     private String searchName;
     private String searchEmpId;
+    /** Ngày vào làm từ/đến (DD/MM/YYYY) - "Ngày quyết định" ở viewRecruitList.jsp cũ. */
+    private String searchStartDate;
+    private String searchEndDate;
+    /** Nguồn dữ liệu: '1' nhập thủ công, '0' tuyển dụng, rỗng = cả hai (giống RecruitManageSerImpl cũ). */
+    private String searchDataSources;
+
+    // Cột hiển thị thêm ở bảng danh sách (viewRecruitList.jsp cũ)
+    private String joinDetailName;
+    private String promotionDate;
 
     // Primary key
     private String personId;

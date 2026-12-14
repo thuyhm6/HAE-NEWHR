@@ -1,13 +1,14 @@
 package com.ait.evs.manage.service.impl;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.evs.manage.dto.EvsAffirmorSetupDto;
 import com.ait.evs.manage.mapper.EvsAffirmorSetupMapper;
 import com.ait.evs.manage.service.EvsAffirmorSetupService;
+import com.ait.util.MailManager;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,9 +30,16 @@ public class EvsAffirmorSetupServiceImpl implements EvsAffirmorSetupService {
     @Autowired
     private EvsAffirmorSetupMapper mapper;
 
+    @Autowired
+    private MailManager mailManager;
+
     @Override
     public List<EvsAffirmorSetupDto> getList(EvsAffirmorSetupDto params) {
         try {
+            // searchType = 0: nút "Tra cứu đối tượng chưa đăng ký" (viewObjectListNo) của JSP cũ
+            if ("0".equals(params.getSearchType())) {
+                return mapper.selectListNo(params);
+            }
             return mapper.selectList(params);
         } catch (Exception e) {
             log.error("Lỗi khi lấy danh sách đối tượng đánh giá: {}", e.getMessage(), e);
@@ -168,6 +176,8 @@ public class EvsAffirmorSetupServiceImpl implements EvsAffirmorSetupService {
     public void deleteObjects(List<String> seqList) {
         try {
             mapper.deleteObjects(seqList);
+            // Bản cũ (deleteEvsInfoByJson) xóa luôn người đánh giá EVS_AFFIRM của đối tượng
+            mapper.deleteAffirmsByObjects(seqList);
             log.info("Xóa {} đối tượng đánh giá: seqList={}", seqList.size(), seqList);
         } catch (Exception e) {
             log.error("Lỗi khi xóa đối tượng đánh giá: seqList={}, {}", seqList, e.getMessage(), e);
@@ -181,7 +191,7 @@ public class EvsAffirmorSetupServiceImpl implements EvsAffirmorSetupService {
         List<String> errors = new ArrayList<>();
         DataFormatter formatter = new DataFormatter();
 
-        try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+        try (Workbook wb = ExcelUploadUtil.open(file)) {
             Sheet sheet = wb.getSheet("Template");
             if (sheet == null) {
                 sheet = wb.getSheetAt(0);
@@ -271,5 +281,94 @@ public class EvsAffirmorSetupServiceImpl implements EvsAffirmorSetupService {
         if (cell == null) return "";
         String value = formatter.formatCellValue(cell);
         return value == null ? "" : value.trim();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EvsAffirmorSetupDto> getConfirmList(EvsAffirmorSetupDto params) {
+        try {
+            return mapper.selectConfirmList(params);
+        } catch (Exception e) {
+            log.error("Lỗi lấy danh sách người xác nhận: resumeSeq={}", params.getResumeSeq(), e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void saveConfirmBatch(List<EvsAffirmorSetupDto> list) {
+        // Port từ EvsManageDaoImpl.saveEvsObjectConfirmInfo: gọi PR_MODIFY_CONFIRM_INFO cho cấp 1, 2, 3
+        try {
+            for (EvsAffirmorSetupDto dto : list) {
+                String[] ids = {dto.getPersonId1(), dto.getPersonId2(), dto.getPersonId3()};
+                for (int i = 0; i < ids.length; i++) {
+                    dto.setAffirmLevel(String.valueOf(i + 1));
+                    dto.setPersonIdAffirm(ids[i] == null ? "" : ids[i]);
+                    dto.setMessage(null);
+                    mapper.callModifyConfirmInfo(dto);
+                    log.info("PR_MODIFY_CONFIRM_INFO level={}: seq={}, message={}", i + 1, dto.getSeq(), dto.getMessage());
+                    if (dto.getMessage() != null && !dto.getMessage().isEmpty()) {
+                        throw new RuntimeException(dto.getMessage());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.error("Lỗi lưu người xác nhận: {}", e.getMessage(), e);
+            throw e instanceof RuntimeException ? (RuntimeException) e : new RuntimeException(e);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EvsAffirmorSetupDto> getTargetInfoList(EvsAffirmorSetupDto params) {
+        try {
+            return mapper.selectTargetInfoList(params);
+        } catch (Exception e) {
+            log.error("Lỗi lấy tình trạng đăng ký mục tiêu: resumeSeq={}", params.getResumeSeq(), e);
+            throw e;
+        }
+    }
+
+    @Override
+    public int sendActivityEmail(String resumeSeq) {
+        // Port từ SendEmailSerImpl.sendActivityEmail dự án cũ (nội dung email giữ nguyên tiếng Anh như bản cũ)
+        int sent = 0;
+        try {
+            EvsAffirmorSetupDto params = new EvsAffirmorSetupDto();
+            params.setResumeSeq(resumeSeq);
+            for (EvsAffirmorSetupDto row : mapper.selectAffirmorEmailList(params)) {
+                if (sendMail(row.getEmail(), "Please evaluate " + row.getResumeName(),
+                        "There was a evaluation " + row.getResumeName() + " Please evaluate the 1st or 2nd")) {
+                    sent++;
+                }
+            }
+            for (EvsAffirmorSetupDto row : mapper.selectObjectEmailList(params)) {
+                if (sendMail(row.getEmail(), "Please self-evaluate " + row.getResumeName(),
+                        "There was a evaluation " + row.getResumeName() + " Please self-evaluate")) {
+                    sent++;
+                }
+            }
+            log.info("Gửi email đánh giá: resumeSeq={}, sent={}", resumeSeq, sent);
+            return sent;
+        } catch (Exception e) {
+            log.error("Lỗi gửi email đánh giá: resumeSeq={}", resumeSeq, e);
+            throw e;
+        }
+    }
+
+    private boolean sendMail(String email, String title, String content) {
+        if (email == null || email.trim().isEmpty()) {
+            return false;
+        }
+        Map<String, String> mail = new HashMap<>();
+        mail.put("EMAIL", email);
+        mail.put("EMAIL_TITLE", title);
+        mail.put("EMAIL_CONTENT", content);
+        try {
+            return mailManager.sendmail(mail);
+        } catch (Exception e) {
+            log.error("Gửi email thất bại: {}", email, e);
+            return false;
+        }
     }
 }

@@ -94,7 +94,6 @@ export class CardRecordForSelfComponent implements OnInit {
     } catch {
       this.deptTreeNodes.set([]);
     }
-    await this.search();
   }
 
   private buildDeptTree(flatList: AuthorizedDeptNode[]): NzTreeNodeOptions[] {

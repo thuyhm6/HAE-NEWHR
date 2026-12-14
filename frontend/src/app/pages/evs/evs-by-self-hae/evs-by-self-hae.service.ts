@@ -34,6 +34,7 @@ export interface EvsSelfHaeItem {
   itemType?: string;
   itemScore?: string;
   evsScore?: string;
+  itemComment?: string;
 }
 
 interface ActionResponse {
@@ -74,7 +75,7 @@ export class EvsBySelfHaeService {
     flag: '0' | '1';
     affirmContent1: string;
     affirmContent2: string;
-    items: { seq: string; evsScore: string }[];
+    items: { seq: string; evsScore: string; itemComment: string }[];
   }): Promise<ActionResponse> {
     return firstValueFrom(this.http.post<ActionResponse>('/evs/manage/api/evsBySelfHAE/save', payload));
   }

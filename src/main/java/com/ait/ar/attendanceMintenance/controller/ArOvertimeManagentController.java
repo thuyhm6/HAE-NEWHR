@@ -63,14 +63,61 @@ public class ArOvertimeManagentController {
     public ResponseEntity<List<ArOvertimeManagentDto>> getList(
             @RequestParam(required = false) String empId,
             @RequestParam(required = false) String localName,
+            @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String fromDate,
-            @RequestParam(required = false) String toDate) {
+            @RequestParam(required = false) String toDate,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String shiftNo,
+            @RequestParam(required = false) String otTypeCode,
+            @RequestParam(required = false) String affirmFlag,
+            @RequestParam(required = false) String cancelFlag,
+            @RequestParam(required = false) String confirmFlag) {
         ArOvertimeManagentDto dto = new ArOvertimeManagentDto();
         dto.setEmpId(empId);
         dto.setLocalName(localName);
+        dto.setKeyword(keyword == null ? null : keyword.trim());
         dto.setFromDate(fromDate);
         dto.setToDate(toDate);
+        dto.setDeptNo(deptNo);
+        dto.setShiftNo(shiftNo);
+        dto.setOtTypeCode(otTypeCode);
+        dto.setAffirmFlag(affirmFlag);
+        dto.setCancelFlag(cancelFlag);
+        dto.setConfirmFlag(confirmFlag);
         return ResponseEntity.ok(service.getList(dto));
+    }
+
+    /**
+     * Nút "Xóa" màn viewApplyOtManagentByAnyApproverList - port delOtApplyAffirmForBatch dự án cũ.
+     * Body: { "applyNos": [..] }
+     */
+    @PostMapping("/api/overtime/deleteBatch")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> deleteBatch(@RequestBody ArOvertimeManagentDto dto) {
+        Map<String, Object> response = new HashMap<>();
+        List<String> applyNos = dto != null ? dto.getApplyNos() : null;
+        if (applyNos == null || applyNos.isEmpty()) {
+            response.put("success", false);
+            response.put("messageKey", "alert.message.ess.affirmApply.chooseApplyRecordFirstForBatch");
+            return ResponseEntity.ok(response);
+        }
+        try {
+            service.deleteBatchOvertimeApply(applyNos);
+            response.put("success", true);
+            response.put("messageKey", "alert.message.delete_success");
+        } catch (Exception e) {
+            log.error("Failed to delete overtime applies {}", applyNos, e);
+            response.put("success", false);
+            response.put("messageKey", "alert.message.delete_fail");
+            response.put("message", e.getMessage());
+        }
+        // Hủy đơn chờ duyệt trên EagleOffice (best-effort, giống bản cũ).
+        try {
+            mailSendApprovalManager.cancelMailApprovalInfo(applyNos);
+        } catch (Exception mailEx) {
+            log.warn("EagleOffice cancel failed for {}: {}", applyNos, mailEx.getMessage());
+        }
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/api/overtime/over/list")

@@ -1,28 +1,24 @@
 package com.ait.ar.attendanceSettings.service;
 
+import com.ait.ar.attendanceSettings.dto.ArStatisticDateParamDto;
+import com.ait.ar.attendanceSettings.dto.ArStatisticDateParamSaveRequest;
+
+import com.ait.exception.ValidationException;
+
 import java.util.List;
 
-import com.ait.ar.attendanceSettings.model.ArStatisticDateParam;
-
+/** Tham số khoảng thời gian theo công ty (viewCycleParameter) - port từ CycleSer dự án cũ. */
 public interface ArStatisticDateParamService {
 
-    /**
-     * Lấy danh sách thông số khoảng chấm công có tìm kiếm
-     */
-    List<ArStatisticDateParam> getCycleParams(String cpnyId, String statNo);
+    List<ArStatisticDateParamDto> getParamList(String aliasName);
 
-    /**
-     * Lấy chi tiết thông số
-     */
-    ArStatisticDateParam getCycleParamById(String paramNo);
+    ArStatisticDateParamDto getParam(String paramNo);
 
-    /**
-     * Truyền dữ liệu và lưu lại thông số
-     */
-    void saveCycleParam(ArStatisticDateParam param);
+    /** Tên công ty đăng nhập (form thêm mới). */
+    String getCurrentCompanyName();
 
-    /**
-     * Xóa thông số
-     */
-    void deleteCycleParam(String paramNo);
+    /** @return false nếu trùng khoảng thời gian trong cùng công ty (checkCycleUnique). */
+    boolean saveParam(ArStatisticDateParamSaveRequest request) throws ValidationException;
+
+    void deleteParam(String paramNo);
 }

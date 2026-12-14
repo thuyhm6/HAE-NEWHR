@@ -1,0 +1,219 @@
+<div class="nti-page">
+  <!-- Tra cứu (pageHeader / searchBar bản cũ) -->
+  <nz-card class="nti-search-card">
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
+      <div nz-row [nzGutter]="16">
+        <div nz-col [nzSpan]="6">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('ess.title.Title', 'Tiêu đề') }}</nz-form-label>
+            <nz-form-control>
+              <input nz-input id="nti-search-title" name="ntiSearchTitle" [ngModel]="searchTitle()" (ngModelChange)="searchTitle.set($event)" />
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('hr.viewAdditional.title.REMARK', 'Nội dung chi tiết') }}</nz-form-label>
+            <nz-form-control>
+              <input nz-input id="nti-search-content" name="ntiSearchContent" [ngModel]="searchContent()" (ngModelChange)="searchContent.set($event)" />
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="4">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('hr.contract.title.xuqian.kaishiriqi', 'Ngày bắt đầu') }}</nz-form-label>
+            <nz-form-control>
+              <nz-date-picker id="nti-search-from-date" name="ntiSearchFromDate" nzFormat="dd/MM/yyyy" [ngModel]="searchFromDate()" (ngModelChange)="searchFromDate.set($event)" style="width: 100%"></nz-date-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="4">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('public.title.endDate', 'Ngày kết thúc') }}</nz-form-label>
+            <nz-form-control>
+              <nz-date-picker id="nti-search-to-date" name="ntiSearchToDate" nzFormat="dd/MM/yyyy" [ngModel]="searchToDate()" (ngModelChange)="searchToDate.set($event)" style="width: 100%"></nz-date-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+      </div>
+      <div class="nti-toolbar">
+        <button id="nti-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
+        <button id="nti-clear-btn" nz-button type="button" (click)="clearSearch()">
+          <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
+        </button>
+        @if (!readOnly()) {
+          <button id="nti-add-btn" nz-button type="button" (click)="openAdd()">
+            <span nz-icon nzType="plus"></span>{{ i18n.t('common.add', 'Thêm') }}
+          </button>
+          <button id="nti-edit-btn" nz-button type="button" (click)="openEdit()">
+            <span nz-icon nzType="edit"></span>{{ i18n.t('common.edit', 'Sửa') }}
+          </button>
+          <button id="nti-delete-btn" nz-button nzDanger type="button" (click)="confirmDelete()">
+            <span nz-icon nzType="delete"></span>{{ i18n.t('common.delete', 'Xóa') }}
+          </button>
+        }
+      </div>
+    </form>
+  </nz-card>
+
+  <nz-card class="nti-table-card">
+    <nz-table
+      #ntiTable
+      id="nti-table"
+      [nzData]="rows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzScroll]="{ x: '1000px' }"
+      nzSize="small"
+      nzBordered
+    >
+      <thead>
+        <tr>
+          @if (!readOnly()) {
+            <th nzWidth="40px" [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="onAllChecked($event)"></th>
+          }
+          <th nzWidth="25%">{{ i18n.t('ess.title.Title', 'Tiêu đề') }}</th>
+          <th nzWidth="35%">{{ i18n.t('hr.viewAdditional.title.REMARK', 'Nội dung chi tiết') }}</th>
+          <th nzWidth="70px" class="nti-col-center">{{ i18n.t('pa.salary.title.order', 'Thứ tự') }}</th>
+          <th nzWidth="12%" class="nti-col-center">{{ i18n.t('hr.contract.title.xuqian.kaishiriqi', 'Ngày bắt đầu') }}</th>
+          <th nzWidth="12%" class="nti-col-center">{{ i18n.t('public.title.endDate', 'Ngày kết thúc') }}</th>
+          <th nzWidth="12%" class="nti-col-center">{{ i18n.t('sys.essParam.title.legalPerson', 'Pháp nhân') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of ntiTable.data; track row.id) {
+          <tr class="nti-row" [class.nti-row-selected]="checkedIds().has(row.id)" (click)="selectRow(row)">
+            @if (!readOnly()) {
+              <td [nzChecked]="checkedIds().has(row.id)" (nzCheckedChange)="onItemChecked(row.id, $event)" (click)="$event.stopPropagation()"></td>
+            }
+            <td>
+              <a class="nti-link" [class.nti-title-red]="row.colorFlag === '1'" [title]="i18n.t('ar.viewArAdjustRest.title.chakanxiangxi', 'Xem chi tiết')" (click)="openView(row, $event)">{{ row.title }}</a>
+            </td>
+            <td>
+              <a class="nti-link" [title]="i18n.t('ar.viewArAdjustRest.title.chakanxiangxi', 'Xem chi tiết')" (click)="openView(row, $event)">{{ row.contentShort }}</a>
+            </td>
+            <td class="nti-col-center">{{ row.orderNo }}</td>
+            <td class="nti-col-center">{{ row.fromDate }}</td>
+            <td class="nti-col-center">{{ row.toDate }}</td>
+            <td class="nti-col-center">{{ row.legalPerson }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </nz-card>
+</div>
+
+<!-- Xem chi tiết thông báo - thay dialog /sys/notice/viewNotice?ID=... bản cũ -->
+<nz-modal
+  [nzVisible]="viewVisible()"
+  [nzTitle]="i18n.t('ar.viewArAdjustRest.title.chakanxiangxi', 'Xem chi tiết')"
+  [nzWidth]="900"
+  [nzFooter]="null"
+  (nzOnCancel)="viewVisible.set(false)"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="viewLoading()">
+      @if (viewNotice(); as n) {
+        <div class="nti-view" id="nti-view">
+          <div class="nti-view-title" [class.nti-title-red]="n.colorFlag === '1'">{{ n.title }}</div>
+          <div class="nti-view-content" [class.nti-view-plain]="!isHtml(n.content)" [innerHTML]="n.content ?? ''"></div>
+          @if (n.fileList?.length) {
+            <div class="nti-view-files">
+              @for (f of n.fileList; track f.fileNo) {
+                @if (isVideo(f)) {
+                  <video class="nti-view-video" controls [src]="videoUrl(f)" (play)="onVideoPlay()" (contextmenu)="preventContextMenu($event)"></video>
+                } @else {
+                  <iframe class="nti-view-frame" [src]="fileFrameUrl(f)" [title]="f.fileName ?? ''"></iframe>
+                }
+              }
+            </div>
+          }
+        </div>
+      }
+    </nz-spin>
+  </ng-container>
+</nz-modal>
+
+<!-- Thêm / sửa thông báo - thay addNoticeInfoView.jsp / updateNoticeInfoView.jsp bản cũ -->
+<nz-modal
+  [nzVisible]="editVisible()"
+  [nzTitle]="isEdit() ? i18n.t('common.edit', 'Sửa') : i18n.t('common.add', 'Thêm')"
+  [nzWidth]="720"
+  [nzMaskClosable]="false"
+  (nzOnCancel)="closeEdit()"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="editLoading()">
+      <form nz-form class="nti-edit-form" [nzLayout]="'horizontal'">
+        <nz-form-item>
+          <nz-form-label [nzSpan]="5" nzRequired>{{ i18n.t('ess.title.Title', 'Tiêu đề') }}</nz-form-label>
+          <nz-form-control [nzSpan]="19" [nzExtra]="i18n.t('alert.message.canNotMoreThanFont.b', 'Không được vượt quá 200 từ')">
+            <textarea nz-input id="nti-edit-title" name="ntiEditTitle" rows="2" maxlength="200" [ngModel]="form().title" (ngModelChange)="patchForm({ title: $event })"></textarea>
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label [nzSpan]="5">{{ i18n.t('hr.viewAdditional.title.REMARK', 'Nội dung chi tiết') }}</nz-form-label>
+          <nz-form-control [nzSpan]="19">
+            <textarea nz-input id="nti-edit-content" name="ntiEditContent" rows="10" [ngModel]="form().content" (ngModelChange)="patchForm({ content: $event })"></textarea>
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label [nzSpan]="5" nzRequired>{{ i18n.t('hr.contract.title.xuqian.kaishiriqi', 'Ngày bắt đầu') }}</nz-form-label>
+          <nz-form-control [nzSpan]="8">
+            <nz-date-picker id="nti-edit-from-date" name="ntiEditFromDate" nzFormat="dd/MM/yyyy" [ngModel]="form().fromDate" (ngModelChange)="patchForm({ fromDate: $event })" style="width: 100%"></nz-date-picker>
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label [nzSpan]="5" nzRequired>{{ i18n.t('public.title.endDate', 'Ngày kết thúc') }}</nz-form-label>
+          <nz-form-control [nzSpan]="8">
+            <nz-date-picker id="nti-edit-to-date" name="ntiEditToDate" nzFormat="dd/MM/yyyy" [ngModel]="form().toDate" (ngModelChange)="patchForm({ toDate: $event })" style="width: 100%"></nz-date-picker>
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label [nzSpan]="5" nzRequired>{{ i18n.t('pa.salary.title.order', 'Thứ tự') }}</nz-form-label>
+          <nz-form-control [nzSpan]="8">
+            <nz-input-number id="nti-edit-order" name="ntiEditOrder" [nzPrecision]="0" [ngModel]="form().orderNo" (ngModelChange)="patchForm({ orderNo: $event })" style="width: 100%"></nz-input-number>
+          </nz-form-control>
+        </nz-form-item>
+      </form>
+
+      <!-- File đính kèm (chỉ khi sửa - bản cũ chỉ có ở updateNoticeInfoView.jsp) -->
+      @if (isEdit()) {
+        <div class="nti-file-bar">
+          <input #ntiFileInput type="file" id="nti-file-input" class="nti-hidden" (change)="onFileSelected($event)" />
+          <button id="nti-file-upload-btn" nz-button nzSize="small" type="button" [nzLoading]="uploading()" (click)="ntiFileInput.click()">
+            <span nz-icon nzType="upload"></span>{{ i18n.t('org.title.Attached_File', 'Chèn file') }}
+          </button>
+          <button id="nti-file-delete-btn" nz-button nzSize="small" nzDanger type="button" (click)="deleteFiles()">
+            <span nz-icon nzType="delete"></span>{{ i18n.t('common.delete', 'Xóa') }}
+          </button>
+        </div>
+        <nz-table id="nti-file-table" [nzData]="editFiles()" [nzShowPagination]="false" nzSize="small" nzBordered [nzFrontPagination]="false">
+          <thead>
+            <tr>
+              <th nzWidth="50px"></th>
+              <th>{{ i18n.t('dashboard.notice.attachment', 'Tệp đính kèm') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of editFiles(); track f.fileNo) {
+              <tr>
+                <td [nzChecked]="checkedFileNos().has(f.fileNo)" (nzCheckedChange)="onFileChecked(f.fileNo, $event)"></td>
+                <td><a [href]="fileUrl(f)" target="_blank" rel="noopener">{{ f.fileName || f.fileUrl }}</a></td>
+              </tr>
+            }
+          </tbody>
+        </nz-table>
+      }
+    </nz-spin>
+  </ng-container>
+  <div *nzModalFooter>
+    <button id="nti-edit-cancel-btn" nz-button type="button" (click)="closeEdit()">{{ i18n.t('public.title.cancle', 'Hủy bỏ') }}</button>
+    <button id="nti-edit-save-btn" nz-button nzType="primary" type="button" [nzLoading]="saving()" [disabled]="editLoading()" (click)="save()">
+      {{ i18n.t('public.title.submit', 'Lưu') }}
+    </button>
+  </div>
+</nz-modal>

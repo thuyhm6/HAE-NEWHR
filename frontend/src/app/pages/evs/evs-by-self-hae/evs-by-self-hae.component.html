@@ -1,12 +1,12 @@
 <div class="vebsh-page" *ngIf="hasAnyResume(); else emptyNotice">
   <div class="vebsh-search-card">
-    <span class="vebsh-inline-label">{{ i18n.t('evs.viewEvsBySelfHAE.evalName', 'Tên đánh giá') }}</span>
-    <nz-select style="min-width: 280px" [(ngModel)]="searchResumeSeq" (ngModelChange)="search()">
+    <span class="vebsh-inline-label">{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</span>
+    <nz-select id="vebsh-resume" style="min-width: 280px" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
       <nz-option *ngFor="let opt of resumeOptions()" [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
     </nz-select>
     <button nz-button nzType="primary" nzSize="small" (click)="search()">
       <span nz-icon nzType="search"></span>
-      {{ i18n.t('evs.viewEvsBySelfHAE.btnSearch', 'Tra cứu') }}
+      {{ i18n.t('button.search', 'Tra cứu') }}
     </button>
   </div>
 
@@ -37,137 +37,115 @@
 
     <div class="vebsh-card">
       <div class="vebsh-card-header">
-        <span class="vebsh-card-title-inline">{{ i18n.t('evs.viewEvsBySelfHAE.objectiveTitle', 'Mục tiêu đánh giá bản thân') }}</span>
+        <span class="vebsh-card-title-inline">{{ i18n.t('evs.viewProbationEvsResult.BUFEN.a', 'Phần') }} 1</span>
         <div class="vebsh-btn-group" *ngIf="editable()">
-          <button nz-button nzSize="small" [nzLoading]="saving()" (click)="save('0')">
-            {{ i18n.t('evs.viewEvsBySelfHAE.btnSaveDraft', 'Lưu tạm thời') }}
+          <button id="vebsh-temp-save" nz-button nzSize="small" [nzLoading]="saving()" (click)="save('0')">
+            <span nz-icon nzType="save"></span> {{ i18n.t('evs.viewAffirmTarget1.LINGSHIBAOCUN.a', 'Lưu tạm thời') }}
           </button>
-          <button nz-button nzType="primary" nzSize="small" [nzLoading]="saving()" (click)="save('1')">
-            {{ i18n.t('evs.viewEvsBySelfHAE.btnExecute', 'Thực hiện') }}
+          <button id="vebsh-execute" nz-button nzType="primary" nzSize="small" [nzLoading]="saving()" (click)="save('1')">
+            <span nz-icon nzType="check"></span> {{ i18n.t('evs.viewConfirmTargetInfoAbility.SHIXING.a', 'Thực hiện') }}
           </button>
         </div>
       </div>
 
-      <div class="vebsh-section-title">{{ i18n.t('evs.viewEvsBySelfHAE.strategicTarget', 'Mục tiêu chiến lược') }}</div>
-      <table class="vebsh-info-table mb-2">
+      <div class="vebsh-section-title">{{ i18n.t('evs.strategicObjective.a', 'Mục tiêu chiến lược') }}</div>
+      <nz-table id="vebsh-strategic-table" [nzData]="strategicRows()" [nzShowPagination]="false" nzSize="small" nzBordered class="mb-2">
         <thead>
           <tr>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.no', 'No') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.evalItem', 'Hạng mục đánh giá') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.target', 'Mục tiêu') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.ratio', 'Tỷ lệ(%)') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.selfScore', 'Điểm đánh giá bản thân (%)') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.total', 'Tổng') }}</th>
+            <th nzWidth="48px" class="vebsh-col-center">No</th>
+            <th nzWidth="12%" class="vebsh-col-center">{{ i18n.t('inct.salesman.evaluationItemType', 'Hạng mục đánh giá') }}</th>
+            <th class="vebsh-col-center">{{ i18n.t('evs.viewEvsBySelfHTSV.GONGZUONEIRONGZHIBIAOFEIZHIBIAO.a', 'Nội dung công việc (chỉ tiêu + phi chỉ tiêu)') }}</th>
+            <th nzWidth="32%" class="vebsh-col-center">{{ i18n.t('evs.affirm.comment.e', 'Comment') }}</th>
+            <th nzWidth="90px" class="vebsh-col-center">{{ i18n.t('inct.salesman.evalPoint', 'Tỷ trọng') }}</th>
+            <th nzWidth="110px" class="vebsh-col-center">{{ i18n.t('evs.viewEvsResult.BENREN.a', 'Bản thân') }} (%)</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngIf="!strategicItems().length"><td colspan="6" class="vebsh-col-center">0</td></tr>
-          <tr *ngFor="let item of strategicItems(); let idx = index">
-            <td class="vebsh-col-center">{{ idx + 1 }}</td>
-            <td>{{ item.itemName }}</td>
-            <td [innerHTML]="item.itemContent"></td>
-            <td class="vebsh-col-center">{{ item.itemScore }}</td>
-            <td class="vebsh-col-center">
-              <input
-                nz-input
-                nzSize="small"
-                type="number"
-                min="0"
-                [max]="item.itemScore ?? 100"
-                step="0.01"
-                style="width: 90px; text-align: center"
-                [ngModel]="scoreValue(item)"
-                (ngModelChange)="onScoreInput(item, $event)"
-                [readOnly]="!editable()"
-              />
-            </td>
-            <td class="vebsh-col-center">{{ rowTotal(item) > 0 ? rowTotal(item) : '-' }}</td>
-          </tr>
+          @for (row of strategicRows(); track row.seq; let idx = $index) {
+            <tr>
+              <td class="vebsh-col-center">{{ idx + 1 }}</td>
+              <td>{{ row.itemName }}</td>
+              <td class="vebsh-rich" [innerHTML]="row.itemContent"></td>
+              @if (editable()) {
+                <td><textarea nz-input rows="4" [ngModel]="row.itemComment" (ngModelChange)="updateRow('strategic', idx, { itemComment: $event })" [class.vebsh-invalid]="!row.itemComment.trim()"></textarea></td>
+                <td class="vebsh-col-right">{{ row.itemScore }}</td>
+                <td class="vebsh-col-center"><nz-input-number nzSize="small" [nzMin]="0" [nzMax]="100" [ngModel]="row.evsScore" (ngModelChange)="updateRow('strategic', idx, { evsScore: $event })" style="width:90px"></nz-input-number></td>
+              } @else {
+                <td class="vebsh-rich" [innerHTML]="row.itemComment"></td>
+                <td class="vebsh-col-right">{{ row.itemScore }}</td>
+                <td class="vebsh-col-right">{{ row.evsScore }}</td>
+              }
+            </tr>
+          }
         </tbody>
         <tfoot>
           <tr class="vebsh-total-row">
-            <td colspan="5" class="vebsh-total-label">{{ i18n.t('evs.viewEvsBySelfHAE.col.total', 'Tổng') }}</td>
-            <td class="vebsh-col-center">{{ strategicTotal() }}</td>
+            <td colspan="4"></td>
+            <td class="vebsh-col-right">{{ strategicWeight() }}</td>
+            <td class="vebsh-col-right">{{ strategicScore() | number: '1.1-1' }}</td>
           </tr>
         </tfoot>
-      </table>
+      </nz-table>
 
-      <div class="vebsh-section-title">{{ i18n.t('evs.viewEvsBySelfHAE.operationTarget', 'Mục tiêu vận hành') }}</div>
-      <table class="vebsh-info-table mb-2">
+      <div class="vebsh-section-title">{{ i18n.t('evs.operationalObjective.a', 'Mục tiêu vận hành') }}</div>
+      <nz-table id="vebsh-operation-table" [nzData]="operationRows()" [nzShowPagination]="false" nzSize="small" nzBordered class="mb-2">
         <thead>
           <tr>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.no', 'No') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.evalItem', 'Hạng mục đánh giá') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.target', 'Mục tiêu') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.ratio', 'Tỷ lệ(%)') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.selfScore', 'Điểm đánh giá bản thân (%)') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.total', 'Tổng') }}</th>
+            <th nzWidth="48px" class="vebsh-col-center">No</th>
+            <th nzWidth="12%" class="vebsh-col-center">{{ i18n.t('inct.salesman.evaluationItemType', 'Hạng mục đánh giá') }}</th>
+            <th class="vebsh-col-center">{{ i18n.t('evs.viewEvsBySelfHTSV.GONGZUONEIRONGZHIBIAOFEIZHIBIAO.a', 'Nội dung công việc (chỉ tiêu + phi chỉ tiêu)') }}</th>
+            <th nzWidth="32%" class="vebsh-col-center">{{ i18n.t('evs.affirm.comment.e', 'Comment') }}</th>
+            <th nzWidth="90px" class="vebsh-col-center">{{ i18n.t('inct.salesman.evalPoint', 'Tỷ trọng') }}</th>
+            <th nzWidth="110px" class="vebsh-col-center">{{ i18n.t('evs.viewEvsResult.BENREN.a', 'Bản thân') }} (%)</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngIf="!operationItems().length"><td colspan="6" class="vebsh-col-center">0</td></tr>
-          <tr *ngFor="let item of operationItems(); let idx = index">
-            <td class="vebsh-col-center">{{ idx + 1 }}</td>
-            <td>{{ item.itemName }}</td>
-            <td [innerHTML]="item.itemContent"></td>
-            <td class="vebsh-col-center">{{ item.itemScore }}</td>
-            <td class="vebsh-col-center">
-              <input
-                nz-input
-                nzSize="small"
-                type="number"
-                min="0"
-                [max]="item.itemScore ?? 100"
-                step="0.01"
-                style="width: 90px; text-align: center"
-                [ngModel]="scoreValue(item)"
-                (ngModelChange)="onScoreInput(item, $event)"
-                [readOnly]="!editable()"
-              />
-            </td>
-            <td class="vebsh-col-center">{{ rowTotal(item) > 0 ? rowTotal(item) : '-' }}</td>
-          </tr>
+          @for (row of operationRows(); track row.seq; let idx = $index) {
+            <tr>
+              <td class="vebsh-col-center">{{ idx + 1 }}</td>
+              <td>{{ row.itemName }}</td>
+              <td class="vebsh-rich" [innerHTML]="row.itemContent"></td>
+              @if (editable()) {
+                <td><textarea nz-input rows="4" [ngModel]="row.itemComment" (ngModelChange)="updateRow('operation', idx, { itemComment: $event })" [class.vebsh-invalid]="!row.itemComment.trim()"></textarea></td>
+                <td class="vebsh-col-right">{{ row.itemScore }}</td>
+                <td class="vebsh-col-center"><nz-input-number nzSize="small" [nzMin]="0" [nzMax]="100" [ngModel]="row.evsScore" (ngModelChange)="updateRow('operation', idx, { evsScore: $event })" style="width:90px"></nz-input-number></td>
+              } @else {
+                <td class="vebsh-rich" [innerHTML]="row.itemComment"></td>
+                <td class="vebsh-col-right">{{ row.itemScore }}</td>
+                <td class="vebsh-col-right">{{ row.evsScore }}</td>
+              }
+            </tr>
+          }
         </tbody>
         <tfoot>
           <tr class="vebsh-total-row">
-            <td colspan="5" class="vebsh-total-label">{{ i18n.t('evs.viewEvsBySelfHAE.col.total', 'Tổng') }}</td>
-            <td class="vebsh-col-center">{{ operationTotal() }}</td>
+            <td colspan="4"></td>
+            <td class="vebsh-col-right">{{ operationWeight() }}</td>
+            <td class="vebsh-col-right">{{ operationScore() | number: '1.1-1' }}</td>
           </tr>
         </tfoot>
-      </table>
-
-      <div class="vebsh-grand-total">
-        <span>{{ i18n.t('evs.viewEvsBySelfHAE.col.total', 'Tổng') }}</span>
-        <span>{{ grandTotal() }}</span>
-      </div>
+      </nz-table>
     </div>
 
     <div class="vebsh-card">
-      <div class="vebsh-card-title">{{ i18n.t('evs.viewEvsBySelfHAE.part2', 'Phần 2: Thành tích và Hạn chế của bản thân') }}</div>
+      <div class="vebsh-card-title">{{ i18n.t('evs.viewProbationEvsResult.BUFEN.a', 'Phần') }} 2</div>
       <table class="vebsh-opinion-table">
         <thead>
-          <tr>
-            <th></th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.achievement', 'Thành tích') }}</th>
-            <th>{{ i18n.t('evs.viewEvsBySelfHAE.col.limitation', 'Hạn chế') }}</th>
-          </tr>
+          <tr><th colspan="2">{{ i18n.t('ess.infoApply.comment', 'Ý kiến') }}</th></tr>
         </thead>
         <tbody>
-          <tr>
-            <td class="vebsh-info-label">{{ i18n.t('evs.result.col.self', 'Bản thân') }}</td>
-            <td><textarea nz-input rows="3" [ngModel]="achiev0()" (ngModelChange)="achiev0.set($event)" [readOnly]="!editable()"></textarea></td>
-            <td><textarea nz-input rows="3" [ngModel]="limit0()" (ngModelChange)="limit0.set($event)" [readOnly]="!editable()"></textarea></td>
-          </tr>
-          <tr>
-            <td class="vebsh-info-label">{{ i18n.t('evs.viewEvsBySelfHAE.appraiser1Comment', 'Người đánh giá cấp 1') }}</td>
-            <td [innerHTML]="d.affirmC1L1"></td>
-            <td [innerHTML]="d.affirmC2L1"></td>
-          </tr>
-          <tr>
-            <td class="vebsh-info-label">{{ i18n.t('evs.viewEvsBySelfHAE.appraiser2Comment', 'Người đánh giá cấp 2') }}</td>
-            <td [innerHTML]="d.affirmC1L2"></td>
-            <td [innerHTML]="d.affirmC2L2"></td>
-          </tr>
+          @if (editable()) {
+            <tr>
+              <td class="vebsh-info-label" style="width:10%">{{ i18n.t('evs.viewEvsBySelfHTSV.YEJI.a', 'Thành tích') }}</td>
+              <td><textarea id="vebsh-achievement" nz-input rows="4" [ngModel]="achiev0()" (ngModelChange)="achiev0.set($event)"></textarea></td>
+            </tr>
+            <tr>
+              <td class="vebsh-info-label">{{ i18n.t('evs.viewEvsBySelfHTSV.BUZU.a', 'Hạn chế') }}</td>
+              <td><textarea id="vebsh-limitation" nz-input rows="4" [ngModel]="limit0()" (ngModelChange)="limit0.set($event)"></textarea></td>
+            </tr>
+          } @else {
+            <tr><td colspan="2" class="vebsh-rich"><span [innerHTML]="d.affirmC1L0"></span><br /><span [innerHTML]="d.affirmC2L0"></span></td></tr>
+          }
         </tbody>
       </table>
     </div>

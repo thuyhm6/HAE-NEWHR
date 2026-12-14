@@ -24,8 +24,18 @@ export class OrgChartCardComponent {
   @Input({ required: true }) hasChildren!: boolean;
   @Input({ required: true }) collapsed!: boolean;
   @Input({ required: true }) toggleFn!: (id: string) => void;
+  /** Checkbox "Trưởng phòng" / "Hình ảnh" bản cũ (changeLayout()). */
+  @Input() showManager = true;
+  @Input() showPhoto = true;
+  /** Bấm tên trưởng phòng: mở thông tin phòng ban (bản cũ openEmpInfoWin(deptno)). */
+  @Input() managerClickFn?: (deptNo: string) => void;
 
   readonly defaultAvatar = DEFAULT_AVATAR;
+
+  onManagerClick(event: Event): void {
+    event.stopPropagation();
+    if (this.node.code) this.managerClickFn?.(this.node.code);
+  }
 
   onToggle(): void {
     if (this.hasChildren) this.toggleFn(this.node.id);

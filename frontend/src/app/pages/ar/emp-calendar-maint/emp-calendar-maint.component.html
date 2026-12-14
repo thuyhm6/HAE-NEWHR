@@ -1,0 +1,172 @@
+<div class="ecmt-page">
+  <nz-card nzSize="small">
+    <!-- Thanh điều khiển: tháng trước / năm-tháng / tháng sau, nhân viên, nút chức năng -->
+    <div class="ecmt-toolbar">
+      <div class="ecmt-toolbar-left">
+        <button id="ecmt-prev" nz-button nzSize="small" title="previous" (click)="shiftMonth(-1)">
+          <span nz-icon nzType="left"></span>
+        </button>
+        <nz-select
+          id="ecmt-year"
+          class="ecmt-year"
+          nzSize="small"
+          [ngModel]="year()"
+          (ngModelChange)="year.set($event); onYearMonthChange()"
+        >
+          @for (y of yearOptions; track y) {
+            <nz-option [nzValue]="y" [nzLabel]="'' + y"></nz-option>
+          }
+        </nz-select>
+        <nz-select
+          id="ecmt-month"
+          class="ecmt-month"
+          nzSize="small"
+          [ngModel]="month()"
+          (ngModelChange)="month.set($event); onYearMonthChange()"
+        >
+          @for (m of monthOptions; track m) {
+            <nz-option [nzValue]="m" [nzLabel]="(m < 10 ? '0' : '') + m"></nz-option>
+          }
+        </nz-select>
+        <button id="ecmt-next" nz-button nzSize="small" title="next" (click)="shiftMonth(1)">
+          <span nz-icon nzType="right"></span>
+        </button>
+
+        @if (!noEmp()) {
+          <span class="ecmt-label">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}:</span>
+          <span id="ecmt-empid" class="ecmt-empid">{{ employee()?.empId }}</span>
+        }
+        <button id="ecmt-lookup" nz-button nzSize="small" (click)="openPicker()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('ar.alert.message.viewattendencekeeper.chazhaodaihui', 'Tìm kiếm') }}
+        </button>
+        @if (!noEmp() && employee()) {
+          <span id="ecmt-name" class="ecmt-name">{{ employee()?.localName }} ( {{ employee()?.deptName }} )</span>
+        }
+      </div>
+
+      <div class="ecmt-toolbar-right">
+        <button id="ecmt-search" nz-button nzType="primary" nzSize="small" [nzLoading]="loading()" (click)="search()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('ar.viewempcalender.title.search', 'Tìm kiếm') }}
+        </button>
+        <label
+          id="ecmt-check-all"
+          nz-checkbox
+          [ngModel]="allChecked()"
+          (ngModelChange)="toggleAll($event)"
+          [nzDisabled]="!days().length"
+        >
+          {{ i18n.t('hr.viewUpgrade.title.CHECKALL', 'Chọn tất cả') }}
+        </label>
+        <button id="ecmt-save" nz-button nzSize="small" [nzLoading]="saving()" (click)="save()">
+          <span nz-icon nzType="edit"></span>{{ i18n.t('ar.viewempcalender.title.save', 'Lưu') }}
+        </button>
+        <button id="ecmt-multi" nz-button nzSize="small" (click)="switchToMultiEmp()">
+          <span nz-icon nzType="team"></span>
+          {{ i18n.t('ar.viewEmpCalendar.Update_For_Batch_By_Persons.b', 'Sửa cho nhiều NV') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Chế độ sửa cho nhiều NV: danh sách người đã chọn (chữ đỏ, bấm để xóa) -->
+    @if (noEmp()) {
+      <div id="ecmt-emp-names" class="ecmt-emp-names">
+        @for (emp of chosenEmps(); track emp.personId) {
+          <div class="ecmt-emp-name" [title]="i18n.t('button.delete.sure', 'Đồng ý xóa không?')" (click)="removeEmp(emp)">
+            {{ emp.localName }}({{ emp.empId }})
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Lưới lịch -->
+    <nz-spin [nzSpinning]="loading()">
+      <table id="ecmt-calendar" class="ecmt-calendar">
+        <thead>
+          <tr>
+            @for (h of weekHeaders; track h; let first = $first; let last = $last) {
+              <th [class.ecmt-weekend]="first || last">{{ h }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (week of weeks(); track $index; let wi = $index) {
+            <tr>
+              @for (day of week; track $index) {
+                <!-- Tuần thứ 1, 3, 5 tô nền vàng nhạt như bản cũ -->
+                <td class="ecmt-cell" [class.ecmt-odd-week]="wi % 2 === 0" [class.ecmt-empty]="!day">
+                  @if (day) {
+                    <div class="ecmt-day-head">
+                      <label
+                        nz-checkbox
+                        [title]="day.ddateStr"
+                        [ngModel]="isChecked(day)"
+                        (ngModelChange)="toggleDay(day, $event)"
+                      ></label>
+                      <span class="ecmt-day-no" [class.ecmt-rest]="day.isxiuxi === 'Y'" [title]="day.ddateStr">
+                        {{ day.iday }}
+                      </span>
+                    </div>
+                    <nz-select
+                      class="ecmt-select"
+                      nzSize="small"
+                      nzShowSearch
+                      [ngModel]="edit(day).dateType"
+                      (ngModelChange)="setEdit(day, 'dateType', $event)"
+                    >
+                      @for (t of dateTypeOptions(); track t.code) {
+                        <nz-option [nzValue]="t.code" [nzLabel]="t.name"></nz-option>
+                      }
+                    </nz-select>
+                    <nz-select
+                      class="ecmt-select"
+                      nzSize="small"
+                      nzShowSearch
+                      [ngModel]="edit(day).shiftNo"
+                      (ngModelChange)="setEdit(day, 'shiftNo', $event)"
+                    >
+                      @for (s of shiftOptions(); track s.code) {
+                        <nz-option [nzValue]="s.code" [nzLabel]="s.name"></nz-option>
+                      }
+                    </nz-select>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="ecmt-no-data">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </nz-spin>
+
+    <!-- File đính kèm lịch công ty -->
+    @if (files().length) {
+      <table id="ecmt-files" class="ecmt-files">
+        <thead>
+          <tr>
+            <th class="ecmt-files-v">V</th>
+            <th>{{ i18n.t('ess.empInfo.enclosure', 'File') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of files(); track f.fileNo) {
+            <tr>
+              <td class="ecmt-files-v"><label nz-checkbox></label></td>
+              <td>
+                <a [id]="'ecmt-file-' + f.fileNo" [href]="downloadUrl + f.fileNo" target="_blank" rel="noopener">
+                  {{ f.fileName }}
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </nz-card>
+</div>
+
+<!-- Chế độ 1 người: chọn 1 nhân viên; chế độ nhiều NV: chọn nhiều -->
+<app-shift-emp-picker [(visible)]="pickerVisible" [multiple]="noEmp()" (picked)="onPicked($event)"></app-shift-emp-picker>

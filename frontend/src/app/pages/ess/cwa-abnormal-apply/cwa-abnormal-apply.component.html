@@ -1,145 +1,164 @@
 <div class="sca-page">
-  <nz-card class="sca-search-card">
-    <form nz-form [nzLayout]="'inline'">
+  <app-ess-personal-head (loaded)="onPersonLoaded($event)"></app-ess-personal-head>
+
+  <nz-card nzSize="small">
+    <form nz-form nzLayout="inline" class="sca-form" (ngSubmit)="search()">
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('essCwa.startDate', 'Ngày bắt đầu') }}</nz-form-label>
+        <nz-form-label nzFor="sca-start-date">{{ i18n.t('ar.viewcycleparameter.title.kaishiriqi', 'Ngày bắt đầu') }}</nz-form-label>
         <nz-form-control>
-          <nz-date-picker id="sca-start-date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)" name="scaStartDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
+          <nz-date-picker nzId="sca-start-date" name="scaStartDate" nzFormat="dd/MM/yyyy" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)"></nz-date-picker>
         </nz-form-control>
       </nz-form-item>
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('essCwa.endDate', 'Ngày kết thúc') }}</nz-form-label>
+        <nz-form-label nzFor="sca-end-date">{{ i18n.t('ar.viewcycleparameter.title.jieshuriqi', 'Ngày kết thúc') }}</nz-form-label>
         <nz-form-control>
-          <nz-date-picker id="sca-end-date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" name="scaEndDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
+          <nz-date-picker nzId="sca-end-date" name="scaEndDate" nzFormat="dd/MM/yyyy" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)"></nz-date-picker>
         </nz-form-control>
       </nz-form-item>
       <nz-form-item>
-        <nz-form-control>
-          <button id="sca-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-            <span nz-icon nzType="search"></span>
-            {{ i18n.t('essCwa.search', 'Tra cứu') }}
-          </button>
-        </nz-form-control>
+        <button id="sca-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('button.search', 'Tra cứu') }}
+        </button>
       </nz-form-item>
     </form>
   </nz-card>
 
-  <nz-card class="sca-batch-card">
-    <form nz-form [nzLayout]="'inline'">
-      <nz-form-item>
-        <nz-form-label>{{ i18n.t('essCwa.batchIn', 'Vào:') }}</nz-form-label>
-        <nz-form-control>
-          <nz-date-picker id="sca-global-in" [ngModel]="globalInDateTime()" (ngModelChange)="globalInDateTime.set($event)" name="scaGlobalIn" [nzShowTime]="{ nzFormat: 'HH:mm' }" nzFormat="dd/MM/yyyy HH:mm"></nz-date-picker>
-        </nz-form-control>
-      </nz-form-item>
-      <nz-form-item>
-        <nz-form-label>{{ i18n.t('essCwa.batchOut', 'Ra:') }}</nz-form-label>
-        <nz-form-control>
-          <nz-date-picker id="sca-global-out" [ngModel]="globalOutDateTime()" (ngModelChange)="globalOutDateTime.set($event)" name="scaGlobalOut" [nzShowTime]="{ nzFormat: 'HH:mm' }" nzFormat="dd/MM/yyyy HH:mm"></nz-date-picker>
-        </nz-form-control>
-      </nz-form-item>
-      <nz-form-item>
-        <nz-form-control>
-          <button id="sca-apply-all-btn" nz-button (click)="applyAll()">{{ i18n.t('essCwa.applyAll', 'Thực hiện tất cả') }}</button>
-        </nz-form-control>
-      </nz-form-item>
-      <nz-form-item class="sca-submit-item">
-        <nz-form-control>
-          <button id="sca-submit-btn" nz-button nzType="primary" [nzLoading]="submitting()" (click)="submit()">
-            {{ i18n.t('essCwa.submit', 'Xin phép') }}
-          </button>
-        </nz-form-control>
-      </nz-form-item>
-    </form>
+  <nz-card nzSize="small">
+    <div class="sca-form sca-all-bar">
+      <div class="sca-time-group">
+        <span class="sca-time-label">{{ i18n.t('ess.infoApply.in_door_card', 'Vào:') }}</span>
+        <nz-date-picker nzId="sca-all-in-date" nzFormat="dd/MM/yyyy" [ngModel]="allInDate()" (ngModelChange)="allInDate.set($event)"></nz-date-picker>
+        <nz-select nzId="sca-all-in-hour" class="sca-hm" [ngModel]="allInHour()" (ngModelChange)="allInHour.set($event)">
+          @for (h of hourOptions; track h) {
+            <nz-option [nzValue]="h" [nzLabel]="h"></nz-option>
+          }
+        </nz-select>
+        <span>:</span>
+        <nz-select nzId="sca-all-in-minute" class="sca-hm" [ngModel]="allInMinute()" (ngModelChange)="allInMinute.set($event)">
+          @for (m of minuteOptions; track m) {
+            <nz-option [nzValue]="m" [nzLabel]="m"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="sca-time-group">
+        <span class="sca-time-label">{{ i18n.t('ess.infoApply.out_door_card', 'Ra:') }}</span>
+        <nz-date-picker nzId="sca-all-out-date" nzFormat="dd/MM/yyyy" [ngModel]="allOutDate()" (ngModelChange)="allOutDate.set($event)"></nz-date-picker>
+        <nz-select nzId="sca-all-out-hour" class="sca-hm" [ngModel]="allOutHour()" (ngModelChange)="allOutHour.set($event)">
+          @for (h of hourOptions; track h) {
+            <nz-option [nzValue]="h" [nzLabel]="h"></nz-option>
+          }
+        </nz-select>
+        <span>:</span>
+        <nz-select nzId="sca-all-out-minute" class="sca-hm" [ngModel]="allOutMinute()" (ngModelChange)="allOutMinute.set($event)">
+          @for (m of minuteOptions; track m) {
+            <nz-option [nzValue]="m" [nzLabel]="m"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <button id="sca-apply-all-btn" nz-button (click)="applyAll()">
+        <span nz-icon nzType="check-square"></span>
+        {{ i18n.t('ess.message.all_reaction', 'Thực hiện tất cả') }}
+      </button>
+    </div>
   </nz-card>
 
-  <nz-card class="sca-table-card">
+  <nz-card nzSize="small">
     <div class="sca-toolbar">
+      <button id="sca-submit-btn" nz-button nzType="primary" [nzLoading]="submitting()" (click)="submit()">
+        <span nz-icon nzType="send"></span>
+        {{ i18n.t('ess.infoApply.title.apply', 'Xin phép') }}
+      </button>
       <input
         id="sca-quick-filter"
+        class="sca-quick-filter"
         nz-input
+        [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
         [ngModel]="quickFilter()"
-        (ngModelChange)="onQuickFilterChange($event)"
-        [placeholder]="i18n.t('essCwa.quickFilter', 'Lọc nhanh')"
-        style="max-width: 200px"
+        (ngModelChange)="quickFilter.set($event)"
       />
     </div>
 
     <nz-table
       id="sca-data-table"
       #scaTable
+      nzBordered
+      nzSize="small"
       [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzPageSize]="50"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
-      nzSize="small"
+      [nzScroll]="{ x: '1300px', y: 'calc(100vh - 560px)' }"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
     >
       <thead>
         <tr>
-          <th nzWidth="40px" class="sca-col-center">NO</th>
-          <th nzWidth="40px" class="sca-col-center">
-            <label nz-checkbox [ngModel]="allChecked()" (ngModelChange)="toggleAll($event)"></label>
-          </th>
-          <th class="sca-col-center">{{ i18n.t('essCwa.category', 'Phân loại') }}</th>
-          <th class="sca-col-center">{{ i18n.t('essCwa.workDate', 'Ngày công') }}</th>
-          <th class="sca-col-center">{{ i18n.t('essCwa.cardSwipe', 'Thời gian quẹt thẻ') }}</th>
-          <th class="sca-col-center" style="min-width: 340px">{{ i18n.t('essCwa.timeInput', 'Thời gian') }}</th>
-          <th class="sca-col-center" style="min-width: 160px">{{ i18n.t('essCwa.reason', 'Lý do') }}</th>
-          <th class="sca-col-center" style="min-width: 200px">{{ i18n.t('essCwa.approver', 'Người duyệt') }}</th>
+          <th nzWidth="50px" nzAlign="center">NO.</th>
+          <th nzWidth="45px" nzAlign="center" [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="toggleAll($event)"></th>
+          <th nzWidth="130px" nzAlign="center">{{ i18n.t('ess.infoApply.yichangleixing', 'Phân loại') }}</th>
+          <th nzWidth="100px" nzAlign="center">{{ i18n.t('ess.infoApply.attendance_date', 'Ngày công') }}</th>
+          <th nzWidth="130px" nzAlign="center">{{ i18n.t('ess.infoApply.card_clock_time', 'Thời gian quẹt thẻ') }}</th>
+          <th nzWidth="380px" nzAlign="center">{{ i18n.t('ess.infoApply.time_quantum', 'Thời gian') }}</th>
+          <th nzWidth="220px" nzAlign="center">{{ i18n.t('ess.infoApply.Reason', 'Lý do') }}</th>
+          <th nzWidth="220px" nzAlign="center">{{ i18n.t('ess.infoApply.juecaizheliebiao', 'Người duyệt') }}</th>
         </tr>
       </thead>
       <tbody>
         @for (row of scaTable.data; track row.pkNo; let idx = $index) {
           <tr>
-            <td class="sca-col-center">{{ idx + 1 }}</td>
-            <td class="sca-col-center">
-              <label nz-checkbox [ngModel]="row.checked" (ngModelChange)="updateRow(row.pkNo, { checked: $event })"></label>
+            <td nzAlign="center">{{ (scaTable.nzPageIndex - 1) * scaTable.nzPageSize + idx + 1 }}</td>
+            <td nzAlign="center">
+              @if (row.selectable) {
+                <label nz-checkbox [ngModel]="row.checked" (ngModelChange)="updateRow(row.pkNo, { checked: $event })"></label>
+              }
             </td>
-            <td>{{ row.itemName }}</td>
-            <td class="sca-col-center">{{ row.arDateStr }}</td>
-            <td class="sca-col-center sca-small">
-              <div>{{ i18n.t('essCwa.inLabel', 'Vào') }}: {{ row.indoorTime }}</div>
-              <div>{{ i18n.t('essCwa.outLabel', 'Ra') }}: {{ row.outdoorTime }}</div>
-            </td>
-            <td>
-              <div class="sca-time-row">
-                <span class="sca-time-label">{{ i18n.t('essCwa.inLabel', 'Vào') }}</span>
-                <nz-date-picker
-                  [attr.id]="'sca-in-' + idx"
-                  [ngModel]="row.inDateTime"
-                  (ngModelChange)="updateRow(row.pkNo, { inDateTime: $event })"
-                  [nzShowTime]="{ nzFormat: 'HH:mm' }"
-                  nzFormat="dd/MM/yyyy HH:mm"
-                  style="flex: 1"
-                ></nz-date-picker>
-              </div>
-              <div class="sca-time-row">
-                <span class="sca-time-label">{{ i18n.t('essCwa.outLabel', 'Ra') }}</span>
-                <nz-date-picker
-                  [attr.id]="'sca-out-' + idx"
-                  [ngModel]="row.outDateTime"
-                  (ngModelChange)="updateRow(row.pkNo, { outDateTime: $event })"
-                  [nzShowTime]="{ nzFormat: 'HH:mm' }"
-                  nzFormat="dd/MM/yyyy HH:mm"
-                  style="flex: 1"
-                ></nz-date-picker>
-              </div>
+            <td nzAlign="center">{{ row.itemName }}</td>
+            <td nzAlign="center">{{ row.arDateStr }}</td>
+            <td nzAlign="center" class="sca-small">
+              <div>{{ i18n.t('ess.infoApply.in_door_card', 'Vào:') }} {{ row.indoorTime }}</div>
+              <div>{{ i18n.t('ess.infoApply.out_door_card', 'Ra:') }} {{ row.outdoorTime }}</div>
             </td>
             <td>
-              <input
-                [attr.id]="'sca-remark-' + idx"
-                nz-input
-                [ngModel]="row.remark"
-                (ngModelChange)="updateRow(row.pkNo, { remark: $event })"
-              />
+              <div class="sca-time-group">
+                <span class="sca-time-label">{{ i18n.t('ess.infoApply.in_door_card', 'Vào:') }}</span>
+                <nz-date-picker [nzId]="'sca-in-date-' + row.pkNo" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="row.inDate" (ngModelChange)="updateRow(row.pkNo, { inDate: $event })"></nz-date-picker>
+                <nz-select [nzId]="'sca-in-hour-' + row.pkNo" nzSize="small" class="sca-hm" [ngModel]="row.inHour" (ngModelChange)="updateRow(row.pkNo, { inHour: $event })">
+                  @for (h of hourOptions; track h) {
+                    <nz-option [nzValue]="h" [nzLabel]="h"></nz-option>
+                  }
+                </nz-select>
+                <span>:</span>
+                <nz-select [nzId]="'sca-in-minute-' + row.pkNo" nzSize="small" class="sca-hm" [ngModel]="row.inMinute" (ngModelChange)="updateRow(row.pkNo, { inMinute: $event })">
+                  @for (m of minuteOptions; track m) {
+                    <nz-option [nzValue]="m" [nzLabel]="m"></nz-option>
+                  }
+                </nz-select>
+              </div>
+              <div class="sca-time-group">
+                <span class="sca-time-label">{{ i18n.t('ess.infoApply.out_door_card', 'Ra:') }}</span>
+                <nz-date-picker [nzId]="'sca-out-date-' + row.pkNo" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="row.outDate" (ngModelChange)="updateRow(row.pkNo, { outDate: $event })"></nz-date-picker>
+                <nz-select [nzId]="'sca-out-hour-' + row.pkNo" nzSize="small" class="sca-hm" [ngModel]="row.outHour" (ngModelChange)="updateRow(row.pkNo, { outHour: $event })">
+                  @for (h of hourOptions; track h) {
+                    <nz-option [nzValue]="h" [nzLabel]="h"></nz-option>
+                  }
+                </nz-select>
+                <span>:</span>
+                <nz-select [nzId]="'sca-out-minute-' + row.pkNo" nzSize="small" class="sca-hm" [ngModel]="row.outMinute" (ngModelChange)="updateRow(row.pkNo, { outMinute: $event })">
+                  @for (m of minuteOptions; track m) {
+                    <nz-option [nzValue]="m" [nzLabel]="m"></nz-option>
+                  }
+                </nz-select>
+              </div>
             </td>
-            <td class="sca-small">{{ approverStr() }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="8" class="sca-col-center">{{ i18n.t('essCwa.noData', 'Không có dữ liệu') }}</td>
+            <td>
+              <input [id]="'sca-remark-' + row.pkNo" nz-input nzSize="small" [ngModel]="row.remark" (ngModelChange)="updateRow(row.pkNo, { remark: $event })" />
+            </td>
+            <td class="sca-small">
+              @for (line of approverLines(); track $index) {
+                <div>{{ line }}</div>
+              }
+            </td>
           </tr>
         }
       </tbody>

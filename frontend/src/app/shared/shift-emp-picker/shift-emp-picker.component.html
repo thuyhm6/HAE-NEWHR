@@ -1,0 +1,110 @@
+<nz-modal
+  [nzVisible]="visible()"
+  [nzTitle]="i18n.t('ar.alert.message.viewattendencekeeper.chazhaodaihui', 'Tìm kiếm')"
+  [nzWidth]="960"
+  [nzFooter]="null"
+  (nzOnCancel)="close()"
+>
+  <ng-container *nzModalContent>
+    <div class="sep-picker">
+      <div class="sep-filter">
+        <label for="sep-keyword">{{ i18n.t('ar.viewkeeperlist.title.keyword', 'Từ khóa') }}:</label>
+        <input
+          id="sep-keyword"
+          nz-input
+          class="sep-input"
+          [ngModel]="keyword()"
+          (ngModelChange)="keyword.set($event)"
+          (keyup.enter)="search()"
+        />
+
+        <label for="sep-dept">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}:</label>
+        <nz-tree-select
+          id="sep-dept"
+          class="sep-dept"
+          [nzNodes]="deptTreeNodes()"
+          nzShowSearch
+          nzAllowClear
+          [nzDropdownMatchSelectWidth]="false"
+          [ngModel]="deptNo()"
+          (ngModelChange)="deptNo.set($event)"
+        ></nz-tree-select>
+
+        <label id="sep-include-left" nz-checkbox [ngModel]="includeLeft()" (ngModelChange)="onIncludeLeftChange($event)">
+          {{ i18n.t('ar.viewkeeperlist.title.include_lizhi', 'Gồm NV thôi việc') }}
+        </label>
+
+        @if (includeLeft()) {
+          <label for="sep-left-from">{{ i18n.t('ar.viewkeeperlist.title.start_date', 'Ngày bắt đầu') }}</label>
+          <nz-date-picker
+            id="sep-left-from"
+            nzFormat="dd/MM/yyyy"
+            [ngModel]="leftFromDate()"
+            (ngModelChange)="leftFromDate.set($event)"
+          ></nz-date-picker>
+          <label for="sep-left-end">{{ i18n.t('ar.viewkeeperlist.title.end_date', 'Ngày kết thúc') }}</label>
+          <nz-date-picker
+            id="sep-left-end"
+            nzFormat="dd/MM/yyyy"
+            [ngModel]="leftEndDate()"
+            (ngModelChange)="leftEndDate.set($event)"
+          ></nz-date-picker>
+        }
+
+        <span class="sep-actions">
+          <button id="sep-search" nz-button nzType="primary" [nzLoading]="loading()" (click)="search()">
+            {{ i18n.t('button.search', 'Tra cứu') }}
+          </button>
+          <button id="sep-choose" nz-button (click)="chooseBack()">
+            {{ i18n.t('public.title.chooseback', 'Lựa chọn') }}
+          </button>
+        </span>
+      </div>
+
+      <nz-table
+        #sepTable
+        id="sep-table"
+        nzSize="small"
+        nzBordered
+        [nzData]="rows()"
+        [nzLoading]="loading()"
+        [nzPageSizeOptions]="pageSizeOptions"
+        [nzPageSize]="defaultPageSize"
+        nzShowSizeChanger
+        [nzScroll]="{ y: '420px' }"
+      >
+        <thead>
+          <tr>
+            @if (multiple()) {
+              <th
+                nzWidth="40px"
+                [nzChecked]="allChecked()"
+                [nzIndeterminate]="indeterminate()"
+                (nzCheckedChange)="toggleAll($event)"
+              ></th>
+            } @else {
+              <th nzWidth="40px"></th>
+            }
+            <th>{{ i18n.t('hr.viewPersonalInfo.title.EMPID', 'Mã nhân viên') }}</th>
+            <th>{{ i18n.t('public.title.name', 'Họ tên') }}</th>
+            <th>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</th>
+            <th>{{ i18n.t('public.title.positionName', 'Chức vụ') }}</th>
+            <th>{{ i18n.t('hr.viewPersonalInfo.title.STATUS_NAME', 'Trạng thái') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of sepTable.data; track row.personId) {
+            <tr class="sep-row" (dblclick)="pickOne(row)">
+              <td [nzChecked]="isChecked(row)" (nzCheckedChange)="toggleRow(row, $event)"></td>
+              <td>{{ row.empId }}</td>
+              <td>{{ row.localName }}</td>
+              <td>{{ row.deptName }}</td>
+              <td>{{ row.positionName }}</td>
+              <td>{{ row.statusName }}</td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+  </ng-container>
+</nz-modal>

@@ -58,5 +58,8 @@ public class HrExpInsideDto {
     private String empTypeName;
     private String postFamilyName;
     private String postGradeName;
+    /** Cột "Công việc" / "Trạng thái" ở bảng danh sách viewStartPoint.jsp cũ. */
+    private String mainBusinessName;
+    private String empOfficeName;
 
 }

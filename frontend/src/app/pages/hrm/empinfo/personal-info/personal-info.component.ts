@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzCollapseModule } from 'ng-zorro-antd/collapse';
@@ -101,6 +103,8 @@ export class PersonalInfoComponent implements OnInit {
   private readonly employeeService = inject(EmpSearchService);
   private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly searchPersonId = signal<string | null>(null);
   protected readonly employeeOptions = signal<EmployeeSearchResult[]>([]);
@@ -135,14 +139,23 @@ export class PersonalInfoComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
+    // Mở từ màn khác với ?PERSON_ID=... (bản cũ: navTabNum('/hrm/empinfo/viewPersonalInfo?PERSON_ID=...'), vd. viewCurrentOrgInfo).
+    const queryPersonId = this.route.snapshot.queryParamMap.get('PERSON_ID');
     try {
       this.currentUserPersonId = await this.service.getCurrentUserPersonId();
-      if (this.currentUserPersonId) {
-        await this.loadAll(this.currentUserPersonId);
+      const initial = queryPersonId || this.currentUserPersonId;
+      if (initial) {
+        await this.loadAll(initial);
       }
     } catch {
       // Không có nhân viên hiện tại - hiển thị placeholder chờ tìm kiếm.
+      if (queryPersonId) await this.loadAll(queryPersonId);
     }
+    // Tab được tái sử dụng (TabRouteReuseStrategy): đổi PERSON_ID trên URL thì nạp lại.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const pid = params.get('PERSON_ID');
+      if (pid && pid !== this.currentPersonId) void this.loadAll(pid);
+    });
   }
 
   private async loadAll(personId: string): Promise<void> {

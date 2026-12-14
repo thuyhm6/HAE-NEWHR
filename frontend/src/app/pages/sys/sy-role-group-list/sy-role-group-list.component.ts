@@ -82,7 +82,6 @@ export class SyRoleGroupListComponent implements OnInit {
     } catch {
       this.allRoles.set([]);
     }
-    await this.search();
   }
 
   async search(): Promise<void> {

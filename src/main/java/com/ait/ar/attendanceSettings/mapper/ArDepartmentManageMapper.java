@@ -1,31 +1,25 @@
 package com.ait.ar.attendanceSettings.mapper;
 
-import com.ait.ar.attendanceSettings.dto.ArDepartmentManageDto;
-import com.ait.ar.attendanceSettings.model.ArDepartmentManage;
+import java.util.List;
+
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import java.util.List;
+import com.ait.ar.attendanceSettings.dto.ArDepartmentManageDto;
+import com.ait.ar.attendanceSettings.dto.ArDepartmentManageSaveItem;
+import com.ait.ar.attendanceSettings.dto.ArDepartmentManageUnifyRequest;
 
+/**
+ * Quản lý khóa chấm công phòng ban (AR_DEPARTMENT_MANAGE) - port sqlAttendanceKeeper.xml dự án cũ.
+ */
 @Mapper
 public interface ArDepartmentManageMapper {
-        /**
-         * Get department manage list combined with HR_DEPARTMENT by lock date
-         */
-        List<ArDepartmentManageDto> getDepartmentManageList(java.util.Map<String, Object> params);
 
-        /**
-         * Check if a record exists for this deptNo and lockDate
-         */
-        int checkExists(@Param("lockDate") String lockDate, @Param("deptNo") String deptNo);
+    List<ArDepartmentManageDto> selectList(@Param("lockDate") String lockDate,
+                                           @Param("deptNo") String deptNo,
+                                           @Param("sonFlag") boolean sonFlag);
 
-        /**
-         * Insert new department manage lock record
-         */
-        void insertDeptManage(ArDepartmentManage model);
+    int updateFlags(@Param("item") ArDepartmentManageSaveItem item);
 
-        /**
-         * Update existing department manage lock record
-         */
-        void updateDeptManage(ArDepartmentManage model);
+    int updateUnify(@Param("req") ArDepartmentManageUnifyRequest request);
 }

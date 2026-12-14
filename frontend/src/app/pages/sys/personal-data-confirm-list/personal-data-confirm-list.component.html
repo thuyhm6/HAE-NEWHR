@@ -1,0 +1,197 @@
+<div class="pdl-page">
+  <nz-card>
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
+      <div nz-row [nzGutter]="16">
+        <div nz-col [nzSpan]="6">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('pdl.search.key', 'Họ và tên / ID') }}</nz-form-label>
+            <nz-form-control>
+              <input nz-input id="pdl-search-key" name="pdlSearchKey" [ngModel]="searchKey()" (ngModelChange)="searchKey.set($event)" />
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="4">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('pdl.search.fromDate', 'Ngày xác nhận từ') }}</nz-form-label>
+            <nz-form-control>
+              <nz-date-picker id="pdl-search-from-date" name="pdlSearchFromDate" nzFormat="dd/MM/yyyy" [ngModel]="searchFromDate()" (ngModelChange)="searchFromDate.set($event)" style="width: 100%"></nz-date-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="4">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('pdl.search.toDate', 'đến') }}</nz-form-label>
+            <nz-form-control>
+              <nz-date-picker id="pdl-search-to-date" name="pdlSearchToDate" nzFormat="dd/MM/yyyy" [ngModel]="searchToDate()" (ngModelChange)="searchToDate.set($event)" style="width: 100%"></nz-date-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+      </div>
+      <div class="pdl-toolbar">
+        <button id="pdl-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
+        <button id="pdl-clear-btn" nz-button type="button" (click)="clearSearch()">
+          <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
+        </button>
+        <button id="pdl-print-btn" nz-button type="button" [nzLoading]="printing()" (click)="print()">
+          <span nz-icon nzType="printer"></span>{{ i18n.t('pdl.btn.print', 'In bản xác nhận') }}
+        </button>
+      </div>
+    </form>
+  </nz-card>
+
+  <nz-card>
+    <nz-table
+      #pdlTable
+      id="pdl-table"
+      [nzData]="rows()"
+      [nzLoading]="loading()"
+      [nzPageIndex]="pageIndex()"
+      (nzPageIndexChange)="pageIndex.set($event)"
+      [nzPageSize]="pageSize()"
+      (nzPageSizeChange)="pageSize.set($event)"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzScroll]="{ x: '1100px' }"
+      nzSize="small"
+      nzBordered
+    >
+      <thead>
+        <tr>
+          <th nzWidth="40px" [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="onAllChecked($event)"></th>
+          <th nzWidth="5%" class="pdl-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
+          <th nzWidth="16%">{{ i18n.t('personalDataConfirm.fullNameLabel', 'Họ và tên') }}</th>
+          <th nzWidth="8%" class="pdl-col-center">{{ i18n.t('personalDataConfirm.idLabel', 'ID') }}</th>
+          <th nzWidth="15%">{{ i18n.t('personalDataConfirm.positionLabel', 'Chức vụ') }}</th>
+          <th nzWidth="12%">{{ i18n.t('personalDataConfirm.teamLabel', 'Team') }}</th>
+          <th nzWidth="12%">{{ i18n.t('personalDataConfirm.partLabel', 'Part') }}</th>
+          <th nzWidth="12%">{{ i18n.t('personalDataConfirm.cellLabel', 'Cell') }}</th>
+          <th nzWidth="12%" class="pdl-col-center">{{ i18n.t('pdl.col.confirmDate', 'Ngày xác nhận') }}</th>
+          <th nzWidth="8%" class="pdl-col-center">{{ i18n.t('sys.feedback.createdIp', 'Địa chỉ IP') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of pdlTable.data; track row.personId; let idx = $index) {
+          <tr class="pdl-row" (click)="openDetail(row)">
+            <td [nzChecked]="checkedIds().has(row.personId)" (nzCheckedChange)="onItemChecked(row.personId, $event)" (click)="$event.stopPropagation()"></td>
+            <td class="pdl-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
+            <td><a class="pdl-link">{{ row.localName }}</a></td>
+            <td class="pdl-col-center">{{ row.empId }}</td>
+            <td>{{ row.positionName }}</td>
+            <td>{{ row.team }}</td>
+            <td>{{ row.part }}</td>
+            <td>{{ row.cell }}</td>
+            <td class="pdl-col-center">{{ row.confirmDate }}</td>
+            <td class="pdl-col-center">{{ row.ip }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </nz-card>
+</div>
+
+<!-- Phiếu xác nhận - thay dialog /sys/notice/viewPersonalDataConfirmDetail?PERSON_ID=... bản cũ -->
+<nz-modal
+  [nzVisible]="detailVisible()"
+  [nzTitle]="i18n.t('pdl.detail.title', 'Chi tiết xác nhận đồng ý xử lý dữ liệu cá nhân')"
+  [nzWidth]="800"
+  [nzFooter]="null"
+  (nzOnCancel)="detailVisible.set(false)"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="detailLoading()">
+      @if (detail(); as item) {
+        <div class="pdl-detail" id="pdl-detail">
+          <ng-container *ngTemplateOutlet="pdlForm; context: { $implicit: item }"></ng-container>
+        </div>
+      }
+    </nz-spin>
+  </ng-container>
+</nz-modal>
+
+<!-- Vùng ẩn dựng các phiếu cần in (viewPersonalDataConfirmPrint.jsp bản cũ) -->
+<div #pdlPrintArea class="pdl-print-area" id="pdl-print-area" aria-hidden="true">
+  @for (item of printList(); track item.personId) {
+    <div class="pdl-print-wrap">
+      <ng-container *ngTemplateOutlet="pdlForm; context: { $implicit: item }"></ng-container>
+    </div>
+  }
+</div>
+
+<!-- Nội dung phiếu đồng ý xử lý dữ liệu cá nhân - dùng chung cho modal chi tiết và cửa sổ in -->
+<ng-template #pdlForm let-item>
+  <div class="pdl-form">
+    <div class="pdl-form-section">
+      <h2>{{ i18n.t('personalDataConfirm.title', 'PHIẾU ĐỒNG Ý XỬ LÝ DỮ LIỆU CÁ NHÂN') }}</h2>
+      <div class="pdl-form-header">
+        <div class="pdl-form-field"><b>{{ i18n.t('personalDataConfirm.fullNameLabel', 'Họ và tên') }}:</b> {{ item.localName }}</div>
+        <div class="pdl-form-field"><b>{{ i18n.t('personalDataConfirm.idLabel', 'ID') }}:</b> {{ item.empId }}</div>
+        <div class="pdl-form-field"><b>{{ i18n.t('personalDataConfirm.positionLabel', 'Chức vụ') }}:</b> {{ item.positionName }}</div>
+        <div class="pdl-form-field">
+          <b>{{ i18n.t('personalDataConfirm.teamLabel', 'Team') }}:</b> {{ item.team }},
+          <b>{{ i18n.t('personalDataConfirm.partLabel', 'Part') }}:</b> {{ item.part }},
+          <b>{{ i18n.t('personalDataConfirm.cellLabel', 'Cell') }}:</b> {{ item.cell }}
+        </div>
+      </div>
+      <p>{{ i18n.t('personalDataConfirm.intro', 'Nhằm tuân thủ các quy định pháp luật về bảo vệ dữ liệu cá nhân, đồng thời xác lập cơ sở pháp lý để Công ty thực hiện công tác quản lý nhân sự, bảo đảm các quyền lợi cho Người lao động, Tôi tự nguyện cung cấp và cho phép Công ty xử lý dữ liệu cá nhân của tôi theo các nội dung sau:') }}</p>
+    </div>
+
+    <div class="pdl-form-section">
+      <h4>{{ i18n.t('personalDataConfirm.section1.title', '1. Loại dữ liệu cá nhân được xử lý') }}</h4>
+      <ul>
+        <li>- {{ i18n.t('personalDataConfirm.section1.item1', 'Dữ liệu cá nhân cơ bản: Họ và tên, ngày tháng năm sinh, giới tính, số điện thoại, địa chỉ email, địa chỉ liên hệ, hình ảnh cá nhân, thông tin CMND/CCCD/Hộ chiếu...') }}</li>
+        <li>- {{ i18n.t('personalDataConfirm.section1.item2', 'Dữ liệu cá nhân nhạy cảm (nếu có): Hình ảnh thẻ căn cước, thông tin sức khỏe (nếu có yêu cầu)...') }}</li>
+      </ul>
+    </div>
+
+    <div class="pdl-form-section">
+      <h4>{{ i18n.t('personalDataConfirm.section2.title', '2. Phương thức xử lý dữ liệu:') }}</h4>
+      <p>{{ i18n.t('personalDataConfirm.section2.content', 'Dữ liệu cá nhân có thể được thu thập, phân tích, lưu trữ, mã hóa, cung cấp, chuyển giao, hoặc các hành động khác có liên quan theo quy định pháp luật.') }}</p>
+    </div>
+
+    <div class="pdl-form-section">
+      <h4>{{ i18n.t('personalDataConfirm.section3.title', '3. Mục đích xử lý dữ liệu cá nhân') }}</h4>
+      <ul>
+        @for (it of section3Items; track it.key) {
+          <li>- {{ i18n.t(it.key, it.fallback) }}</li>
+        }
+      </ul>
+      <p class="pdl-form-agree">
+        <b>{{ i18n.t('pdl.form.agree', 'Tôi đồng ý với điều khoản nêu trên') }}</b>
+        <label><input type="radio" checked disabled /> {{ i18n.t('common.yes', 'Có') }}</label>
+        <label><input type="radio" disabled /> {{ i18n.t('common.no', 'Không') }}</label>
+      </p>
+    </div>
+
+    <div class="pdl-form-section">
+      <h4>{{ i18n.t('personalDataConfirm.section4.title', '4. Thời gian bắt đầu và kết thúc xử lý dữ liệu') }}</h4>
+      <ul>
+        <li>- {{ i18n.t('personalDataConfirm.section4.item1', 'Thời gian bắt đầu: Kể từ ngày tôi ký xác nhận vào Giấy đồng ý này.') }}</li>
+        <li>- {{ i18n.t('personalDataConfirm.section4.item2', 'Thời gian kết thúc: Cho đến khi Hợp đồng lao động chấm dứt và Công ty đã hoàn tất toàn bộ các nghĩa vụ pháp lý, lưu trữ hồ sơ theo quy định của pháp luật (Thuế, BHXH, Lưu trữ quốc gia), trừ trường hợp có yêu cầu khác của cơ quan nhà nước.') }}</li>
+      </ul>
+    </div>
+
+    <div class="pdl-form-section">
+      <h4>{{ i18n.t('personalDataConfirm.section5.title', '5. Quyền và nghĩa vụ của Người lao động') }}</h4>
+      <ul>
+        @for (it of section5Items; track it.key) {
+          <li>- {{ i18n.t(it.key, it.fallback) }}</li>
+        }
+      </ul>
+    </div>
+
+    <div class="pdl-form-section">
+      <p>{{ i18n.t('personalDataConfirm.footer', 'Tôi xác nhận đã đọc, hiểu rõ và đầy đủ toàn bộ nội dung của Biểu mẫu này. Tôi tự nguyện đưa ra sự đồng ý đối với các nội dung đã tích chọn ở trên.') }}</p>
+      <div class="pdl-form-sign">
+        @if (signPlaceText(item.confirmDate); as place) {
+          <div><i>{{ place }}</i></div>
+        }
+        <div class="pdl-form-sign-role">{{ i18n.t('pdl.form.signRole', 'Chủ thể dữ liệu cá nhân') }}</div>
+        <div><i>{{ i18n.t('pdl.form.signHint', '(Ký, ghi rõ họ tên)') }}</i></div>
+        <div><b>{{ item.localName }}</b></div>
+        <div class="pdl-form-sign-meta">{{ i18n.t('pdl.form.signTime', 'Thời gian ký') }}: {{ item.confirmDate }}</div>
+        <div class="pdl-form-sign-meta">{{ i18n.t('sys.feedback.createdIp', 'Địa chỉ IP') }}: {{ item.ip }}</div>
+      </div>
+    </div>
+  </div>
+</ng-template>

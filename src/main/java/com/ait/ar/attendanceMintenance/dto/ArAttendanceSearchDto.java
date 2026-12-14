@@ -1,5 +1,6 @@
 package com.ait.ar.attendanceMintenance.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -45,4 +46,21 @@ public class ArAttendanceSearchDto {
     private String deptNos;
     private String fromDate;
     private String toDate;
+
+    // ── Cột bổ sung theo JSP cũ (getLeaveManagentForSearchInfoList / getSearchApplyOtInfoList) ──
+    /** Thứ trong tuần: 1 = Chủ nhật ... 7 = Thứ bảy (TO_CHAR(...,'D')). */
+    @JsonProperty("iWeek")
+    private String iWeek;
+    /** Ca làm thực tế của ngày công (GET_AR_SHIFTNO). */
+    private String shiftGroupName;
+    private String shiftStartTime;
+    private String shiftEndTime;
+    private String indoorTime;
+    private String outdoorTime;
+
+    // ── Bộ lọc bổ sung ──
+    /** Danh sách loại chấm công (a,b,c) - AR_DETAIL_ITEM của JSP. */
+    private String itemNos;
+    /** Thời gian tăng ca tối thiểu (>=) - OT_LENGTH của JSP. */
+    private String otLength;
 }

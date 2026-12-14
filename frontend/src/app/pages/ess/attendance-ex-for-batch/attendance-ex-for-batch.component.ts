@@ -153,7 +153,6 @@ export class AttendanceExForBatchComponent implements OnInit {
     this.startDate.set(new Date(today.getFullYear(), today.getMonth(), 1));
     this.endDate.set(new Date(today.getFullYear(), today.getMonth() + 1, 0));
     await this.loadDeptTree();
-    await this.search(true);
   }
 
   private async loadDeptTree(): Promise<void> {

@@ -158,6 +158,10 @@
         <if test="personId != null and personId != ''">
             AND A.PERSON_ID = #{personId, jdbcType=VARCHAR}
         </if>
+        <!-- Nhóm đánh giá (chuỗi a,b,c) - EVS_GROUP IN ($EVS_GROUP$) của viewEvsResult bản cũ. -->
+        <if test="evsGroups != null and evsGroups != ''">
+            AND INSTR(',' || #{evsGroups, jdbcType=VARCHAR} || ',', ',' || A.EVS_GROUP || ',') &gt; 0
+        </if>
         <if test="statusFilter != null and statusFilter == 'Evaluated'">
             AND PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 1, 'AFFIRM_FLAG') = 1
         </if>
@@ -284,5 +288,196 @@
             #{message,   jdbcType=VARCHAR, mode=OUT}
         )}
     </update>
+
+
+    <!-- ── Import Excel điểm đánh giá (importEvsAffirmTargetExcel - ExcelImportCtroller dự án cũ) ── -->
+
+    <!-- Xóa dữ liệu tạm cũ của người upload trước khi nạp file mới. -->
+    <delete id="deleteAffirmTemp">
+        DELETE FROM EVS_AFFIRM_TEMP
+         WHERE UPLOAD_BY  = #{adminID,   jdbcType=VARCHAR}
+           AND RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+    </delete>
+
+    <!-- Cột Excel: Employee_ID, Employee_Name, Affirm_ID, Evaluator_Score, Comment (+ các cột append của bản cũ). -->
+    <insert id="insertAffirmTemp">
+        INSERT INTO EVS_AFFIRM_TEMP (
+            EMPLOYEE_ID, EMPLOYEE_NAME, AFFIRMOR_ID, EVALUATOR_SCORE, AFFIRM_CONTENT,
+            RESUME_SEQ, UPDATE_DATE, UPDATED_BY, UPDATED_IP, UPLOAD_BY, UPLOAD_DATE
+        ) VALUES (
+            #{employeeId,   jdbcType=VARCHAR},
+            #{employeeName, jdbcType=VARCHAR},
+            #{affirmorId,   jdbcType=VARCHAR},
+            #{score,        jdbcType=VARCHAR},
+            #{content,      jdbcType=VARCHAR},
+            #{resumeSeq,    jdbcType=VARCHAR},
+            SYSDATE,
+            #{adminID, jdbcType=VARCHAR},
+            #{adminIP, jdbcType=VARCHAR},
+            #{adminID, jdbcType=VARCHAR},
+            SYSDATE
+        )
+    </insert>
+
+    <!-- Port từ update "updateGrade" (sqlEvsManage.xml) dự án cũ - tính cấp đánh giá theo khoảng điểm EVS_GRADE. -->
+    <update id="updateAffirmTempGrade">
+        UPDATE EVS_AFFIRM_TEMP T
+           SET T.EVS_GRADE = (SELECT GET_GLOBAL_NAME(EG.EVS_GRADE, 'vi')
+                                FROM EVS_GRADE EG
+                               WHERE T.EVALUATOR_SCORE &gt; EG.START_SCORE
+                                 AND T.EVALUATOR_SCORE &lt;= EG.END_SCORE
+                                 AND T.RESUME_SEQ = EG.RESUME_SEQ)
+         WHERE T.UPLOAD_BY  = #{adminID,   jdbcType=VARCHAR}
+           AND T.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+           AND EXISTS (SELECT 1
+                         FROM EVS_GRADE EG
+                        WHERE T.EVALUATOR_SCORE &gt; EG.START_SCORE
+                          AND T.EVALUATOR_SCORE &lt;= EG.END_SCORE
+                          AND T.RESUME_SEQ = EG.RESUME_SEQ)
+    </update>
+
+    <!-- Port từ update "modifyEvsAffirmFromTemp" (sqlEvsManage.xml) dự án cũ - ghi điểm / nhận xét / cấp vào EVS_AFFIRM. -->
+    <update id="modifyAffirmFromTemp">
+        UPDATE EVS_AFFIRM EVS
+           SET (EVS.AFFIRM_FLAG, EVS.EVS_POINT, EVS.AFFIRM_CONTENT, EVS.EVS_GRADE) =
+               (SELECT 1, EVT.EVALUATOR_SCORE, EVT.AFFIRM_CONTENT, EVT.EVS_GRADE
+                  FROM EVS_AFFIRM_TEMP EVT
+                 WHERE EVS.AFFIRMOR_ID = GET_PERSON_ID(EVT.AFFIRMOR_ID)
+                   AND EVS.RESUME_SEQ  = EVT.RESUME_SEQ
+                   AND EVT.UPLOAD_BY   = #{adminID, jdbcType=VARCHAR}
+                   AND EVS.EVS_OBJECT_SEQ = (SELECT EO.SEQ FROM EVS_OBJECT EO
+                                              WHERE EO.RESUME_SEQ = EVT.RESUME_SEQ
+                                                AND EO.EMPID = EVT.EMPLOYEE_ID))
+         WHERE EVS.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+           AND EXISTS (SELECT 1
+                         FROM EVS_AFFIRM_TEMP EVT
+                        WHERE EVS.AFFIRMOR_ID = GET_PERSON_ID(EVT.AFFIRMOR_ID)
+                          AND EVS.RESUME_SEQ  = EVT.RESUME_SEQ
+                          AND EVT.UPLOAD_BY   = #{adminID, jdbcType=VARCHAR}
+                          AND EVS.EVS_OBJECT_SEQ = (SELECT EO.SEQ FROM EVS_OBJECT EO
+                                                     WHERE EO.RESUME_SEQ = EVT.RESUME_SEQ
+                                                       AND EO.EMPID = EVT.EMPLOYEE_ID))
+    </update>
+
+    <!-- ── Tra cứu và in phiếu đánh giá ─────────────────────────────────────── -->
+    <resultMap id="EvsResultPrintResultMap" type="com.ait.evs.manage.dto.EvsResultPrintDto">
+        <id     column="SEQ"                property="seq"              jdbcType="VARCHAR" />
+        <result column="EVS_YEAR"           property="evsYear"          jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME"         property="localName"        jdbcType="VARCHAR" />
+        <result column="POST_GRADE_NAME"    property="postGradeName"    jdbcType="VARCHAR" />
+        <result column="MAIN_BUSINESS_NAME" property="mainBusinessName" jdbcType="VARCHAR" />
+        <result column="DEPTNAME"           property="deptname"         jdbcType="VARCHAR" />
+        <result column="DATE_STARTED"       property="dateStarted"      jdbcType="VARCHAR" />
+        <result column="ACTIVITY"           property="activity"         jdbcType="VARCHAR" />
+        <result column="EVS_START_DATE"     property="evsStartDate"     jdbcType="VARCHAR" />
+        <result column="EVS_END_DATE"       property="evsEndDate"       jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME1"        property="localName1"       jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME2"        property="localName2"       jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME3"        property="localName3"       jdbcType="VARCHAR" />
+        <result column="EVS_POINT0"         property="evsPoint0"        jdbcType="VARCHAR" />
+        <result column="EVS_POINT1"         property="evsPoint1"        jdbcType="VARCHAR" />
+        <result column="EVS_GRADE1"         property="evsGrade1"        jdbcType="VARCHAR" />
+        <result column="EVS_GRADE2"         property="evsGrade2"        jdbcType="VARCHAR" />
+        <result column="AFFIRM_CONTENT0"    property="affirmContent0"   jdbcType="VARCHAR" />
+        <result column="AFFIRM_CONTENT1"    property="affirmContent1"   jdbcType="VARCHAR" />
+        <result column="AFFIRM_CONTENT2"    property="affirmContent2"   jdbcType="VARCHAR" />
+    </resultMap>
+
+    <resultMap id="EvsResultPrintItemResultMap" type="com.ait.evs.manage.dto.EvsResultPrintItemDto">
+        <id     column="SEQ"          property="seq"         jdbcType="VARCHAR" />
+        <result column="ITEM_NAME"    property="itemName"    jdbcType="VARCHAR" />
+        <result column="ITEM_CONTENT" property="itemContent" jdbcType="VARCHAR" />
+        <result column="REMARK"       property="remark"      jdbcType="VARCHAR" />
+        <result column="ITEM_COMMENT" property="itemComment" jdbcType="VARCHAR" />
+        <result column="ITEM_SCORE"   property="itemScore"   jdbcType="VARCHAR" />
+        <result column="EVS_SCORE"    property="evsScore"    jdbcType="VARCHAR" />
+        <result column="AFFIRM_SCORE" property="affirmScore" jdbcType="VARCHAR" />
+    </resultMap>
+
+    <!-- Port từ select "viewEvsObjectInfo" (sqlEvsManage.xml) dự án cũ - nhánh EVS_PERSON_ID_BATCH
+         (danh sách EVS_OBJECT.SEQ được tick ở viewEvsResult). Bỏ các cột chuyên cần EVS_AR_DETAIL vì
+         phần hiển thị chuyên cần trong viewConfirmTargetInfoPrint.jsp đã bị comment. -->
+    <select id="selectPrintObjects" resultMap="EvsResultPrintResultMap">
+        SELECT OBJECT.SEQ,
+               RESUME.EVS_YEAR,
+               OBJECT.LOCAL_NAME,
+               OBJECT.POST_GRADE_NAME,
+               GET_GLOBAL_NAME(OBJECT.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS_NAME,
+               GET_DEPT_NAME(OBJECT.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
+               TO_CHAR(OBJECT.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               OBJECT.ACTIVITY,
+               TO_CHAR(TO_DATE(RESUME.EVS_START_DATE, 'DD/MM/YYYY'), 'DD/MM/YYYY') EVS_START_DATE,
+               TO_CHAR(TO_DATE(RESUME.EVS_END_DATE,   'DD/MM/YYYY'), 'DD/MM/YYYY') EVS_END_DATE,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 1, 'LOCAL_NAME')      LOCAL_NAME1,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 2, 'LOCAL_NAME')      LOCAL_NAME2,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 3, 'LOCAL_NAME')      LOCAL_NAME3,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 0, 'EVS_POINT')       EVS_POINT0,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 1, 'EVS_POINT')       EVS_POINT1,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 1, 'EVS_GRADE')       EVS_GRADE1,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 2, 'EVS_GRADE')       EVS_GRADE2,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 0, 'AFFIRM_CONTENT2') AFFIRM_CONTENT0,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 1, 'AFFIRM_CONTENT')  AFFIRM_CONTENT1,
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(OBJECT.SEQ, 2, 'AFFIRM_CONTENT')  AFFIRM_CONTENT2
+          FROM EVS_RESUME_INFO RESUME, EVS_OBJECT OBJECT
+         WHERE RESUME.SEQ = OBJECT.RESUME_SEQ
+           AND RESUME.SEQ = #{resumeSeq, jdbcType=VARCHAR}
+           AND OBJECT.SEQ IN
+           <foreach collection="seqList" item="s" open="(" separator="," close=")">
+               #{s, jdbcType=VARCHAR}
+           </foreach>
+         ORDER BY OBJECT.ORDERNO_DEPT, OBJECT.ORDERNO, OBJECT.DATE_STARTED
+    </select>
+
+    <!-- Port từ select "viewSSTEvsItem" (sqlEvsManage.xml) dự án cũ. itemType = '1': mục tiêu chiến lược,
+         rỗng: mục tiêu vận hành (ITEM_TYPE IS NULL). -->
+    <select id="selectPrintSstItems" resultMap="EvsResultPrintItemResultMap">
+        SELECT SEQ,
+               ITEM_NAME,
+               ITEM_CONTENT,
+               NULL REMARK,
+               ITEM_COMMENT,
+               NVL(ITEM_SCORE, 0)   ITEM_SCORE,
+               NVL(EVS_SCORE, 0)    EVS_SCORE,
+               NVL(AFFIRM_SCORE, 0) AFFIRM_SCORE
+          FROM EVS_ITEM_SST
+         WHERE EVS_OBJECT_SEQ = #{evsObjectSeq, jdbcType=VARCHAR}
+        <choose>
+            <when test="itemType != null and itemType != ''">
+               AND ITEM_TYPE = #{itemType, jdbcType=VARCHAR}
+            </when>
+            <otherwise>
+               AND ITEM_TYPE IS NULL
+            </otherwise>
+        </choose>
+         ORDER BY TO_NUMBER(SEQ)
+    </select>
+
+    <!-- Port từ select "viewEvsItemAbility" (sqlEvsManage.xml) dự án cũ: dùng khi đối tượng không có
+         mục tiêu SST. Bản cũ lọc theo APPLY_PERSON_ID (chỉ có khi in 1 người); ở đây lọc theo
+         EVS_OBJECT.SEQ để in nhiều người cùng lúc vẫn đúng. -->
+    <select id="selectPrintAbilityItems" resultMap="EvsResultPrintItemResultMap">
+        SELECT ITEM.SEQ,
+               ITEM.ITEM_NAME,
+               NULL ITEM_CONTENT,
+               ITEM.REMARK,
+               NULL ITEM_COMMENT,
+               PARAM.ITEM_SCORE,
+               (SELECT SCORE.EVS_SCORE
+                  FROM EVS_ITEM_SCORE SCORE, EVS_AFFIRM AFFIRM
+                 WHERE SCORE.AFFIRM_SEQ = AFFIRM.SEQ
+                   AND SCORE.ITEM_SEQ = ITEM.SEQ
+                   AND AFFIRM.EVS_OBJECT_SEQ = EVS.SEQ
+                   AND AFFIRM.AFFIRM_LEVEL = 0) EVS_SCORE,
+               NULL AFFIRM_SCORE
+          FROM EVS_OBJECT EVS, EVS_ITEM ITEM, EVS_ITEM_PARAM PARAM
+         WHERE ITEM.RESUME_SEQ = PARAM.RESUME_SEQ
+           AND ITEM.ITEM_CODE = PARAM.ITEM_CODE
+           AND PARAM.RESUME_SEQ = EVS.RESUME_SEQ
+           AND PARAM.EVS_OCC_GROUP = EVS.EVS_OCC_GROUP
+           AND PARAM.EVS_GROUP = EVS.EVS_GROUP
+           AND PARAM.ACTIVITY &lt;&gt; 2
+           AND EVS.SEQ = #{evsObjectSeq, jdbcType=VARCHAR}
+         ORDER BY TO_NUMBER(ITEM.SEQ)
+    </select>
 
 </mapper>

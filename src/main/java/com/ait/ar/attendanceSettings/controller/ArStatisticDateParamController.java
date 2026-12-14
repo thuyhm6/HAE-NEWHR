@@ -1,105 +1,119 @@
 package com.ait.ar.attendanceSettings.controller;
 
-import com.ait.ar.attendanceSettings.model.ArStatisticDateParam;
+import com.ait.ar.attendanceSettings.dto.ArStatisticDateParamDto;
+import com.ait.ar.attendanceSettings.dto.ArStatisticDateParamSaveRequest;
 import com.ait.ar.attendanceSettings.service.ArStatisticDateParamService;
+import com.ait.exception.BaseException;
 import com.ait.util.AngularIndexService;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Tham số khoảng thời gian (/ar/attendanceSettings/viewCycleParameter) - port từ
+ * CycleCtroller#viewCycleParameter/addCycleParamInfo/updateCycleParamInfo/deleteCycleParamInfo.
+ */
 @Controller
 @RequestMapping("/ar/attendanceSettings")
 public class ArStatisticDateParamController {
+
     private static final Logger log = LoggerFactory.getLogger(ArStatisticDateParamController.class);
 
     @Autowired
-    private ArStatisticDateParamService cycleParamService;
+    private ArStatisticDateParamService service;
 
     @Autowired
     private AngularIndexService angularIndexService;
 
-    /**
-     * Mở giao diện trang thông số chu kỳ chấm công
-     */
     @GetMapping("/viewCycleParameter")
     public String viewCycleParameter(HttpServletResponse response) throws IOException {
         angularIndexService.writeIndexHtml(response);
         return null;
     }
 
-    /**
-     * API: Lấy toàn bộ danh sách hoặc tìm kiếm
-     */
-    @GetMapping("/api/cycleParameter")
+    @GetMapping("/api/cycleParameter/list")
     @ResponseBody
-    public ResponseEntity<List<ArStatisticDateParam>> getCycleParams(
-            @RequestParam(required = false) String cpnyId,
-            @RequestParam(required = false) String statNo) {
-        List<ArStatisticDateParam> list = cycleParamService.getCycleParams(cpnyId, statNo);
-        return ResponseEntity.ok(list);
+    public ResponseEntity<List<ArStatisticDateParamDto>> getList(@RequestParam(required = false) String aliasName) {
+        return ResponseEntity.ok(service.getParamList(aliasName));
     }
 
-    /**
-     * API: Lấy thông tin bản ghi chi tiết theo ID
-     */
-    @GetMapping("/api/cycleParameter/{paramNo}")
+    @GetMapping("/api/cycleParameter/detail")
     @ResponseBody
-    public ResponseEntity<ArStatisticDateParam> getCycleParamById(@PathVariable String paramNo) {
-        ArStatisticDateParam param = cycleParamService.getCycleParamById(paramNo);
-        if (param != null) {
-            return ResponseEntity.ok(param);
-        } else {
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<ArStatisticDateParamDto> getDetail(@RequestParam String paramNo) {
+        ArStatisticDateParamDto dto = service.getParam(paramNo);
+        return dto == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(dto);
     }
 
-    /**
-     * API: Lưu thông tin mới hoặc cập nhật bản ghi đã tồn tại
-     */
+    @GetMapping("/api/cycleParameter/currentCompany")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getCurrentCompany() {
+        Map<String, Object> result = new HashMap<>();
+        result.put("cpnyName", service.getCurrentCompanyName());
+        return ResponseEntity.ok(result);
+    }
+
     @PostMapping("/api/cycleParameter/save")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> saveCycleParam(@RequestBody ArStatisticDateParam param) {
-        Map<String, Object> response = new HashMap<>();
+    public ResponseEntity<Map<String, Object>> save(@Valid @RequestBody ArStatisticDateParamSaveRequest request) {
+        boolean isNew = request.getParamNo() == null || request.getParamNo().trim().isEmpty();
+        Map<String, Object> result = new HashMap<>();
         try {
-            cycleParamService.saveCycleParam(param);
-            response.put("success", true);
-            response.put("message", "Lưu thông số chu kỳ thành công!");
-            return ResponseEntity.ok(response);
+            boolean saved = service.saveParam(request);
+            result.put("success", saved);
+            if (saved) {
+                result.put("messageKey", isNew ? "alert.message.add_success" : "alert.message.update_success");
+            } else {
+                result.put("messageKey", isNew ? "alert.message.info_exits" : "alert.message.info_conflict");
+            }
+        } catch (BaseException e) {
+            result.put("success", false);
+            result.put("messageKey", e.getErrorCode());
+            result.put("message", e.getUserMessage());
         } catch (Exception e) {
-            response.put("success", false);
-            log.error("Failed to save cycle parameter paramNo={}", param.getParamNo(), e);
-            response.put("error", "Loi he thong khi luu thong so chu ky cham cong.");
-            return ResponseEntity.internalServerError().body(response);
+            log.error("Failed to save cycle param paramNo={}", request.getParamNo(), e);
+            result.put("success", false);
+            result.put("messageKey", isNew ? "alert.message.add_fail" : "alert.message.update_fail");
         }
+        return ResponseEntity.ok(result);
     }
 
-    /**
-     * API: Xóa bản ghi
-     */
-    @DeleteMapping("/api/cycleParameter/delete/{paramNo}")
+    @PostMapping("/api/cycleParameter/delete")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> deleteCycleParam(@PathVariable String paramNo) {
-        Map<String, Object> response = new HashMap<>();
+    public ResponseEntity<Map<String, Object>> delete(@RequestParam String paramNo) {
+        Map<String, Object> result = new HashMap<>();
         try {
-            cycleParamService.deleteCycleParam(paramNo);
-            response.put("success", true);
-            response.put("message", "Xóa thông số chu kỳ thành công!");
-            return ResponseEntity.ok(response);
+            service.deleteParam(paramNo);
+            result.put("success", true);
+            result.put("messageKey", "alert.message.delete_success");
         } catch (Exception e) {
-            response.put("success", false);
-            log.error("Failed to delete cycle parameter paramNo={}", paramNo, e);
-            response.put("error", "Loi he thong khi xoa thong so chu ky cham cong.");
-            return ResponseEntity.internalServerError().body(response);
+            log.error("Failed to delete cycle param paramNo={}", paramNo, e);
+            result.put("success", false);
+            result.put("messageKey", "alert.message.delete_fail");
         }
+        return ResponseEntity.ok(result);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> handleValidationException(MethodArgumentNotValidException e) {
+        log.warn("Validation failed: {}", e.getMessage());
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("messageKey", "alert.message.add_fail");
+        response.put("message", e.getBindingResult().getFieldErrors().stream()
+                .map(err -> err.getField() + ": " + err.getDefaultMessage())
+                .reduce((a, b) -> a + "; " + b).orElse(""));
+        return ResponseEntity.ok(response);
     }
 }

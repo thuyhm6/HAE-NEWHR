@@ -14,4 +14,13 @@ public interface EssLeaveConfirmMapper {
     List<EssLeaveConfirmDto> selectListPage(EssLeaveConfirmDto dto);
 
     void callLeaveConfirm(Map<String, Object> params);
+
+    /** Đếm danh sách xác nhận nộp giấy tờ nghỉ ốm (viewSickLeaveProofConfirmList). */
+    int countSickLeaveProofList(EssLeaveConfirmDto dto);
+
+    /** Danh sách xác nhận nộp giấy tờ nghỉ ốm - phân trang. */
+    List<EssLeaveConfirmDto> selectSickLeaveProofListPage(EssLeaveConfirmDto dto);
+
+    /** Cập nhật PROOF_YN cho 1 đơn (params: applyNo, flag). */
+    int updateSickLeaveProof(Map<String, Object> params);
 }

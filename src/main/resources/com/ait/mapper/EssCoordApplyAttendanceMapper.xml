@@ -5,105 +5,110 @@
 <mapper namespace="com.ait.ess.infoApplyAttendance.mapper.EssCoordApplyAttendanceMapper">
 
     <resultMap id="DtoResultMap" type="com.ait.ess.infoApplyAttendance.dto.EssCoordApplyAttendanceDto">
-        <result property="empId"         column="EMPID"/>
-        <result property="localName"     column="LOCAL_NAME"/>
-        <result property="itemNo"        column="ITEM_NO"/>
-        <result property="deptName"      column="DEPT_NAME"/>
-        <result property="shiftName"     column="SHIFT_NAME"/>
-        <result property="postGradeNo"   column="POST_GRADE_NO"/>
-        <result property="postGradeName" column="POST_GRADE_NAME"/>
-        <result property="itemName"      column="ITEM_NAME"/>
-        <result property="arDateStr"     column="AR_DATE_STR"/>
-        <result property="fromDate"      column="FROM_DATE"/>
-        <result property="toTime"        column="TO_TIME"/>
-        <result property="quantity"      column="QUANTITY"/>
-        <result property="unit"          column="UNIT"/>
-        <result property="remark"        column="REMARK"/>
-        <result property="statusName"    column="STATUS_NAME"/>
-        <result property="lockYn"        column="LOCK_YN"/>
+        <result property="empId"          column="EMPID"/>
+        <result property="localName"      column="LOCAL_NAME"/>
+        <result property="itemNo"         column="ITEM_NO"/>
+        <result property="deptName"       column="DEPT_NAME"/>
+        <result property="shiftName"      column="SHIFT_NAME"/>
+        <result property="shiftTime"      column="SHIFT_TIME"/>
+        <result property="nightWorkHours" column="NIGHT_WORK_HOURS"/>
+        <result property="postGradeNo"    column="POST_GRADE_NO"/>
+        <result property="postGradeName"  column="POST_GRADE_NAME"/>
+        <result property="itemName"       column="ITEM_NAME"/>
+        <result property="arDateStr"      column="AR_DATE_STR"/>
+        <result property="fromDate"       column="FROM_DATE"/>
+        <result property="toTime"         column="TO_DATE"/>
+        <result property="quantity"       column="QUANTITY"/>
+        <result property="unit"           column="UNIT"/>
+        <result property="remark"         column="REMARK"/>
+        <result property="statusName"     column="STATUS_NAME"/>
+        <result property="lockYn"         column="LOCK_YN"/>
     </resultMap>
 
-    <sql id="baseQuery">
+    <!-- Port từ select "getCoordLeaveInfoList" (sqlInfoApplyLeave.xml) dự án cũ.
+         Khác bản cũ: lọc ca theo mã ca (GET_AR_SHIFTNO) thay vì so tên ca. -->
+    <select id="selectList" resultMap="DtoResultMap"
+            parameterType="com.ait.ess.infoApplyAttendance.dto.EssCoordApplyAttendanceDto">
         SELECT HE.EMPID,
                HE.LOCAL_NAME,
-               AR.ITEM_NO,
+               ESS.ITEM_NO,
                GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME,
-               GET_GLOBAL_NAME(AR.SHIFT_NO, #{lang, jdbcType=VARCHAR}) SHIFT_NAME,
+               GET_GLOBAL_NAME(GET_AR_SHIFTNO(ESS.PERSON_ID, ESS.AR_DATE_STR, HE.CPNY_ID), #{lang, jdbcType=VARCHAR}) SHIFT_NAME,
+               GET_AR_SHIFTNO_WORKTIME(GET_AR_SHIFTNO(ESS.PERSON_ID, ESS.AR_DATE_STR, HE.CPNY_ID)) SHIFT_TIME,
+               TO_CHAR(CAST(AR_GET_NIGHT_WORK_HOURS(ESS.PERSON_ID, ESS.AR_DATE_STR,
+                       GET_AR_SHIFTNO(ESS.PERSON_ID, ESS.AR_DATE_STR, HE.CPNY_ID), HE.CPNY_ID) / 60 AS NUMBER(7, 3)),
+                       'FM9999990.999') NIGHT_WORK_HOURS,
                HE.POST_GRADE_NO,
                GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME,
-               GET_GLOBAL_NAME(AR.ITEM_NO, #{lang, jdbcType=VARCHAR}) ITEM_NAME,
-               AR.AR_DATE_STR AS AR_DATE_STR,
-               TO_CHAR(AR.FROM_TIME, 'YYYY/MM/DD HH24:MI') FROM_DATE,
-               TO_CHAR(AR.TO_TIME, 'YYYY/MM/DD HH24:MI') TO_TIME,
-               AR.QUANTITY,
-               AR.UNIT,
-               AR.REMARK,
-               GET_GLOBAL_NAME(AR.STATUS_CODE, #{lang, jdbcType=VARCHAR}) STATUS_NAME,
-               AR.LOCK_YN
-          FROM AR_DETAIL_HAE AR, HR_EMPLOYEE HE
-         WHERE AR.PERSON_ID = HE.PERSON_ID
-           AND AR.PERSON_ID NOT LIKE '111111%'
-           AND AR.ITEM_NO NOT IN (
-               '90000295', '90000296', '90000297', '90000298',
-               '90000299', '90000300', '90000301'
+               GET_GLOBAL_NAME(ESS.ITEM_NO, #{lang, jdbcType=VARCHAR}) ITEM_NAME,
+               TO_CHAR(TO_DATE(ESS.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AR_DATE_STR,
+               TO_CHAR(ESS.FROM_TIME, 'DD/MM/YYYY HH24:MI') FROM_DATE,
+               CASE WHEN ESS.FROM_TIME &gt;= ESS.TO_TIME THEN TO_CHAR(ESS.TO_TIME + 1, 'DD/MM/YYYY HH24:MI')
+                    ELSE TO_CHAR(ESS.TO_TIME, 'DD/MM/YYYY HH24:MI') END TO_DATE,
+               ESS.QUANTITY,
+               ESS.UNIT,
+               ESS.REMARK,
+               GET_GLOBAL_NAME(ESS.STATUS_CODE, #{lang, jdbcType=VARCHAR}) STATUS_NAME,
+               ESS.LOCK_YN
+          FROM AR_DETAIL_HAE ESS, HR_EMPLOYEE HE
+         WHERE ESS.PERSON_ID = HE.PERSON_ID
+           AND ESS.PERSON_ID NOT LIKE '111111%'
+           AND ESS.ITEM_NO NOT IN ('90000295', '90000296', '90000297', '90000298', '90000299',
+                                   '90000300', '90000301', '14015981', '14016213')
+        <if test="empTypeCode != null and empTypeCode != ''">
+           AND HE.EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="empOffice != null and empOffice != ''">
+           AND HE.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+        </if>
+        <if test="startDate != null and startDate != ''">
+           AND ESS.AR_DATE_STR &gt;= #{startDate, jdbcType=VARCHAR}
+        </if>
+        <if test="endDate != null and endDate != ''">
+           AND ESS.AR_DATE_STR &lt;= #{endDate, jdbcType=VARCHAR}
+        </if>
+        <if test="postFamilies != null and postFamilies != ''">
+           AND INSTR(',' || #{postFamilies, jdbcType=VARCHAR} || ',', ',' || HE.POST_FAMILY || ',') &gt; 0
+        </if>
+        <if test="keyword != null and keyword != ''">
+           AND ESS.PERSON_ID IN (
+               SELECT HR.PERSON_ID
+                 FROM HR_EMPLOYEE HR
+                WHERE HR.EMPID LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                   OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+                   OR CONVERTTOUNSIGN(UPPER(HR.CHINESE_PINYIN)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+                   OR CONVERTTOUNSIGN(UPPER(HR.ENGLISH_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
            )
-           AND AR.AR_DATE_STR &gt;= #{startDate, jdbcType=VARCHAR}
-           AND AR.AR_DATE_STR &lt;= #{endDate, jdbcType=VARCHAR}
+        </if>
+        <if test="shiftNo != null and shiftNo != ''">
+           AND GET_AR_SHIFTNO(ESS.PERSON_ID, ESS.AR_DATE_STR, HE.CPNY_ID) = #{shiftNo, jdbcType=VARCHAR}
+        </if>
+        <if test="itemNos != null and itemNos != ''">
+           AND INSTR(',' || #{itemNos, jdbcType=VARCHAR} || ',', ',' || ESS.ITEM_NO || ',') &gt; 0
+        </if>
+        <choose>
+            <when test="deptNos != null and deptNos != ''">
+           AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HE.DEPTNO || ',') &gt; 0
+            </when>
+            <otherwise>
+           <!-- Không chọn phòng ban: chỉ phòng ban mình quản lý (kể cả con) hoặc phụ trách chấm công. -->
            AND EXISTS (
                SELECT B1.DEPTID
                  FROM HR_DEPARTMENT B1
                 WHERE B1.DEPTNO = HE.DEPTNO
-               START WITH B1.DEPTNO IN (
-                   SELECT HRD.DEPTID
-                     FROM HR_DEPARTMENT HRD
-                    WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR}
-               )
+               START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                          FROM HR_DEPARTMENT HRD
+                                         WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
                CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO
                UNION
-               SELECT AR_SUPERVISOR_INFO.DEPTNO
-                 FROM AR_SUPERVISOR_INFO
-                WHERE AR_SUPERVISOR_INFO.DEPTNO = HE.DEPTNO
-                  AND AR_SUPERVISOR_INFO.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+               SELECT SI.DEPTNO
+                 FROM AR_SUPERVISOR_INFO SI
+                WHERE SI.DEPTNO = HE.DEPTNO
+                  AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR}
            )
-        <if test="keyword != null and keyword != ''">
-            AND (
-                UPPER(HE.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
-                OR CONVERTTOUNSIGN(UPPER(HE.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
-            )
-        </if>
-        <if test="deptNos != null and deptNos != ''">
-            AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HE.DEPTNO || ',') &gt; 0
-        </if>
-        <if test="shiftNo != null and shiftNo != ''">
-            AND AR.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
-        </if>
-        <if test="itemNoSearch != null and itemNoSearch != ''">
-            AND AR.ITEM_NO = #{itemNoSearch, jdbcType=VARCHAR}
-        </if>
-        <if test="statusCode != null and statusCode != ''">
-            AND AR.STATUS_CODE = #{statusCode, jdbcType=VARCHAR}
-        </if>
-        <if test="postFamily != null and postFamily != ''">
-            AND HE.POST_FAMILY = #{postFamily, jdbcType=VARCHAR}
-        </if>
-    </sql>
-
-    <select id="countList" resultType="int"
-            parameterType="com.ait.ess.infoApplyAttendance.dto.EssCoordApplyAttendanceDto">
-        SELECT COUNT(*) FROM (
-            <include refid="baseQuery"/>
-        )
-    </select>
-
-    <select id="selectListPage" resultMap="DtoResultMap"
-            parameterType="com.ait.ess.infoApplyAttendance.dto.EssCoordApplyAttendanceDto">
-        SELECT * FROM (
-            SELECT INNER_Q.*, ROWNUM AS RN FROM (
-                <include refid="baseQuery"/>
-                ORDER BY AR.AR_DATE_STR ASC, AR.CREATE_DATE DESC, HE.DEPTNO, HE.EMPID
-            ) INNER_Q
-            WHERE ROWNUM &lt;= #{start, jdbcType=INTEGER} + #{length, jdbcType=INTEGER}
-        ) WHERE RN &gt; #{start, jdbcType=INTEGER}
+            </otherwise>
+        </choose>
+         ORDER BY ESS.AR_DATE_STR ASC, ESS.CREATE_DATE DESC, HE.DEPTNO, HE.EMPID
     </select>
 
 </mapper>

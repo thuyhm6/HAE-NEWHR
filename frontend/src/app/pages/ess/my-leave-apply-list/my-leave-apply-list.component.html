@@ -1,132 +1,155 @@
-<div class="al-page">
-  <nz-card class="al-search-card">
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('al.label.leaveType', 'Loại nghỉ phép') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="al-leave-type" [ngModel]="leaveTypeCode()" (ngModelChange)="leaveTypeCode.set($event)" name="alLeaveType" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('al.select.allOption', '-- Tất cả --')">
-                <nz-option *ngFor="let opt of leaveTypeOptions()" [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('al.label.affirmFlag', 'Trạng thái duyệt') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="al-affirm-flag" [ngModel]="affirmFlag()" (ngModelChange)="affirmFlag.set($event)" name="alAffirmFlag" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('al.select.allOption', '-- Tất cả --')">
-                <nz-option *ngFor="let opt of affirmFlagOptions()" [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('al.label.workDate', 'Ngày công') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="al-from-date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" name="alFromDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>&nbsp;</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="al-to-date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" name="alToDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>&nbsp;</nz-form-label>
-            <nz-form-control>
-              <button id="al-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-                <span nz-icon nzType="search"></span>
-                {{ i18n.t('al.btn.search', 'Tra cứu') }}
-              </button>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-      </div>
+<div class="mla-page">
+  <app-ess-personal-head></app-ess-personal-head>
+
+  <nz-card nzSize="small">
+    <form nz-form nzLayout="inline" class="mla-form" (ngSubmit)="search()">
+      <nz-form-item>
+        <nz-form-label nzFor="mla-leave-type">{{ i18n.t('ess.infoApply.attendance_type', 'Loại nghỉ phép') }}</nz-form-label>
+        <nz-form-control>
+          <nz-select
+            nzId="mla-leave-type"
+            class="mla-select"
+            name="mlaLeaveType"
+            nzAllowClear
+            nzShowSearch
+            [nzPlaceHolder]="i18n.t('ess.infoApply.whole', 'Tất cả')"
+            [ngModel]="leaveTypeCode()"
+            (ngModelChange)="leaveTypeCode.set($event)"
+          >
+            @for (opt of leaveTypeOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="mla-affirm-flag">{{ i18n.t('ess.affirmApply.title.remark.shenpizhuangtai', 'Trạng thái duyệt') }}</nz-form-label>
+        <nz-form-control>
+          <nz-select
+            nzId="mla-affirm-flag"
+            class="mla-select"
+            name="mlaAffirmFlag"
+            nzAllowClear
+            [nzPlaceHolder]="i18n.t('ess.infoApply.whole', 'Tất cả')"
+            [ngModel]="affirmFlag()"
+            (ngModelChange)="affirmFlag.set($event)"
+          >
+            @for (opt of affirmFlagOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="mla-from-date">{{ i18n.t('ess.infoApply.attendance_date', 'Ngày công') }}</nz-form-label>
+        <nz-form-control>
+          <div class="mla-range">
+            <nz-date-picker nzId="mla-from-date" name="mlaFromDate" nzFormat="dd/MM/yyyy" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)"></nz-date-picker>
+            <span>~</span>
+            <nz-date-picker nzId="mla-to-date" name="mlaToDate" nzFormat="dd/MM/yyyy" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)"></nz-date-picker>
+          </div>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <button id="mla-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
+      </nz-form-item>
     </form>
   </nz-card>
 
-  <nz-card class="al-table-card">
-    <div class="al-toolbar">
+  <nz-card nzSize="small">
+    <div class="mla-toolbar">
+      <button id="mla-cancel-btn" nz-button nzDanger (click)="cancelSelected()">
+        <span nz-icon nzType="close-circle"></span>
+        {{ i18n.t('ess.affirmApply.title.quxiaoshenqing', 'Hủy bỏ') }}
+      </button>
+      <button id="mla-apply-btn" nz-button nzType="primary" (click)="goApply()">
+        <span nz-icon nzType="plus-circle"></span>
+        {{ i18n.t('ess.infoApply.attendance_applicated', 'Xin nghỉ phép') }}
+      </button>
       <input
-        id="al-quick-filter"
+        id="mla-quick-filter"
+        class="mla-quick-filter"
         nz-input
+        [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
         [ngModel]="quickFilter()"
-        (ngModelChange)="onQuickFilterChange($event)"
-        [placeholder]="i18n.t('al.placeholder.quickFilter', 'Lọc nhanh...')"
-        style="max-width: 240px"
+        (ngModelChange)="quickFilter.set($event)"
       />
-      <div class="al-toolbar-actions">
-        <button id="al-cancel-btn" nz-button nzDanger (click)="cancelSelected()">
-          <span nz-icon nzType="close-circle"></span>
-          {{ i18n.t('al.btn.cancel', 'Hủy bỏ') }}
-        </button>
-        <button id="al-apply-btn" nz-button nzType="primary" (click)="goApply()">
-          <span nz-icon nzType="plus-circle"></span>
-          {{ i18n.t('al.btn.applyLeave', 'Xin nghỉ phép') }}
-        </button>
-      </div>
     </div>
 
-    <nz-table id="al-data-table" #alTable [nzData]="filteredRows()" [nzLoading]="loading()" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }" nzSize="small">
+    <nz-table
+      id="mla-data-table"
+      #mlaTable
+      nzBordered
+      nzSize="small"
+      [nzData]="filteredRows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="50"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="totalTpl"
+      [nzScroll]="{ x: '1400px', y: 'calc(100vh - 470px)' }"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
+    >
       <thead>
         <tr>
-          <th nzWidth="40px" class="al-col-center">
-            <label nz-checkbox [ngModel]="checkAll()" (ngModelChange)="toggleAll($event)"></label>
-          </th>
-          <th nzWidth="40px" class="al-col-center">NO</th>
-          <th>{{ i18n.t('al.col.leaveType', 'Loại nghỉ phép') }}</th>
-          <th class="al-col-center">{{ i18n.t('al.col.applyDate', 'Ngày xin phép') }}</th>
-          <th class="al-col-center">{{ i18n.t('al.col.fromDate', 'Ngày bắt đầu') }}</th>
-          <th class="al-col-center">{{ i18n.t('al.col.fromTime', 'Giờ bắt đầu') }}</th>
-          <th class="al-col-center">{{ i18n.t('al.col.toDate', 'Ngày kết thúc') }}</th>
-          <th class="al-col-center">{{ i18n.t('al.col.toTime', 'Giờ kết thúc') }}</th>
-          <th class="al-col-center">{{ i18n.t('al.col.duration', 'Thời lượng') }}</th>
-          <th>{{ i18n.t('al.col.reason', 'Lý do') }}</th>
-          <th class="al-col-center">{{ i18n.t('al.col.status', 'Trạng thái') }}</th>
-          <th>{{ i18n.t('al.col.hrComment', 'Ý kiến nhân sự') }}</th>
-          <th class="al-col-center">{{ i18n.t('al.col.confirm', 'Xác nhận') }}</th>
-          <th>{{ i18n.t('al.col.inputBy', 'Người nhập') }}</th>
+          <th nzWidth="50px" nzAlign="center">NO</th>
+          <th nzWidth="45px" nzAlign="center" [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="toggleAll($event)"></th>
+          <th nzWidth="140px" nzAlign="center" [nzSortFn]="sortLeaveType">{{ i18n.t('ess.infoApply.attendance_type', 'Loại nghỉ phép') }}</th>
+          <th nzWidth="105px" nzAlign="center" [nzSortFn]="sortApplyDate">{{ i18n.t('ess.viewApply.title.applyDate', 'Ngày xin phép') }}</th>
+          <th nzWidth="105px" nzAlign="center" [nzSortFn]="sortFromDate">{{ i18n.t('hr.viewTranslate.title.PUBLIC_START_DATE', 'Ngày bắt đầu') }}</th>
+          <th nzWidth="90px" nzAlign="center" [nzSortFn]="sortFromTime">{{ i18n.t('ess.infoApply.title.startTime', 'Thời gian bắt đầu') }}</th>
+          <th nzWidth="105px" nzAlign="center" [nzSortFn]="sortToDate">{{ i18n.t('hr.viewTranslate.title.PUBLIC_END_DATE', 'Ngày kết thúc') }}</th>
+          <th nzWidth="90px" nzAlign="center" [nzSortFn]="sortToTime">{{ i18n.t('ess.infoApply.end_time', 'Thời gian kết thúc') }}</th>
+          <th nzWidth="120px" nzAlign="center" [nzSortFn]="sortLength">{{ i18n.t('ess.infoApply.duration', 'Thời lượng') }}</th>
+          <th nzWidth="240px" nzAlign="center" [nzSortFn]="sortReason">{{ i18n.t('ess.infoApply.Reason', 'Lý do') }}</th>
+          <th nzWidth="170px" nzAlign="center" [nzSortFn]="sortStatus">{{ i18n.t('ar.attendanceView.viewNoSwipingCard.status', 'Trạng thái') }}</th>
+          <th nzWidth="90px" nzAlign="center" [nzSortFn]="sortLock">{{ i18n.t('ess.infoApply.LOCK_STATUS.Z', 'Trạng thái khóa') }}</th>
+          <th nzWidth="170px" nzAlign="center" [nzSortFn]="sortCreatedBy">{{ i18n.t('ess.infoApply.CREATEPERSON', 'Người nhập') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of alTable.data; track $index; let idx = $index) {
+        @for (row of mlaTable.data; track row.applyNo; let idx = $index) {
           <tr>
-            <td class="al-col-center" (click)="$event.stopPropagation()">
+            <td nzAlign="center">{{ (mlaTable.nzPageIndex - 1) * mlaTable.nzPageSize + idx + 1 }}</td>
+            <td nzAlign="center">
               @if (isCancelable(row)) {
                 <label nz-checkbox [ngModel]="isChecked(row)" (ngModelChange)="toggleRow(row, $event)"></label>
               }
             </td>
-            <td class="al-col-center">{{ idx + 1 }}</td>
-            <td>
-              <a class="al-name-link" (click)="openDetail(row)">{{ row.leaveTypeName || row.leaveTypeCode }}</a>
+            <td nzAlign="center">
+              <a class="mla-link" [title]="i18n.t('ar.viewApplyAttenanceManagentInfoList.MINGXICHAKAN.b', 'Xem')" (click)="openDetail(row)">
+                {{ row.leaveTypeName || row.leaveTypeCode }}
+              </a>
             </td>
-            <td class="al-col-center">{{ row.applyDate }}</td>
-            <td class="al-col-center">{{ row.leaveFromDate }}</td>
-            <td class="al-col-center">{{ row.leaveFromTimeOnly }}</td>
-            <td class="al-col-center">{{ row.leaveToDate }}</td>
-            <td class="al-col-center">{{ row.leaveToTimeOnly }}</td>
-            <td class="al-col-center">{{ formatDuration(row.applyLength, row.dayHours) }}</td>
+            <td nzAlign="center">{{ row.applyDate }}</td>
+            <td nzAlign="center">{{ row.leaveFromDate }}</td>
+            <td nzAlign="center">{{ row.leaveFromTimeOnly }}</td>
+            <td nzAlign="center">{{ row.leaveToDate }}</td>
+            <td nzAlign="center">{{ row.leaveToTimeOnly }}</td>
+            <td nzAlign="center">{{ formatDuration(row) }}</td>
             <td>{{ row.leaveReason }}</td>
-            <td class="al-col-center">{{ row.affirmFlagName || row.affirmFlag }}</td>
-            <td>{{ row.hrComment }}</td>
-            <td class="al-col-center">{{ row.confirmFlagName }}</td>
-            <td>{{ row.createdBy }}{{ row.createdIp ? ' ' + row.createdIp : '' }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="14" class="al-col-center">{{ i18n.t('al.msg.noData', 'Không có dữ liệu') }}</td>
+            <td nzAlign="center">
+              {{ row.affirmFlagName || row.affirmFlag }}
+              @if (confirmText(row)) {
+                <div class="mla-confirm">{{ confirmText(row) }}</div>
+              }
+            </td>
+            <td nzAlign="center">
+              @if (isLocked(row)) {
+                <nz-tag nzColor="red">Locked</nz-tag>
+              } @else {
+                <nz-tag>No lock</nz-tag>
+              }
+            </td>
+            <td nzAlign="center">{{ row.createdBy }} {{ row.createdIp }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #totalTpl let-total let-range="range">{{ range[0] }}-{{ range[1] }} / {{ total }}</ng-template>
   </nz-card>
 </div>
 

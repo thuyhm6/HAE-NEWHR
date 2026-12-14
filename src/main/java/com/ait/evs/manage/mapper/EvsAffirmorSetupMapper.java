@@ -45,4 +45,25 @@ public interface EvsAffirmorSetupMapper {
 
     /** Xóa các đối tượng đánh giá theo danh sách SEQ */
     void deleteObjects(@Param("seqList") List<String> seqList);
+
+    /** Xóa người đánh giá (EVS_AFFIRM) của các đối tượng bị xóa */
+    void deleteAffirmsByObjects(@Param("seqList") List<String> seqList);
+
+    /** Đối tượng chưa đăng ký (EVS_OBJECT_BAK chưa có trong EVS_OBJECT) - searchType = 0 */
+    List<EvsAffirmorSetupDto> selectListNo(EvsAffirmorSetupDto dto);
+
+    /** Danh sách người xác nhận (EVS_OBJECT_CONFIRM) - viewEvsConfirmSetupList */
+    List<EvsAffirmorSetupDto> selectConfirmList(EvsAffirmorSetupDto dto);
+
+    /** Gọi PR_MODIFY_CONFIRM_INFO lưu người xác nhận theo cấp */
+    void callModifyConfirmInfo(EvsAffirmorSetupDto dto);
+
+    /** Tình trạng đăng ký mục tiêu (EVS_OBJECT + EVS_ITEM_SST) - viewEvsTargetInfoList */
+    List<EvsAffirmorSetupDto> selectTargetInfoList(EvsAffirmorSetupDto dto);
+
+    /** Email người đánh giá cấp 1, 2 của đợt */
+    List<EvsAffirmorSetupDto> selectAffirmorEmailList(EvsAffirmorSetupDto dto);
+
+    /** Email đối tượng được đánh giá của đợt */
+    List<EvsAffirmorSetupDto> selectObjectEmailList(EvsAffirmorSetupDto dto);
 }

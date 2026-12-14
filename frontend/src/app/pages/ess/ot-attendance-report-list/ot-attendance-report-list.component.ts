@@ -100,7 +100,6 @@ export class OtAttendanceReportListComponent implements OnInit {
     this.exportFileName = data['exportFileName'] ?? this.exportFileName;
 
     await this.loadFilterOptions();
-    await this.search();
   }
 
   private async loadFilterOptions(): Promise<void> {

@@ -7,8 +7,5 @@ import java.util.List;
 
 @Mapper
 public interface EssCoordApplyAttendanceMapper {
-
-    int countList(EssCoordApplyAttendanceDto params);
-
-    List<EssCoordApplyAttendanceDto> selectListPage(EssCoordApplyAttendanceDto params);
+    List<EssCoordApplyAttendanceDto> selectList(EssCoordApplyAttendanceDto params);
 }

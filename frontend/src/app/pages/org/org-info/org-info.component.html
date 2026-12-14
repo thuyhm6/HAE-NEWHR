@@ -18,6 +18,33 @@
     </button>
   </ng-template>
 
+  <!-- Điều kiện tìm kiếm bản cũ: Phòng ban + checkbox Trưởng phòng / Hình ảnh + Tra cứu / In -->
+  <div class="oin-filter">
+    <label for="oin-dept">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
+    <nz-tree-select
+      id="oin-dept"
+      class="oin-dept"
+      [nzNodes]="deptNodes()"
+      [(ngModel)]="deptNo"
+      nzShowSearch
+      nzAllowClear
+      [nzDropdownMatchSelectWidth]="false"
+      [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+    ></nz-tree-select>
+    <label nz-checkbox id="oin-show-manager" [ngModel]="showManager()" (ngModelChange)="showManager.set($event)">
+      {{ i18n.t('org.orgManage.DEPARTMENT_INFORMATION.Z', 'Trưởng phòng') }}
+    </label>
+    <label nz-checkbox id="oin-show-photo" [ngModel]="showPhoto()" (ngModelChange)="showPhoto.set($event)">
+      {{ i18n.t('org.orgManage.DEPARTMENT_PHOTO.Z', 'Hình ảnh') }}
+    </label>
+    <button nz-button nzType="primary" nzSize="small" id="oin-search" (click)="loadTree()">
+      <span nz-icon nzType="search"></span> {{ i18n.t('public.title.search', 'Tra cứu') }}
+    </button>
+    <button nz-button nzSize="small" id="oin-print" (click)="printChart()">
+      <span nz-icon nzType="printer"></span> {{ i18n.t('org.title.PRINT', 'In') }}
+    </button>
+  </div>
+
   <div class="org-container">
     <div *ngIf="loading()" class="oin-status">
       <span nz-icon nzType="loading" nzSpin></span>
@@ -43,9 +70,23 @@
         <div class="org-card-wrap" *ngFor="let n of layout().nodes; trackBy: trackNode"
              [style.transform]="'translate(' + n.x + 'px,' + n.y + 'px)'">
           <app-org-chart-card [node]="n.data" [hasChildren]="n.hasChildren" [collapsed]="n.collapsed"
-                              [toggleFn]="toggleNode"></app-org-chart-card>
+                              [toggleFn]="toggleNode" [showManager]="showManager() || showPhoto()"
+                              [showPhoto]="showPhoto()" [managerClickFn]="openDeptDetail"></app-org-chart-card>
         </div>
       </div>
     </div>
   </div>
 </nz-card>
+
+<!-- Thông tin phòng ban (bản cũ $.pdialog viewCurrentOrgDetailInfo 500x500) -->
+<nz-modal
+  [nzVisible]="!!detailDeptNo()"
+  [nzTitle]="i18n.t('org.title.DEPT_INFO', 'Thông tin phòng ban')"
+  [nzFooter]="null"
+  nzWidth="900px"
+  (nzOnCancel)="detailDeptNo.set(null)"
+>
+  <ng-container *nzModalContent>
+    <app-org-current-dept-detail [deptNo]="detailDeptNo()" (navigated)="detailDeptNo.set(null)"></app-org-current-dept-detail>
+  </ng-container>
+</nz-modal>

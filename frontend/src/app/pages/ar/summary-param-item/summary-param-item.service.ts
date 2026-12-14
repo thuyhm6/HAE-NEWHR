@@ -2,84 +2,86 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { SummaryItemRow } from '../summary-item/summary-item.service';
+
 export interface SummaryParamItemRow {
-  paramNo?: string;
-  itemNo?: string;
-  itemNameVi?: string;
-  itemNameEn?: string;
-  itemNameZh?: string;
-  itemNameKo?: string;
-  companyName?: string;
+  paramNo: string;
+  itemNo: string;
+  staItemId?: string;
+  itemName?: string;
+  cpnyId?: string;
+  cpnyName?: string;
   unit?: string;
-  minUnit?: number;
-  calOrder?: number;
-  manageFlag?: number;
-  orderno?: number;
+  minUnit?: string;
   activity?: number;
+  calOrder?: number;
 }
 
-export interface SummaryParamItemSavePayload {
+export interface SummaryParamItemSaveRequest {
   paramNo: string | null;
   itemNo: string;
-  unit: string | null;
-  minUnit: number | null;
-  manageFlag: number | null;
-  orderno: number | null;
+  unit: string;
+  minUnit: string;
   activity: number;
-  calOrder?: number | null;
 }
 
-export interface AvailableItemOption {
-  itemNo: string;
-  nameVi?: string;
-}
-
-export interface SaveResponse {
+export interface SummaryParamItemResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
-  error?: string;
 }
 
-const LIST_URL = '/ar/attendanceSettings/api/arStaItemParam';
-const AVAILABLE_ITEMS_URL = '/ar/attendanceSettings/api/arStaItemParam/availableItems';
-const SAVE_URL = '/ar/attendanceSettings/api/arStaItemParam/save';
+/** Đơn vị (UNIT) bản cũ. */
+export const SUMMARY_PARAM_UNITS: { value: string; key: string; fallback: string }[] = [
+  { value: 'DAY', key: 'ar.viewsummaryparameteritem.title.day', fallback: 'Ngày' },
+  { value: 'HOUR', key: 'ar.viewsummaryparameteritem.title.hour', fallback: 'Tiếng' },
+  { value: 'MINUTE', key: 'ar.viewsummaryparameteritem.title.minite', fallback: 'Phút' },
+  { value: 'TIME', key: 'ar.viewsummaryparameteritem.title.count', fallback: 'Số lượng' },
+];
+
+/** Giá trị nhỏ nhất (MIN_UNIT) bản cũ. */
+export const SUMMARY_PARAM_MIN_UNITS = ['0.5', '1', '0.25', '0.05', '0.01'];
+
+const LIST_URL = '/ar/attendanceSettings/api/staItemParam/list';
+const DETAIL_URL = '/ar/attendanceSettings/api/staItemParam/detail';
+const AVAILABLE_URL = '/ar/attendanceSettings/api/staItemParam/availableItems';
+const SAVE_URL = '/ar/attendanceSettings/api/staItemParam/save';
+const DELETE_URL = '/ar/attendanceSettings/api/staItemParam/delete';
+const SWAP_URL = '/ar/attendanceSettings/api/staItemParam/swapOrder';
 
 /**
- * CRUD phẳng "Thông số Hạng mục tổng hợp" (AR_STA_ITEM_PARAM) - port lại từ
- * ar/attendanceSettings/viewSummaryParamItem.html (đã xoá). Danh sách nhỏ
- * (cấu hình hệ thống) nên dùng nz-table phân trang phía client.
+ * Thông số hạng mục tổng hợp (AR_STA_ITEM_PARAM) - port từ ar/attendanceSettings/viewSummaryParamItem.jsp (dự án cũ).
+ * Backend: ArStaItemParamController.
  */
 @Injectable({ providedIn: 'root' })
 export class SummaryParamItemService {
   private readonly http = inject(HttpClient);
 
-  getList(searchText?: string): Promise<SummaryParamItemRow[]> {
+  getList(itemName?: string): Promise<SummaryParamItemRow[]> {
     const params: Record<string, string> = {};
-    if (searchText) params['searchText'] = searchText;
+    if (itemName) params['itemName'] = itemName;
     return firstValueFrom(this.http.get<SummaryParamItemRow[]>(LIST_URL, { params }));
   }
 
-  getById(paramNo: string): Promise<SummaryParamItemRow> {
-    return firstValueFrom(this.http.get<SummaryParamItemRow>(`${LIST_URL}/${paramNo}`));
+  getDetail(paramNo: string): Promise<SummaryParamItemRow> {
+    return firstValueFrom(this.http.get<SummaryParamItemRow>(DETAIL_URL, { params: { paramNo } }));
   }
 
-  /** Backend trả về raw Map (resultType="java.util.Map") - Oracle có thể trả
-   * key viết hoa (ITEMNO/NAMEVI) tùy driver, nên đọc phòng thủ nhiều biến
-   * thể tên khóa, giữ đúng cách xử lý phòng thủ ở bản gốc (`itm.itemNo ||
-   * itm.ITEMNO || itm.ITEM_NO`). */
-  async getAvailableItems(): Promise<AvailableItemOption[]> {
-    const raw = await firstValueFrom(this.http.get<Record<string, unknown>[]>(AVAILABLE_ITEMS_URL));
-    return (raw || []).map((it) => ({
-      itemNo: String(it['itemNo'] ?? it['ITEMNO'] ?? it['ITEM_NO'] ?? ''),
-      nameVi: (it['nameVi'] ?? it['NAMEVI'] ?? it['NAME_VI']) as string | undefined,
-    }));
+  getAvailableItems(): Promise<SummaryItemRow[]> {
+    return firstValueFrom(this.http.get<SummaryItemRow[]>(AVAILABLE_URL));
   }
 
-  save(payload: SummaryParamItemSavePayload): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(SAVE_URL, payload));
+  save(payload: SummaryParamItemSaveRequest): Promise<SummaryParamItemResponse> {
+    return firstValueFrom(this.http.post<SummaryParamItemResponse>(SAVE_URL, payload));
   }
 
-  delete(paramNo: string): Promise<SaveResponse> {
-    return firstValueFrom(this.http.delete<SaveResponse>(`${LIST_URL}/delete/${paramNo}`));
+  delete(paramNo: string): Promise<SummaryParamItemResponse> {
+    return firstValueFrom(this.http.post<SummaryParamItemResponse>(DELETE_URL, null, { params: { paramNo } }));
+  }
+
+  swapOrder(paramNo: string, otherParamNo: string): Promise<SummaryParamItemResponse> {
+    return firstValueFrom(
+      this.http.post<SummaryParamItemResponse>(SWAP_URL, null, { params: { paramNo, otherParamNo } }),
+    );
   }
 }

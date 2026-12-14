@@ -33,6 +33,14 @@ export interface OtBatchRow {
   updateDate?: string;
   postFamily?: string;
   shiftEndTime?: string;
+  affirmFlagName?: string;
+  offsetYn?: string;
+  shiftName?: string;
+  shiftTime?: string;
+  weekdayOtTotal?: string;
+  saturdayOtTotal?: string;
+  weekendOtTotal?: string;
+  holidayOtTotal?: string;
 }
 
 export interface OtBatchFilter {
@@ -42,6 +50,12 @@ export interface OtBatchFilter {
   toDate?: string;
   affirmFlag?: string;
   confirmFlag?: string;
+  keyword?: string;
+  deptNo?: string;
+  shiftNo?: string;
+  otTypeCode?: string;
+  /** '1' = bỏ đơn đã hủy. */
+  cancelFlag?: string;
 }
 
 export interface ApproverInput {
@@ -73,6 +87,7 @@ export interface SaveResponse {
   success: boolean;
   message?: string;
   error?: string;
+  messageKey?: string;
 }
 
 export interface CancelBatchResponse {
@@ -94,6 +109,7 @@ const OT_TOTALS_URL = '/ar/attendanceMintenance/api/overtime/ot-totals';
 const SAVE_BATCH_URL = '/ar/attendanceMintenance/api/overtime/saveBatch';
 const RESUBMIT_URL = '/ar/attendanceMintenance/api/overtime/resubmit';
 const CANCEL_BATCH_URL = '/ar/attendanceMintenance/api/overtime/cancel-batch';
+const DELETE_BATCH_URL = '/ar/attendanceMintenance/api/overtime/deleteBatch';
 const IMPORT_URL = '/sy/excel/api/importTemplate';
 export const IMPORT_TEMPLATE_NAME = 'OvertimeApply_add_Template';
 export const DOWNLOAD_TEMPLATE_URL = `/sy/excel/api/downloadTemplate?templateName=${IMPORT_TEMPLATE_NAME}`;
@@ -144,6 +160,11 @@ export class ApplyOtBatchService {
 
   cancelBatch(applyNos: string[]): Promise<CancelBatchResponse> {
     return firstValueFrom(this.http.post<CancelBatchResponse>(CANCEL_BATCH_URL, { applyNos }));
+  }
+
+  /** Nút "Xóa" - port delOtApplyAffirmForBatch (xóa mềm + hủy phê duyệt). */
+  deleteBatch(applyNos: string[]): Promise<SaveResponse> {
+    return firstValueFrom(this.http.post<SaveResponse>(DELETE_BATCH_URL, { applyNos }));
   }
 
   importTemplate(file: File): Promise<ImportResponse> {

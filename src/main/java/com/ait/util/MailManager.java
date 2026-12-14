@@ -86,10 +86,20 @@ public class MailManager {
         return "1".equals(APPROVAL_SEND_FLAG);
     }
 
+    /** Bật job đồng bộ trạng thái phê duyệt (SendEmailScheduler) - chỉ dùng để ghi log kiểm tra cấu hình. */
+    @Value("${approval.sync.enabled:true}")
+    private String APPROVAL_SYNC_ENABLED;
+
     @PostConstruct
     public void logApprovalConfig() {
         logger.info("[Clever] Approval send-flag={}, approval={}, org={}, slo={}",
                 APPROVAL_SEND_FLAG, APPROVAL_WEBSERVICE_URL, ORG_WEBSERVICE_URL, SLO_WEBSERVICE_URL);
+        if ("true".equalsIgnoreCase(APPROVAL_SYNC_ENABLED)) {
+            logger.info("[Clever] approval.sync.enabled=true -> job đồng bộ trạng thái phê duyệt ĐANG BẬT.");
+        } else {
+            logger.warn("[Clever] approval.sync.enabled={} -> job đồng bộ trạng thái phê duyệt ĐANG TẮT "
+                    + "(SendEmailScheduler không được tạo). Bật bằng -DAPPROVAL_SYNC_ENABLED=true.", APPROVAL_SYNC_ENABLED);
+        }
     }
 
     	/**

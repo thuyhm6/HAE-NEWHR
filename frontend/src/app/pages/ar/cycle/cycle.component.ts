@@ -1,9 +1,7 @@
-import { CommonModule, formatDate } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
-import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -11,72 +9,64 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
-import { NzSwitchModule } from 'ng-zorro-antd/switch';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTagModule } from 'ng-zorro-antd/tag';
 
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
-import { CycleRow, CycleSavePayload, CycleService } from './cycle.service';
+import { SyLanguageNamesComponent } from '../../../shared/sy-language-names/sy-language-names.component';
+import { SyLanguageName, SyLanguageNamesService } from '../../../shared/sy-language-names/sy-language-names.service';
+import { CycleRow, CycleService } from './cycle.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 /**
- * CRUD phẳng danh mục "Chi nhánh / chu kỳ chấm công" - port lại từ
- * ar/attendanceSettings/viewCycle.html (đã xoá). Khác bản gốc (input số 0/1
- * cho Trạng thái): dùng `nz-switch`, cùng ý nghĩa nghiệp vụ.
+ * Khoảng thời gian chấm công - port từ ar/attendanceSettings/viewCycle.jsp,
+ * addCycleView.jsp, updateCycleView.jsp (dự án Hanwha_HAE cũ).
+ * - Tra cứu theo tên khoảng thời gian; toolbar Thêm/Sửa/Xóa theo dòng chọn.
+ * - Form: tên đa ngôn ngữ (<ait:SyLanguage/>), ngày bắt đầu/kết thúc (1-31), sử dụng Có/Không.
+ * - Xóa bị chặn khi khoảng thời gian đã được dùng ở tham số công ty.
  */
 @Component({
   selector: 'app-cycle',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     NzButtonModule,
     NzCardModule,
-    NzDatePickerModule,
     NzFormModule,
     NzGridModule,
     NzIconModule,
     NzInputModule,
     NzInputNumberModule,
     NzModalModule,
-    NzSwitchModule,
+    NzRadioModule,
     NzTableModule,
-    NzTagModule,
+    SyLanguageNamesComponent,
   ],
   templateUrl: './cycle.component.html',
   styleUrl: './cycle.component.scss',
 })
 export class CycleComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
   protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
   private readonly service = inject(CycleService);
+  private readonly languageService = inject(SyLanguageNamesService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly keyword = signal('');
-
-  protected readonly listLoading = signal(false);
+  protected readonly statName = signal('');
+  protected readonly loading = signal(false);
   protected readonly rows = signal<CycleRow[]>([]);
+  protected readonly selectedNo = signal<string | null>(null);
 
-  protected readonly modalVisible = signal(false);
-  protected readonly modalIsEdit = signal(false);
-  protected readonly savingRecord = signal(false);
+  protected readonly editVisible = signal(false);
+  protected readonly saving = signal(false);
   protected readonly formStatNo = signal<string | null>(null);
-  protected readonly formNameVi = signal('');
-  protected readonly formNameEn = signal('');
-  protected readonly formNameZh = signal('');
-  protected readonly formNameKo = signal('');
+  protected readonly formNames = signal<SyLanguageName[]>([]);
   protected readonly formStartDay = signal<number | null>(null);
   protected readonly formEndDay = signal<number | null>(null);
-  protected readonly formValidDateFrom = signal<Date | null>(null);
-  protected readonly formValidDateTo = signal<Date | null>(null);
-  protected readonly formBeginMonthOffset = signal<number | null>(0);
-  protected readonly formEndMonthOffset = signal<number | null>(0);
-  protected readonly formOrderno = signal<number | null>(null);
-  protected readonly formActive = signal(true);
+  protected readonly formActivity = signal(1);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -84,131 +74,110 @@ export class CycleComponent implements OnInit {
   }
 
   async search(): Promise<void> {
-    this.listLoading.set(true);
+    this.loading.set(true);
     try {
-      this.rows.set(await this.service.getList(this.keyword() || undefined));
+      this.rows.set(await this.service.getList(this.statName().trim() || undefined));
+      this.selectedNo.set(null);
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
-      this.listLoading.set(false);
+      this.loading.set(false);
     }
   }
 
-  clearSearch(): void {
-    this.keyword.set('');
-    this.search();
-  }
-
-  private toApiDate(value: Date | null): string | null {
-    return value ? formatDate(value, 'yyyy-MM-dd', 'en-US') : null;
-  }
-
-  private parseApiDate(value: string | undefined): Date | null {
-    if (!value) return null;
-    const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) return null;
-    return new Date(+m[1], +m[2] - 1, +m[3]);
-  }
-
-  openAddModal(): void {
-    this.modalIsEdit.set(false);
+  async openAdd(): Promise<void> {
+    try {
+      this.formNames.set(await this.languageService.getLanguageNames());
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+      return;
+    }
     this.formStatNo.set(null);
-    this.formNameVi.set('');
-    this.formNameEn.set('');
-    this.formNameZh.set('');
-    this.formNameKo.set('');
     this.formStartDay.set(null);
     this.formEndDay.set(null);
-    this.formValidDateFrom.set(null);
-    this.formValidDateTo.set(null);
-    this.formBeginMonthOffset.set(0);
-    this.formEndMonthOffset.set(0);
-    this.formOrderno.set(null);
-    this.formActive.set(true);
-    this.modalVisible.set(true);
+    this.formActivity.set(1);
+    this.editVisible.set(true);
   }
 
-  async openEditModal(statNo: string | undefined): Promise<void> {
-    if (!statNo) return;
+  async openEdit(statNo: string | null = this.selectedNo()): Promise<void> {
+    if (!statNo) {
+      this.message.warning(this.i18n.t('common.selectRowRequired', 'Vui lòng chọn một bản ghi!'));
+      return;
+    }
     try {
-      const d = await this.service.getById(statNo);
-      this.modalIsEdit.set(true);
-      this.formStatNo.set(d.statNo ?? statNo);
-      this.formNameVi.set(d.nameVi ?? '');
-      this.formNameEn.set(d.nameEn ?? '');
-      this.formNameZh.set(d.nameZh ?? '');
-      this.formNameKo.set(d.nameKo ?? '');
+      const d = await this.service.getDetail(statNo);
+      this.formStatNo.set(d.statNo);
+      this.formNames.set(d.names ?? []);
       this.formStartDay.set(d.startDay ?? null);
       this.formEndDay.set(d.endDay ?? null);
-      this.formValidDateFrom.set(this.parseApiDate(d.validDateFrom));
-      this.formValidDateTo.set(this.parseApiDate(d.validDateTo));
-      this.formBeginMonthOffset.set(d.beginMonthOffset ?? 0);
-      this.formEndMonthOffset.set(d.endMonthOffset ?? 0);
-      this.formOrderno.set(d.orderno ?? null);
-      this.formActive.set((d.activity ?? 1) === 1);
-      this.modalVisible.set(true);
+      this.formActivity.set(d.activity === 0 ? 0 : 1);
+      this.editVisible.set(true);
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     }
   }
 
-  closeModal(): void {
-    this.modalVisible.set(false);
+  closeEdit(): void {
+    this.editVisible.set(false);
   }
 
-  async saveRecord(): Promise<void> {
-    if (!this.formNameVi().trim()) {
-      this.message.warning(this.i18n.t('common.msg.enterNameVi', 'Vui lòng nhập Tên tiếng Việt'));
+  private validDay(v: number | null): boolean {
+    return v != null && Number.isInteger(v) && v >= 1 && v <= 31;
+  }
+
+  async save(): Promise<void> {
+    if (!SyLanguageNamesService.isComplete(this.formNames()) || !this.validDay(this.formStartDay()) || !this.validDay(this.formEndDay())) {
+      this.message.warning(this.i18n.t('common.requiredFields', 'Vui lòng nhập đầy đủ thông tin bắt buộc'));
       return;
     }
-    const payload: CycleSavePayload = {
-      statNo: this.formStatNo(),
-      nameVi: this.formNameVi().trim(),
-      nameEn: this.formNameEn().trim(),
-      nameZh: this.formNameZh().trim(),
-      nameKo: this.formNameKo().trim(),
-      startDay: this.formStartDay(),
-      endDay: this.formEndDay(),
-      validDateFrom: this.toApiDate(this.formValidDateFrom()),
-      validDateTo: this.toApiDate(this.formValidDateTo()),
-      beginMonthOffset: this.formBeginMonthOffset(),
-      endMonthOffset: this.formEndMonthOffset(),
-      orderno: this.formOrderno(),
-      activity: this.formActive() ? 1 : 0,
-    };
-    this.savingRecord.set(true);
+    const isNew = !this.formStatNo();
+    this.saving.set(true);
     try {
-      const res = await this.service.save(payload);
+      const res = await this.service.save({
+        statNo: this.formStatNo(),
+        startDay: this.formStartDay(),
+        endDay: this.formEndDay(),
+        activity: this.formActivity(),
+        names: this.formNames(),
+      });
+      const fallback = isNew ? (res.success ? 'Thêm thành công!' : 'Lưu thất bại!') : res.success ? 'Sửa thành công!' : 'Sửa thất bại!';
+      const text = this.i18n.t(res.messageKey ?? '', fallback);
       if (res.success) {
-        this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-        this.modalVisible.set(false);
+        this.message.success(text);
+        this.editVisible.set(false);
         await this.search();
       } else {
-        this.message.error(res.error || this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+        this.message.error(res.message ? `${text} ${res.message}` : text);
       }
     } catch {
-      this.message.error(this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+      this.message.error(this.i18n.t(isNew ? 'alert.message.add_fail' : 'alert.message.update_fail', 'Lưu thất bại!'));
     } finally {
-      this.savingRecord.set(false);
+      this.saving.set(false);
     }
   }
 
-  deleteOne(statNo: string | undefined): void {
-    if (!statNo) return;
+  deleteSelected(): void {
+    const statNo = this.selectedNo();
+    if (!statNo) {
+      this.message.warning(this.i18n.t('common.selectRowRequired', 'Vui lòng chọn một bản ghi!'));
+      return;
+    }
     this.modal.confirm({
-      nzTitle: this.i18n.t('ar.viewcycle.confirm.delete', 'Bạn có chắc chắn muốn xóa bản ghi này? Tất cả thông tin đa ngôn ngữ cũng sẽ bị xóa.'),
+      nzTitle: this.i18n.t('common.confirmDelete', 'Bạn có chắc muốn xóa không?'),
       nzOkDanger: true,
       nzOnOk: async () => {
         try {
           const res = await this.service.delete(statNo);
+          const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Xóa thành công!' : 'Xóa thất bại!');
           if (res.success) {
+            this.message.success(text);
             await this.search();
           } else {
-            this.message.error(res.error || this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+            this.message.error(text);
           }
         } catch {
-          this.message.error(this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+          this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
         }
       },
     });

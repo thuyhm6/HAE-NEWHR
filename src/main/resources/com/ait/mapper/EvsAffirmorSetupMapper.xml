@@ -24,6 +24,13 @@
         <result column="EVS_OCC_GROUP_NAME" property="evsOccGroupName" jdbcType="VARCHAR" />
         <result column="UPDATE_DATE"       property="updateDate"       jdbcType="VARCHAR" />
         <result column="UPDATED_BY"        property="updatedBy"        jdbcType="VARCHAR" />
+        <result column="POSITION_NAME"     property="positionName"     jdbcType="VARCHAR" />
+        <result column="EMAIL"             property="email"            jdbcType="VARCHAR" />
+        <result column="RESUME_NAME"       property="resumeName"       jdbcType="VARCHAR" />
+        <result column="ACTIVITY"          property="activity"         jdbcType="VARCHAR" />
+        <result column="ACTIVITY_NAME"     property="activityName"     jdbcType="VARCHAR" />
+        <result column="EVS_ITEM_CNT"      property="evsItemCnt"       jdbcType="VARCHAR" />
+        <result column="EVS_SCORE_SUM"     property="evsScoreSum"      jdbcType="VARCHAR" />
         <!-- Người đánh giá lần 0 (bản thân) -->
         <result column="LOCAL_NAME0"       property="localName0"       jdbcType="VARCHAR" />
         <result column="POST_GRADE_NAME0"  property="postGradeName0"   jdbcType="VARCHAR" />
@@ -54,7 +61,32 @@
         <result column="POST_GRADE_NAME" property="postGradeName"  jdbcType="VARCHAR" />
     </resultMap>
 
+    <!-- Lọc phòng ban seach_DEPTNO + seach_SON_FLAG của JSP cũ (tick = gồm phòng ban cấp dưới). -->
+    <sql id="deptFilter">
+        <if test="searchDeptNo != null and searchDeptNo != ''">
+            <choose>
+                <when test="sonFlag != null and sonFlag == '1'">
+            AND A.DEPTNO IN (SELECT D.DEPTNO
+                               FROM HR_DEPARTMENT D
+                              WHERE D.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                              START WITH D.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
+                            CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+                </when>
+                <otherwise>
+            AND A.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
+                </otherwise>
+            </choose>
+        </if>
+        <if test="deptNos != null and deptNos != ''">
+            AND A.DEPTNO IN
+            <foreach item="dno" collection="deptNos.split(',')" open="(" separator="," close=")">
+                #{dno, jdbcType=VARCHAR}
+            </foreach>
+        </if>
+    </sql>
+
     <!-- ── selectList ─────────────────────────────────────────────────────── -->
+    <!-- Port từ select "viewObjectList" (sqlEvsManage.xml) dự án cũ. -->
     <select id="selectList" parameterType="com.ait.evs.manage.dto.EvsAffirmorSetupDto"
             resultMap="EvsAffirmorSetupResultMap">
         SELECT A.SEQ,
@@ -63,9 +95,11 @@
                A.EMPID,
                A.LOCAL_NAME,
                A.DEPTNO,
+               (SELECT HR.EMAIL FROM HR_PERSONAL_INFO HR WHERE A.PERSON_ID = HR.PERSON_ID) EMAIL,
                GET_DEPT_NAME(A.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
                A.POST_GRADE_NO,
-               GET_GLOBAL_NAME(A.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME,
+               A.POST_GRADE_NAME,
+               (SELECT GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) FROM HR_EMPLOYEE H WHERE A.PERSON_ID = H.PERSON_ID) POSITION_NAME,
                A.MAIN_BUSINESS,
                GET_GLOBAL_NAME(A.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS_NAME,
                A.OBJECT_TYPE,
@@ -77,35 +111,158 @@
                A.EVS_OCC_GROUP_NAME,
                TO_CHAR(A.UPDATE_DATE, 'DD/MM/YYYY HH24:MI') UPDATE_DATE,
                GET_UPDATED_INFO(A.UPDATED_BY) || ' ' || A.UPDATED_IP UPDATED_BY,
-               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 0, 'LOCAL_NAME')      LOCAL_NAME0,
                PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 1, 'LOCAL_NAME')      LOCAL_NAME1,
                PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 2, 'LOCAL_NAME')      LOCAL_NAME2,
                PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 3, 'LOCAL_NAME')      LOCAL_NAME3,
-               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 4, 'LOCAL_NAME')      LOCAL_NAME4,
-               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 0, 'POST_GRADE_NAME') POST_GRADE_NAME0,
                PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 1, 'POST_GRADE_NAME') POST_GRADE_NAME1,
                PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 2, 'POST_GRADE_NAME') POST_GRADE_NAME2,
                PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 3, 'POST_GRADE_NAME') POST_GRADE_NAME3,
-               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 4, 'POST_GRADE_NAME') POST_GRADE_NAME4,
                PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 1, 'AFFIRMOR_ID')     PERSON_ID1,
                PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 2, 'AFFIRMOR_ID')     PERSON_ID2,
-               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 3, 'AFFIRMOR_ID')     PERSON_ID3,
-               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 4, 'AFFIRMOR_ID')     PERSON_ID4
+               PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 3, 'AFFIRMOR_ID')     PERSON_ID3
           FROM EVS_OBJECT A
          WHERE A.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
-        <if test="deptNos != null and deptNos != ''">
-            AND A.DEPTNO IN
-            <foreach item="dno" collection="deptNos.split(',')" open="(" separator="," close=")">
-                #{dno, jdbcType=VARCHAR}
-            </foreach>
-        </if>
+        <include refid="deptFilter"/>
         <if test="affirmorKeyword != null and affirmorKeyword != ''">
             AND (PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 1, 'LOCAL_NAME') LIKE '%' || #{affirmorKeyword, jdbcType=VARCHAR} || '%'
-              OR PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 2, 'LOCAL_NAME') LIKE '%' || #{affirmorKeyword, jdbcType=VARCHAR} || '%'
-              OR PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 3, 'LOCAL_NAME') LIKE '%' || #{affirmorKeyword, jdbcType=VARCHAR} || '%'
-              OR PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 4, 'LOCAL_NAME') LIKE '%' || #{affirmorKeyword, jdbcType=VARCHAR} || '%')
+              OR PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 2, 'LOCAL_NAME') LIKE '%' || #{affirmorKeyword, jdbcType=VARCHAR} || '%')
         </if>
-         ORDER BY A.PERSON_ID ASC
+         ORDER BY A.EMPID ASC
+    </select>
+
+    <!-- Port từ select "viewObjectListNo" (sqlEvsManage.xml) dự án cũ - nút "Tra cứu đối tượng chưa đăng ký":
+         nhân viên có trong EVS_OBJECT_BAK nhưng chưa có trong EVS_OBJECT của đợt. -->
+    <select id="selectListNo" parameterType="com.ait.evs.manage.dto.EvsAffirmorSetupDto"
+            resultMap="EvsAffirmorSetupResultMap">
+        SELECT A.SEQ,
+               A.RESUME_SEQ,
+               A.PERSON_ID,
+               A.EMPID,
+               A.LOCAL_NAME,
+               A.DEPTNO,
+               GET_DEPT_NAME(A.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
+               A.POST_GRADE_NO,
+               A.POST_GRADE_NAME,
+               (SELECT GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) FROM HR_EMPLOYEE H WHERE A.PERSON_ID = H.PERSON_ID) POSITION_NAME,
+               A.MAIN_BUSINESS,
+               GET_GLOBAL_NAME(A.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS_NAME,
+               A.OBJECT_TYPE,
+               A.OBJECT_TYPE_NAME,
+               TO_CHAR(A.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               A.LIST_TYPE_NAME,
+               A.EVS_GROUP_NAME,
+               A.EVS_OCC_GROUP,
+               A.EVS_OCC_GROUP_NAME
+          FROM EVS_OBJECT_BAK A
+         WHERE A.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+           AND A.PERSON_ID NOT IN (SELECT EVS.PERSON_ID FROM EVS_OBJECT EVS
+                                    WHERE EVS.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR})
+        <include refid="deptFilter"/>
+         ORDER BY A.EMPID ASC
+    </select>
+
+    <!-- Port từ select "viewObjectConfirmList" (sqlEvsManage.xml) dự án cũ - trang viewEvsConfirmSetupList. -->
+    <select id="selectConfirmList" parameterType="com.ait.evs.manage.dto.EvsAffirmorSetupDto"
+            resultMap="EvsAffirmorSetupResultMap">
+        SELECT A.SEQ,
+               A.RESUME_SEQ,
+               A.PERSON_ID,
+               A.EMPID,
+               A.LOCAL_NAME,
+               A.DEPTNO,
+               GET_DEPT_NAME(A.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
+               A.POST_GRADE_NO,
+               A.POST_GRADE_NAME,
+               A.OBJECT_TYPE,
+               A.OBJECT_TYPE_NAME,
+               TO_CHAR(A.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               TO_CHAR(A.UPDATE_DATE, 'DD/MM/YYYY HH24:MI') UPDATE_DATE,
+               GET_UPDATED_INFO(A.UPDATED_BY) || ' ' || A.UPDATED_IP UPDATED_BY,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 1, 'LOCAL_NAME')      LOCAL_NAME1,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 2, 'LOCAL_NAME')      LOCAL_NAME2,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 3, 'LOCAL_NAME')      LOCAL_NAME3,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 1, 'POST_GRADE_NAME') POST_GRADE_NAME1,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 2, 'POST_GRADE_NAME') POST_GRADE_NAME2,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 3, 'POST_GRADE_NAME') POST_GRADE_NAME3,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 1, 'AFFIRMOR_ID')     PERSON_ID1,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 2, 'AFFIRMOR_ID')     PERSON_ID2,
+               PKG_EVS_PROCESS.GET_EVS_CONFIRM_INFO(A.SEQ, 3, 'AFFIRMOR_ID')     PERSON_ID3
+          FROM EVS_OBJECT_CONFIRM A
+         WHERE A.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+        <include refid="deptFilter"/>
+         ORDER BY A.ORDERNO_DEPT, A.ORDERNO, A.DATE_STARTED
+    </select>
+
+    <!-- Port từ select "viewObjectListForItem" (sqlEvsManage.xml) dự án cũ - trang viewEvsTargetInfoList. -->
+    <select id="selectTargetInfoList" parameterType="com.ait.evs.manage.dto.EvsAffirmorSetupDto"
+            resultMap="EvsAffirmorSetupResultMap">
+        SELECT A.SEQ,
+               A.RESUME_SEQ,
+               A.PERSON_ID,
+               A.EMPID,
+               A.LOCAL_NAME,
+               A.DEPTNO,
+               GET_DEPT_NAME(A.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
+               A.POST_GRADE_NO,
+               A.POST_GRADE_NAME,
+               TO_CHAR(A.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               A.LIST_TYPE_NAME,
+               A.EVS_GROUP_NAME,
+               A.ACTIVITY,
+               GET_CODE_NAME(A.ACTIVITY, #{lang, jdbcType=VARCHAR}) ACTIVITY_NAME,
+               AFF.EVS_ITEM_CNT,
+               AFF.EVS_SCORE_SUM,
+               TO_CHAR(A.UPDATE_DATE, 'DD/MM/YYYY HH24:MI') UPDATE_DATE,
+               GET_UPDATED_INFO(A.UPDATED_BY) || ' ' || A.UPDATED_IP UPDATED_BY
+          FROM EVS_OBJECT A,
+               (SELECT ITEM.EVS_OBJECT_SEQ, COUNT(1) EVS_ITEM_CNT, SUM(ITEM.ITEM_SCORE) EVS_SCORE_SUM
+                  FROM EVS_ITEM_SST ITEM
+                 WHERE ITEM.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+                 GROUP BY ITEM.EVS_OBJECT_SEQ) AFF
+         WHERE A.SEQ = AFF.EVS_OBJECT_SEQ(+)
+           AND A.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+        <if test="personId != null and personId != ''">
+           AND A.PERSON_ID = #{personId, jdbcType=VARCHAR}
+        </if>
+        <if test="keyword != null and keyword != ''">
+           AND (A.EMPID LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+             OR CONVERTTOUNSIGN(UPPER(A.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="evsGroups != null and evsGroups != ''">
+           AND A.EVS_GROUP IN
+            <foreach item="g" collection="evsGroups.split(',')" open="(" separator="," close=")">
+                #{g, jdbcType=VARCHAR}
+            </foreach>
+        </if>
+        <include refid="deptFilter"/>
+         ORDER BY A.ORDERNO_DEPT, A.ORDERNO, A.DATE_STARTED
+    </select>
+
+    <!-- Port từ select "viewAfirmEmailList" (sqlEvsManage.xml) dự án cũ - email người đánh giá cấp 1, 2. -->
+    <select id="selectAffirmorEmailList" parameterType="com.ait.evs.manage.dto.EvsAffirmorSetupDto"
+            resultMap="EvsAffirmorSetupResultMap">
+        SELECT DISTINCT HR.EMAIL, EVS.RESUME_NAME
+          FROM HR_PERSONAL_INFO HR,
+               (SELECT DISTINCT A.RESUME_SEQ,
+                       PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 1, 'AFFIRMOR_ID') PERSON_ID1,
+                       PKG_EVS_PROCESS.GET_EVS_AFFIRM_INFO(A.SEQ, 2, 'AFFIRMOR_ID') PERSON_ID2
+                  FROM EVS_OBJECT A
+                 WHERE A.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}) X,
+               EVS_RESUME_INFO EVS
+         WHERE EVS.SEQ = #{resumeSeq, jdbcType=VARCHAR}
+           AND (HR.PERSON_ID = X.PERSON_ID1 OR HR.PERSON_ID = X.PERSON_ID2)
+    </select>
+
+    <!-- Email đối tượng được đánh giá (bản cũ dùng lại "viewObjectList") kèm tên đợt. -->
+    <select id="selectObjectEmailList" parameterType="com.ait.evs.manage.dto.EvsAffirmorSetupDto"
+            resultMap="EvsAffirmorSetupResultMap">
+        SELECT A.SEQ,
+               HR.EMAIL,
+               EVS.RESUME_NAME
+          FROM EVS_OBJECT A, HR_PERSONAL_INFO HR, EVS_RESUME_INFO EVS
+         WHERE A.PERSON_ID = HR.PERSON_ID
+           AND EVS.SEQ = A.RESUME_SEQ
+           AND A.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
     </select>
 
     <!-- ── searchEmployee: tìm nhân viên để chọn làm người đánh giá ────────── -->
@@ -304,5 +461,28 @@
             #{adminID,      jdbcType=VARCHAR}
         )
     </insert>
+
+    <!-- Port từ procedure "PR_MODIFY_CONFIRM_INFO" (sqlEvsManage.xml) dự án cũ - lưu người xác nhận theo cấp. -->
+    <update id="callModifyConfirmInfo" parameterType="com.ait.evs.manage.dto.EvsAffirmorSetupDto"
+            statementType="CALLABLE">
+        {CALL PKG_EVS_PROCESS.PR_MODIFY_CONFIRM_INFO(
+            #{resumeSeq,      jdbcType=VARCHAR, mode=IN},
+            #{seq,            jdbcType=VARCHAR, mode=IN},
+            #{personIdAffirm, jdbcType=VARCHAR, mode=IN},
+            #{affirmLevel,    jdbcType=VARCHAR, mode=IN},
+            #{adminID,        jdbcType=VARCHAR, mode=IN},
+            #{adminIP,        jdbcType=VARCHAR, mode=IN},
+            #{message,        jdbcType=VARCHAR, mode=OUT}
+        )}
+    </update>
+
+    <!-- Port từ update "deleteEvsAffirmInfo" (sqlEvsManage.xml) dự án cũ - xóa người đánh giá khi xóa đối tượng. -->
+    <delete id="deleteAffirmsByObjects">
+        DELETE FROM EVS_AFFIRM
+         WHERE EVS_OBJECT_SEQ IN
+        <foreach collection="seqList" item="seq" open="(" separator="," close=")">
+            #{seq, jdbcType=VARCHAR}
+        </foreach>
+    </delete>
 
 </mapper>

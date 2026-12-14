@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.ait.ess.viewDept.mapper.UseOfAnnualLeaveMapper">
+
+    <resultMap id="UseOfAnnualLeaveResultMap" type="com.ait.ess.viewDept.dto.UseOfAnnualLeaveDto">
+        <result property="personId"     column="PERSON_ID"/>
+        <result property="empId"        column="EMPID"/>
+        <result property="localName"    column="LOCAL_NAME"/>
+        <result property="deptNo"       column="DEPTNO"/>
+        <result property="deptName"     column="DEPATNAME"/>
+        <result property="dateStarted"  column="DATE_STARTED"/>
+        <result property="totVacCnt"    column="TOT_VAC_CNT"/>
+        <result property="addVac"       column="ADD_VAC"/>
+        <result property="lastYearVac"  column="LAST_YEAR_VAC"/>
+        <result property="useVacCnt"    column="USE_VAC_CNT"/>
+        <result property="useVac"       column="USE_VAC"/>
+        <result property="affirmUseVac" column="AFFIRM_USE_VAC"/>
+        <result property="remark"       column="REMARK"/>
+    </resultMap>
+
+    <!-- Port từ select "viewUseOfAnnualLeaveList" (sqlDeptPer.xml) dự án cũ.
+         Quyền: không chọn phòng ban -> phòng ban mình quản lý (kể cả con) hoặc phụ trách chấm công;
+         người dùng là người phụ trách chấm công (AR_SUPERVISOR - authorityUtil.isArUser bản cũ) -> chỉ
+         phòng ban trong AR_SUPERVISOR_INFO hoặc chính mình. -->
+    <select id="selectList" parameterType="map" resultMap="UseOfAnnualLeaveResultMap">
+        SELECT HR.PERSON_ID,
+               HR.EMPID,
+               HR.LOCAL_NAME,
+               HR.DEPTNO,
+               GET_DEPT_NAME(HR.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPATNAME,
+               TO_CHAR(HR.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               VAC.TOT_VAC_CNT,
+               VAC.ADD_VAC,
+               VAC.USE_VAC_CNT,
+               VAC.LAST_YEAR_VAC,
+               VAC.REMARK,
+               AR_USE_VACATION(TO_CHAR(VAC.STRT_DATE, 'YYYY/MM/DD'), TO_CHAR(VAC.END_DATE, 'YYYY/MM/DD'), HR.CPNY_ID, HR.PERSON_ID, 'CONFIRM') USE_VAC,
+               AR_USE_VACATION(TO_CHAR(VAC.STRT_DATE, 'YYYY/MM/DD'), TO_CHAR(VAC.END_DATE, 'YYYY/MM/DD'), HR.CPNY_ID, HR.PERSON_ID, 'AFFIRM') AFFIRM_USE_VAC
+          FROM AR_VAC_EMP VAC, HR_EMPLOYEE HR
+         WHERE VAC.PERSON_ID = HR.PERSON_ID(+)
+           AND VAC.ACTIVITY = 1
+           AND VAC.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND VAC.PERSON_ID NOT LIKE '111111%'
+           AND VAC.VAC_ID = #{varYear, jdbcType=VARCHAR}
+        <if test="empOffice != null and empOffice != ''">
+           AND HR.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+        </if>
+        <if test="empTypeCode != null and empTypeCode != ''">
+           AND HR.EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="keyword != null and keyword != ''">
+           AND HR.PERSON_ID IN (
+               SELECT E.PERSON_ID
+                 FROM HR_EMPLOYEE E
+                WHERE UPPER(E.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                   OR CONVERTTOUNSIGN(UPPER(E.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+                   OR UPPER(E.CHINESE_PINYIN) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                   OR CONVERTTOUNSIGN(UPPER(E.ENGLISH_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+           )
+        </if>
+           AND (NOT EXISTS (SELECT 1 FROM AR_SUPERVISOR S WHERE S.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+                OR EXISTS (SELECT 1
+                             FROM AR_SUPERVISOR_INFO SI
+                            WHERE SI.DEPTNO = HR.DEPTNO
+                              AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+                OR HR.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+        <choose>
+            <when test="deptNos != null and deptNos != ''">
+           AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HR.DEPTNO || ',') &gt; 0
+            </when>
+            <otherwise>
+           AND EXISTS (
+               SELECT B1.DEPTID
+                 FROM HR_DEPARTMENT B1
+                WHERE B1.DEPTNO = HR.DEPTNO
+               START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                          FROM HR_DEPARTMENT HRD
+                                         WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
+               CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO
+               UNION
+               SELECT SI.DEPTNO
+                 FROM AR_SUPERVISOR_INFO SI
+                WHERE SI.DEPTNO = HR.DEPTNO
+                  AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           )
+            </otherwise>
+        </choose>
+         ORDER BY HR.DEPTNO, HR.EMPID
+    </select>
+
+</mapper>

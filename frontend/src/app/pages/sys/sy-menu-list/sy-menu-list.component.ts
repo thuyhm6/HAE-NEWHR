@@ -7,10 +7,11 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
-import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
+import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { SyMenuListService, SyMenuRow } from './sy-menu-list.service';
@@ -31,10 +32,10 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.c
     NzInputModule,
     NzInputNumberModule,
     NzModalModule,
-    NzSelectModule,
     NzSwitchModule,
     NzTableModule,
     NzTagModule,
+    NzTreeSelectModule,
   ],
   templateUrl: './sy-menu-list.component.html',
   styleUrl: './sy-menu-list.component.scss',
@@ -52,11 +53,17 @@ export class SyMenuListComponent implements OnInit {
   protected readonly rows = signal<SyMenuRow[]>([]);
   protected readonly loading = signal(false);
 
-  /** Danh sách đầy đủ (không lọc theo từ khóa) dùng để đổ vào dropdown chọn Menu Cha. */
+  /** Menu cha dùng làm điều kiện tìm kiếm (lọc mọi cấp con). */
+  protected readonly searchParentNo = signal<string>('');
+
+  /** Danh sách đầy đủ (không lọc theo từ khóa) dùng để dựng cây chọn Menu cha. */
   protected readonly allMenus = signal<SyMenuRow[]>([]);
-  protected readonly parentMenuOptions = computed(() =>
-    this.allMenus().filter((m) => !this.formMenuNo() || m.menuNo !== this.formMenuNo())
-  );
+
+  /** Cây Menu cha cho ô tìm kiếm - toàn bộ menu. */
+  protected readonly searchParentTree = computed(() => this.buildMenuTree(this.allMenus(), ''));
+
+  /** Cây Menu cha cho form - khi sửa thì loại chính menu đó và các nhánh con (tránh vòng lặp cha-con). */
+  protected readonly formParentTree = computed(() => this.buildMenuTree(this.allMenus(), this.formMenuNo()));
 
   protected readonly formVisible = signal(false);
   protected readonly formSaving = signal(false);
@@ -76,13 +83,13 @@ export class SyMenuListComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await Promise.all([this.search(), this.loadAllMenus()]);
+    await this.loadAllMenus();
   }
 
   async search(): Promise<void> {
     this.loading.set(true);
     try {
-      this.rows.set(await this.service.getList(this.searchKeyword()));
+      this.rows.set(await this.service.getList(this.searchKeyword().trim(), this.searchParentNo() || ''));
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
@@ -102,7 +109,38 @@ export class SyMenuListComponent implements OnInit {
 
   clearSearch(): void {
     this.searchKeyword.set('');
+    this.searchParentNo.set('');
     this.search();
+  }
+
+  /**
+   * Dựng cây menu từ danh sách phẳng (MENU_PARENT_NO). Menu có cha không tồn tại
+   * trong danh sách được coi là gốc. excludeNo: bỏ menu này cùng toàn bộ nhánh con.
+   */
+  private buildMenuTree(menus: SyMenuRow[], excludeNo: string): NzTreeNodeOptions[] {
+    const byParent = new Map<string, SyMenuRow[]>();
+    const ids = new Set(menus.map((m) => m.menuNo ?? ''));
+    for (const m of menus) {
+      const p = m.menuParentNo && ids.has(m.menuParentNo) ? m.menuParentNo : '';
+      if (!byParent.has(p)) byParent.set(p, []);
+      byParent.get(p)!.push(m);
+    }
+    const visited = new Set<string>();
+    const build = (parentNo: string): NzTreeNodeOptions[] =>
+      (byParent.get(parentNo) ?? [])
+        .filter((m) => m.menuNo && m.menuNo !== excludeNo && !visited.has(m.menuNo))
+        .sort((a, b) => (a.orderNo ?? 0) - (b.orderNo ?? 0))
+        .map((m) => {
+          visited.add(m.menuNo!);
+          const children = build(m.menuNo!);
+          return {
+            title: `${m.menuCode ?? ''} - ${m.nameVi ?? ''}`,
+            key: m.menuNo!,
+            children,
+            isLeaf: children.length === 0,
+          };
+        });
+    return build('');
   }
 
   openAddModal(): void {

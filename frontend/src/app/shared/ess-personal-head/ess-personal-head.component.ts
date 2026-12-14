@@ -16,7 +16,7 @@ import { EssPersonalHeadInfo, EssPersonalHeadService } from './ess-personal-head
   standalone: true,
   imports: [NzDescriptionsModule],
   template: `
-    <nz-descriptions id="eph-info" class="eph-info" nzBordered nzSize="small" [nzColumn]="{ xs: 1, sm: 1, md: 2 }">
+    <nz-descriptions id="eph-info" class="eph-info" nzBordered nzSize="small" [nzColumn]="{ xxl: 2, xl: 2, lg: 2, md: 2, sm: 1, xs: 1 }">
       <nz-descriptions-item [nzTitle]="i18n.t('hr.viewPersonalInfo.title.LOCAL_NAME', 'Họ tên')">{{ info()?.localName }}</nz-descriptions-item>
       <nz-descriptions-item [nzTitle]="i18n.t('hr.enpinfo.title.EMP.EMPNUMBER', 'Mã nhân viên')">{{ info()?.empId }}</nz-descriptions-item>
       <nz-descriptions-item [nzTitle]="i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban')">{{ info()?.deptName }}</nz-descriptions-item>
@@ -32,6 +32,10 @@ import { EssPersonalHeadInfo, EssPersonalHeadService } from './ess-personal-head
       .eph-info ::ng-deep .ant-descriptions-item-label {
         width: 20%;
         text-align: right;
+      }
+      /* 4 cột 20% / 30% / 20% / 30% giống viewPersonalInfoHead_ess.jsp */
+      .eph-info ::ng-deep .ant-descriptions-item-content {
+        width: 30%;
       }
     `,
   ],

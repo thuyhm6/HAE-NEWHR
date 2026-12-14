@@ -2,135 +2,102 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ait.ar.attendanceSettings.mapper.ArItemMapper">
 
-    <resultMap id="BaseResultMap" type="com.ait.ar.attendanceSettings.model.ArItem">
-        <id column="ITEM_NO" property="itemNo" />
-        <result column="SHORT_NAME" property="shortName" />
-        <result column="DESCRIPTION" property="description" />
-        <result column="UNIT" property="unit" />
-        <result column="ITEM_GROUP_CODE" property="itemGroupCode" />
-        <result column="ITEM_ID_MAPPING" property="itemIdMapping" />
-        <result column="ITEM_ID" property="itemId" />
-        <result column="CREATE_DATE" property="createDate" />
-        <result column="CREATED_BY" property="createdBy" />
-        <result column="UPDATE_DATE" property="updateDate" />
-        <result column="UPDATED_BY" property="updatedBy" />
-        <result column="ACTIVITY" property="activity" />
-        <result column="ORDERNO" property="orderno" />
-        <result column="ORDERNO_SST" property="ordernoSst" />
+    <resultMap id="ItemResultMap" type="com.ait.ar.attendanceSettings.dto.ArItemDto">
+        <id column="ITEM_NO" jdbcType="VARCHAR" property="itemNo" />
+        <result column="ITEM_ID" jdbcType="VARCHAR" property="itemId" />
+        <result column="ITEM_NAME" jdbcType="VARCHAR" property="itemName" />
+        <result column="SHORT_NAME" jdbcType="VARCHAR" property="shortName" />
+        <result column="ITEM_GROUP_CODE" jdbcType="VARCHAR" property="itemGroupCode" />
+        <result column="ITEM_GROUP" jdbcType="VARCHAR" property="itemGroup" />
+        <result column="HR_POLICY" jdbcType="VARCHAR" property="hrPolicy" />
+        <result column="DESCRIPTION" jdbcType="VARCHAR" property="description" />
+        <result column="ACTIVITY" jdbcType="NUMERIC" property="activity" />
     </resultMap>
 
-    <resultMap id="DtoResultMap" type="com.ait.ar.attendanceSettings.dto.ArItemDto" extends="BaseResultMap">
-        <result column="NAME_VI" property="nameVi" />
-        <result column="NAME_EN" property="nameEn" />
-        <result column="NAME_ZH" property="nameZh" />
-        <result column="NAME_KO" property="nameKo" />
-    </resultMap>
+    <sql id="itemSelect">
+        SELECT T.ITEM_ID,
+               T.ITEM_NO,
+               S1.CONTENT ITEM_NAME,
+               T.SHORT_NAME,
+               T.ITEM_GROUP_CODE,
+               S2.CONTENT ITEM_GROUP,
+               T.HR_POLICY,
+               T.DESCRIPTION,
+               T.ACTIVITY
+          FROM AR_ITEM T
+          LEFT JOIN SY_GLOBAL_NAME S1
+            ON T.ITEM_NO = S1.NO
+           AND S1.LANGUAGE = #{lang, jdbcType=VARCHAR}
+          LEFT JOIN SY_GLOBAL_NAME S2
+            ON T.ITEM_GROUP_CODE = S2.NO
+           AND S2.LANGUAGE = #{lang, jdbcType=VARCHAR}
+    </sql>
 
-    <select id="findAll" resultMap="DtoResultMap">
-        SELECT a.*,
-               gvi.CONTENT AS NAME_VI,
-               gen.CONTENT AS NAME_EN,
-               gzh.CONTENT AS NAME_ZH,
-               gko.CONTENT AS NAME_KO
-        FROM AR_ITEM a
-        LEFT JOIN SY_GLOBAL_NAME gvi ON a.ITEM_NO = gvi.NO AND gvi.LANGUAGE = 'vi'
-        LEFT JOIN SY_GLOBAL_NAME gen ON a.ITEM_NO = gen.NO AND gen.LANGUAGE = 'en'
-        LEFT JOIN SY_GLOBAL_NAME gzh ON a.ITEM_NO = gzh.NO AND gzh.LANGUAGE = 'zh'
-        LEFT JOIN SY_GLOBAL_NAME gko ON a.ITEM_NO = gko.NO AND gko.LANGUAGE = 'ko'
+    <!-- Port từ select "getItemList" (sqlItem.xml) dự án cũ. -->
+    <select id="selectItemList" resultMap="ItemResultMap">
+        <include refid="itemSelect" />
         <where>
-            <if test="itemNo != null and itemNo != ''">
-                AND (
-                    a.ITEM_NO LIKE '%' || #{itemNo} || '%' OR 
-                    gvi.CONTENT LIKE '%' || #{itemNo} || '%' OR
-                    gen.CONTENT LIKE '%' || #{itemNo} || '%' OR
-                    gzh.CONTENT LIKE '%' || #{itemNo} || '%' OR
-                    gko.CONTENT LIKE '%' || #{itemNo} || '%' OR
-                    a.SHORT_NAME LIKE '%' || #{itemNo} || '%' OR
-                    a.ITEM_ID LIKE '%' || #{itemNo} || '%'
-                )
+            <if test="itemName != null and itemName != ''">
+                UPPER(S1.CONTENT) LIKE '%' || UPPER(#{itemName, jdbcType=VARCHAR}) || '%'
             </if>
         </where>
-        ORDER BY a.ORDERNO, a.ITEM_NO
+         ORDER BY T.ITEM_GROUP_CODE DESC, T.ITEM_ID
     </select>
 
-    <select id="selectByItemNo" resultMap="BaseResultMap">
-        SELECT *
-        FROM AR_ITEM
-        WHERE ITEM_NO = #{itemNo}
+    <!-- Port từ select "getItemList" (NO = ...) (sqlItem.xml) dự án cũ. -->
+    <select id="selectItemByNo" resultMap="ItemResultMap">
+        <include refid="itemSelect" />
+         WHERE T.ITEM_NO = #{itemNo, jdbcType=VARCHAR}
     </select>
 
-    <insert id="insert" parameterType="com.ait.ar.attendanceSettings.model.ArItem">
+    <!-- Port từ select "checkItemInfoUnique" (sqlItem.xml) dự án cũ. -->
+    <select id="countItemId" resultType="int">
+        SELECT COUNT(T.ITEM_ID)
+          FROM AR_ITEM T
+         WHERE T.ITEM_ID = #{itemId, jdbcType=VARCHAR}
+        <if test="itemNo != null and itemNo != ''">
+           AND T.ITEM_NO &lt;&gt; #{itemNo, jdbcType=VARCHAR}
+        </if>
+    </select>
+
+    <!-- Port từ insert "addItemInfo" (sqlItem.xml) dự án cũ (bổ sung HR_POLICY có trên form). -->
+    <insert id="insertItem">
         INSERT INTO AR_ITEM (
-            ITEM_NO, 
-            SHORT_NAME, 
-            DESCRIPTION, 
-            UNIT, 
-            ITEM_GROUP_CODE, 
-            ITEM_ID_MAPPING, 
-            ITEM_ID, 
-            CREATE_DATE, 
-            CREATED_BY, 
-            UPDATE_DATE, 
-            UPDATED_BY, 
-            ACTIVITY, 
-            ORDERNO,
-            ORDERNO_SST
+            ITEM_NO, SHORT_NAME, DESCRIPTION, HR_POLICY, ACTIVITY, CREATE_DATE, CREATED_BY, ITEM_GROUP_CODE, ITEM_ID
         ) VALUES (
-            #{itemNo},
-            #{shortName, jdbcType=VARCHAR},
-            #{description, jdbcType=VARCHAR},
-            #{unit, jdbcType=VARCHAR},
-            #{itemGroupCode, jdbcType=VARCHAR},
-            #{itemIdMapping, jdbcType=VARCHAR},
-            #{itemId, jdbcType=VARCHAR},
+            #{itemNo, jdbcType=VARCHAR},
+            #{req.shortName, jdbcType=VARCHAR},
+            #{req.description, jdbcType=VARCHAR},
+            #{req.hrPolicy, jdbcType=VARCHAR},
+            #{req.activity, jdbcType=NUMERIC},
             SYSDATE,
-            #{createdBy, jdbcType=VARCHAR},
-            SYSDATE,
-            #{updatedBy, jdbcType=VARCHAR},
-            #{activity, jdbcType=NUMERIC},
-            #{orderno, jdbcType=NUMERIC},
-            #{ordernoSst, jdbcType=NUMERIC}
+            #{adminID, jdbcType=VARCHAR},
+            #{req.itemGroupCode, jdbcType=VARCHAR},
+            #{req.itemId, jdbcType=VARCHAR}
         )
     </insert>
 
-    <update id="update" parameterType="com.ait.ar.attendanceSettings.model.ArItem">
+    <!-- Port từ update "updateItemInfo" (sqlItem.xml) dự án cũ (giữ nguyên ITEM_ID_MAPPING - form không có ô này). -->
+    <update id="updateItem">
         UPDATE AR_ITEM
-        <set>
-            <if test="shortName != null">
-                SHORT_NAME = #{shortName, jdbcType=VARCHAR},
-            </if>
-            <if test="description != null">
-                DESCRIPTION = #{description, jdbcType=VARCHAR},
-            </if>
-            <if test="unit != null">
-                UNIT = #{unit, jdbcType=VARCHAR},
-            </if>
-            <if test="itemGroupCode != null">
-                ITEM_GROUP_CODE = #{itemGroupCode, jdbcType=VARCHAR},
-            </if>
-            <if test="itemIdMapping != null">
-                ITEM_ID_MAPPING = #{itemIdMapping, jdbcType=VARCHAR},
-            </if>
-            <if test="itemId != null">
-                ITEM_ID = #{itemId, jdbcType=VARCHAR},
-            </if>
-            <if test="activity != null">
-                ACTIVITY = #{activity, jdbcType=NUMERIC},
-            </if>
-            <if test="orderno != null">
-                ORDERNO = #{orderno, jdbcType=NUMERIC},
-            </if>
-            <if test="ordernoSst != null">
-                ORDERNO_SST = #{ordernoSst, jdbcType=NUMERIC},
-            </if>
-            UPDATE_DATE = SYSDATE,
-            UPDATED_BY = #{updatedBy, jdbcType=VARCHAR}
-        </set>
-        WHERE ITEM_NO = #{itemNo}
+           SET ITEM_ID = #{req.itemId, jdbcType=VARCHAR},
+               SHORT_NAME = #{req.shortName, jdbcType=VARCHAR},
+               DESCRIPTION = #{req.description, jdbcType=VARCHAR},
+               HR_POLICY = #{req.hrPolicy, jdbcType=VARCHAR},
+               ACTIVITY = #{req.activity, jdbcType=NUMERIC},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               ITEM_GROUP_CODE = #{req.itemGroupCode, jdbcType=VARCHAR}
+         WHERE ITEM_NO = #{itemNo, jdbcType=VARCHAR}
     </update>
 
-    <delete id="delete">
-        DELETE FROM AR_ITEM WHERE ITEM_NO = #{itemNo}
-    </delete>
+    <!-- Port từ select "checkForItemDelete" (sqlItem.xml) dự án cũ. -->
+    <select id="countParamByItemNo" resultType="int">
+        SELECT COUNT(*) FROM AR_ITEM_PARAM WHERE ITEM_NO = #{itemNo, jdbcType=VARCHAR}
+    </select>
 
+    <!-- Port từ delete "deleteItemInfo" (sqlItem.xml) dự án cũ. -->
+    <delete id="deleteItem">
+        DELETE AR_ITEM WHERE ITEM_NO = #{itemNo, jdbcType=VARCHAR}
+    </delete>
 </mapper>

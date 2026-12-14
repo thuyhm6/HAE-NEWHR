@@ -112,7 +112,6 @@ export class CheckAttendanceExListComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     await this.loadFilterOptions();
-    await this.search();
   }
 
   private async loadFilterOptions(): Promise<void> {

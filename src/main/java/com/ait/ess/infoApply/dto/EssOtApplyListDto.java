@@ -15,6 +15,11 @@ public class EssOtApplyListDto {
     private String applyOtDate;
     private String otFromTime;
     private String otToTime;
+    /** DD/MM/YYYY */
+    private String otFromDate;
+    private String otToDate;
+    /** AR_GET_OT_CLASH: -1/-2 = đã khóa */
+    private String arFlag;
     private String otApplyHour;
     private String deductYn;
     private String applyOtRemark;

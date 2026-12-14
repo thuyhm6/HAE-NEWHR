@@ -58,9 +58,17 @@ public class EssLeaveApplyDto extends com.ait.hrm.empinfo.dto.EmployeeNameDto {
     private String leaveToDate;
     private String leaveToTimeOnly;
     private String confirmFlagName;
+    /** AR_GET_LEAVE_CLASH: -1/-2 = công đã khóa */
+    private String arFlag;
 
     // Cac bien dung cho viec tim kiem
     private String fromDate;
     private String toDate;
     private String keyword;
+    /** "1" = bỏ các đơn đã hủy (AFFIRM_FLAG 14014310) - checkbox "Hủy đơn" của JSP cũ. */
+    private String cancelFlag;
+
+    // Cột bổ sung màn viewApplyAttManagentByAnyApproverList
+    private String totVacCnt;
+    private String remainVacCnt;
 }

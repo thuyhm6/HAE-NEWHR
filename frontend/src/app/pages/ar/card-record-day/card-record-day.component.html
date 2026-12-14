@@ -1,175 +1,196 @@
 <div class="acrd-page">
   <nz-card class="acrd-search-card">
-    <form nz-form [nzLayout]="'vertical'">
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
       <div nz-row [nzGutter]="12">
         <div nz-col [nzSpan]="5">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.search.empIdOrName', 'Mã nhân viên / Họ tên') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</nz-form-label>
             <nz-form-control>
-              <div class="acrd-search-emp-field">
-                <input id="acrd-keyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" name="acrdKeyword" [placeholder]="i18n.t('common.placeholder.enterEmpId', 'Nhập mã hoặc họ tên')" (keydown.enter)="search()" />
-                <button id="acrd-btn-emp-search" nz-button (click)="openEmployeePicker()"><span nz-icon nzType="search"></span></button>
+              <div class="acrd-emp-field">
+                <input id="acrd-keyword" name="acrdKeyword" nz-input [ngModel]="keyword()" (ngModelChange)="onKeywordChange($event)" />
+                <button id="acrd-emp-look-btn" nz-button type="button" (click)="openPicker()"><span nz-icon nzType="search"></span></button>
               </div>
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="3">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.fromDate', 'Từ ngày') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="acrd-from-date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" name="acrdFromDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="3">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.toDate', 'Đến ngày') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="acrd-to-date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" name="acrdToDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
         <div nz-col [nzSpan]="5">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.deptName', 'Phòng ban') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
               <nz-tree-select
                 id="acrd-dept"
-                [nzNodes]="deptTreeNodes()"
-                [ngModel]="selectedDeptCodes()"
-                (ngModelChange)="selectedDeptCodes.set($event)"
                 name="acrdDept"
-                nzMultiple
-                nzCheckable
+                [nzNodes]="deptTreeNodes()"
+                [ngModel]="deptNo()"
+                (ngModelChange)="deptNo.set($event)"
                 nzShowSearch
-                [nzPlaceHolder]="i18n.t('common.select', 'Chọn phòng ban')"
-                style="width: 100%"
+                nzAllowClear
+                [nzDropdownStyle]="{ 'max-height': '360px' }"
+                [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')"
               ></nz-tree-select>
             </nz-form-control>
           </nz-form-item>
         </div>
         <div nz-col [nzSpan]="4">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('attSearch.shiftType', 'Ca làm việc') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('sys.postManage.title.postGrade', 'Chức vụ') }}</nz-form-label>
             <nz-form-control>
-              <nz-select id="acrd-shift-filter" [ngModel]="shiftNoFilter()" (ngModelChange)="shiftNoFilter.set($event)" name="acrdShiftFilter" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                <nz-option *ngFor="let opt of shiftOptions()" [nzValue]="opt.shiftNo" [nzLabel]="opt.nameVi || opt.shiftNo || ''"></nz-option>
+              <nz-select id="acrd-post-grade" name="acrdPostGrade" [ngModel]="postGradeNo()" (ngModelChange)="postGradeNo.set($event)" nzAllowClear nzShowSearch [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')">
+                @for (opt of postGradeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('acrd.col.missingCard', 'Trạng thái thiếu thẻ') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="acrd-missing-card" [ngModel]="missingCard()" (ngModelChange)="missingCard.set($event)" name="acrdMissingCard" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('acrd.missingCard.all', 'Tất cả')">
-                <nz-option nzValue="1" [nzLabel]="i18n.t('acrd.missingCard.yes', 'Thiếu thẻ')"></nz-option>
-                <nz-option nzValue="2" [nzLabel]="i18n.t('acrd.missingCard.no', 'Đủ thẻ')"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
+        <div nz-col [nzSpan]="10" class="acrd-person-info">
+          @if (personInfo()) {
+            <span>{{ personInfo() }}</span>
+          }
         </div>
       </div>
-      <div class="acrd-toolbar-actions">
-        <button id="acrd-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="listLoading()">
-          <span nz-icon nzType="search"></span>
-          {{ i18n.t('common.search', 'Tra cứu') }}
-        </button>
-        <button id="acrd-clear-btn" nz-button (click)="clearSearch()">
-          <span nz-icon nzType="close"></span>
-          {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-        </button>
-        <button id="acrd-export-btn" nz-button (click)="exportExcel()">
-          <span nz-icon nzType="export"></span>
-          {{ i18n.t('common.exportExcel', 'Xuất Excel') }}
-        </button>
+      <div nz-row [nzGutter]="12">
+        <div nz-col [nzSpan]="7">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('ess.workgroup.title.duration', 'Thời gian') }}</nz-form-label>
+            <nz-form-control>
+              <div class="acrd-range">
+                <nz-date-picker id="acrd-from-date" name="acrdFromDate" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
+                <span>~</span>
+                <nz-date-picker id="acrd-to-date" name="acrdToDate" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
+              </div>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="7">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.banzu', 'Ca') }}</nz-form-label>
+            <nz-form-control>
+              <div class="acrd-range">
+                <nz-select id="acrd-group" name="acrdGroup" [ngModel]="groupNo()" (ngModelChange)="groupNo.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')">
+                  @for (opt of groupOptions(); track opt.codeNo) {
+                    <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                  }
+                </nz-select>
+                <nz-select id="acrd-shift" name="acrdShift" [ngModel]="shiftNo()" (ngModelChange)="shiftNo.set($event)" nzAllowClear nzShowSearch [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')">
+                  @for (opt of shiftOptions(); track opt.shiftNo) {
+                    <nz-option [nzValue]="opt.shiftNo" [nzLabel]="opt.nameVi || opt.shiftNo || ''"></nz-option>
+                  }
+                </nz-select>
+              </div>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('ar.viewArCardRecordDay.QUEKAZHUANGTAI.b', 'Trạng thái thiếu thẻ') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="acrd-card-flag" name="acrdCardFlag" [ngModel]="cardFlag()" (ngModelChange)="cardFlag.set($event)">
+                <nz-option nzValue="" [nzLabel]="i18n.t('org.title.ALL', 'Tất cả')"></nz-option>
+                <nz-option nzValue="1" [nzLabel]="i18n.t('ar.viewArCardRecordDay.QUESHISHANGBANKA.b', 'Thiếu thẻ vào')"></nz-option>
+                <nz-option nzValue="2" [nzLabel]="i18n.t('ar.viewArCardRecordDay.QUESHIXIABANKA.b', 'Thiếu thẻ ra')"></nz-option>
+                <nz-option nzValue="3" [nzLabel]="i18n.t('ar.viewArCardRecordDay.QUANBUQUESHI.b', 'Thiếu cả 2 thẻ')"></nz-option>
+                <nz-option nzValue="4" [nzLabel]="i18n.t('ar.viewArCardRecordDay.BUQUEKA.b', 'Không thiếu thẻ')"></nz-option>
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
       </div>
     </form>
+    <div class="acrd-toolbar">
+      <button id="acrd-import-btn" nz-button nzType="primary" (click)="importFromDevice()" [nzLoading]="importing()">
+        <span nz-icon nzType="cloud-download"></span>{{ i18n.t('ess.infoApply.getcardinfo', 'Đọc dữ liệu quẹt thẻ') }}
+      </button>
+      <button id="acrd-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
+        <span nz-icon nzType="search"></span>{{ i18n.t('hrm.empinfo.QUERY', 'Tra cứu') }}
+      </button>
+      <button id="acrd-export-btn" nz-button (click)="exportExcel()" [nzLoading]="exporting()">
+        <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+      </button>
+    </div>
   </nz-card>
 
   <nz-card class="acrd-table-card">
     <nz-table
       id="acrd-data-table"
       [nzData]="rows()"
-      [nzLoading]="listLoading()"
+      [nzLoading]="loading()"
       [nzFrontPagination]="false"
       [nzTotal]="total()"
       [nzPageIndex]="pageIndex()"
       [nzPageSize]="pageSize()"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="acrdTotalTpl"
       (nzQueryParams)="onQueryParamsChange($event)"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
+      [nzScroll]="{ x: '1600px' }"
+      nzBordered
       nzSize="small"
     >
       <thead>
         <tr>
-          <th nzWidth="60px" class="acrd-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th class="acrd-col-center">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('common.empName', 'Họ tên') }}</th>
-          <th>{{ i18n.t('acrd.col.team', 'TEAM') }}</th>
-          <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-          <th>{{ i18n.t('common.position', 'Chức vụ') }}</th>
-          <th class="acrd-col-center">{{ i18n.t('attSearch.workDate', 'Ngày công') }}</th>
-          <th class="acrd-col-center">{{ i18n.t('acrd.col.inDay', 'Ngày vào') }}</th>
-          <th class="acrd-col-center">{{ i18n.t('acrd.col.inTime', 'Thời gian vào') }}</th>
-          <th class="acrd-col-center">{{ i18n.t('acrd.col.outDay', 'Ngày ra') }}</th>
-          <th class="acrd-col-center">{{ i18n.t('acrd.col.outTime', 'Thời gian ra') }}</th>
-          <th>{{ i18n.t('acr.col.remark', 'Ghi chú') }}</th>
-          <th>{{ i18n.t('acrd.col.shiftName', 'Ca làm') }}</th>
-          <th>{{ i18n.t('acrd.col.changeShiftPerson', 'Người thay đổi Ca làm') }}</th>
-          <th class="acrd-col-center">{{ i18n.t('acrd.col.eatTime', 'Eat time') }}</th>
+          <th nzWidth="50px" class="acrd-center">No.</th>
+          <th nzWidth="90px">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</th>
+          <th nzWidth="150px">{{ i18n.t('public.title.name', 'Họ tên') }}</th>
+          <th nzWidth="180px">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
+          <th nzWidth="110px">{{ i18n.t('ess.infoApply.Rank', 'Chức vụ') }}</th>
+          <th nzWidth="90px">{{ i18n.t('ess.infoApply.attendance_date', 'Ngày công') }}</th>
+          <th nzWidth="90px">{{ i18n.t('ar.viewArCardRecordDay.JINMENRIQI.b', 'Ngày vào') }}</th>
+          <th nzWidth="80px">{{ i18n.t('ess.infoApply.in_door_time', 'Thời gian vào') }}</th>
+          <th nzWidth="90px">{{ i18n.t('ar.viewArCardRecordDay.CHUMENRIQI.b', 'Ngày ra') }}</th>
+          <th nzWidth="80px">{{ i18n.t('ess.infoApply.out_door_time', 'Thời gian ra') }}</th>
+          <th nzWidth="200px">{{ i18n.t('ar.viewarcardrecord.title.beizhu', 'Ghi chú') }}</th>
+          <th nzWidth="90px">Group</th>
+          <th nzWidth="150px">{{ i18n.t('ar.viewArBaseEmpInfoList.BANZULEIXING.b', 'Ca làm') }}</th>
+          <th nzWidth="170px">{{ i18n.t('org.title.UPDATED_IP', 'Người thay đổi') }} {{ i18n.t('ar.viewArBaseEmpInfoList.BANZULEIXING.b', 'Ca làm') }}</th>
         </tr>
       </thead>
       <tbody>
         @for (row of rows(); track $index; let idx = $index) {
           <tr>
-            <td class="acrd-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
-            <td class="acrd-col-center">{{ row.empId }}</td>
+            <td class="acrd-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
+            <td>{{ row.empId }}</td>
             <td>{{ row.localName }}</td>
-            <td>{{ row.deptTeam }}</td>
             <td>{{ row.deptName }}</td>
             <td>{{ row.postGradeNoName }}</td>
-            <td class="acrd-col-center">{{ row.arDateStr }}</td>
-            <td class="acrd-col-center">{{ row.inDay }}</td>
-            <td class="acrd-col-center">{{ row.inTime }}</td>
-            <td class="acrd-col-center">{{ row.outDay }}</td>
-            <td class="acrd-col-center">{{ row.outTime }}</td>
-            <td>{{ row.leaveContent }}</td>
+            <td class="acrd-center">{{ row.arDateStr }}</td>
+            <td class="acrd-center">{{ row.inDay }}</td>
+            <td class="acrd-center">{{ row.inTime }}</td>
+            <td class="acrd-center">{{ row.outDay }}</td>
+            <td class="acrd-center">{{ row.outTime }}</td>
+            <td>{{ remark(row) }}</td>
+            <td>{{ row.groupName }}</td>
             <td>{{ shiftLabel(row) }}</td>
             <td>{{ row.changeShiftPerson }}</td>
-            <td class="acrd-col-center">{{ row.eatTimes }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="15" class="acrd-col-center">{{ i18n.t('essCwa.noData', 'Không có dữ liệu') }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #acrdTotalTpl let-total>Total: {{ total }}</ng-template>
   </nz-card>
 </div>
 
 <nz-modal
   [nzVisible]="pickerVisible()"
   [nzTitle]="i18n.t('empSearch.title', 'Tìm nhân viên')"
-  (nzOnCancel)="closePicker()"
-  (nzVisibleChange)="pickerVisible.set($event)"
+  (nzOnCancel)="pickerVisible.set(false)"
   [nzFooter]="null"
 >
   <ng-container *nzModalContent>
     <nz-select
       id="acrd-picker-search"
+      class="acrd-picker"
       [ngModel]="null"
       (ngModelChange)="onPickerSelected($event)"
       [nzPlaceHolder]="i18n.t('empSearch.placeholder.keyword', 'Nhập mã hoặc tên nhân viên')"
       nzShowSearch
-      [nzServerSearch]="true"
+      nzServerSearch
       [nzLoading]="pickerSearching()"
       (nzOnSearch)="onPickerSearch($event)"
-      style="width: 100%"
     >
-      <nz-option *ngFor="let emp of pickerSearchResults()" [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
+      @for (emp of pickerResults(); track emp.personId) {
+        <nz-option [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
+      }
     </nz-select>
   </ng-container>
 </nz-modal>

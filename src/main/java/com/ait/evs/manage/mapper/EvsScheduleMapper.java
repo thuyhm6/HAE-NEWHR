@@ -12,5 +12,6 @@ public interface EvsScheduleMapper {
     String getNextSeq();
     void insert(EvsScheduleDto dto);
     void update(EvsScheduleDto dto);
+    void updateByEmp(EvsScheduleDto dto);
     void deleteBySeq(@Param("seq") String seq);
 }

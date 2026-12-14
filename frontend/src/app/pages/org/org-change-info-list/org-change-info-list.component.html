@@ -1,0 +1,93 @@
+<div class="oci-page">
+  <div class="oci-filter">
+    <div class="oci-field">
+      <label for="oci-resume">{{ i18n.t('org.title.VERSION_NAME', 'Tên phiên bản') }}</label>
+      <nz-select id="oci-resume" class="oci-resume" [ngModel]="resumeNo()" (ngModelChange)="onResumeChange($event)" nzShowSearch>
+        <nz-option *ngFor="let r of resumes()" [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
+      </nz-select>
+    </div>
+    <div class="oci-field">
+      <label for="oci-flag">{{ i18n.t('org.title.dept', 'Phòng ban') }}</label>
+      <nz-select id="oci-flag" class="oci-flag" [(ngModel)]="flag">
+        <nz-option nzValue="1" [nzLabel]="i18n.t('org.title.before', 'Trước')"></nz-option>
+        <nz-option nzValue="0" [nzLabel]="i18n.t('org.title.NOW', 'Hiện tại')"></nz-option>
+      </nz-select>
+      <nz-tree-select
+        id="oci-dept"
+        class="oci-dept"
+        [nzNodes]="deptNodes()"
+        [(ngModel)]="deptNo"
+        nzShowSearch
+        nzAllowClear
+        [nzDropdownMatchSelectWidth]="false"
+        [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+      ></nz-tree-select>
+    </div>
+    <div class="oci-field">
+      <label for="oci-type">{{ i18n.t('org.title.EXPERIENCE_TYPE', 'Phân loại') }}</label>
+      <nz-select id="oci-type" class="oci-type" [(ngModel)]="experienceType" nzAllowClear
+        [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')">
+        <nz-option *ngFor="let c of changeTypes()" [nzValue]="c.codeNo" [nzLabel]="codeLabel(c)"></nz-option>
+      </nz-select>
+    </div>
+  </div>
+
+  <div class="oci-toolbar">
+    <button nz-button nzType="primary" id="oci-search" (click)="search()">
+      <span nz-icon nzType="search"></span>{{ i18n.t('org.title.SELECT', 'Tra cứu') }}
+    </button>
+    <button *ngIf="!confirmed()" nz-button id="oci-save" [nzLoading]="saving()" (click)="save()">
+      <span nz-icon nzType="save"></span>{{ i18n.t('org.title.SAVE', 'Lưu') }}
+    </button>
+    <button nz-button id="oci-export" (click)="exportExcel()">
+      <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+    </button>
+    <button nz-button id="oci-next" (click)="nextStage()">
+      {{ i18n.t('org.title.NEXT_STAGE', 'Tiếp theo') }}<span nz-icon nzType="arrow-right"></span>
+    </button>
+  </div>
+
+  <div class="oci-total">Total: {{ rows().length }}</div>
+  <nz-table
+    #table
+    [nzData]="rows()"
+    [nzLoading]="loading()"
+    [nzPageSizeOptions]="pageSizeOptions"
+    [nzPageSize]="defaultPageSize"
+    nzShowSizeChanger
+    nzSize="small"
+    nzBordered
+    [nzScroll]="{ x: '1250px', y: 'calc(100vh - 330px)' }"
+  >
+    <thead>
+      <tr>
+        <th rowspan="2" nzWidth="50px">No.</th>
+        <th colspan="2" class="oci-center">{{ i18n.t('org.title.before', 'Trước') }}</th>
+        <th colspan="2" class="oci-center">{{ i18n.t('org.title.NOW', 'Hiện tại') }}</th>
+        <th rowspan="2" nzWidth="130px">{{ i18n.t('org.title.EXPERIENCE_TYPE', 'Phân loại') }}</th>
+        <th rowspan="2" nzWidth="140px">{{ i18n.t('org.title.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+        <th rowspan="2" nzWidth="260px" class="oci-editable-head">{{ i18n.t('org.title.REMARK', 'Ghi chú') }}</th>
+      </tr>
+      <tr>
+        <th nzWidth="120px">{{ i18n.t('org.title.DEPT_ID', 'ID phòng ban') }}</th>
+        <th nzWidth="180px">{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+        <th nzWidth="120px">{{ i18n.t('org.title.DEPT_ID', 'ID phòng ban') }}</th>
+        <th nzWidth="180px">{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let row of table.data; let i = index">
+        <td class="oci-center">{{ (table.nzPageIndex - 1) * table.nzPageSize + i + 1 }}</td>
+        <td>{{ row.deptNo }}</td>
+        <td>{{ row.deptName }}</td>
+        <td>{{ row.currentDeptNo }}</td>
+        <td>{{ row.currentDeptName }}</td>
+        <td>{{ row.experienceName }}</td>
+        <td class="oci-center">{{ row.updateDate }}</td>
+        <td>
+          <input nz-input nzSize="small" [(ngModel)]="row.remark" maxlength="500" [disabled]="confirmed()" />
+        </td>
+      </tr>
+    </tbody>
+  </nz-table>
+</div>

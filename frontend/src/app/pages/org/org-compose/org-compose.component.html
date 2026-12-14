@@ -1,225 +1,380 @@
 <div class="voc-page">
+  <!-- Trái: phiên bản + cây phòng ban -->
   <div class="voc-left">
-    <div class="voc-field">
-      <label class="voc-label">{{ i18n.t('org.compose.versionLabel', 'Phiên bản thay đổi') }}</label>
+    <div class="voc-resume">
+      <label for="voc-resume">{{ i18n.t('org.title.RESUME_NO', 'Phiên bản') }}</label>
       <nz-select
-        style="width: 100%"
-        [ngModel]="selectedResumeNo()"
+        id="voc-resume"
+        class="voc-resume-select"
+        [ngModel]="resumeNo()"
         (ngModelChange)="onResumeChange($event)"
-        [nzLoading]="loadingResume()"
         nzShowSearch
-        nzAllowClear
-        [nzPlaceHolder]="i18n.t('org.compose.versionPlaceholder', '-- Chọn phiên bản thay đổi --')"
       >
-        <nz-option *ngFor="let r of resumeOptions()" [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
+        @for (r of resumes(); track r.no) {
+          <nz-option [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
+        }
       </nz-select>
     </div>
-
-    <input
-      nz-input
-      class="voc-search-input"
-      [ngModel]="searchTreeValue()"
-      (ngModelChange)="searchTreeValue.set($event)"
-      [placeholder]="i18n.t('org.compose.searchTreePlaceholder', 'Tìm kiếm phòng ban...')"
-    />
-
-    <div class="voc-tree-actions">
-      <button nz-button nzSize="small" (click)="expandAllNodes()">{{ i18n.t('org.compose.expandAll', 'Mở tất cả') }}</button>
-      <button nz-button nzSize="small" (click)="collapseAllNodes()">{{ i18n.t('org.compose.collapseAll', 'Đóng tất cả') }}</button>
-    </div>
-
-    <div class="voc-tree-container">
-      <div *ngIf="loadingTree()" class="voc-tree-loading"><span nz-icon nzType="loading" nzSpin></span></div>
-      <nz-tree
-        *ngIf="!loadingTree()"
-        [nzData]="treeNodes()"
-        [nzSearchValue]="searchTreeValue()"
-        [nzSelectedKeys]="selectedDeptKey() ? [selectedDeptKey()!] : []"
-        (nzClick)="onTreeClick($event)"
-        [nzExpandedKeys]="expandedKeys()"
-        (nzExpandedKeysChange)="expandedKeys.set($event)"
-      ></nz-tree>
-      <div *ngIf="!loadingTree() && treeNodes().length === 0" class="voc-tree-empty">
-        {{ i18n.t('org.compose.msg.noOrgData', 'Không có dữ liệu tổ chức') }}
-      </div>
-    </div>
+    <app-org-dept-tree-panel
+      idPrefix="voc"
+      [nodes]="treeNodes()"
+      [loading]="loadingTree()"
+      [selectedKey]="selectedDeptNo()"
+      (deptClick)="onDeptClick($event)"
+    ></app-org-dept-tree-panel>
   </div>
 
+  <!-- Phải: form phòng ban + nhân viên -->
   <div class="voc-right">
-    <div class="voc-card">
-      <div class="voc-card-header">
-        <span class="voc-card-title">{{ i18n.t('org.compose.orgInfoTitle', 'Thông tin tổ chức') }}</span>
-        <div class="voc-btn-group" *ngIf="mode() === 'VIEW'">
-          <button nz-button nzType="primary" nzSize="small" (click)="startNew()">
-            <span nz-icon nzType="plus"></span>{{ i18n.t('common.addNew', 'Thêm mới') }}
-          </button>
-          <button nz-button nzSize="small" [disabled]="!form.deptNo" (click)="startEdit()">
-            <span nz-icon nzType="edit"></span>{{ i18n.t('common.edit', 'Sửa') }}
-          </button>
-          <button nz-button nzSize="small" nzDanger [disabled]="!form.deptNo" (click)="confirmDeleteOrg()">
-            <span nz-icon nzType="delete"></span>{{ i18n.t('common.delete', 'Xóa') }}
-          </button>
-        </div>
-        <div class="voc-btn-group" *ngIf="mode() !== 'VIEW'">
-          <button nz-button nzType="primary" nzSize="small" [nzLoading]="saving()" (click)="save()">
-            <span nz-icon nzType="save"></span>{{ i18n.t('common.save', 'Lưu') }}
-          </button>
-          <button nz-button nzSize="small" (click)="cancelEdit()">
-            <span nz-icon nzType="close"></span>{{ i18n.t('common.cancel', 'Hủy') }}
-          </button>
-        </div>
-      </div>
+    <div class="voc-toolbar">
+      @if (!confirmed()) {
+        <button id="voc-btn-order" nz-button (click)="openOrder()" [disabled]="!form() || form()!.newDept">
+          <span nz-icon nzType="ordered-list"></span>{{ i18n.t('org.title.DEPT_SORT', 'Sắp xếp thứ tự') }}
+        </button>
+        <button id="voc-btn-merge" nz-button (click)="openMerge()">
+          <span nz-icon nzType="merge-cells"></span>{{ i18n.t('org.title.DEPT_MERGE', 'Gộp phòng ban') }}
+        </button>
+        <button id="voc-btn-split" nz-button (click)="openSplit()">
+          <span nz-icon nzType="split-cells"></span>{{ i18n.t('org.title.DEPT_SPLIT', 'Tách phòng ban') }}
+        </button>
+        <span class="voc-sep"></span>
+        <button id="voc-btn-add" nz-button (click)="add()" [disabled]="!resumeNo()">
+          <span nz-icon nzType="plus"></span>{{ i18n.t('org.title.ADD', 'Thêm mới') }}
+        </button>
+        <button id="voc-btn-delete" nz-button nzDanger (click)="remove()" [disabled]="!form() || form()!.newDept">
+          <span nz-icon nzType="delete"></span>{{ i18n.t('button.delete', 'Xóa') }}
+        </button>
+        <button id="voc-btn-save" nz-button nzType="primary" (click)="save()" [nzLoading]="saving()" [disabled]="!form()">
+          <span nz-icon nzType="save"></span>{{ i18n.t('button.save', 'Lưu') }}
+        </button>
+      }
+      <button id="voc-btn-next" nz-button (click)="nextStage()">
+        {{ i18n.t('org.title.NEXT_STAGE', 'Tiếp theo') }}<span nz-icon nzType="arrow-right"></span>
+      </button>
+    </div>
 
-      <div class="voc-form-grid">
-        <div class="voc-form-row">
-          <label class="voc-form-label voc-required">{{ i18n.t('org.orgManage.title.deptNo', 'Mã phòng ban') }}</label>
-          <input nz-input [(ngModel)]="form.deptNo" name="vocDeptNo" [readOnly]="mode() !== 'NEW'" />
+    @if (form(); as f) {
+      <div class="voc-card">
+        <div class="voc-card-title">
+          {{ f.newDept ? i18n.t('org.title.ADD', 'Thêm mới') : i18n.t('org.title.DEPT_INFO', 'Thông tin phòng ban') }}
         </div>
-        <div class="voc-form-row">
-          <label class="voc-form-label">{{ i18n.t('org.orgManage.title.parentDept', 'Phòng ban trên') }}</label>
-          <div class="voc-input-group">
-            <input nz-input [ngModel]="form.parentDeptNo" name="vocParentDeptNo" readonly />
-            <button nz-button [disabled]="mode() === 'VIEW'" (click)="openParentModal()">
-              <span nz-icon nzType="folder-open"></span>
-            </button>
+        <div class="voc-form">
+          <div class="voc-field">
+            <label for="voc-deptno" class="voc-req">{{ i18n.t('common.deptNo', 'Mã phòng ban') }}</label>
+            <input id="voc-deptno" nz-input [(ngModel)]="f.deptNo" [readonly]="!f.newDept || confirmed()" maxlength="20" />
+          </div>
+          <div class="voc-field">
+            <label for="voc-parent">{{ i18n.t('org.title.PARENT_DEPT', 'Phòng ban cấp trên') }}</label>
+            <nz-tree-select
+              id="voc-parent"
+              [(ngModel)]="f.parentDeptNo"
+              [nzNodes]="treeNodes()"
+              nzShowSearch
+              nzAllowClear
+              [nzDisabled]="confirmed()"
+              [nzDropdownStyle]="{ 'max-height': '360px', overflow: 'auto' }"
+            ></nz-tree-select>
+          </div>
+          <div class="voc-field voc-wide">
+            <label for="voc-name-eng" class="voc-req">{{ i18n.t('org.title.ORG_NAME_ENG', 'Tên tiếng Anh') }}</label>
+            <input id="voc-name-eng" nz-input [(ngModel)]="f.orgNameEng" [readonly]="confirmed()" maxlength="200" />
+          </div>
+          <div class="voc-field">
+            <label for="voc-dept-type" class="voc-req">{{ i18n.t('org.title.DEPT_TYPE', 'Loại tổ chức') }}</label>
+            <nz-select
+              id="voc-dept-type"
+              [ngModel]="f.deptType"
+              (ngModelChange)="onDeptTypeChange(f, $event)"
+              nzShowSearch
+              nzAllowClear
+              [nzDisabled]="confirmed()"
+            >
+              @for (c of deptTypes(); track c.codeNo) {
+                <nz-option [nzValue]="c.codeNo" [nzLabel]="codeLabel(c)"></nz-option>
+              }
+            </nz-select>
+          </div>
+          <div class="voc-field">
+            <label for="voc-org-level">{{ i18n.t('org.title.ORG_LEVEL', 'Cấp tổ chức') }}</label>
+            <input id="voc-org-level" nz-input [(ngModel)]="f.orgLevel" readonly />
+          </div>
+          <div class="voc-field voc-wide">
+            <label for="voc-manager" class="voc-req">{{ i18n.t('org.title.DEPT_MANAGER', 'Trưởng phòng') }}</label>
+            <div class="voc-manager">
+              <nz-select
+                id="voc-manager"
+                class="voc-manager-select"
+                [ngModel]="f.managerPersonId"
+                (ngModelChange)="onManagerChange(f, $event)"
+                nzShowSearch
+                nzServerSearch
+                nzAllowClear
+                [nzLoading]="managerSearching()"
+                [nzDisabled]="confirmed()"
+                [nzPlaceHolder]="f.vacancy ? 'Vacancy' : i18n.t('common.searchEmp', 'Nhập mã / tên nhân viên')"
+                (nzOnSearch)="searchManager($event)"
+              >
+                @for (e of managerOptions(); track e.personId) {
+                  <nz-option [nzValue]="e.personId" [nzLabel]="managerLabel(e)"></nz-option>
+                }
+              </nz-select>
+              @if (!confirmed()) {
+                <button id="voc-btn-vacancy" nz-button [nzType]="f.vacancy ? 'primary' : 'default'" (click)="setVacancy(f)">
+                  {{ i18n.t('org.title.Vacancy', 'Vacancy') }}
+                </button>
+              }
+            </div>
+            @if (f.managerInfo) {
+              <div class="voc-hint">{{ f.managerInfo }}</div>
+            }
+          </div>
+          <div class="voc-field">
+            <label for="voc-part-time">{{ i18n.t('org.title.IS_PART_TIME', 'Kiêm nhiệm') }}</label>
+            <label id="voc-part-time" nz-checkbox [(ngModel)]="f.isPartTime" [nzDisabled]="confirmed()"></label>
+          </div>
+          <div class="voc-field">
+            <label for="voc-date-created">{{ i18n.t('org.title.DATE_CREATED', 'Ngày thành lập') }}</label>
+            <nz-date-picker
+              id="voc-date-created"
+              [(ngModel)]="f.dateCreated"
+              nzFormat="dd/MM/yyyy"
+              [nzDisabled]="confirmed()"
+            ></nz-date-picker>
+          </div>
+          <div class="voc-field">
+            <label for="voc-cost-center">{{ i18n.t('org.title.COST_CENTER', 'Cost center') }}</label>
+            <nz-select id="voc-cost-center" [(ngModel)]="f.costCenter" nzShowSearch nzAllowClear [nzDisabled]="confirmed()">
+              @for (c of costCenters(); track c.code) {
+                <nz-option [nzValue]="c.code" [nzLabel]="c.name || c.code"></nz-option>
+              }
+            </nz-select>
           </div>
         </div>
-
-        <div class="voc-form-row">
-          <label class="voc-form-label">{{ i18n.t('org.orgManage.title.deptEnglishName', 'Phòng ban tiếng Anh') }}</label>
-          <input nz-input [(ngModel)]="form.orgNameEng" name="vocOrgNameEng" [readOnly]="mode() === 'VIEW'" />
-        </div>
-        <div class="voc-form-row">
-          <label class="voc-form-label">{{ i18n.t('org.compose.orgNameLocal', 'Tên địa phương') }}</label>
-          <input nz-input [(ngModel)]="form.orgNameLocal" name="vocOrgNameLocal" [readOnly]="mode() === 'VIEW'" />
-        </div>
-
-        <div class="voc-form-row">
-          <label class="voc-form-label voc-required">{{ i18n.t('org.orgManage.title.deptType', 'Loại hình phòng ban') }}</label>
-          <nz-select style="width: 100%" [(ngModel)]="form.deptType" name="vocDeptType" [nzDisabled]="mode() === 'VIEW'">
-            <nz-option nzValue="TEAM" nzLabel="TEAM"></nz-option>
-            <nz-option nzValue="DEPT" nzLabel="DEPT"></nz-option>
-            <nz-option nzValue="DIV" nzLabel="DIV"></nz-option>
-            <nz-option nzValue="PART" nzLabel="PART"></nz-option>
-          </nz-select>
-        </div>
-        <div class="voc-form-row">
-          <label class="voc-form-label">{{ i18n.t('org.orgManage.ORGANIZATIONAL_LEVEL.Z', 'Cấp') }}</label>
-          <nz-input-number style="width: 100%" [(ngModel)]="form.deptLevel" name="vocDeptLevel" [nzDisabled]="mode() === 'VIEW'"></nz-input-number>
-        </div>
-
-        <div class="voc-form-row">
-          <label class="voc-form-label">{{ i18n.t('org.orgManage.DEPARTMENT_INFORMATION.Z', 'Trưởng phòng') }}</label>
-          <input nz-input [(ngModel)]="form.managerEmpId" name="vocManagerEmpId" [readOnly]="mode() === 'VIEW'" />
-        </div>
-        <div class="voc-form-row">
-          <label class="voc-form-label voc-required">{{ i18n.t('common.createDate', 'Ngày tạo') }}</label>
-          <nz-date-picker style="width: 100%" [(ngModel)]="form.dateCreated" name="vocDateCreated" nzFormat="dd/MM/yyyy" [nzDisabled]="mode() === 'VIEW'"></nz-date-picker>
-        </div>
-
-        <div class="voc-form-row voc-form-row-inline">
-          <label class="voc-checkbox-label">
-            <input type="checkbox" [(ngModel)]="form.isPartTime" name="vocIsPartTime" [disabled]="mode() === 'VIEW'" />
-            {{ i18n.t('org.compose.isPartTime', 'Kiêm nhiệm') }}
-          </label>
-        </div>
-        <div class="voc-form-row">
-          <label class="voc-form-label">{{ i18n.t('org.compose.costCenter', 'Mã chi phí') }}</label>
-          <nz-select style="width: 100%" [(ngModel)]="form.costCenter" name="vocCostCenter" [nzDisabled]="mode() === 'VIEW'" nzAllowClear nzShowSearch>
-            <nz-option *ngFor="let c of costCenterOptions()" [nzValue]="c.codeNo" [nzLabel]="c.codeNo + ' - ' + (c.codeName ?? '')"></nz-option>
-          </nz-select>
-        </div>
-      </div>
-    </div>
-
-    <div class="voc-card">
-      <div class="voc-card-header">
-        <div>
-          <span class="voc-card-title">{{ i18n.t('org.compose.employeeListTitle', 'Danh sách nhân viên') }}</span>
-          <span class="voc-badge">{{ i18n.t('common.total', 'Tổng') }}: {{ employees().length }}</span>
-        </div>
-        <button nz-button nzSize="small" (click)="openTransferModal()">
-          <span nz-icon nzType="swap"></span>{{ i18n.t('org.compose.btnTransfer', 'Điều chuyển') }}
-        </button>
       </div>
 
-      <nz-table [nzData]="employees()" [nzLoading]="loadingEmployees()" [nzPageSize]="defaultPageSize" nzShowSizeChanger [nzPageSizeOptions]="pageSizeOptions" nzSize="small" nzBordered #vocEmpTable>
-        <thead>
-          <tr>
-            <th nzWidth="50px" class="voc-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-            <th nzWidth="40px" class="voc-col-center">
-              <input type="checkbox" [checked]="allEmpChecked()" (change)="toggleAllEmp($any($event.target).checked)" />
-            </th>
-            <th>{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
-            <th>{{ i18n.t('org.title.EMPID', 'Mã nhân viên') }}</th>
-            <th>{{ i18n.t('org.title.BUSINESS_NAME', 'Chức vụ') }}</th>
-            <th>{{ i18n.t('org.title.POSITION_NO', 'Chức danh') }}</th>
-            <th>{{ i18n.t('hrm.empinfo.hrcard.empGroup', 'Nhóm nhân viên') }}</th>
-            <th class="voc-col-center">{{ i18n.t('common.status', 'Trạng thái') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let emp of vocEmpTable.data; let idx = index">
-            <td class="voc-col-center">{{ idx + 1 }}</td>
-            <td class="voc-col-center">
-              <input type="checkbox" [checked]="isEmpChecked(emp.empId)" (change)="toggleEmpCheck(emp.empId, $any($event.target).checked)" />
-            </td>
-            <td>{{ emp.localName }}</td>
-            <td>{{ emp.empId }}</td>
-            <td>{{ emp.dutyNo }}</td>
-            <td>{{ emp.postNo }}</td>
-            <td>{{ emp.empTypeCode }}</td>
-            <td class="voc-col-center">{{ emp.statusCode }}</td>
-          </tr>
-        </tbody>
-      </nz-table>
-    </div>
+      @if (!f.newDept) {
+        <div class="voc-card">
+          <div class="voc-card-title voc-emp-head">
+            <span>{{ i18n.t('org.title.EMP_LIST', 'Danh sách nhân viên') }} ({{ employees().length }})</span>
+            @if (!confirmed()) {
+              <div class="voc-move">
+                <label for="voc-move-dept">{{ i18n.t('org.title.TO_DEPT', 'Đến phòng ban') }}</label>
+                <nz-tree-select
+                  id="voc-move-dept"
+                  class="voc-move-select"
+                  [(ngModel)]="moveTargetDeptNo"
+                  [nzNodes]="treeNodes()"
+                  nzShowSearch
+                  nzAllowClear
+                  [nzDropdownStyle]="{ 'max-height': '360px', overflow: 'auto' }"
+                ></nz-tree-select>
+                <button id="voc-btn-move" nz-button nzType="primary" (click)="moveEmployees()">
+                  {{ i18n.t('org.title.REMOVE', 'Điều chuyển') }}
+                </button>
+              </div>
+            }
+          </div>
+          <nz-table
+            #empTable
+            nzSize="small"
+            [nzData]="employees()"
+            [nzLoading]="loadingEmployees()"
+            [nzShowPagination]="false"
+            [nzScroll]="{ y: '360px' }"
+          >
+            <thead>
+              <tr>
+                @if (!confirmed()) {
+                  <th nzWidth="40px" [nzChecked]="allEmpChecked()" (nzCheckedChange)="toggleAllEmp($event)"></th>
+                }
+                <th nzWidth="50px">No.</th>
+                <th>{{ i18n.t('common.localName', 'Họ tên') }}</th>
+                <th>{{ i18n.t('common.empId', 'Mã NV') }}</th>
+                <th>{{ i18n.t('common.postGradeName', 'Chức vụ') }}</th>
+                <th>{{ i18n.t('org.title.POSITION_NO', 'Chức danh') }}</th>
+                <th>{{ i18n.t('hrm.empinfo.POST_FAMILY', 'Nhóm chức vụ') }}</th>
+                <th>{{ i18n.t('org.title.OFFICE_NAME', 'Văn phòng') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of empTable.data; track e.personId; let i = $index) {
+                <tr>
+                  @if (!confirmed()) {
+                    <td [nzChecked]="isEmpChecked(e.personId)" (nzCheckedChange)="toggleEmp(e.personId, $event)"></td>
+                  }
+                  <td>{{ i + 1 }}</td>
+                  <td>{{ e.localName }}</td>
+                  <td>{{ e.empId }}</td>
+                  <td>{{ e.postGradeName }}</td>
+                  <td>{{ e.positionNoName }}</td>
+                  <td>{{ e.postFamilyName }}</td>
+                  <td>{{ e.empOfficeName }}</td>
+                </tr>
+              }
+            </tbody>
+          </nz-table>
+        </div>
+      }
+    } @else {
+      <div class="voc-empty">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+    }
   </div>
 </div>
 
-<!-- Modal chọn phòng ban trên -->
+<!-- Popup sắp xếp thứ tự -->
 <nz-modal
-  [(nzVisible)]="parentModalVisible"
-  [nzTitle]="i18n.t('org.compose.selectParentTitle', 'Chọn Phòng Ban Trực Thuộc')"
-  (nzOnCancel)="parentModalVisible.set(false)"
-  (nzOnOk)="confirmParent()"
-  [nzOkText]="i18n.t('common.confirm', 'Xác nhận')"
-  [nzCancelText]="i18n.t('common.close', 'Đóng')"
+  [nzVisible]="orderVisible()"
+  (nzOnCancel)="orderVisible.set(false)"
+  [nzTitle]="i18n.t('org.title.DEPT_SORT', 'Sắp xếp thứ tự')"
+  [nzFooter]="orderFooter"
+  nzWidth="520px"
 >
   <ng-container *nzModalContent>
-    <input
-      nz-input
-      class="voc-modal-search"
-      [ngModel]="parentSearchValue()"
-      (ngModelChange)="parentSearchValue.set($event)"
-      [placeholder]="i18n.t('org.compose.searchPlaceholder', 'Tìm kiếm...')"
-    />
-    <div class="voc-modal-tree">
-      <nz-tree [nzData]="treeNodes()" [nzSearchValue]="parentSearchValue()" nzExpandAll [nzSelectedKeys]="pendingParentKey ? [pendingParentKey] : []" (nzClick)="onParentTreeClick($event)"></nz-tree>
+    <div class="voc-order-list">
+      @for (d of orderList(); track d.code; let i = $index) {
+        <div class="voc-order-item" [class.voc-active]="orderSelected() === d.code" (click)="orderSelected.set(d.code)">
+          <span class="voc-order-no">{{ i + 1 }}</span>
+          <span class="voc-order-name">{{ d.name || d.code }}</span>
+          <button nz-button nzSize="small" nzType="text" (click)="moveOrder(i, -1); $event.stopPropagation()" [disabled]="i === 0">
+            <span nz-icon nzType="arrow-up"></span>
+          </button>
+          <button
+            nz-button
+            nzSize="small"
+            nzType="text"
+            (click)="moveOrder(i, 1); $event.stopPropagation()"
+            [disabled]="i === orderList().length - 1"
+          >
+            <span nz-icon nzType="arrow-down"></span>
+          </button>
+        </div>
+      } @empty {
+        <div class="voc-empty">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+      }
     </div>
   </ng-container>
+  <ng-template #orderFooter>
+    <button nz-button (click)="orderVisible.set(false)">{{ i18n.t('button.close', 'Đóng') }}</button>
+    <button id="voc-btn-order-save" nz-button nzType="primary" (click)="saveOrder()">{{ i18n.t('button.save', 'Lưu') }}</button>
+  </ng-template>
 </nz-modal>
 
-<!-- Modal chọn phòng ban điều chuyển đến -->
+<!-- Popup gộp phòng ban -->
 <nz-modal
-  [(nzVisible)]="targetModalVisible"
-  [nzTitle]="i18n.t('org.compose.selectTargetTitle', 'Chọn Phòng Ban Điều Chuyển Đến')"
-  (nzOnCancel)="targetModalVisible.set(false)"
-  (nzOnOk)="confirmTransfer()"
-  [nzOkLoading]="transferring()"
-  [nzOkText]="i18n.t('org.compose.confirmTransfer', 'Xác nhận chuyển')"
-  [nzCancelText]="i18n.t('common.close', 'Đóng')"
+  [nzVisible]="mergeVisible()"
+  (nzOnCancel)="mergeVisible.set(false)"
+  [nzTitle]="i18n.t('org.title.DEPT_MERGE', 'Gộp phòng ban')"
+  [nzFooter]="mergeFooter"
+  nzWidth="860px"
 >
   <ng-container *nzModalContent>
-    <input
-      nz-input
-      class="voc-modal-search"
-      [ngModel]="targetSearchValue()"
-      (ngModelChange)="targetSearchValue.set($event)"
-      [placeholder]="i18n.t('org.compose.searchPlaceholder', 'Tìm kiếm...')"
-    />
-    <div class="voc-modal-tree">
-      <nz-tree [nzData]="treeNodes()" [nzSearchValue]="targetSearchValue()" nzExpandAll [nzSelectedKeys]="pendingTargetKey ? [pendingTargetKey] : []" (nzClick)="onTargetTreeClick($event)"></nz-tree>
+    <div class="voc-dual">
+      <div class="voc-dual-tree">
+        <nz-tree [nzData]="modalTreeNodes()" nzCheckable [nzCheckStrictly]="true" (nzCheckboxChange)="onMergeCheck($event)"></nz-tree>
+      </div>
+      <div class="voc-dual-actions">
+        <button nz-button (click)="addMergeSources()" title="Add"><span nz-icon nzType="right"></span></button>
+        <button nz-button (click)="removeMergeSource()" title="Remove"><span nz-icon nzType="left"></span></button>
+        <span class="voc-gap"></span>
+        <button nz-button (click)="setMergeTarget()" title="Target"><span nz-icon nzType="right"></span></button>
+        <button nz-button (click)="mergeTarget.set(null)" title="Remove"><span nz-icon nzType="left"></span></button>
+      </div>
+      <div class="voc-dual-right">
+        <div class="voc-box-title">{{ i18n.t('org.title.MERGE_DEPT_LIST', 'Phòng ban cần gộp') }}</div>
+        <div class="voc-box">
+          @for (d of mergeSources(); track d.code) {
+            <div class="voc-box-item" [class.voc-active]="mergeSourceSelected() === d.code" (click)="mergeSourceSelected.set(d.code)">
+              {{ d.name || d.code }}
+            </div>
+          }
+        </div>
+        <div class="voc-box-title">{{ i18n.t('org.title.TARGET_DEPT', 'Phòng ban sau gộp') }}</div>
+        <div class="voc-box voc-box-small">
+          @if (mergeTarget(); as t) {
+            <div class="voc-box-item voc-active">{{ t.name || t.code }}</div>
+          }
+        </div>
+      </div>
     </div>
   </ng-container>
+  <ng-template #mergeFooter>
+    <button nz-button (click)="mergeVisible.set(false)">{{ i18n.t('button.close', 'Đóng') }}</button>
+    <button id="voc-btn-merge-save" nz-button nzType="primary" (click)="saveMerge()">{{ i18n.t('button.save', 'Lưu') }}</button>
+  </ng-template>
 </nz-modal>
+
+<!-- Popup tách phòng ban -->
+<nz-modal
+  [nzVisible]="splitVisible()"
+  (nzOnCancel)="splitVisible.set(false)"
+  [nzTitle]="i18n.t('org.title.DEPT_SPLIT', 'Tách phòng ban')"
+  [nzFooter]="splitFooter"
+  nzWidth="1040px"
+>
+  <ng-container *nzModalContent>
+    <div class="voc-dual">
+      <div class="voc-dual-tree voc-split-tree">
+        <nz-tree [nzData]="modalTreeNodes()" nzCheckable [nzCheckStrictly]="true" (nzCheckboxChange)="onSplitCheck($event)"></nz-tree>
+      </div>
+      <div class="voc-dual-actions">
+        <button nz-button (click)="setSplitSource()" title="Source"><span nz-icon nzType="right"></span></button>
+        <button nz-button (click)="clearSplitSource()" title="Remove"><span nz-icon nzType="left"></span></button>
+        <span class="voc-gap"></span>
+        <button nz-button (click)="addSplitTargets()" title="Add"><span nz-icon nzType="right"></span></button>
+        <button nz-button (click)="removeSplitTarget()" title="Remove"><span nz-icon nzType="left"></span></button>
+      </div>
+      <div class="voc-dual-right">
+        <div class="voc-box-title">{{ i18n.t('org.title.SPLIT_DEPT', 'Phòng ban cần tách') }}</div>
+        <div class="voc-box voc-box-small">
+          @if (splitSource(); as s) {
+            <div class="voc-box-item voc-active">{{ s.name || s.code }}</div>
+          }
+        </div>
+        <ng-container *ngTemplateOutlet="splitEmpTable; context: { list: splitSourceEmps(), which: 'source' }"></ng-container>
+        <div class="voc-split-move">
+          <button nz-button nzSize="small" (click)="moveSplitDown()"><span nz-icon nzType="arrow-down"></span></button>
+          <button nz-button nzSize="small" (click)="moveSplitUp()"><span nz-icon nzType="arrow-up"></span></button>
+        </div>
+        <div class="voc-box-title">{{ i18n.t('org.title.NEW_DEPT', 'Phòng ban mới') }}</div>
+        <div class="voc-box voc-box-small">
+          @for (t of splitTargets(); track t.code) {
+            <div class="voc-box-item" [class.voc-active]="splitTargetSelected() === t.code" (click)="selectSplitTarget(t.code)">
+              {{ t.name || t.code }}
+            </div>
+          }
+        </div>
+        <ng-container *ngTemplateOutlet="splitEmpTable; context: { list: splitTargetEmps(), which: 'target' }"></ng-container>
+      </div>
+    </div>
+  </ng-container>
+  <ng-template #splitFooter>
+    <button nz-button (click)="splitVisible.set(false)">{{ i18n.t('button.close', 'Đóng') }}</button>
+    <button id="voc-btn-split-save" nz-button nzType="primary" (click)="saveSplit()">{{ i18n.t('button.save', 'Lưu') }}</button>
+  </ng-template>
+</nz-modal>
+
+<ng-template #splitEmpTable let-list="list" let-which="which">
+  <nz-table #st nzSize="small" [nzData]="list" [nzShowPagination]="false" [nzScroll]="{ y: '150px' }">
+    <thead>
+      <tr>
+        <th nzWidth="36px"></th>
+        <th>{{ i18n.t('common.empId', 'Mã NV') }}</th>
+        <th>{{ i18n.t('common.localName', 'Họ tên') }}</th>
+        <th>{{ i18n.t('common.postGradeName', 'Chức vụ') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (e of st.data; track e.empId) {
+        <tr>
+          <td
+            [nzChecked]="(which === 'source' ? splitSourceChecked() : splitTargetChecked()).has(e.empId ?? '')"
+            (nzCheckedChange)="toggleSplitEmp(which, e.empId, $event)"
+          ></td>
+          <td>{{ e.empId }}</td>
+          <td>{{ e.localName }}</td>
+          <td>{{ e.postGradeName }}</td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+</ng-template>

@@ -1,7 +1,10 @@
 package com.ait.evs.manage.mapper;
 
 import com.ait.evs.manage.dto.EvsResultDto;
+import com.ait.evs.manage.dto.EvsResultPrintDto;
+import com.ait.evs.manage.dto.EvsResultPrintItemDto;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 import java.util.Map;
@@ -38,4 +41,27 @@ public interface EvsResultMapper {
 
     /** Cập nhật FINAL_GRADE và FINAL_AFFIRM_CONTENT cho một bản ghi EVS_OBJECT */
     void updateFinalResult(EvsResultDto dto);
+
+    // ── Import Excel điểm đánh giá (EVS_AFFIRM_TEMP) ──
+    void deleteAffirmTemp(@Param("resumeSeq") String resumeSeq);
+
+    void insertAffirmTemp(@Param("resumeSeq") String resumeSeq,
+                          @Param("employeeId") String employeeId,
+                          @Param("employeeName") String employeeName,
+                          @Param("affirmorId") String affirmorId,
+                          @Param("score") String score,
+                          @Param("content") String content);
+
+    void updateAffirmTempGrade(@Param("resumeSeq") String resumeSeq);
+
+    int modifyAffirmFromTemp(@Param("resumeSeq") String resumeSeq);
+
+    // ── Tra cứu và in phiếu đánh giá (viewConfirmTargetInfoPrint) ──
+    List<EvsResultPrintDto> selectPrintObjects(@Param("resumeSeq") String resumeSeq,
+                                               @Param("seqList") List<String> seqList);
+
+    List<EvsResultPrintItemDto> selectPrintSstItems(@Param("evsObjectSeq") String evsObjectSeq,
+                                                    @Param("itemType") String itemType);
+
+    List<EvsResultPrintItemDto> selectPrintAbilityItems(@Param("evsObjectSeq") String evsObjectSeq);
 }

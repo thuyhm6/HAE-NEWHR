@@ -20,6 +20,7 @@ public class EvsScheduleServiceImpl implements EvsScheduleService {
     private EvsScheduleMapper mapper;
 
     @Override
+    @Transactional(readOnly = true)
     public List<EvsScheduleDto> getList(EvsScheduleDto params) {
         try {
             return mapper.selectList(params);
@@ -30,7 +31,7 @@ public class EvsScheduleServiceImpl implements EvsScheduleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void saveBatch(List<EvsScheduleDto> list) {
         try {
             for (EvsScheduleDto dto : list) {
@@ -39,6 +40,10 @@ public class EvsScheduleServiceImpl implements EvsScheduleService {
                     dto.setSeq(seq);
                     mapper.insert(dto);
                     log.info("Thêm mới quy trình đánh giá: seq={}, name={}", seq, dto.getName());
+                } else if ("EMP".equals(dto.getScheduleType())) {
+                    // Tab Cá nhân - updateScheduleInfoByEmp bản cũ.
+                    mapper.updateByEmp(dto);
+                    log.info("Cập nhật lịch cá nhân: seq={}, empId={}", dto.getSeq(), dto.getNo());
                 } else {
                     mapper.update(dto);
                     log.info("Cập nhật quy trình đánh giá: seq={}, name={}", dto.getSeq(), dto.getName());
@@ -51,7 +56,7 @@ public class EvsScheduleServiceImpl implements EvsScheduleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteBatch(List<String> seqs) {
         try {
             for (String seq : seqs) {

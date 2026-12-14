@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<!--
+    Quản lý thống kê nhân sự (/hrm/approve/ManageCountInfoList) - xem HrManageCountInfoController.
+    Màn hình mới (không port từ dự án cũ). #{cpnyId}, #{lang} do LanguageParameterInterceptor tự inject.
+    Cột tùy chọn chỉ được tính khi có trong colSet (service đã lọc whitelist) để không chạy subquery thừa.
+    Mã SY_CODE dùng lại theo dự án cũ: FAM_TYPE_CODE 955 = vợ/chồng, 953/954 = con;
+    ADDRESS_TYPE 14013841 = địa chỉ hiện tại (sqlDeptPer.xml / sqlEmpInfo.xml).
+-->
+<mapper namespace="com.ait.hrm.approve.mapper.HrManageCountInfoMapper">
+
+    <resultMap id="RowResultMap" type="com.ait.hrm.approve.dto.HrManageCountInfoDtos$Row">
+        <result column="PERSON_ID"           property="personId"          jdbcType="VARCHAR"/>
+        <result column="EMPID"               property="empId"             jdbcType="VARCHAR"/>
+        <result column="LOCAL_NAME"          property="localName"         jdbcType="VARCHAR"/>
+        <result column="POSITION_NAME"       property="positionName"      jdbcType="VARCHAR"/>
+        <result column="TEAM_NAME"           property="teamName"          jdbcType="VARCHAR"/>
+        <result column="PART_NAME"           property="partName"          jdbcType="VARCHAR"/>
+        <result column="CELL_NAME"           property="cellName"          jdbcType="VARCHAR"/>
+        <result column="DATE_LEFT"           property="dateLeft"          jdbcType="VARCHAR"/>
+        <result column="DATE_STARTED"        property="dateStarted"       jdbcType="VARCHAR"/>
+        <result column="CONTRACT_TYPE_NAME"  property="contractTypeName"  jdbcType="VARCHAR"/>
+
+        <result column="ENGLISH_NAME"        property="englishName"       jdbcType="VARCHAR"/>
+        <result column="DEPT_NAME"           property="deptName"          jdbcType="VARCHAR"/>
+        <result column="POST_GRADE_NAME"     property="postGradeName"     jdbcType="VARCHAR"/>
+        <result column="POST_FAMILY_NAME"    property="postFamilyName"    jdbcType="VARCHAR"/>
+        <result column="EMP_TYPE_NAME"       property="empTypeName"       jdbcType="VARCHAR"/>
+        <result column="EMP_OFFICE_NAME"     property="empOfficeName"     jdbcType="VARCHAR"/>
+        <result column="MAIN_BUSINESS_NAME"  property="mainBusinessName"  jdbcType="VARCHAR"/>
+        <result column="COST_CENTER_NAME"    property="costCenterName"    jdbcType="VARCHAR"/>
+        <result column="PAY_STEP_NAME"       property="payStepName"       jdbcType="VARCHAR"/>
+        <result column="END_PROBATION_DATE"  property="endProbationDate"  jdbcType="VARCHAR"/>
+        <result column="WORK_MONTHS"         property="workMonths"        jdbcType="INTEGER"/>
+        <result column="CONTRACT_START_DATE" property="contractStartDate" jdbcType="VARCHAR"/>
+        <result column="CONTRACT_END_DATE"   property="contractEndDate"   jdbcType="VARCHAR"/>
+
+        <result column="SEX_NAME"            property="sexName"           jdbcType="VARCHAR"/>
+        <result column="DOB"                 property="dob"               jdbcType="VARCHAR"/>
+        <result column="AGE"                 property="age"               jdbcType="INTEGER"/>
+        <result column="IDCARD_NO"           property="idcardNo"          jdbcType="VARCHAR"/>
+        <result column="IDCARD_START_DATE"   property="idcardStartDate"   jdbcType="VARCHAR"/>
+        <result column="ISSUING_AUTHORITY"   property="issuingAuthority"  jdbcType="VARCHAR"/>
+        <result column="NATIONALITY_NAME"    property="nationalityName"   jdbcType="VARCHAR"/>
+        <result column="NATION_NAME"         property="nationName"        jdbcType="VARCHAR"/>
+        <result column="MARITAL_STATUS_NAME" property="maritalStatusName" jdbcType="VARCHAR"/>
+        <result column="CELLPHONE"           property="cellphone"         jdbcType="VARCHAR"/>
+        <result column="EMAIL"               property="email"             jdbcType="VARCHAR"/>
+        <result column="EMAIL_SECOND"        property="emailSecond"       jdbcType="VARCHAR"/>
+        <result column="REG_PLACE"           property="regPlace"          jdbcType="VARCHAR"/>
+        <result column="ORIGIN"              property="origin"            jdbcType="VARCHAR"/>
+        <result column="HEIGHT"              property="height"            jdbcType="VARCHAR"/>
+        <result column="WEIGHT"              property="weight"            jdbcType="VARCHAR"/>
+
+        <result column="DEGREE_NAME"         property="degreeName"        jdbcType="VARCHAR"/>
+        <result column="INSTITUTION_NAME"    property="institutionName"   jdbcType="VARCHAR"/>
+        <result column="SUBJECT"             property="subject"           jdbcType="VARCHAR"/>
+        <result column="GRADUATION_DATE"     property="graduationDate"    jdbcType="VARCHAR"/>
+
+        <result column="CURRENT_ADDRESS"     property="currentAddress"    jdbcType="VARCHAR"/>
+        <result column="ADDRESS_LIST"        property="addressList"       jdbcType="VARCHAR"/>
+
+        <result column="EMER_NAME"           property="emerName"          jdbcType="VARCHAR"/>
+        <result column="EMER_RELATION"       property="emerRelation"      jdbcType="VARCHAR"/>
+        <result column="EMER_PHONE"          property="emerPhone"         jdbcType="VARCHAR"/>
+        <result column="EMER_ADDRESS"        property="emerAddress"       jdbcType="VARCHAR"/>
+
+        <result column="SPOUSE_NAME"         property="spouseName"        jdbcType="VARCHAR"/>
+        <result column="CHILDREN_COUNT"      property="childrenCount"     jdbcType="INTEGER"/>
+        <result column="FAMILY_COUNT"        property="familyCount"       jdbcType="INTEGER"/>
+        <result column="FAMILY_LIST"         property="familyList"        jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- ===== Điều kiện lọc dùng chung (alias H = HR_EMPLOYEE) ===== -->
+    <sql id="filterCondition">
+        H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        AND H.EMPID NOT LIKE '111111%'
+        <if test="keyword != null and keyword != ''">
+            AND (
+                UPPER(H.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+            )
+        </if>
+        <if test="deptNos != null and deptNos != ''">
+            <!-- Lấy cả phòng ban con (nz-tree-select chỉ trả key cha khi chọn đủ các con). -->
+            AND H.DEPTNO IN (
+                SELECT D.DEPTNO
+                  FROM HR_DEPARTMENT D
+                 WHERE D.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                 START WITH INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || D.DEPTNO || ',') &gt; 0
+               CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
+            )
+        </if>
+        <if test="empOffice != null and empOffice != ''">
+            AND H.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+        </if>
+        <if test="empTypeCode != null and empTypeCode != ''">
+            AND H.EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="postFamily != null and postFamily != ''">
+            AND H.POST_FAMILY = #{postFamily, jdbcType=VARCHAR}
+        </if>
+        <if test="joinDateFrom != null and joinDateFrom != ''">
+            AND TRUNC(H.DATE_STARTED) &gt;= TO_DATE(#{joinDateFrom, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="joinDateTo != null and joinDateTo != ''">
+            AND TRUNC(H.DATE_STARTED) &lt;= TO_DATE(#{joinDateTo, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="leftDateFrom != null and leftDateFrom != ''">
+            AND TRUNC(H.DATE_LEFT) &gt;= TO_DATE(#{leftDateFrom, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="leftDateTo != null and leftDateTo != ''">
+            AND TRUNC(H.DATE_LEFT) &lt;= TO_DATE(#{leftDateTo, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+    </sql>
+
+    <select id="countList" parameterType="com.ait.hrm.approve.dto.HrManageCountInfoDtos$Filter" resultType="int">
+        SELECT COUNT(*)
+          FROM HR_EMPLOYEE H
+         WHERE <include refid="filterCondition"/>
+    </select>
+
+    <!--
+        Phân trang trên PERSON_ID trước (bảng P), sau đó mới join lấy cột hiển thị để các hàm/subquery
+        chỉ chạy cho số dòng của trang. length <= 0: lấy toàn bộ (xuất Excel).
+    -->
+    <select id="selectList" parameterType="com.ait.hrm.approve.dto.HrManageCountInfoDtos$Filter" resultMap="RowResultMap">
+        SELECT
+            H.PERSON_ID,
+            H.EMPID,
+            H.LOCAL_NAME,
+            GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) AS POSITION_NAME,
+            GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '2'), #{lang, jdbcType=VARCHAR}) AS TEAM_NAME,
+            GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3'), #{lang, jdbcType=VARCHAR}) AS PART_NAME,
+            GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4'), #{lang, jdbcType=VARCHAR}) AS CELL_NAME,
+            TO_CHAR(H.DATE_LEFT, 'DD/MM/YYYY') AS DATE_LEFT,
+            TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') AS DATE_STARTED,
+            <!-- Hợp đồng hiện tại = hợp đồng còn hiệu lực có ngày bắt đầu mới nhất. -->
+            (SELECT GET_GLOBAL_NAME(MAX(C.CONTRACT_TYPE_CODE) KEEP (DENSE_RANK FIRST ORDER BY C.START_CONTRACT_DATE DESC NULLS LAST),
+                                    #{lang, jdbcType=VARCHAR})
+               FROM HR_CONTRACT C
+              WHERE C.PERSON_ID = H.PERSON_ID
+                AND C.ACTIVITY = 1) AS CONTRACT_TYPE_NAME
+
+            <!-- ===== Công việc ===== -->
+            <if test="colSet.contains('englishName')">, H.ENGLISH_NAME</if>
+            <if test="colSet.contains('deptName')">, GET_DEPT_NAME(H.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME</if>
+            <if test="colSet.contains('postGradeName')">, GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME</if>
+            <if test="colSet.contains('postFamilyName')">, GET_GLOBAL_NAME(H.POST_FAMILY, #{lang, jdbcType=VARCHAR}) AS POST_FAMILY_NAME</if>
+            <if test="colSet.contains('empTypeName')">, GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS EMP_TYPE_NAME</if>
+            <if test="colSet.contains('empOfficeName')">, GET_GLOBAL_NAME(H.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) AS EMP_OFFICE_NAME</if>
+            <if test="colSet.contains('mainBusinessName')">, GET_GLOBAL_NAME(H.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) AS MAIN_BUSINESS_NAME</if>
+            <if test="colSet.contains('costCenterName')">, GET_GLOBAL_NAME(H.COST_CENTER, #{lang, jdbcType=VARCHAR}) AS COST_CENTER_NAME</if>
+            <if test="colSet.contains('payStepName')">, GET_GLOBAL_NAME(H.PAY_STEP_NO, #{lang, jdbcType=VARCHAR}) AS PAY_STEP_NAME</if>
+            <if test="colSet.contains('endProbationDate')">, TO_CHAR(H.END_PROBATION_DATE, 'DD/MM/YYYY') AS END_PROBATION_DATE</if>
+            <if test="colSet.contains('workMonths')">
+            , TRUNC(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), H.DATE_STARTED)) AS WORK_MONTHS
+            </if>
+            <if test="colSet.contains('contractStartDate')">
+            , (SELECT TO_CHAR(MAX(C.START_CONTRACT_DATE), 'DD/MM/YYYY')
+                 FROM HR_CONTRACT C
+                WHERE C.PERSON_ID = H.PERSON_ID
+                  AND C.ACTIVITY = 1) AS CONTRACT_START_DATE
+            </if>
+            <if test="colSet.contains('contractEndDate')">
+            , (SELECT TO_CHAR(MAX(C.END_CONTRACT_DATE) KEEP (DENSE_RANK FIRST ORDER BY C.START_CONTRACT_DATE DESC NULLS LAST), 'DD/MM/YYYY')
+                 FROM HR_CONTRACT C
+                WHERE C.PERSON_ID = H.PERSON_ID
+                  AND C.ACTIVITY = 1) AS CONTRACT_END_DATE
+            </if>
+
+            <!-- ===== Cá nhân (HR_PERSONAL_INFO) ===== -->
+            <if test="colSet.contains('sexName')">, GET_GLOBAL_NAME(HP.SEXCODE, #{lang, jdbcType=VARCHAR}) AS SEX_NAME</if>
+            <if test="colSet.contains('dob')">, TO_CHAR(HP.DOB, 'DD/MM/YYYY') AS DOB</if>
+            <if test="colSet.contains('age')">, TRUNC(MONTHS_BETWEEN(SYSDATE, HP.DOB) / 12) AS AGE</if>
+            <if test="colSet.contains('idcardNo')">, HP.IDCARD_NO</if>
+            <if test="colSet.contains('idcardStartDate')">, TO_CHAR(HP.IDCARD_START_DATE, 'DD/MM/YYYY') AS IDCARD_START_DATE</if>
+            <if test="colSet.contains('issuingAuthority')">, HP.ISSUING_AUTHORITY</if>
+            <if test="colSet.contains('nationalityName')">, GET_GLOBAL_NAME(HP.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME</if>
+            <if test="colSet.contains('nationName')">, GET_GLOBAL_NAME(HP.NATION_CODE, #{lang, jdbcType=VARCHAR}) AS NATION_NAME</if>
+            <if test="colSet.contains('maritalStatusName')">, GET_GLOBAL_NAME(HP.MARITAL_STATUS_CODE, #{lang, jdbcType=VARCHAR}) AS MARITAL_STATUS_NAME</if>
+            <if test="colSet.contains('cellphone')">, HP.CELLPHONE</if>
+            <if test="colSet.contains('email')">, HP.EMAIL</if>
+            <if test="colSet.contains('emailSecond')">, HP.EMAIL_SECOND</if>
+            <if test="colSet.contains('regPlace')">, HP.REG_PLACE</if>
+            <if test="colSet.contains('origin')">, HP.ORIGIN</if>
+            <if test="colSet.contains('height')">, TO_CHAR(HP.HEIGHT) AS HEIGHT</if>
+            <if test="colSet.contains('weight')">, TO_CHAR(HP.WEIGHT) AS WEIGHT</if>
+
+            <!-- ===== Học vấn: dòng có bằng cấp cao nhất (giống getfinaEdu dự án cũ: MAX(DEGREE_CODE)) ===== -->
+            <if test="colSet.contains('degreeName')">
+            , (SELECT GET_GLOBAL_NAME(MAX(E.DEGREE_CODE), #{lang, jdbcType=VARCHAR})
+                 FROM HR_EDUCATION E
+                WHERE E.PERSON_ID = H.PERSON_ID
+                  AND E.ACTIVITY = 1) AS DEGREE_NAME
+            </if>
+            <if test="colSet.contains('institutionName')">
+            , (SELECT MAX(E.INSTITUTION_NAME) KEEP (DENSE_RANK FIRST ORDER BY E.DEGREE_CODE DESC NULLS LAST, E.END_DATE DESC NULLS LAST)
+                 FROM HR_EDUCATION E
+                WHERE E.PERSON_ID = H.PERSON_ID
+                  AND E.ACTIVITY = 1) AS INSTITUTION_NAME
+            </if>
+            <if test="colSet.contains('subject')">
+            , (SELECT MAX(E.SUBJECT) KEEP (DENSE_RANK FIRST ORDER BY E.DEGREE_CODE DESC NULLS LAST, E.END_DATE DESC NULLS LAST)
+                 FROM HR_EDUCATION E
+                WHERE E.PERSON_ID = H.PERSON_ID
+                  AND E.ACTIVITY = 1) AS SUBJECT
+            </if>
+            <if test="colSet.contains('graduationDate')">
+            , (SELECT MAX(E.END_DATE) KEEP (DENSE_RANK FIRST ORDER BY E.DEGREE_CODE DESC NULLS LAST, E.END_DATE DESC NULLS LAST)
+                 FROM HR_EDUCATION E
+                WHERE E.PERSON_ID = H.PERSON_ID
+                  AND E.ACTIVITY = 1) AS GRADUATION_DATE
+            </if>
+
+            <!-- ===== Địa chỉ (HR_ADDRESS_MATTERS) ===== -->
+            <if test="colSet.contains('currentAddress')">
+            , (SELECT MAX(M.ADDRESS_CONTENT) KEEP (DENSE_RANK FIRST ORDER BY M.ADDRESS_NO DESC)
+                 FROM HR_ADDRESS_MATTERS M
+                WHERE M.PERSON_ID = H.PERSON_ID
+                  AND M.ACTIVITY = '1'
+                  AND M.ADDRESS_TYPE = '14013841') AS CURRENT_ADDRESS
+            </if>
+            <if test="colSet.contains('addressList')">
+            , (SELECT LISTAGG(GET_GLOBAL_NAME(M.ADDRESS_TYPE, #{lang, jdbcType=VARCHAR}) || ': ' || M.ADDRESS_CONTENT, '; ')
+                        WITHIN GROUP (ORDER BY M.ADDRESS_NO)
+                 FROM HR_ADDRESS_MATTERS M
+                WHERE M.PERSON_ID = H.PERSON_ID
+                  AND M.ACTIVITY = '1') AS ADDRESS_LIST
+            </if>
+
+            <!-- ===== Liên hệ khẩn cấp (HR_EMERGENCY_ADDRESS): lấy liên hệ đầu tiên ===== -->
+            <if test="colSet.contains('emerName')">
+            , (SELECT MAX(A.EMER_NAME) KEEP (DENSE_RANK FIRST ORDER BY A.EMERGENCY_NO)
+                 FROM HR_EMERGENCY_ADDRESS A
+                WHERE A.PERSON_ID = H.PERSON_ID
+                  AND A.ACTIVITY = '1') AS EMER_NAME
+            </if>
+            <if test="colSet.contains('emerRelation')">
+            , (SELECT GET_GLOBAL_NAME(MAX(A.EMER_TYPE_CODE) KEEP (DENSE_RANK FIRST ORDER BY A.EMERGENCY_NO), #{lang, jdbcType=VARCHAR})
+                 FROM HR_EMERGENCY_ADDRESS A
+                WHERE A.PERSON_ID = H.PERSON_ID
+                  AND A.ACTIVITY = '1') AS EMER_RELATION
+            </if>
+            <if test="colSet.contains('emerPhone')">
+            , (SELECT MAX(NVL(A.EMER_PHONE, A.EMER_CELLPHONE)) KEEP (DENSE_RANK FIRST ORDER BY A.EMERGENCY_NO)
+                 FROM HR_EMERGENCY_ADDRESS A
+                WHERE A.PERSON_ID = H.PERSON_ID
+                  AND A.ACTIVITY = '1') AS EMER_PHONE
+            </if>
+            <if test="colSet.contains('emerAddress')">
+            , (SELECT MAX(A.EMER_ADDRESS) KEEP (DENSE_RANK FIRST ORDER BY A.EMERGENCY_NO)
+                 FROM HR_EMERGENCY_ADDRESS A
+                WHERE A.PERSON_ID = H.PERSON_ID
+                  AND A.ACTIVITY = '1') AS EMER_ADDRESS
+            </if>
+
+            <!-- ===== Gia đình (HR_FAMILY) ===== -->
+            <if test="colSet.contains('spouseName')">
+            , (SELECT LISTAGG(F.FAM_NAME, ', ') WITHIN GROUP (ORDER BY F.FAMILY_NO)
+                 FROM HR_FAMILY F
+                WHERE F.PERSON_ID = H.PERSON_ID
+                  AND F.ACTIVITY = '1'
+                  AND F.FAM_TYPE_CODE = '955') AS SPOUSE_NAME
+            </if>
+            <if test="colSet.contains('childrenCount')">
+            , (SELECT COUNT(*)
+                 FROM HR_FAMILY F
+                WHERE F.PERSON_ID = H.PERSON_ID
+                  AND F.ACTIVITY = '1'
+                  AND F.FAM_TYPE_CODE IN ('953', '954')) AS CHILDREN_COUNT
+            </if>
+            <if test="colSet.contains('familyCount')">
+            , (SELECT COUNT(*)
+                 FROM HR_FAMILY F
+                WHERE F.PERSON_ID = H.PERSON_ID
+                  AND F.ACTIVITY = '1') AS FAMILY_COUNT
+            </if>
+            <if test="colSet.contains('familyList')">
+            , (SELECT LISTAGG(GET_GLOBAL_NAME(F.FAM_TYPE_CODE, #{lang, jdbcType=VARCHAR}) || ': ' || F.FAM_NAME
+                              || NVL2(F.FAM_BORNDATE, ' (' || TO_CHAR(F.FAM_BORNDATE, 'DD/MM/YYYY') || ')', ''), '; ')
+                        WITHIN GROUP (ORDER BY F.FAMILY_NO)
+                 FROM HR_FAMILY F
+                WHERE F.PERSON_ID = H.PERSON_ID
+                  AND F.ACTIVITY = '1') AS FAMILY_LIST
+            </if>
+          FROM (
+                SELECT K.PERSON_ID, K.RN
+                  FROM (
+                        SELECT Q.PERSON_ID, ROWNUM AS RN
+                          FROM (
+                                SELECT H.PERSON_ID
+                                  FROM HR_EMPLOYEE H
+                                 WHERE <include refid="filterCondition"/>
+                                 ORDER BY H.EMPID ASC
+                               ) Q
+                        <if test="length &gt; 0">
+                         WHERE ROWNUM &lt;= #{start, jdbcType=INTEGER} + #{length, jdbcType=INTEGER}
+                        </if>
+                       ) K
+                <if test="length &gt; 0">
+                 WHERE K.RN &gt; #{start, jdbcType=INTEGER}
+                </if>
+               ) P,
+               HR_EMPLOYEE H,
+               HR_PERSONAL_INFO HP
+         WHERE H.PERSON_ID = P.PERSON_ID
+           AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND HP.PERSON_ID(+) = H.PERSON_ID
+         ORDER BY P.RN
+    </select>
+</mapper>

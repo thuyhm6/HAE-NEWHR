@@ -1,37 +1,31 @@
 package com.ait.ar.attendanceSettings.mapper;
 
+import com.ait.ar.attendanceSettings.dto.ArStatisticDateParamDto;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.ait.ar.attendanceSettings.model.ArStatisticDateParam;
-
 import java.util.List;
 
+/** AR_STATISTIC_DATE_PARAM - port từ sqlCycle.xml (ar.cycle) dự án cũ. */
 @Mapper
 public interface ArStatisticDateParamMapper {
 
-    /**
-     * Lấy danh sách thông số khoảng chấm công có tìm kiếm
-     */
-    List<ArStatisticDateParam> selectCycleParams(@Param("cpnyId") String cpnyId, @Param("statNo") String statNo);
+    List<ArStatisticDateParamDto> selectParamList(@Param("aliasName") String aliasName);
 
-    /**
-     * Lấy chi tiết thông số
-     */
-    ArStatisticDateParam selectCycleParamById(@Param("paramNo") String paramNo);
+    ArStatisticDateParamDto selectParamByNo(@Param("paramNo") String paramNo);
 
-    /**
-     * Thêm mới thông số
-     */
-    int insertCycleParam(ArStatisticDateParam param);
+    /** checkCycleUnique: cùng STAT_NO + CPNY_ID (loại trừ paramNo khi sửa). */
+    int countDuplicate(@Param("statNo") String statNo, @Param("paramNo") String paramNo);
 
-    /**
-     * Cập nhật thông số
-     */
-    int updateCycleParam(ArStatisticDateParam param);
+    int insertParam(@Param("statNo") String statNo, @Param("startDate") String startDate,
+            @Param("endDate") String endDate, @Param("activity") Integer activity);
 
-    /**
-     * Xóa thông số
-     */
-    int deleteCycleParam(@Param("paramNo") String paramNo);
+    int updateParam(@Param("paramNo") String paramNo, @Param("statNo") String statNo,
+            @Param("startDate") String startDate, @Param("endDate") String endDate,
+            @Param("activity") Integer activity);
+
+    int deleteParam(@Param("paramNo") String paramNo);
+
+    /** Tên công ty đăng nhập (ô công ty disabled trên form bản cũ). */
+    String selectCurrentCompanyName();
 }

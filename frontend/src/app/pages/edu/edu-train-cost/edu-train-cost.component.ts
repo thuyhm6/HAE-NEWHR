@@ -109,7 +109,6 @@ export class EduTrainCostComponent implements OnInit {
     if (!this.authService.currentUser()) {
       await this.authService.loadCurrentUser();
     }
-    await this.search();
   }
 
   private emptyCosts(): Record<EtcmCostField, number | null> {

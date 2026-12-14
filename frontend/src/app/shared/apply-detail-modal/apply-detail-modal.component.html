@@ -1,149 +1,186 @@
 <nz-modal
   [attr.id]="'adm-' + variant + '-modal'"
   [nzVisible]="visible()"
-  [nzTitle]="'[' + typeLabel + ']'"
-  [nzWidth]="900"
+  [nzTitle]="'【' + typeLabel + '】'"
+  [nzWidth]="1000"
+  [nzBodyStyle]="{ maxHeight: '72vh', overflowY: 'auto' }"
   (nzOnCancel)="close()"
   (nzVisibleChange)="visible.set($event)"
   [nzFooter]="admFooter"
 >
   <ng-container *nzModalContent>
-    <div class="adm-body">
-      <table class="adm-table adm-table-plain">
-        <tbody>
-          <tr>
-            <th class="adm-col-label">{{ i18n.t('applyAtt.subject', 'Tiêu đề') }}</th>
-            <td>{{ applyTitleLine }}</td>
-          </tr>
-          <tr>
-            <th class="adm-col-label">{{ i18n.t('applyAtt.applicant', 'Người xin phép') }}</th>
-            <td>{{ applicantLine }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <nz-spin [nzSpinning]="loading()" [nzTip]="i18n.t('applyAtt.loadingData', 'Đang tải dữ liệu...')">
+      <div #admPrintArea class="adm-body">
+        <div class="adm-print-title">【{{ typeLabel }}】</div>
 
-      <table class="adm-table">
-        <thead>
-          <tr>
-            <th class="adm-col-center" style="width: 50px">{{ i18n.t('common.no.serial', 'STT') }}</th>
-            <th class="adm-col-center" style="width: 90px">{{ i18n.t('applyAtt.approvalSeq', 'Trình tự duyệt') }}</th>
-            <th class="adm-col-center" style="width: 110px">{{ i18n.t('applyAtt.approvalStatus', 'Trạng thái duyệt') }}</th>
-            <th>{{ i18n.t('common.empName', 'Họ tên') }}</th>
-            <th>{{ i18n.t('applyAtt.opinion', 'Ý kiến') }}</th>
-            <th class="adm-col-center" style="width: 170px">{{ i18n.t('applyAtt.actionTime', 'Thời gian thực hiện') }}</th>
-            <th class="adm-col-center" style="width: 120px">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @if (loading()) {
+        <!-- Tiêu đề + người xin phép (TITLE / APPLY_PERSON_INFO của SY_AFFIRM_EMAIL) -->
+        <table class="adm-table">
+          <tbody>
             <tr>
-              <td colspan="7" class="adm-col-center adm-muted">{{ i18n.t('applyAtt.loadingData', 'Đang tải dữ liệu...') }}</td>
+              <th class="adm-label" style="width: 18%">{{ i18n.t('applyAtt.subject', 'Tiêu đề') }}</th>
+              <td>{{ header.title }}</td>
             </tr>
-          } @else if (!approvalList.length) {
             <tr>
-              <td colspan="7" class="adm-col-center adm-muted">{{ i18n.t('applyAtt.noApprovalData', 'Không có dữ liệu phê duyệt') }}</td>
+              <th class="adm-label">{{ i18n.t('applyAtt.applicant', 'Người xin phép') }}</th>
+              <td>{{ header.applicant }}</td>
             </tr>
-          } @else {
-            @for (row of approvalList; track $index) {
-              <tr>
-                <td class="adm-col-center">{{ approvalStt(row, $index) }}</td>
-                <td class="adm-col-center">{{ row.affirmTypeName }}</td>
-                <td class="adm-col-center">{{ row.affirmFlagName }}</td>
-                <td>{{ row.affirmName }}</td>
-                <td>
+          </tbody>
+        </table>
+
+        <!-- Trình tự duyệt + dòng HR xác nhận (affirmLevel = 100) -->
+        <nz-table
+          #admApprovalTable
+          class="adm-nz-table"
+          [nzData]="approvalList"
+          [nzShowPagination]="false"
+          [nzFrontPagination]="false"
+          nzSize="small"
+          nzBordered
+          [nzNoResult]="admNoApproval"
+        >
+          <thead>
+            <tr>
+              <th nzAlign="center" nzWidth="6%">{{ i18n.t('common.no.serial', 'STT') }}</th>
+              <th nzAlign="center" nzWidth="11%">{{ i18n.t('applyAtt.approvalSeq', 'Trình tự duyệt') }}</th>
+              <th nzAlign="center" nzWidth="12%">{{ i18n.t('applyAtt.approvalStatus', 'Trạng thái duyệt') }}</th>
+              <th nzAlign="center" nzWidth="17%">{{ i18n.t('common.empName', 'Họ tên') }}</th>
+              <th nzAlign="center">{{ i18n.t('applyAtt.opinion', 'Ý kiến') }}</th>
+              <th nzAlign="center" nzWidth="15%">{{ i18n.t('applyAtt.actionTime', 'Thời gian thực hiện') }}</th>
+              <th nzAlign="center" nzWidth="17%">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of admApprovalTable.data; track $index) {
+              <tr [class.adm-row-pending]="isPendingRow(row)">
+                <td nzAlign="center">{{ approvalStt(row, $index) }}</td>
+                <td nzAlign="center">{{ affirmTypeLabel(row) }}</td>
+                <td nzAlign="center">
+                  <nz-tag class="adm-tag" [nzColor]="statusOf(row).color">{{ statusOf(row).label }}</nz-tag>
+                </td>
+                <td nzAlign="center">{{ row.affirmName }}</td>
+                <td class="adm-pre">
                   @if (isPendingRow(row)) {
-                    <input [attr.id]="'adm-' + variant + '-opinion'" nz-input [(ngModel)]="opinionText" name="admOpinion" />
+                    <input
+                      [attr.id]="'adm-' + variant + '-opinion'"
+                      nz-input
+                      nzSize="small"
+                      [ngModel]="opinionText()"
+                      (ngModelChange)="opinionText.set($event)"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
                   } @else {
                     {{ row.affirmContent }}
                   }
                 </td>
-                <td class="adm-col-center">{{ row.updateDate }}</td>
-                <td class="adm-col-center">{{ row.deptName }}</td>
+                <td nzAlign="center">{{ row.updateDate }}</td>
+                <td nzAlign="center">{{ row.deptName }}</td>
               </tr>
             }
-          }
-        </tbody>
-      </table>
+          </tbody>
+        </nz-table>
+        <ng-template #admNoApproval>
+          <span class="adm-muted">{{ i18n.t('applyAtt.noApprovalData', 'Không có dữ liệu phê duyệt') }}</span>
+        </ng-template>
 
-      <h4 class="adm-section-title">{{ i18n.t('applyAtt.empInfo', 'Thông tin nhân viên') }}</h4>
-      <table class="adm-table adm-table-plain">
-        <tbody>
-          <tr>
-            <th class="adm-col-label">{{ i18n.t('common.empName', 'Họ tên') }}</th>
-            <td>{{ employeeInfo.localName }}</td>
-            <th class="adm-col-label">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-            <td>{{ employeeInfo.empId }}</td>
-          </tr>
-          <tr>
-            <th class="adm-col-label">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-            <td>{{ employeeInfo.deptName }}</td>
-            <th class="adm-col-label">{{ i18n.t('common.position', 'Chức vụ') }}</th>
-            <td>{{ employeeInfo.postGradeName }}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      @if (isOtLike) {
-        <h4 class="adm-section-title">{{ i18n.t('arOtf.otInfo', 'Thông tin tăng ca') }}</h4>
+        <!-- Thông tin nhân viên -->
+        <div class="adm-section-title">{{ i18n.t('applyAtt.empInfo', 'Thông tin nhân viên') }}</div>
         <table class="adm-table">
-          <thead>
-            <tr>
-              <th>{{ i18n.t('arOtf.otType', 'Loại tăng ca') }}</th>
-              <th class="adm-col-center" style="width: 140px">{{ i18n.t('arOtf.otDate', 'Ngày tăng ca') }}</th>
-              <th class="adm-col-center" style="width: 170px">{{ i18n.t('arOtf.otBegin', 'Bắt đầu') }}</th>
-              <th class="adm-col-center" style="width: 170px">{{ i18n.t('arOtf.otEnd', 'Kết thúc') }}</th>
-              <th class="adm-col-center" style="width: 140px">{{ i18n.t('common.hours', 'Số giờ') }}</th>
-              <th>{{ i18n.t('common.reason', 'Lý do') }}</th>
-            </tr>
-          </thead>
           <tbody>
             <tr>
-              <td class="adm-col-center">{{ info.otTypeName }}</td>
-              <td class="adm-col-center">{{ info.applyOtDate }}</td>
-              <td class="adm-col-center">{{ info.detailFromDateTime }}</td>
-              <td class="adm-col-center">{{ info.detailToDateTime }}</td>
-              <td class="adm-col-center">{{ durationText }}</td>
-              <td class="adm-col-center">{{ info.applyOtRemark }}</td>
+              <th class="adm-label" style="width: 15%">{{ i18n.t('common.empName', 'Họ tên') }}</th>
+              <td style="width: 35%">{{ employeeInfo.localName }}</td>
+              <th class="adm-label" style="width: 15%">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
+              <td style="width: 35%">{{ employeeInfo.empId }}</td>
+            </tr>
+            <tr>
+              <th class="adm-label">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
+              <td>{{ employeeInfo.deptName }}</td>
+              <th class="adm-label">{{ i18n.t('common.position', 'Chức vụ') }}</th>
+              <td>{{ employeeInfo.postGradeName }}</td>
             </tr>
           </tbody>
         </table>
-      } @else {
-        <h4 class="adm-section-title">{{ i18n.t('applyAtt.leaveInfo', 'Thông tin xin phép') }}</h4>
-        <table class="adm-table">
-          <thead>
-            <tr>
-              <th>{{ i18n.t('applyAtt.leaveTypeFull', 'Loại nghỉ phép') }}</th>
-              <th class="adm-col-center" style="width: 170px">{{ i18n.t('common.startTime', 'Thời gian bắt đầu') }}</th>
-              <th class="adm-col-center" style="width: 170px">{{ i18n.t('common.endTime', 'Thời gian kết thúc') }}</th>
-              <th class="adm-col-center" style="width: 140px">{{ i18n.t('applyAtt.leaveDuration', 'Thời lượng') }}</th>
-              <th>{{ i18n.t('common.reason', 'Lý do') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="adm-col-center">{{ info.leaveTypeName }}</td>
-              <td class="adm-col-center">{{ info.leaveFromTime }}</td>
-              <td class="adm-col-center">{{ info.leaveToTime }}</td>
-              <td class="adm-col-center">{{ durationText }}</td>
-              <td class="adm-col-center">{{ info.leaveReason }}</td>
-            </tr>
-          </tbody>
-        </table>
-      }
-    </div>
+
+        @if (isOtLike) {
+          <div class="adm-section-title">{{ i18n.t('arOtf.otInfo', 'Thông tin tăng ca') }}</div>
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th class="adm-center" style="width: 11%">{{ i18n.t('arOtf.otDate', 'Ngày tăng ca') }}</th>
+                <th class="adm-center" style="width: 8%">{{ i18n.t('essOt.dayOfWeek', 'Thứ') }}</th>
+                <th class="adm-center" style="width: 14%">{{ i18n.t('arOtf.otType', 'Loại tăng ca') }}</th>
+                <th class="adm-center" style="width: 15%">{{ i18n.t('arOtf.otBegin', 'Bắt đầu') }}</th>
+                <th class="adm-center" style="width: 15%">{{ i18n.t('arOtf.otEnd', 'Kết thúc') }}</th>
+                <th class="adm-center" style="width: 10%">{{ i18n.t('applyAtt.leaveDuration', 'Thời lượng') }}</th>
+                <th class="adm-center">{{ i18n.t('common.reason', 'Lý do') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (hasInfo) {
+                <tr>
+                  <td class="adm-center">{{ fmtDate(info.applyOtDate) }}</td>
+                  <td class="adm-center">{{ weekday(info.applyOtDate) }}</td>
+                  <td class="adm-center">{{ info.otTypeName }}</td>
+                  <td class="adm-center">{{ fmtDate(info.detailFromDateTime) }}</td>
+                  <td class="adm-center">{{ fmtDate(info.detailToDateTime) }}</td>
+                  <td class="adm-center">{{ durationText }}</td>
+                  <td class="adm-pre">{{ info.applyOtRemark }}</td>
+                </tr>
+              } @else {
+                <tr>
+                  <td colspan="7" class="adm-center adm-muted">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="adm-section-title">{{ i18n.t('applyAtt.leaveInfo', 'Thông tin xin phép') }}</div>
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th class="adm-center" style="width: 18%">{{ i18n.t('applyAtt.leaveTypeFull', 'Loại nghỉ phép') }}</th>
+                <th class="adm-center" style="width: 17%">{{ i18n.t('common.startTime', 'Thời gian bắt đầu') }}</th>
+                <th class="adm-center" style="width: 17%">{{ i18n.t('common.endTime', 'Thời gian kết thúc') }}</th>
+                <th class="adm-center" style="width: 13%">{{ i18n.t('applyAtt.leaveDuration', 'Thời lượng') }}</th>
+                <th class="adm-center">{{ i18n.t('common.reason', 'Lý do') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (hasInfo) {
+                <tr>
+                  <td class="adm-center">{{ info.leaveTypeName }}</td>
+                  <td class="adm-center">{{ info.leaveFromTime }}</td>
+                  <td class="adm-center">{{ info.leaveToTime }}</td>
+                  <td class="adm-center">{{ durationText }}</td>
+                  <td class="adm-pre">{{ info.leaveReason }}</td>
+                </tr>
+              } @else {
+                <tr>
+                  <td colspan="5" class="adm-center adm-muted">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    </nz-spin>
   </ng-container>
 </nz-modal>
 
 <ng-template #admFooter>
   @if (canAffirm) {
-    <button [attr.id]="'adm-' + variant + '-approve-btn'" nz-button nzType="primary" (click)="doAffirm(1)">
+    <button [attr.id]="'adm-' + variant + '-approve-btn'" nz-button nzType="primary" [nzLoading]="submitting()" (click)="doAffirm(1)">
       <span nz-icon nzType="check-circle"></span>
       {{ i18n.t('vae.btn.approve', 'Duyệt') }}
     </button>
-    <button [attr.id]="'adm-' + variant + '-reject-btn'" nz-button nzDanger (click)="doAffirm(2)">
+    <button [attr.id]="'adm-' + variant + '-reject-btn'" nz-button nzDanger [disabled]="submitting()" (click)="doAffirm(2)">
       <span nz-icon nzType="close-circle"></span>
       {{ i18n.t('vae.btn.reject', 'Từ chối') }}
     </button>
   }
+  <button [attr.id]="'adm-' + variant + '-print-btn'" nz-button [disabled]="loading() || !detail()" (click)="print()">
+    <span nz-icon nzType="printer"></span>
+    {{ i18n.t('common.print', 'In') }}
+  </button>
   <button [attr.id]="'adm-' + variant + '-close-btn'" nz-button (click)="close()">{{ i18n.t('common.close', 'Đóng') }}</button>
 </ng-template>

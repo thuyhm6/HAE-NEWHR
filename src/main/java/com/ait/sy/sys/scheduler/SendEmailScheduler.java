@@ -12,10 +12,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Job đồng bộ trạng thái phê duyệt từ Clever.
- * Chỉ được tạo khi approval.sync.enabled=true (mặc định tắt – server chưa được Clever whitelist sẽ nhận 401).
+ * Mặc định BẬT (approval.sync.enabled=true, kể cả khi thiếu cấu hình); chỉ tắt khi đặt rõ approval.sync.enabled=false.
  */
 @Component
-@ConditionalOnProperty(name = "approval.sync.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "approval.sync.enabled", havingValue = "true", matchIfMissing = true)
 public class SendEmailScheduler {
 
 	private static final Logger log = LoggerFactory.getLogger(SendEmailScheduler.class);

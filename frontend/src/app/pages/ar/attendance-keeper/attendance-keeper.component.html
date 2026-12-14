@@ -1,175 +1,170 @@
-<div class="ak-page" nz-row [nzGutter]="16">
-  <!-- Left Pane: Supervisor List -->
-  <div nz-col [nzSpan]="8">
-    <nz-card class="ak-left-card">
-      <div class="ak-left-header">
-        <h4 class="ak-title">{{ i18n.t('arSupervisor.pageTitle', 'Nhân viên Phân quyền') }}</h4>
-        <button id="ak-add-btn" nz-button nzType="primary" nzSize="small" (click)="openAddModal()">
-          <span nz-icon nzType="user-add"></span>
-          {{ i18n.t('arSupervisor.btn.addNew', 'Thêm mới') }}
-        </button>
-      </div>
-      <input
-        id="ak-search-input"
-        nz-input
-        [ngModel]="searchFilter()"
-        (ngModelChange)="searchFilter.set($event)"
-        [placeholder]="i18n.t('arSupervisor.placeholder.search', 'Tìm kiếm nhân viên...')"
-        class="ak-search-input"
-      />
-      <div class="ak-list-container">
-        @if (listLoading()) {
-          <div class="ak-list-loading"><span nz-icon nzType="loading" nzSpin></span></div>
-        } @else if (!filteredSupervisors().length) {
-          <div class="ak-list-empty">{{ i18n.t('arSupervisor.js.noSupervisor', 'Không có nhân viên phân quyền nào') }}</div>
-        } @else {
-          @for (row of filteredSupervisors(); track row.personId) {
-            <div class="ak-list-item" [class.ak-list-item-active]="selectedPersonId() === row.personId" (click)="selectSupervisor(row)">
-              <div class="ak-list-item-row">
-                <span class="ak-list-item-name">{{ displayName(row) }}</span>
-                <button nz-button nzSize="small" nzDanger (click)="deleteSupervisor(row.personId, $event)">
-                  <span nz-icon nzType="delete"></span>
-                </button>
-              </div>
-              @if (row.deptName) {
-                <div class="ak-list-item-dept"><span nz-icon nzType="bank"></span> {{ row.deptName }}</div>
-              }
-            </div>
-          }
-        }
-      </div>
-    </nz-card>
-  </div>
+<div class="ak-page">
+  <nz-card>
+    <form nz-form class="ak-search-form" (ngSubmit)="search()">
+      <nz-form-item>
+        <nz-form-label nzFor="ak-keyword">{{ i18n.t('public.title.empIdAndName', 'Mã nhân viên/Họ tên') }}</nz-form-label>
+        <nz-form-control>
+          <input id="ak-keyword" name="akKeyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="ak-dept">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</nz-form-label>
+        <nz-form-control>
+          <nz-tree-select
+            id="ak-dept"
+            name="akDept"
+            class="ak-dept-select"
+            [nzNodes]="searchDeptNodes()"
+            [ngModel]="deptNo()"
+            (ngModelChange)="deptNo.set($event)"
+            nzShowSearch
+            nzAllowClear
+            [nzDropdownStyle]="{ 'max-height': '360px' }"
+            [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+          ></nz-tree-select>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="ak-emp-office">{{ i18n.t('public.title.empStatus', 'Trạng thái') }}</nz-form-label>
+        <nz-form-control>
+          <nz-select
+            id="ak-emp-office"
+            name="akEmpOffice"
+            class="ak-office-select"
+            nzAllowClear
+            [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+            [ngModel]="empOffice()"
+            (ngModelChange)="empOffice.set($event)"
+          >
+            @for (opt of empOfficeOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <button id="ak-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+        <span nz-icon nzType="search"></span>{{ i18n.t('public.title.search', 'Tra cứu') }}
+      </button>
+    </form>
+  </nz-card>
 
-  <!-- Right Pane: Department Tree -->
-  <div nz-col [nzSpan]="16">
-    <nz-card class="ak-right-card">
-      <div class="ak-right-header">
-        <h4 class="ak-title">
-          @if (selectedPersonId()) {
-            {{ i18n.t('arSupervisor.js.configDeptFor', 'Cấu hình nhóm phòng ban cho: ') }}<span class="ak-selected-name">{{ selectedEmpName() }}</span>
-          } @else {
-            {{ i18n.t('arSupervisor.orgChart', 'Sơ đồ Tổ chức Phân quyền') }}
-          }
-        </h4>
-        <button id="ak-save-depts-btn" nz-button nzType="primary" nzSize="small" [disabled]="!selectedPersonId()" [nzLoading]="savingDepts()" (click)="saveDepartments()">
-          <span nz-icon nzType="save"></span>
-          {{ i18n.t('arSupervisor.saveDepts', 'Lưu phân quyền phòng ban') }}
-        </button>
-      </div>
-      <div class="ak-info-bar">
-        @if (!selectedPersonId()) {
-          <span nz-icon nzType="info-circle"></span> {{ i18n.t('arSupervisor.hint', 'Vui lòng chọn một nhân viên bên trái để xem/cấu hình thông tin.') }}
-        } @else if (deptTreeLoading()) {
-          <span nz-icon nzType="loading" nzSpin></span> {{ i18n.t('arSupervisor.js.loading', 'Đang tải thông tin...') }}
-        } @else {
-          <span nz-icon nzType="check-circle" class="ak-info-success"></span>
-          {{ i18n.t('arSupervisor.js.deptLoaded', 'Đã tải dữ liệu phòng ban mà') }} <b>{{ selectedEmpName() }}</b>{{ i18n.t('arSupervisor.js.deptLoadedSuf', ' được quản lý.') }}
+  <nz-card>
+    <div class="ak-toolbar">
+      <button id="ak-add-btn" nz-button nzType="primary" (click)="openAdd()">
+        <span nz-icon nzType="plus"></span>{{ i18n.t('common.add', 'Thêm') }}
+      </button>
+      <button id="ak-edit-btn" nz-button (click)="openEdit()">
+        <span nz-icon nzType="edit"></span>{{ i18n.t('common.edit', 'Sửa') }}
+      </button>
+      <button id="ak-delete-btn" nz-button nzDanger (click)="deleteSelected()">
+        <span nz-icon nzType="delete"></span>{{ i18n.t('public.title.delete', 'Xóa') }}
+      </button>
+    </div>
+
+    <nz-table
+      #akTable
+      id="ak-data-table"
+      [nzData]="rows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="akTotalTpl"
+      nzBordered
+      nzSize="small"
+    >
+      <thead>
+        <tr>
+          <th nzWidth="140px">{{ i18n.t('hr.viewPersonalInfo.title.EMPID', 'Mã nhân viên') }}</th>
+          <th nzWidth="200px">{{ i18n.t('hr.viewPersonalInfo.title.LOCAL_NAME', 'Họ tên') }}</th>
+          <th>{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
+          <th nzWidth="120px">{{ i18n.t('ar.viewattendencekeeper.title.chuangjianriqi', 'Ngày tạo') }}</th>
+          <th nzWidth="180px">{{ i18n.t('ar.viewattendencekeeper.title.chuangjianzhe', 'Người tạo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of akTable.data; track row.personId) {
+          <tr
+            class="ak-row"
+            [class.ak-row-selected]="selectedId() === row.personId"
+            (click)="selectedId.set(row.personId)"
+            (dblclick)="openEdit(row.personId)"
+          >
+            <td>{{ row.empId }}</td>
+            <td>{{ row.localName }}</td>
+            <td>{{ row.deptName }}</td>
+            <td>{{ row.createDate }}</td>
+            <td>{{ row.createdName }}</td>
+          </tr>
         }
+      </tbody>
+    </nz-table>
+    <ng-template #akTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
+  </nz-card>
+</div>
+
+<nz-modal [nzVisible]="editVisible()" [nzTitle]="modalTitle()" nzWidth="900px" [nzMaskClosable]="false" (nzOnCancel)="editVisible.set(false)">
+  <ng-container *nzModalContent>
+    <div nz-row [nzGutter]="16">
+      <div nz-col [nzSpan]="10">
+        <form nz-form nzLayout="vertical" (submit)="$event.preventDefault()">
+          <nz-form-item>
+            <nz-form-label nzRequired nzFor="ak-f-emp">{{ i18n.t('hr.viewPersonalInfo.title.EMPID', 'Mã nhân viên') }}</nz-form-label>
+            <nz-form-control>
+              @if (editMode()) {
+                <input id="ak-f-emp" name="akFEmp" nz-input readonly [ngModel]="formEmpId()" />
+              } @else {
+                <nz-select
+                  id="ak-f-emp"
+                  name="akFEmp"
+                  nzShowSearch
+                  nzServerSearch
+                  nzAllowClear
+                  [nzLoading]="empSearching()"
+                  [nzPlaceHolder]="i18n.t('public.title.empIdAndName', 'Mã nhân viên/Họ tên')"
+                  [ngModel]="formPersonId()"
+                  (ngModelChange)="onEmpSelected($event)"
+                  (nzOnSearch)="onEmpSearch($event)"
+                >
+                  @for (emp of empOptions(); track emp.personId) {
+                    <nz-option [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
+                  }
+                </nz-select>
+              }
+            </nz-form-control>
+          </nz-form-item>
+          <nz-form-item>
+            <nz-form-label nzFor="ak-f-name">{{ i18n.t('hr.viewPersonalInfo.title.LOCAL_NAME', 'Họ tên') }}</nz-form-label>
+            <nz-form-control>
+              <input id="ak-f-name" name="akFName" nz-input readonly [ngModel]="formEmpName()" />
+            </nz-form-control>
+          </nz-form-item>
+          <nz-form-item>
+            <nz-form-label nzFor="ak-f-dept">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</nz-form-label>
+            <nz-form-control>
+              <input id="ak-f-dept" name="akFDept" nz-input readonly [ngModel]="formDeptName()" />
+            </nz-form-control>
+          </nz-form-item>
+        </form>
       </div>
-      @if (selectedPersonId() && !deptTreeLoading()) {
-        <div class="ak-dept-tree">
-          @if (deptTreeNodes().length) {
+      <div nz-col [nzSpan]="14">
+        <div class="ak-tree-title">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</div>
+        <nz-spin [nzSpinning]="treeLoading()">
+          <div id="ak-dept-tree" class="ak-dept-tree">
             <nz-tree
               [nzData]="deptTreeNodes()"
               nzCheckable
-              nzMultiple
-              [nzCheckedKeys]="checkedDeptKeys()"
-              [nzExpandAll]="true"
-              (nzCheckboxChange)="onDeptCheckboxChange($event)"
+              nzCheckStrictly
+              [nzCheckedKeys]="checkedKeys()"
+              (nzCheckboxChange)="onDeptCheck($event)"
             ></nz-tree>
-          } @else {
-            <div class="ak-list-empty">{{ i18n.t('arSupervisor.js.noDeptData', 'Không có dữ liệu phòng ban.') }}</div>
-          }
-        </div>
-      }
-    </nz-card>
-  </div>
-</div>
-
-<!-- Modal Thêm/Sửa Cán bộ Phân quyền -->
-<nz-modal
-  [nzVisible]="modalVisible()"
-  [nzTitle]="i18n.t('arSupervisor.js.titleAdd', 'Thêm mới Nhân sự Phân quyền')"
-  (nzOnCancel)="closeModal()"
-  (nzVisibleChange)="modalVisible.set($event)"
->
-  <ng-container *nzModalContent>
-    <form nz-form [nzLayout]="'vertical'">
-      <nz-form-item>
-        <nz-form-label nzRequired>{{ i18n.t('arSupervisor.field.emp', 'Nhân viên') }}</nz-form-label>
-        <nz-form-control>
-          <div class="ak-emp-field">
-            <input id="ak-f-emp-display" nz-input [ngModel]="formEmpNameDisplay()" name="akFEmpDisplay" readonly [placeholder]="i18n.t('arSupervisor.placeholder.selectEmp', 'Chọn nhân viên...')" />
-            <button nz-button type="button" (click)="openEmpPicker()">
-              <span nz-icon nzType="search"></span> {{ i18n.t('arSupervisor.btn.select', 'Chọn') }}
-            </button>
           </div>
-        </nz-form-control>
-      </nz-form-item>
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('arSupervisor.field.orderno', 'Sắp xếp (Orderno)') }}</nz-form-label>
-            <nz-form-control>
-              <nz-input-number id="ak-f-orderno" [ngModel]="formOrderno()" (ngModelChange)="formOrderno.set($event)" name="akFOrderno" style="width: 100%"></nz-input-number>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('arSupervisor.field.modifyYn', 'Quyền sửa đổi (Modify_YN)') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ak-f-modify-yn" [ngModel]="formModifyYn()" (ngModelChange)="formModifyYn.set($event)" name="akFModifyYn">
-                <nz-option nzValue="1" [nzLabel]="i18n.t('arSupervisor.opt.allow', '1 - Cho phép')"></nz-option>
-                <nz-option nzValue="0" [nzLabel]="i18n.t('arSupervisor.opt.disallow', '0 - Không')"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="24">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('arSupervisor.field.activity', 'Trạng thái (Activity)') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ak-f-activity" [ngModel]="formActivity()" (ngModelChange)="formActivity.set($event)" name="akFActivity">
-                <nz-option nzValue="1" [nzLabel]="i18n.t('arSupervisor.opt.active', '1 - Hoạt động')"></nz-option>
-                <nz-option nzValue="0" [nzLabel]="i18n.t('arSupervisor.opt.inactive', '0 - Ngừng')"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+        </nz-spin>
       </div>
-    </form>
+    </div>
   </ng-container>
   <div *nzModalFooter>
-    <button nz-button (click)="closeModal()">{{ i18n.t('arSupervisor.btn.close', 'Đóng') }}</button>
-    <button id="ak-save-btn" nz-button nzType="primary" [nzLoading]="savingRecord()" (click)="saveRecord()">
-      {{ i18n.t('arSupervisor.btn.saveData', 'Lưu dữ liệu') }}
-    </button>
+    <button id="ak-cancel-btn" nz-button (click)="editVisible.set(false)">{{ i18n.t('public.title.cancle', 'Hủy bỏ') }}</button>
+    <button id="ak-save-btn" nz-button nzType="primary" [nzLoading]="saving()" (click)="save()">{{ i18n.t('public.title.submit', 'Lưu') }}</button>
   </div>
-</nz-modal>
-
-<!-- Modal tìm nhân viên -->
-<nz-modal
-  [nzVisible]="empPickerVisible()"
-  [nzTitle]="i18n.t('empSearch.title', 'Tìm nhân viên')"
-  (nzOnCancel)="closeEmpPicker()"
-  (nzVisibleChange)="empPickerVisible.set($event)"
-  [nzFooter]="null"
->
-  <ng-container *nzModalContent>
-    <nz-select
-      id="ak-emp-picker-search"
-      [ngModel]="null"
-      (ngModelChange)="onEmpPickerSelected($event)"
-      [nzPlaceHolder]="i18n.t('empSearch.placeholder.keyword', 'Nhập mã hoặc tên nhân viên')"
-      nzShowSearch
-      [nzServerSearch]="true"
-      [nzLoading]="empPickerSearching()"
-      (nzOnSearch)="onEmpPickerSearch($event)"
-      style="width: 100%"
-    >
-      <nz-option *ngFor="let emp of empPickerSearchResults()" [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
-    </nz-select>
-  </ng-container>
 </nz-modal>

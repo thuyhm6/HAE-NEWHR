@@ -1,86 +1,116 @@
 package com.ait.ar.attendanceSettings.service.impl;
 
-import com.ait.ar.attendanceSettings.dto.ArStaItemParamDto;
-import com.ait.ar.attendanceSettings.mapper.ArStaItemParamMapper;
-import com.ait.ar.attendanceSettings.model.ArStaItemParam;
-import com.ait.ar.attendanceSettings.service.ArStaItemParamService;
-import com.ait.sy.sys.mapper.SyGlobalNameMapper;
+import java.util.List;
 
-import org.springframework.beans.BeanUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Map;
+import com.ait.ar.attendanceSettings.dto.ArStaItemDto;
+import com.ait.ar.attendanceSettings.dto.ArStaItemParamDto;
+import com.ait.ar.attendanceSettings.dto.ArStaItemParamSaveRequest;
+import com.ait.ar.attendanceSettings.mapper.ArStaItemParamMapper;
+import com.ait.ar.attendanceSettings.service.ArStaItemParamService;
 
+/** Port từ SummaryItemSerImp (getSummaryParamItemList1/add/update/delete/updateSummaryParamItemInfoCalOrder) dự án cũ. */
 @Service
-@Transactional
 public class ArStaItemParamServiceImpl implements ArStaItemParamService {
+
+    private static final Logger log = LoggerFactory.getLogger(ArStaItemParamServiceImpl.class);
 
     @Autowired
     private ArStaItemParamMapper mapper;
 
-    @Autowired
-    private SyGlobalNameMapper syGlobalNameMapper;
-
     @Override
-    public List<ArStaItemParamDto> getItemList(String searchText) {
-        return mapper.findAll(searchText);
-    }
-
-    @Override
-    public ArStaItemParamDto getItemById(String paramNo) {
-        ArStaItemParam entity = mapper.selectByParamNo(paramNo);
-        if (entity == null) {
-            return null;
-        }
-
-        ArStaItemParamDto dto = new ArStaItemParamDto();
-        BeanUtils.copyProperties(entity, dto);
-
-        String itemNo = entity.getItemNo();
-        if (itemNo != null) {
-            dto.setItemNameVi(syGlobalNameMapper.getContentByNoAndLanguage(itemNo, "vi"));
-            dto.setItemNameEn(syGlobalNameMapper.getContentByNoAndLanguage(itemNo, "en"));
-            dto.setItemNameZh(syGlobalNameMapper.getContentByNoAndLanguage(itemNo, "zh"));
-            dto.setItemNameKo(syGlobalNameMapper.getContentByNoAndLanguage(itemNo, "ko"));
-        }
-
-        return dto;
-    }
-
-    @Override
-    public void saveItem(ArStaItemParamDto dto) {
-        String paramNo = dto.getParamNo();
-        boolean isNew = (paramNo == null || paramNo.trim().isEmpty());
-
-        if (isNew) {
-            paramNo = mapper.getNextParamNoSeq();
-            dto.setParamNo(paramNo);
-
-            // Generate max CAL_ORDER + 1
-            Integer maxCalOrder = mapper.getMaxCalOrder();
-            dto.setCalOrder((maxCalOrder != null ? maxCalOrder : 0) + 1);
-        }
-
-        ArStaItemParam entity = new ArStaItemParam();
-        BeanUtils.copyProperties(dto, entity);
-
-        if (isNew) {
-            mapper.insert(entity);
-        } else {
-            mapper.update(entity);
+    @Transactional(readOnly = true)
+    public List<ArStaItemParamDto> getParamList(String itemName) {
+        try {
+            return mapper.selectParamList(itemName == null ? null : itemName.trim());
+        } catch (Exception e) {
+            log.error("Failed to load summary param list itemName={}", itemName, e);
+            throw e;
         }
     }
 
     @Override
-    public void deleteItem(String paramNo) {
-        mapper.delete(paramNo);
+    @Transactional(readOnly = true)
+    public ArStaItemParamDto getParam(String paramNo) {
+        try {
+            return mapper.selectParamByNo(paramNo);
+        } catch (Exception e) {
+            log.error("Failed to load summary param paramNo={}", paramNo, e);
+            throw e;
+        }
     }
 
     @Override
-    public List<Map<String, Object>> getAvailableItems() {
-        return mapper.getAvailableItems();
+    @Transactional(readOnly = true)
+    public List<ArStaItemDto> getAvailableItems() {
+        try {
+            return mapper.selectAvailableItems();
+        } catch (Exception e) {
+            log.error("Failed to load available summary items", e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean saveParam(ArStaItemParamSaveRequest request) {
+        String paramNo = request.getParamNo() == null || request.getParamNo().trim().isEmpty()
+                ? null : request.getParamNo().trim();
+        request.setParamNo(paramNo);
+        log.info("Save summary param paramNo={} itemNo={}", paramNo, request.getItemNo());
+        try {
+            if (mapper.countDuplicate(request.getItemNo(), paramNo) > 0) {
+                return false;
+            }
+            if (paramNo == null) {
+                mapper.insertParam(request);
+            } else {
+                mapper.updateParam(request);
+            }
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to save summary param paramNo={}", paramNo, e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteParam(String paramNo) {
+        log.info("Delete summary param paramNo={}", paramNo);
+        try {
+            if (mapper.countSummaryColumn(paramNo) > 0) {
+                return false;
+            }
+            mapper.deactivateParam(paramNo);
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to delete summary param paramNo={}", paramNo, e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean swapOrder(String paramNo, String otherParamNo) {
+        log.info("Swap summary param order {} <-> {}", paramNo, otherParamNo);
+        try {
+            ArStaItemParamDto a = mapper.selectParamByNo(paramNo);
+            ArStaItemParamDto b = mapper.selectParamByNo(otherParamNo);
+            if (a == null || b == null) {
+                return false;
+            }
+            mapper.updateCalOrder(a.getParamNo(), b.getCalOrder());
+            mapper.updateCalOrder(b.getParamNo(), a.getCalOrder());
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to swap summary param order {} <-> {}", paramNo, otherParamNo, e);
+            throw e;
+        }
     }
 }

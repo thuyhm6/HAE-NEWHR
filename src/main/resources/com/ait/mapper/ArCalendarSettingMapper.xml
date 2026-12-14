@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ait.ar.attendanceSettings.mapper.ArCalendarSettingMapper">
+
+    <!-- ===================== Ngày lễ pháp định ===================== -->
+    <resultMap id="StatutoryHolidayMap" type="com.ait.ar.attendanceSettings.dto.ArStatutoryHolidayDto">
+        <result column="DDATE" property="ddate" />
+        <result column="IYEAR" property="iyear" />
+        <result column="TYPEID" property="typeId" />
+        <result column="TYPE_NAME" property="typeName" />
+        <result column="SHIFT_NO" property="shiftNo" />
+        <result column="SHIFT_NAME" property="shiftName" />
+        <result column="REMARK" property="remark" />
+        <result column="UPDATER_EMPID" property="updaterEmpId" />
+        <result column="UPDATER_NAME" property="updaterName" />
+        <result column="UPDATED_IP" property="updatedIp" />
+        <result column="UPDATE_DATE" property="updateDate" />
+    </resultMap>
+
+    <!-- Port từ select "getStatutoryHolidaysLists" (sqlCycle.xml) dự án cũ. -->
+    <select id="selectStatutoryHolidays" resultMap="StatutoryHolidayMap">
+        SELECT TO_CHAR(T.DDATE, 'DD/MM/YYYY') DDATE,
+               TO_CHAR(T.IYEAR) IYEAR,
+               TO_CHAR(T.TYPEID) TYPEID,
+               SG.CONTENT TYPE_NAME,
+               T.SHIFT_NO,
+               SG2.CONTENT SHIFT_NAME,
+               T.REMARK,
+               HRE.EMPID UPDATER_EMPID,
+               HRE.LOCAL_NAME UPDATER_NAME,
+               T.UPDATED_IP,
+               TO_CHAR(T.UPDATE_DATE, 'DD/MM/YYYY HH24:MI:SS') UPDATE_DATE
+          FROM AR_CALENDER T
+          LEFT JOIN SY_GLOBAL_NAME SG
+            ON SG.NO = T.TYPEID AND SG.LANGUAGE = #{lang, jdbcType=VARCHAR}
+          LEFT JOIN SY_GLOBAL_NAME SG2
+            ON SG2.NO = T.SHIFT_NO AND SG2.LANGUAGE = #{lang, jdbcType=VARCHAR}
+          LEFT JOIN HR_EMPLOYEE HRE
+            ON HRE.PERSON_ID = T.UPDATED_BY
+         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND T.IYEAR = #{year, jdbcType=VARCHAR}
+           AND (T.TYPEID = 1442 OR T.STATUTORY_FLAG = 1)
+         ORDER BY T.DDATE
+    </select>
+
+    <!-- Port từ select "getOneStatutoryHolidayInfo" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <select id="selectStatutoryHoliday" resultMap="StatutoryHolidayMap">
+        SELECT TO_CHAR(C.DDATE, 'DD/MM/YYYY') DDATE,
+               TO_CHAR(C.IYEAR) IYEAR,
+               TO_CHAR(C.TYPEID) TYPEID,
+               S1.CONTENT TYPE_NAME,
+               C.SHIFT_NO,
+               S2.CONTENT SHIFT_NAME,
+               C.REMARK,
+               NULL UPDATER_EMPID,
+               NULL UPDATER_NAME,
+               C.UPDATED_IP,
+               TO_CHAR(C.UPDATE_DATE, 'DD/MM/YYYY HH24:MI:SS') UPDATE_DATE
+          FROM AR_CALENDER C
+          LEFT JOIN SY_GLOBAL_NAME S1
+            ON S1.NO = C.TYPEID AND S1.LANGUAGE = #{lang, jdbcType=VARCHAR}
+          LEFT JOIN SY_GLOBAL_NAME S2
+            ON S2.NO = C.SHIFT_NO AND S2.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE C.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND C.DDATE_STR = TO_CHAR(TO_DATE(#{ddate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
+    </select>
+
+    <resultMap id="ShiftOptionMap" type="com.ait.ar.attendanceSettings.dto.ArShiftSettingDto">
+        <result column="SHIFT_NO" property="shiftNo" />
+        <result column="SHIFT_ID" property="shiftId" />
+        <result column="SHIFT_NAME" property="shiftName" />
+        <result column="DATATYPE" property="datatype" />
+    </resultMap>
+
+    <!-- Bản cũ hardcode option "Nghỉ ngơi": HTSV = 14015838, còn lại (HAE) = 217887. -->
+    <select id="selectRestShifts" resultMap="ShiftOptionMap">
+        SELECT T.SHIFT_NO,
+               T.SHIFT_ID,
+               NVL(S.CONTENT, T.SHIFT_ID) SHIFT_NAME,
+               TO_CHAR(T.DATATYPE) DATATYPE
+          FROM AR_SHIFT010 T
+          LEFT JOIN SY_GLOBAL_NAME S
+            ON S.NO = T.SHIFT_NO AND S.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE T.SHIFT_NO = DECODE(#{cpnyId, jdbcType=VARCHAR}, 'HTSV', '14015838', '217887')
+    </select>
+
+    <!-- Port từ update "addStatutoryHolidaysInfo"/"updateStatutoryHolidaysInfo" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <update id="updateStatutoryHoliday">
+        UPDATE AR_CALENDER
+           SET WORKDAYFLAG    = DECODE(#{typeId, jdbcType=NUMERIC}, 1440, 1, 0),
+               TYPEID         = #{typeId, jdbcType=NUMERIC},
+               SHIFT_NO       = #{shiftNo, jdbcType=VARCHAR},
+               STATUTORY_FLAG = 1,
+               REMARK         = #{remark, jdbcType=VARCHAR},
+               UPDATED_IP     = #{adminIP, jdbcType=VARCHAR},
+               UPDATED_BY     = #{adminID, jdbcType=VARCHAR},
+               UPDATE_DATE    = SYSDATE
+         WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND DDATE_STR = TO_CHAR(TO_DATE(#{ddate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
+    </update>
+
+    <!-- Port từ update "deleteStatutoryHolidaysInfo" (sqlCompanyCalendar.xml) dự án cũ: trả ngày về mặc định, không xóa dòng lịch. -->
+    <update id="resetStatutoryHoliday">
+        UPDATE AR_CALENDER T
+           SET WORKDAYFLAG    = DECODE(T.TYPEID_DEFAULT, 1440, 1, 0),
+               TYPEID         = T.TYPEID_DEFAULT,
+               SHIFT_NO       = DECODE(T.TYPEID_DEFAULT,
+                                       1440, DECODE(#{cpnyId, jdbcType=VARCHAR}, 'HTSV', '14015888', '217883'),
+                                       DECODE(#{cpnyId, jdbcType=VARCHAR}, 'HTSV', '14015838', '217887')),
+               STATUTORY_FLAG = 0,
+               REMARK         = '',
+               UPDATED_IP     = #{adminIP, jdbcType=VARCHAR},
+               UPDATED_BY     = #{adminID, jdbcType=VARCHAR},
+               UPDATE_DATE    = SYSDATE
+         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND T.DDATE_STR = TO_CHAR(TO_DATE(#{ddate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
+    </update>
+
+    <!-- ===================== Lịch công ty ===================== -->
+    <resultMap id="CompanyCalendarDayMap" type="com.ait.ar.attendanceSettings.dto.ArCompanyCalendarDayDto">
+        <result column="DATE_KEY" property="dateKey" />
+        <result column="IYEAR" property="iyear" />
+        <result column="IMONTH" property="imonth" />
+        <result column="IDAY" property="iday" />
+        <result column="IWEEK" property="iweek" />
+        <result column="WORKDAYFLAG" property="workdayflag" />
+        <result column="TYPEID" property="typeId" />
+        <result column="TYPE_NAME" property="typeName" />
+        <result column="SHIFT_NO" property="shiftNo" />
+        <result column="SHIFT_NAME" property="shiftName" />
+        <result column="STATUTORY_FLAG" property="statutoryFlag" />
+        <result column="REMARK" property="remark" />
+    </resultMap>
+
+    <!-- Port từ select "getCompanyCalendarList" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <select id="selectCompanyCalendarMonth" resultMap="CompanyCalendarDayMap">
+        SELECT TO_CHAR(C.DDATE, 'YYYY-MM-DD') DATE_KEY,
+               C.IYEAR,
+               C.IMONTH,
+               C.IDAY,
+               C.IWEEK,
+               C.WORKDAYFLAG,
+               TO_CHAR(C.TYPEID) TYPEID,
+               S1.CONTENT TYPE_NAME,
+               C.SHIFT_NO,
+               S2.CONTENT SHIFT_NAME,
+               C.STATUTORY_FLAG,
+               C.REMARK
+          FROM AR_CALENDER C
+          LEFT JOIN SY_GLOBAL_NAME S1
+            ON S1.NO = C.TYPEID AND S1.LANGUAGE = #{lang, jdbcType=VARCHAR}
+          LEFT JOIN SY_GLOBAL_NAME S2
+            ON S2.NO = C.SHIFT_NO AND S2.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE C.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND TO_CHAR(C.DDATE, 'YYYYMM') = #{arMonth, jdbcType=VARCHAR}
+         ORDER BY C.IYEAR, C.IMONTH, C.IDAY
+    </select>
+
+    <!-- Port từ select "getShiftList" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <select id="selectShiftOptions" resultMap="ShiftOptionMap">
+        SELECT T.SHIFT_NO,
+               T.SHIFT_ID,
+               NVL(S.CONTENT, T.SHIFT_ID) SHIFT_NAME,
+               TO_CHAR(T.DATATYPE) DATATYPE
+          FROM AR_SHIFT010 T
+          LEFT JOIN SY_GLOBAL_NAME S
+            ON S.NO = T.SHIFT_NO AND S.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND T.ACTIVITY = 1
+         ORDER BY T.SHIFT_NO
+    </select>
+
+    <!-- Port từ procedure "addCompanyCalendarInfo" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <update id="callAddCalendarDate" statementType="CALLABLE">
+        {call AR_ADD_CALENDER_DATE_P(
+            TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            TO_DATE(#{toDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            #{workShift, jdbcType=VARCHAR},
+            #{restShift, jdbcType=VARCHAR},
+            #{cpnyId, jdbcType=VARCHAR})}
+    </update>
+
+    <!-- Port từ insert "insertArShiftChangeByCompany" (sqlEmpCalendar.xml) dự án cũ (AR_SCHEDULE_HAE như ArCalenderMapper). -->
+    <insert id="insertShiftChangeByCompany">
+        INSERT INTO AR_SHIFT_CHANGE
+               (NO, PERSON_ID, CPNY_ID, DATE_STR, ACTIVITY, CREATE_DATE, END_DATE_STR, CHANGE_TYPE)
+        SELECT AR_SHIFT_CHANGE_SEQ.NEXTVAL,
+               PERSON_ID,
+               CPNY_ID,
+               TO_CHAR(TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD'),
+               0,
+               SYSDATE,
+               TO_CHAR(TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD'),
+               '公司日历修改'
+          FROM HR_EMPLOYEE
+         WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND PERSON_ID NOT IN (
+                 SELECT PERSON_ID
+                   FROM AR_SCHEDULE_HAE
+                  WHERE AR_DATE_STR = TO_CHAR(TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD'))
+           AND SHIFT_NO NOT IN (
+                 SELECT GROUP_ID
+                   FROM AR_CALENDER_GROUP
+                  WHERE AR_DATE_STR = TO_CHAR(TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD'))
+           AND TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD') &gt; ADD_MONTHS(SYSDATE, -2)
+           AND (DATE_LEFT IS NULL OR DATE_LEFT &gt;= TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD'))
+    </insert>
+
+    <!-- Port từ update "updateClassCalendarInfo" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <update id="updateClassCalendarDay">
+        UPDATE AR_CALENDER_GROUP
+           SET WORKDAYFLAG = #{workdayflag, jdbcType=NUMERIC},
+               TYPEID      = #{typeId, jdbcType=NUMERIC},
+               SHIFT_NO    = #{shiftNo, jdbcType=VARCHAR}
+         WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND AR_DATE_STR = TO_CHAR(TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD')
+    </update>
+
+    <!-- Port từ update "updateClassCalendarInfoPersonal" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <update id="updatePersonalScheduleDay">
+        UPDATE AR_SCHEDULE_HAE
+           SET SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+         WHERE PERSON_ID IN (SELECT PERSON_ID FROM HR_EMPLOYEE WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR})
+           AND AR_DATE_STR = TO_CHAR(TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD')
+    </update>
+
+    <!-- Port từ update "updateCompanyCalendarInfo" (sqlCompanyCalendar.xml) dự án cũ. -->
+    <update id="updateCompanyCalendarDay">
+        UPDATE AR_CALENDER
+           SET WORKDAYFLAG = #{workdayflag, jdbcType=NUMERIC},
+               TYPEID      = #{typeId, jdbcType=NUMERIC},
+               SHIFT_NO    = #{shiftNo, jdbcType=VARCHAR},
+               UPDATED_IP  = #{adminIP, jdbcType=VARCHAR},
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE
+         WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND DDATE_STR = TO_CHAR(TO_DATE(#{dateKey, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD')
+    </update>
+
+    <!-- ===================== File đính kèm ===================== -->
+    <resultMap id="CalendarFileMap" type="com.ait.ar.attendanceSettings.dto.ArCalendarFileDto">
+        <result column="FILE_NO" property="fileNo" />
+        <result column="FILE_NAME" property="fileName" />
+    </resultMap>
+
+    <!-- Port từ select "getEssFileList" (InfoApplyLeaveDao) dự án cũ. -->
+    <select id="selectCalendarFiles" resultMap="CalendarFileMap">
+        SELECT TO_CHAR(FILE_NO) FILE_NO, FILE_NAME
+          FROM ESS_FILE
+         WHERE APPLY_TYPE = #{applyType, jdbcType=VARCHAR}
+           AND APPLY_NO = #{applyNo, jdbcType=VARCHAR}
+           AND ACTIVITY = 1
+         ORDER BY CREATE_DATE
+    </select>
+
+    <update id="deactivateCalendarFile">
+        UPDATE ESS_FILE
+           SET ACTIVITY = 0,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}
+         WHERE FILE_NO = #{fileNo, jdbcType=VARCHAR}
+           AND APPLY_TYPE = #{applyType, jdbcType=VARCHAR}
+    </update>
+</mapper>

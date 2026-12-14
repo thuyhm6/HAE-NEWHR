@@ -105,8 +105,11 @@ public class ArCardRecordCompanyController {
             headerFont.setBold(true);
             headerStyle.setFont(headerFont);
 
-            String[] headerKeys = {"common.stt", "common.empId", "common.empName", "common.deptName",
-                                   "ess.infoApply.Rank", "acr.col.swipeDate", "acr.col.swipeTime", "acr.col.doorType"};
+            // Tiêu đề cột giống JSP viewArCardRecordCompany.jsp dự án cũ
+            String[] headerKeys = {"common.stt", "public.title.empId", "public.title.name", "public.title.deptName",
+                                   "ess.infoApply.Rank", "ar.viewArCardRecord.DAKARIQI.b", "ess.infoApply.card_clock_time",
+                                   "ar.viewarcardrecord.title.leixing"};
+            int[] widths = {8, 14, 28, 36, 18, 16, 14, 10};
             Row headerRow = sheet.createRow(0);
             for (int i = 0; i < headerKeys.length; i++) {
                 Cell cell = headerRow.createCell(i);
@@ -128,8 +131,9 @@ public class ArCardRecordCompanyController {
                 rowIdx++;
             }
 
-            for (int i = 0; i < headerKeys.length; i++) {
-                sheet.autoSizeColumn(i);
+            // Server headless: không dùng autoSizeColumn, đặt độ rộng cố định
+            for (int i = 0; i < widths.length; i++) {
+                sheet.setColumnWidth(i, widths[i] * 256);
             }
 
             String fileName = URLEncoder.encode("card_record_company.xlsx", StandardCharsets.UTF_8.name());

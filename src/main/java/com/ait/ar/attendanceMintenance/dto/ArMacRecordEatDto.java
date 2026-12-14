@@ -2,45 +2,48 @@ package com.ait.ar.attendanceMintenance.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Dữ liệu quẹt thẻ suất ăn (AR_MAC_RECORDS_MEAL_HAE) - port từ select "getArCardRecordMealList"
+ * (sqlArCardRecord.xml) dự án cũ, màn hình viewArCardRecordMeal.
+ */
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class ArMacRecordEatDto {
 
-    private String seq;
-    private String empId;
-    private String eatDate;
-    private String eatName;
+    // ── Cột hiển thị ──
+    private String recordNo;
+    private String cardNo;
     private String localName;
+    private String deptName;
+    private String postGradeName;
+    /** Day (COMPARE_DATE) - DD/MM/YYYY. */
+    private String compareDate;
+    /** Ngày công (AR_DATE_STR) - DD/MM/YYYY. */
+    private String arDateStr;
+    /** Ngày quẹt thẻ - DD/MM/YYYY. */
     @JsonProperty("rDate")
     private String rDate;
+    /** Giờ quẹt thẻ - HH24:MI. */
     @JsonProperty("rTime")
     private String rTime;
-    private Integer amount;
-    private String attendanceDate;
-    private String outdoorTime;
-    private String deptName;
+    /** Gate (REMARK = tên thiết bị đọc thẻ). */
     private String remark;
-    private String postGradeName;
+    /** Loại bữa ăn: Breakfast / Lunch / Dinner / Night_meal / Unknown. */
+    private String mealType;
     private String insertBy;
 
-    // Fields dùng khi import từ thiết bị (insertFromDevice)
-    private String employeeName;  // EMPLOYEE_NAME (FirstName từ device)
-    private String cardTime;      // CARD_TIME format YYYY/MM/DD HH:mm
-    private String doorName;      // DOOR_NAME
-    private String departName;    // DEPART_NAME
-
-    // Tham số tìm kiếm
+    // ── Bộ lọc ──
     private String keyword;
-    private String deptNos;
+    private String deptNo;
+    /** yyyy-MM-dd */
     private String fromDate;
+    /** yyyy-MM-dd */
     private String toDate;
 
-    // Phân trang
+    // ── Phân trang ──
     private int draw;
     private int start;
     private int length;

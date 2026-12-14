@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.ait.ar.attendanceMintenance.mapper.ArEmpShiftMapper">
+
+    <resultMap id="OptionResultMap" type="com.ait.ar.attendanceMintenance.dto.ArEmpShiftOptionDto">
+        <result property="code" column="CODE"/>
+        <result property="name" column="NAME"/>
+    </resultMap>
+
+    <resultMap id="ShiftEmpResultMap" type="com.ait.ar.attendanceMintenance.dto.ArShiftEmpDto">
+        <result property="personId"     column="PERSON_ID"/>
+        <result property="empId"        column="EMPID"/>
+        <result property="localName"    column="LOCAL_NAME"/>
+        <result property="deptName"     column="DEPT_NAME"/>
+        <result property="positionName" column="POSITION_NAME"/>
+        <result property="statusName"   column="STATUS_NAME"/>
+    </resultMap>
+
+    <resultMap id="ExportResultMap" type="com.ait.ar.attendanceMintenance.dto.ArEmpShiftExportDto">
+        <result property="empId"       column="EMPID"/>
+        <result property="localName"   column="LOCAL_NAME"/>
+        <result property="deptName"    column="DEPTNAME"/>
+        <result property="shiftName"   column="SHIFT_NAME"/>
+        <result property="arDateStr"   column="AR_DATE_STR"/>
+        <result property="createEmpId" column="R_EMPID"/>
+        <result property="createName"  column="R_NAME"/>
+        <result property="createDate"  column="CREATE_DATE"/>
+    </resultMap>
+
+    <resultMap id="CalendarDayResultMap" type="com.ait.ar.attendanceMintenance.dto.ArEmpCalendarDayDto">
+        <result property="ddateStr"        column="DDATE_STR"/>
+        <result property="iyear"           column="IYEAR"/>
+        <result property="imonth"          column="IMONTH"/>
+        <result property="iday"            column="IDAY"/>
+        <result property="iweek"           column="IWEEK"/>
+        <result property="typeid"          column="TYPEID"/>
+        <result property="shiftNo"         column="SHIFT_NO"/>
+        <result property="workdayflag"     column="WORKDAYFLAG"/>
+        <result property="scheduleShiftNo" column="SCHEDULE_SHIFT_NO"/>
+        <result property="scheduleTypeid"  column="SCHEDULE_TYPEID"/>
+        <result property="isxiuxi"         column="ISXIUXI"/>
+    </resultMap>
+
+    <!-- ===================== Xếp ca (addEmpShiftView) ===================== -->
+
+    <!-- Port từ select "getShift010List" (sqlEmpShift.xml) và "getShiftList" (sqlEmpCalendar.xml) dự án cũ. -->
+    <select id="selectShiftList" parameterType="map" resultMap="OptionResultMap">
+        SELECT T.SHIFT_NO CODE,
+               SY.CONTENT NAME
+          FROM AR_SHIFT010 T,
+               SY_GLOBAL_NAME SY
+         WHERE T.SHIFT_NO = SY.NO(+)
+           AND SY.LANGUAGE(+) = #{lang, jdbcType=VARCHAR}
+           AND T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND T.ACTIVITY = 1
+        <choose>
+            <when test="orderByShortName == 'Y'.toString()">
+         ORDER BY T.SHIFT_SHORTNAME
+            </when>
+            <otherwise>
+         ORDER BY T.SHIFT_NO, SY.CONTENT
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- Port từ select "getDynamicGroupList" (sqlDynamicGroup.xml) dự án cũ. -->
+    <select id="selectDynamicGroupList" parameterType="map" resultMap="OptionResultMap">
+        SELECT T.GROUP_NO CODE,
+               S.CONTENT NAME
+          FROM AR_DYNAMIC_GROUP T,
+               SY_GLOBAL_NAME S
+         WHERE T.GROUP_NO = S.NO(+)
+           AND S.LANGUAGE(+) = #{lang, jdbcType=VARCHAR}
+           AND T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+         ORDER BY T.GROUP_NO
+    </select>
+
+    <!-- Port từ select "getPersonListView" (sqlAttendanceKeeper.xml) dự án cũ, nhánh supervisor=1:
+         chỉ nhân viên thuộc phòng ban mình phụ trách chấm công (AR_SUPERVISOR_INFO). -->
+    <select id="selectEmployeeList" parameterType="map" resultMap="ShiftEmpResultMap">
+        SELECT HE.EMPID,
+               HE.PERSON_ID,
+               HE.LOCAL_NAME,
+               GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME,
+               GET_GLOBAL_NAME(HE.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NAME,
+               GET_GLOBAL_NAME(HE.STATUS_CODE, #{lang, jdbcType=VARCHAR}) STATUS_NAME
+          FROM HR_EMPLOYEE HE,
+               HR_PERSONAL_INFO HP
+         WHERE HE.PERSON_ID(+) = HP.PERSON_ID
+           AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <choose>
+            <when test="includeLeft == 'Y'.toString()">
+                <if test="leftFromDate != null and leftFromDate != ''">
+           AND (HE.DATE_LEFT IS NULL OR HE.DATE_LEFT &gt;= TO_DATE(#{leftFromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'))
+                </if>
+                <if test="leftEndDate != null and leftEndDate != ''">
+           AND (HE.DATE_LEFT IS NULL OR HE.DATE_LEFT &lt;= TO_DATE(#{leftEndDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'))
+                </if>
+            </when>
+            <otherwise>
+           AND HE.EMP_OFFICE &lt;&gt; '15120'
+            </otherwise>
+        </choose>
+           AND EXISTS (SELECT 1
+                         FROM AR_SUPERVISOR_INFO F
+                        WHERE HE.DEPTNO = F.DEPTNO
+                          AND F.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+        <if test="keyword != null and keyword != ''">
+           AND (UPPER(HE.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                OR CONVERTTOUNSIGN(UPPER(HE.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="deptNo != null and deptNo != ''">
+           AND EXISTS (SELECT 1
+                         FROM HR_DEPARTMENT D
+                        WHERE D.DEPTNO = HE.DEPTNO
+                          AND D.ACTIVITY = 1
+                        START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                      CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+        </if>
+         ORDER BY HE.EMPID
+    </select>
+
+    <!-- Port từ procedure "CalladdEmpShift" / "CalladdClassShift" (sqlEmpShift.xml) dự án cũ. -->
+    <update id="callAddSchedule" parameterType="map" statementType="CALLABLE">
+        {call AR_ADD_SCHEDULE_P(
+            #{type, jdbcType=VARCHAR},
+            #{shiftId, jdbcType=VARCHAR},
+            #{fromDate, jdbcType=VARCHAR},
+            #{toDate, jdbcType=VARCHAR},
+            #{shift, jdbcType=VARCHAR},
+            #{adminID, jdbcType=VARCHAR},
+            #{cpnyId, jdbcType=VARCHAR},
+            #{adminIP, jdbcType=VARCHAR}
+        )}
+    </update>
+
+    <!-- Port từ select "getEmpIdListCnt" (sqlEmpShift.xml) dự án cũ. -->
+    <select id="countEmpByDept" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+          FROM HR_EMPLOYEE T
+         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND (T.DATE_LEFT IS NULL OR T.DATE_LEFT &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'))
+        <choose>
+            <when test="includeSubDept == 'Y'.toString()">
+           AND T.DEPTNO IN (SELECT DEPTNO
+                              FROM HR_DEPARTMENT
+                             START WITH DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                           CONNECT BY PRIOR DEPTNO = PARENT_DEPT_NO)
+            </when>
+            <otherwise>
+           AND T.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- Port từ select "getPersonCountByDYNAMICCount" (sqlEmpShift.xml) dự án cũ. -->
+    <select id="countEmpByDynamicGroup" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+          FROM AR_EMP_GROUP S, AR_DYNAMIC_GROUP M
+         WHERE S.GROUP_NO = #{dynamicGroupNo, jdbcType=VARCHAR}
+           AND S.GROUP_NO = M.GROUP_NO(+)
+           AND M.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ SQL ghép chuỗi trong ExcelExportCtroller#exportArShiftExcel dự án cũ: lịch xếp ca của
+         nhân viên thuộc phòng ban mình phụ trách chấm công trong khoảng ngày. -->
+    <select id="selectShiftExportList" parameterType="map" resultMap="ExportResultMap">
+        SELECT E.EMPID,
+               E.LOCAL_NAME,
+               GET_DEPT_NAME(E.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
+               HE.LOCAL_NAME R_NAME,
+               HE.EMPID R_EMPID,
+               TO_CHAR(TO_DATE(AR.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AR_DATE_STR,
+               SY1.CONTENT SHIFT_NAME,
+               TO_CHAR(AR.CREATE_DATE, 'DD/MM/YYYY') CREATE_DATE
+          FROM AR_SCHEDULE_HAE AR, HR_EMPLOYEE E, HR_EMPLOYEE HE, SY_GLOBAL_NAME SY1
+         WHERE AR.PERSON_ID = E.PERSON_ID
+           AND AR.CREATED_BY = HE.PERSON_ID(+)
+           AND AR.SHIFT_NO = SY1.NO(+)
+           AND SY1.LANGUAGE(+) = #{lang, jdbcType=VARCHAR}
+           AND EXISTS (SELECT 1
+                         FROM AR_SUPERVISOR_INFO F
+                        WHERE E.DEPTNO = F.DEPTNO
+                          AND F.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+           AND TO_DATE(AR.AR_DATE_STR, 'YYYY/MM/DD') &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+           AND TO_DATE(AR.AR_DATE_STR, 'YYYY/MM/DD') &lt;= TO_DATE(#{toDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+         ORDER BY E.DEPTNO, E.EMPID
+    </select>
+
+    <!-- ===================== Lịch cá nhân (viewEmpCalendar) ===================== -->
+
+    <!-- Port từ select "getDateTypeList" (sqlEmpCalendar.xml) dự án cũ. -->
+    <select id="selectDateTypeList" parameterType="map" resultMap="OptionResultMap">
+        SELECT DISTINCT TO_CHAR(T.DATATYPE) CODE,
+               SY.CONTENT NAME
+          FROM AR_SHIFT010 T,
+               SY_GLOBAL_NAME SY
+         WHERE T.DATATYPE = SY.NO(+)
+           AND SY.LANGUAGE(+) = #{lang, jdbcType=VARCHAR}
+           AND T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND T.ACTIVITY = 1
+        UNION ALL
+        SELECT '1442' CODE, GET_GLOBAL_NAME('1442', #{lang, jdbcType=VARCHAR}) NAME FROM DUAL
+        UNION ALL
+        SELECT '90000425' CODE, GET_GLOBAL_NAME('90000425', #{lang, jdbcType=VARCHAR}) NAME FROM DUAL
+    </select>
+
+    <!-- Port từ select "getEmpInfo" (sqlEmpCalendar.xml) dự án cũ. -->
+    <select id="selectEmpInfo" parameterType="map" resultMap="ShiftEmpResultMap">
+        SELECT HR.PERSON_ID,
+               HR.EMPID,
+               HR.LOCAL_NAME,
+               GET_DEPT_NAME(HR.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME
+          FROM HR_EMPLOYEE HR
+         WHERE HR.PERSON_ID = #{personId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ select "getEmpCalendarList" (sqlEmpCalendar.xml) dự án cũ. Bỏ phần join AR_SCHEDULE_HTSV
+         (chỉ lấy DATATYPE/DATETYPENAME, không dùng khi vẽ lịch). Kỳ công lấy theo STAT_NO của nhân viên
+         (GET_AR_STATNO) - khi sửa cho nhiều NV (không có personId) dùng STAT_NO của người đăng nhập. -->
+    <select id="selectEmpCalendarList" parameterType="map" resultMap="CalendarDayResultMap">
+        SELECT CASE WHEN G.IYEAR IS NOT NULL THEN G.IYEAR ELSE C.IYEAR END IYEAR,
+               CASE WHEN G.IMONTH IS NOT NULL THEN G.IMONTH ELSE C.IMONTH END IMONTH,
+               CASE WHEN G.IDAY IS NOT NULL THEN G.IDAY ELSE C.IDAY END IDAY,
+               CASE WHEN G.IWEEK IS NOT NULL THEN G.IWEEK ELSE C.IWEEK END IWEEK,
+               CASE WHEN TO_CHAR(G.TYPEID) IS NOT NULL THEN TO_CHAR(G.TYPEID) ELSE TO_CHAR(C.TYPEID) END TYPEID,
+               CASE WHEN G.WORKDAYFLAG IS NOT NULL THEN G.WORKDAYFLAG ELSE C.WORKDAYFLAG END WORKDAYFLAG,
+               CASE WHEN TO_CHAR(G.SHIFT_NO) IS NOT NULL THEN TO_CHAR(G.SHIFT_NO) ELSE TO_CHAR(C.SHIFT_NO) END SHIFT_NO,
+               CASE WHEN G.AR_DATE_STR IS NOT NULL THEN G.AR_DATE_STR ELSE C.DDATE_STR END DDATE_STR,
+               GET_AR_SHIFTNO(#{personId, jdbcType=VARCHAR}, C.DDATE_STR, #{cpnyId, jdbcType=VARCHAR}) SCHEDULE_SHIFT_NO,
+               TO_CHAR(GET_AR_DATETYPE_DETAIL(#{personId, jdbcType=VARCHAR}, C.DDATE_STR, #{cpnyId, jdbcType=VARCHAR})) SCHEDULE_TYPEID,
+               (CASE WHEN GET_AR_SHIFTNO(#{personId, jdbcType=VARCHAR}, C.DDATE_STR, #{cpnyId, jdbcType=VARCHAR}) IN ('14015838', '217887')
+                     THEN 'Y' ELSE 'N' END) ISXIUXI
+          FROM AR_CALENDER C,
+               (SELECT *
+                  FROM AR_CALENDER_GROUP
+                 WHERE AR_CALENDER_GROUP.GROUP_ID = (SELECT SHIFT_GROUP
+                                                       FROM HR_EMP_HISTORY_STATUS
+                                                      WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}
+                                                        AND DATE_STR = TO_CHAR(SYSDATE, 'YYYY/MM/DD'))
+                   AND AR_CALENDER_GROUP.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}) G
+         WHERE C.DDATE_STR = G.AR_DATE_STR(+)
+           AND C.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND C.DDATE BETWEEN GET_AR_START_DATE(#{arMonth, jdbcType=VARCHAR}, #{cpnyId, jdbcType=VARCHAR}, GET_AR_STATNO(#{statPersonId, jdbcType=VARCHAR}, #{cpnyId, jdbcType=VARCHAR}))
+                           AND GET_AR_END_DATE(#{arMonth, jdbcType=VARCHAR}, #{cpnyId, jdbcType=VARCHAR}, GET_AR_STATNO(#{statPersonId, jdbcType=VARCHAR}, #{cpnyId, jdbcType=VARCHAR}))
+         ORDER BY C.DDATE
+    </select>
+
+    <!-- Port từ insert "insertArShiftChange" (sqlEmpCalendar.xml) dự án cũ. -->
+    <insert id="insertArShiftChange" parameterType="map">
+        INSERT INTO AR_SHIFT_CHANGE
+               (NO, PERSON_ID, CPNY_ID, DATE_STR, ACTIVITY, CREATE_DATE, END_DATE_STR, CHANGE_TYPE)
+        SELECT AR_SHIFT_CHANGE_SEQ.NEXTVAL,
+               #{personId, jdbcType=VARCHAR},
+               #{cpnyId, jdbcType=VARCHAR},
+               TO_CHAR(AR_GET_REALDATE(#{ddateStr, jdbcType=VARCHAR}), 'yyyy/mm/dd'),
+               0,
+               SYSDATE,
+               TO_CHAR(AR_GET_REALDATE(#{ddateStr, jdbcType=VARCHAR}), 'yyyy/mm/dd'),
+               '个人日历修改'
+          FROM DUAL
+         WHERE AR_GET_REALDATE(#{ddateStr, jdbcType=VARCHAR}) &gt; ADD_MONTHS(SYSDATE, -2)
+    </insert>
+
+    <!-- Port từ delete "DeleteEmpCalendarInfo" (sqlEmpCalendar.xml) dự án cũ. -->
+    <delete id="deleteEmpSchedule" parameterType="map">
+        DELETE FROM AR_SCHEDULE_HAE T
+         WHERE T.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND T.LOCK_YN = 'N'
+           AND T.AR_DATE_STR = #{ddateStr, jdbcType=VARCHAR}
+    </delete>
+
+    <!-- Port từ insert "insertEmpCalendarInfo" (sqlEmpCalendar.xml) dự án cũ. -->
+    <insert id="insertEmpSchedule" parameterType="map">
+        INSERT INTO AR_SCHEDULE_HAE
+               (PK_NO, PERSON_ID, TYPEID, SHIFT_NO, AR_DATE_STR, LOCK_YN, CREATE_DATE, CREATED_BY, CREATED_IP)
+        VALUES (AR_SCHEDULE_SEQ.NEXTVAL,
+                #{personId, jdbcType=VARCHAR},
+                #{dateType, jdbcType=VARCHAR},
+                #{shiftNo, jdbcType=VARCHAR},
+                #{ddateStr, jdbcType=VARCHAR},
+                'N',
+                SYSDATE,
+                #{adminID, jdbcType=VARCHAR},
+                #{adminIP, jdbcType=VARCHAR})
+    </insert>
+
+</mapper>

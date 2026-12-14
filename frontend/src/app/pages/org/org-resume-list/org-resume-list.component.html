@@ -1,139 +1,187 @@
 <div class="orl-page">
-  <div class="orl-search-card">
-    <div class="orl-search-row">
-      <div class="orl-field">
-        <label class="orl-inline-label">{{ i18n.t('org.resume.no', 'Mã thay đổi') }}</label>
-        <input nz-input [ngModel]="searchNo()" (ngModelChange)="searchNo.set($event)" (keydown.enter)="search()" [placeholder]="i18n.t('org.resume.noPlaceholder', 'Nhập mã thay đổi')" />
-      </div>
-      <div class="orl-field">
-        <label class="orl-inline-label">{{ i18n.t('org.resume.resumeName', 'Tên thay đổi') }}</label>
-        <input nz-input [ngModel]="searchResumeName()" (ngModelChange)="searchResumeName.set($event)" (keydown.enter)="search()" [placeholder]="i18n.t('org.resume.resumeNamePlaceholder', 'Nhập tên thay đổi')" />
-      </div>
-      <div class="orl-field">
-        <label class="orl-inline-label">{{ i18n.t('org.resume.changeDateFrom', 'Ngày hiệu lực từ') }}</label>
-        <nz-date-picker style="width: 100%" [ngModel]="searchChangeDateFrom()" (ngModelChange)="searchChangeDateFrom.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
-      </div>
-      <div class="orl-field">
-        <label class="orl-inline-label">{{ i18n.t('org.resume.changeDateTo', 'Ngày hiệu lực đến') }}</label>
-        <nz-date-picker style="width: 100%" [ngModel]="searchChangeDateTo()" (ngModelChange)="searchChangeDateTo.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
-      </div>
-      <div class="orl-field">
-        <label class="orl-inline-label">{{ i18n.t('common.status', 'Trạng thái') }}</label>
-        <nz-select style="width: 100%" [ngModel]="searchActivity()" (ngModelChange)="searchActivity.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')">
-          <nz-option [nzValue]="activeCode" [nzLabel]="i18n.t('common.active', 'Hoạt động')"></nz-option>
-          <nz-option [nzValue]="inactiveCode" [nzLabel]="i18n.t('common.inactive', 'Không hoạt động')"></nz-option>
-        </nz-select>
-      </div>
-      <div class="orl-search-actions">
-        <button nz-button nzType="primary" (click)="openAddModal()">
-          <span nz-icon nzType="plus"></span>{{ i18n.t('common.addNew', 'Thêm mới') }}
-        </button>
-        <button nz-button nzType="primary" (click)="search()">
-          <span nz-icon nzType="search"></span>{{ i18n.t('common.search', 'Tìm kiếm') }}
-        </button>
-        <button nz-button (click)="clearSearch()">
-          <span nz-icon nzType="close-circle"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-        </button>
-        <a nz-button [href]="exportUrl()">
-          <span nz-icon nzType="download"></span>{{ i18n.t('common.exportExcel', 'Xuất kết quả') }}
-        </a>
-      </div>
-    </div>
+  <!-- Thanh công cụ (bản cũ: Thêm mới / Xóa / Lưu / Xuất Excel) -->
+  <div class="orl-toolbar">
+    <button nz-button nzType="primary" id="orl-add" (click)="add()">
+      <span nz-icon nzType="plus"></span>{{ i18n.t('org.title.INSERT', 'Thêm mới') }}
+    </button>
+    <button nz-button nzDanger id="orl-delete" [disabled]="!form()?.seq" (click)="remove()">
+      <span nz-icon nzType="delete"></span>{{ i18n.t('org.title.DELETE', 'Xóa') }}
+    </button>
+    <button nz-button id="orl-save" [disabled]="!form()" [nzLoading]="saving()" (click)="save()">
+      <span nz-icon nzType="save"></span>{{ i18n.t('org.title.SAVE', 'Lưu') }}
+    </button>
+    <button nz-button id="orl-export" (click)="exportExcel()">
+      <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+    </button>
+    <span class="orl-spacer"></span>
+    <button nz-button nzSize="small" id="orl-toggle-list" (click)="layout.set(layout() === 'both' ? 'list' : 'both')">
+      <span nz-icon [nzType]="layout() === 'list' ? 'menu-unfold' : 'menu-fold'"></span>
+    </button>
   </div>
 
-  <div class="orl-table-card">
-    <nz-table
-      [nzData]="rows()"
-      [nzLoading]="loading()"
-      [nzFrontPagination]="false"
-      [nzTotal]="recordsFiltered()"
-      [nzPageIndex]="pageIndex()"
-      [nzPageSize]="pageSize()"
-      [nzPageSizeOptions]="pageSizeOptions"
-      nzShowSizeChanger
-      (nzPageIndexChange)="onPageIndexChange($event)"
-      (nzPageSizeChange)="onPageSizeChange($event)"
-      nzSize="small"
-      nzBordered
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
-    >
-      <thead>
-        <tr>
-          <th nzWidth="50px" class="orl-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th>{{ i18n.t('org.resume.no', 'Mã thay đổi') }}</th>
-          <th>{{ i18n.t('org.resume.resumeName', 'Tên thay đổi') }}</th>
-          <th>{{ i18n.t('org.resume.changeDate', 'Ngày hiệu lực') }}</th>
-          <th>{{ i18n.t('org.resume.changeReason', 'Nguyên nhân') }}</th>
-          <th class="orl-col-center">{{ i18n.t('common.status', 'Trạng thái') }}</th>
-          <th>{{ i18n.t('common.createdBy', 'Người tạo') }}</th>
-          <th>{{ i18n.t('common.createDate', 'Ngày tạo') }}</th>
-          <th class="orl-col-center" nzWidth="100px">{{ i18n.t('common.action', 'Thao tác') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let row of rows(); let idx = index">
-          <td class="orl-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
-          <td>{{ row.no }}</td>
-          <td>{{ row.resumeName }}</td>
-          <td>{{ formatDisplayDate(row.changeDate) }}</td>
-          <td>{{ row.changeReason }}</td>
-          <td class="orl-col-center">
-            <span class="orl-badge" [class.orl-badge-success]="row.activity === activeCode" [class.orl-badge-secondary]="row.activity !== activeCode">
-              {{ row.activity === activeCode ? i18n.t('common.active', 'Hoạt động') : i18n.t('common.inactive', 'Không hoạt động') }}
-            </span>
-          </td>
-          <td>{{ row.createdBy }}</td>
-          <td>{{ formatDisplayDateTime(row.createDate) }}</td>
-          <td class="orl-col-center">
-            <button nz-button nzSize="small" (click)="openEditModal(row)" [title]="i18n.t('common.edit', 'Sửa')">
-              <span nz-icon nzType="edit"></span>
-            </button>
-            <button nz-button nzSize="small" nzDanger (click)="deleteRow(row)" [title]="i18n.t('common.delete', 'Xóa')">
-              <span nz-icon nzType="delete"></span>
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </nz-table>
+  <div class="orl-body" [class.orl-single]="layout() !== 'both'">
+    <!-- Danh sách yêu cầu thay đổi tổ chức -->
+    <div class="orl-list" *ngIf="layout() !== 'detail'">
+      <div class="orl-total">Total: {{ rows().length }}</div>
+      <nz-table
+        #table
+        [nzData]="rows()"
+        [nzLoading]="loading()"
+        [nzPageSizeOptions]="pageSizeOptions"
+        [nzPageSize]="defaultPageSize"
+        nzShowSizeChanger
+        nzSize="small"
+        nzBordered
+        [nzScroll]="{ x: '1300px', y: 'calc(100vh - 320px)' }"
+      >
+        <thead>
+          <tr>
+            <th nzWidth="50px" nzLeft>No.</th>
+            <th nzWidth="100px" nzLeft>{{ i18n.t('org.title.DATE', 'Thời gian') }}</th>
+            <th nzWidth="160px">{{ i18n.t('org.orgManage.GAIBIAN_NAME.Z', 'Tên thay đổi') }}</th>
+            <th nzWidth="110px">{{ i18n.t('org.title.ORG_CHANGE_NO', 'Mã thay đổi') }}</th>
+            <th nzWidth="110px">{{ i18n.t('org.title.status', 'Trạng thái') }}</th>
+            <th nzWidth="80px">{{ i18n.t('org.title.IS_CURRENT_ORG', 'Tổ chức') }}</th>
+            <th nzWidth="150px">{{ i18n.t('org.title.REMARK', 'Ghi chú') }}</th>
+            <th nzWidth="150px">{{ i18n.t('org.orgManage.GAIBIAN_YUANYIN.Z', 'Lý do') }}</th>
+            <th nzWidth="110px">{{ i18n.t('org.title.COPY_ORG_CODE', 'Sao chép tổ chức cũ') }}</th>
+            <th nzWidth="160px">{{ i18n.t('org.title.UPDATED_IP', 'Người thay đổi') }}</th>
+            <th nzWidth="130px">{{ i18n.t('org.title.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let row of table.data; let i = index"
+            class="orl-row"
+            [class.orl-row-active]="form()?.seq === row.seq"
+            (click)="selectRow(row)"
+          >
+            <td nzLeft class="orl-center">{{ (table.nzPageIndex - 1) * table.nzPageSize + i + 1 }}</td>
+            <td nzLeft class="orl-center">{{ row.changeDate }}</td>
+            <td>{{ row.resumeName }}</td>
+            <td>{{ row.no }}</td>
+            <td [class.orl-confirmed]="row.activity === '14013947'">{{ row.activityName }}</td>
+            <td class="orl-center">{{ row.isCurrentOrg }}</td>
+            <td>{{ row.remark }}</td>
+            <td>{{ row.changeReason }}</td>
+            <td>{{ row.fromNo }}</td>
+            <td>{{ row.localName }} {{ row.updatedIp }}</td>
+            <td class="orl-center">{{ row.updateDate }}</td>
+          </tr>
+        </tbody>
+      </nz-table>
+    </div>
+
+    <!-- Form chi tiết (viewAddResumeInfo) -->
+    <div class="orl-detail" *ngIf="layout() !== 'list'">
+      <div class="orl-detail-toggle">
+        <button nz-button nzSize="small" id="orl-toggle-detail"
+          (click)="layout.set(layout() === 'detail' ? 'both' : 'detail')">
+          <span nz-icon [nzType]="layout() === 'detail' ? 'menu-unfold' : 'menu-fold'"></span>
+        </button>
+      </div>
+      <ng-container *ngIf="form() as f; else orlEmpty">
+        <div class="orl-section-title">
+          {{ f.seq ? i18n.t('org.orgManage.GAIBIAN_NAME.Z', 'Tên thay đổi') + ': ' + (f.resumeName || f.no) : i18n.t('org.title.INSERT', 'Thêm mới') }}
+        </div>
+        <table class="orl-form-table">
+          <tr>
+            <th><label for="orl-no">{{ i18n.t('org.title.ORG_CHANGE_NO', 'Mã thay đổi') }} <span class="orl-req">*</span></label></th>
+            <td><input nz-input id="orl-no" [(ngModel)]="f.no" maxlength="50" /></td>
+            <th><label for="orl-change-date">{{ i18n.t('org.title.DATE', 'Thời gian') }} <span class="orl-req">*</span></label></th>
+            <td>
+              <nz-date-picker id="orl-change-date" class="orl-full" [(ngModel)]="f.changeDate" nzFormat="dd/MM/yyyy"
+                [nzAllowClear]="false"></nz-date-picker>
+            </td>
+          </tr>
+          <tr>
+            <th><label for="orl-exp-type">{{ i18n.t('org.title.EXPERIENCE_TYPE', 'Phân loại') }} <span class="orl-req">*</span></label></th>
+            <td>
+              <nz-select id="orl-exp-type" class="orl-full" [(ngModel)]="f.experienceType" nzAllowClear nzShowSearch>
+                <nz-option *ngFor="let c of experienceTypes()" [nzValue]="c.codeNo" [nzLabel]="codeLabel(c)"></nz-option>
+              </nz-select>
+            </td>
+            <th><label for="orl-resume-name">{{ i18n.t('org.orgManage.GAIBIAN_NAME.Z', 'Tên thay đổi') }}</label></th>
+            <td><input nz-input id="orl-resume-name" [(ngModel)]="f.resumeName" maxlength="200" /></td>
+          </tr>
+          <tr>
+            <th>{{ i18n.t('org.title.IS_CURRENT_ORG', 'Tổ chức') }}</th>
+            <td><label nz-checkbox id="orl-is-current" [ngModel]="f.isCurrentOrg === 'Y'" nzDisabled></label></td>
+            <th>{{ i18n.t('org.title.status', 'Trạng thái') }}</th>
+            <td>
+              <span id="orl-activity" [class.orl-confirmed]="f.activity === '14013947'">
+                {{ activityName(f.activity ?? activityNew) }}
+              </span>
+            </td>
+          </tr>
+          <tr>
+            <th><label for="orl-change-reason">{{ i18n.t('org.orgManage.GAIBIAN_YUANYIN.Z', 'Lý do') }}</label></th>
+            <td colspan="3"><input nz-input id="orl-change-reason" [(ngModel)]="f.changeReason" maxlength="500" /></td>
+          </tr>
+          <tr>
+            <th><label for="orl-remark">{{ i18n.t('org.title.REMARK', 'Ghi chú') }}</label></th>
+            <td colspan="3">
+              <textarea nz-input id="orl-remark" rows="4" [(ngModel)]="f.remark" maxlength="1000"
+                [readonly]="isConfirmed()"></textarea>
+            </td>
+          </tr>
+          <tr>
+            <th>{{ i18n.t('org.title.UPDATED_IP', 'Người thay đổi') }}</th>
+            <td>{{ f.updatedBy }}</td>
+            <th>{{ i18n.t('org.title.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+            <td>{{ f.updateDate }}</td>
+          </tr>
+        </table>
+
+        <!-- File đính kèm (APPLY_TYPE = RESUME) -->
+        <div class="orl-section-title">{{ i18n.t('org.title.enclosure', 'File') }}</div>
+        <div class="orl-file-bar">
+          <input #orlFileInput id="orl-file-input" type="file" multiple hidden (change)="onFilesPicked($event)" />
+          <button nz-button nzSize="small" id="orl-file-add" (click)="orlFileInput.click()">
+            <span nz-icon nzType="paper-clip"></span>{{ i18n.t('org.title.Attached_File', 'Chèn file') }}
+          </button>
+          <button nz-button nzSize="small" nzDanger id="orl-file-delete" (click)="deleteFiles()">
+            <span nz-icon nzType="delete"></span>{{ i18n.t('org.title.DELETE', 'Xóa') }}
+          </button>
+        </div>
+        <table class="orl-file-table">
+          <thead>
+            <tr>
+              <th class="orl-file-check">{{ i18n.t('org.title.V', 'V') }}</th>
+              <th>{{ i18n.t('org.title.enclosure', 'File') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngIf="f.seq; else orlPending">
+              <tr *ngFor="let file of files()">
+                <td class="orl-center">
+                  <label nz-checkbox [ngModel]="isFileChecked(file.fileNo)"
+                    (ngModelChange)="toggleFile(file.fileNo, $event)"></label>
+                </td>
+                <td><a [href]="fileUrl(file.fileNo)" target="_blank" rel="noopener">{{ file.fileName }}</a></td>
+              </tr>
+              <tr *ngIf="files().length === 0">
+                <td colspan="2" class="orl-muted orl-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
+              </tr>
+            </ng-container>
+            <ng-template #orlPending>
+              <tr *ngFor="let file of pendingFiles(); let i = index">
+                <td class="orl-center">
+                  <label nz-checkbox [ngModel]="isFileChecked('p' + i)"
+                    (ngModelChange)="toggleFile('p' + i, $event)"></label>
+                </td>
+                <td>{{ file.name }} <span class="orl-muted">({{ i18n.t('js.upload.msg.saveAndUpload', 'Lưu rồi tải lên') }})</span></td>
+              </tr>
+              <tr *ngIf="pendingFiles().length === 0">
+                <td colspan="2" class="orl-muted orl-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
+              </tr>
+            </ng-template>
+          </tbody>
+        </table>
+      </ng-container>
+      <ng-template #orlEmpty>
+        <div class="orl-empty">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+      </ng-template>
+    </div>
   </div>
 </div>
-
-<!-- Modal Thêm/Sửa thay đổi tổ chức -->
-<nz-modal
-  [(nzVisible)]="formVisible"
-  [nzTitle]="formIsAdd() ? i18n.t('org.resume.modalAddTitle', 'Thêm mới thay đổi tổ chức') : (i18n.t('org.resume.modalEditTitle', 'Cập nhật thay đổi tổ chức') + ': ' + form.no)"
-  [nzOkLoading]="formSaving()"
-  nzWidth="700px"
-  (nzOnOk)="saveForm()"
-  (nzOnCancel)="formVisible.set(false)"
->
-  <ng-container *nzModalContent>
-    <div class="orl-form-row">
-      <label class="orl-form-label">{{ i18n.t('org.resume.no', 'Mã thay đổi') }}</label>
-      <input nz-input [ngModel]="form.no" disabled [placeholder]="i18n.t('sys.codeManage.autoGenerated', 'Tự động sinh')" />
-    </div>
-    <div class="orl-form-row">
-      <label class="orl-form-label orl-required">{{ i18n.t('org.resume.resumeName', 'Tên thay đổi') }}</label>
-      <input nz-input [(ngModel)]="form.resumeName" />
-    </div>
-    <div class="orl-form-row">
-      <label class="orl-form-label orl-required">{{ i18n.t('org.resume.changeDate', 'Ngày hiệu lực') }}</label>
-      <nz-date-picker style="width: 100%" [(ngModel)]="form.changeDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
-    </div>
-    <div class="orl-form-row">
-      <label class="orl-form-label">{{ i18n.t('org.resume.changeReason', 'Nguyên nhân') }}</label>
-      <textarea nz-input rows="3" [(ngModel)]="form.changeReason"></textarea>
-    </div>
-    <div class="orl-form-row">
-      <label class="orl-form-label">{{ i18n.t('common.remark', 'Ghi chú') }}</label>
-      <textarea nz-input rows="2" [(ngModel)]="form.remark"></textarea>
-    </div>
-    <div class="orl-form-row">
-      <label class="orl-form-label">{{ i18n.t('common.status', 'Trạng thái') }}</label>
-      <nz-select style="width: 100%" [(ngModel)]="form.activity">
-        <nz-option [nzValue]="activeCode" [nzLabel]="i18n.t('common.active', 'Hoạt động')"></nz-option>
-        <nz-option [nzValue]="inactiveCode" [nzLabel]="i18n.t('common.inactive', 'Không hoạt động')"></nz-option>
-      </nz-select>
-    </div>
-  </ng-container>
-</nz-modal>

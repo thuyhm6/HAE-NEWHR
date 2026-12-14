@@ -1,77 +1,205 @@
-<div class="hae-dashboard-welcome" *ngIf="user() as u">
-  <h2>Chào mừng {{ u.employeeName || u.username }} đến với hệ thống HR!</h2>
-</div>
+<nz-spin [nzSpinning]="loading()">
+  <div class="dbh-page" id="dbh-page">
+    <!-- Hàng trên (index_top): banner + khối tab Thông báo / Sinh nhật / HUB -->
+    <div class="dbh-top">
+      <div class="dbh-banner" id="dbh-banner" [style.background-image]="'url(' + bannerUrl + ')'"></div>
 
-<div class="hae-dbhome-row">
-  <div class="hae-dbhome-stats">
-    <div class="hae-dbhome-range">
-      <nz-range-picker
-        id="hae-dbhome-daterange"
-        nzFormat="dd/MM/yyyy"
-        [ngModel]="dateRange()"
-        (ngModelChange)="onDateRangeChange($event)"
-      ></nz-range-picker>
+      <div class="dbh-card dbh-tab-box" id="dbh-top-tabs">
+        <div class="dbh-tab-bar">
+          <a class="dbh-tab" [class.active]="topTab() === 0" (click)="topTab.set(0)" id="dbh-tab-notice">
+            {{ i18n.t('ess.main.announcement', 'Thông báo') }}
+          </a>
+          <a class="dbh-tab" [class.active]="topTab() === 1" (click)="topTab.set(1)" id="dbh-tab-birthday">
+            {{ i18n.t('hr.viewCondSql.title.SHENGRI', 'Sinh nhật') }}({{ birthdayList().length }})
+          </a>
+          @if (showHub()) {
+            <a class="dbh-tab" (click)="openHub()" id="dbh-tab-hub">HUB</a>
+          }
+        </div>
+
+        <div class="dbh-tab-content">
+          @if (topTab() === 0) {
+            <!-- Thông báo (NOTICE_INFO + HR_ACTIVITY_INFO) -->
+            <ul class="dbh-notice-list" id="dbh-notice-list">
+              @for (item of noticeList(); track $index) {
+                <li>
+                  <a [title]="item.title ?? ''" (click)="openNotice(item)">{{ shortTitle(item.title) }}</a>
+                </li>
+              } @empty {
+                <li class="dbh-none">{{ i18n.t('ess.infoApply.NOINFO', 'Không') }}</li>
+              }
+            </ul>
+            <p class="dbh-more">
+              <a id="dbh-notice-more" (click)="openNoticeMore()">{{ i18n.t('ess.login.GENGDUO.Z', 'Xem thêm') }}&gt;&gt;</a>
+            </p>
+          } @else {
+            <!-- Sinh nhật trong tháng -->
+            <p class="dbh-more">
+              <a id="dbh-birthday-more" (click)="openBirthdayMore()">{{ i18n.t('ess.login.GENGDUO.Z', 'Xem thêm') }}&gt;&gt;</a>
+            </p>
+            <nz-table
+              #birthdayTable
+              id="dbh-birthday-table"
+              nzSize="small"
+              nzBordered
+              [nzData]="birthdayList()"
+              [nzPageSize]="defaultPageSize"
+              [nzPageSizeOptions]="pageSizeOptions"
+              [nzHideOnSinglePage]="true"
+              [nzScroll]="{ y: '230px' }"
+            >
+              <thead>
+                <tr>
+                  <th nzWidth="44px" nzAlign="center">No</th>
+                  <th nzWidth="90px" nzAlign="center">{{ i18n.t('inct.salesman.empNo', 'Mã nhân viên') }}</th>
+                  <th nzAlign="center">{{ i18n.t('alert.pa.pasalarycanshu.xingming', 'Họ tên') }}</th>
+                  <th nzAlign="center">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</th>
+                  <th nzAlign="center">{{ i18n.t('hr.viewPersonalInfo.title.POST_GRADE_NAME', 'Chức vụ') }}</th>
+                  <th nzWidth="96px" nzAlign="center">{{ i18n.t('hrm.empinfo.DOB', 'Sinh nhật') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of birthdayTable.data; track $index) {
+                  <tr>
+                    <td nzAlign="center">{{ $index + 1 }}</td>
+                    <td nzAlign="center">{{ row.empId }}</td>
+                    <td nzAlign="center">{{ row.localName }}</td>
+                    <td nzAlign="center">{{ row.deptName }}</td>
+                    <td nzAlign="center">{{ row.postGradeName }}</td>
+                    <td nzAlign="center">{{ row.birth }}</td>
+                  </tr>
+                }
+              </tbody>
+            </nz-table>
+          }
+        </div>
+      </div>
     </div>
 
-    <nz-table
-      id="hae-dbhome-stats-table"
-      [nzData]="stats()"
-      [nzShowPagination]="false"
-      [nzSize]="'small'"
-    >
-      <thead>
-        <tr>
-          <th>{{ i18n.t('common.name', 'Tên') }}</th>
-          <th>{{ i18n.t('dashboard.col.quantity', 'Số lượng') }}</th>
-          <th>{{ i18n.t('common.status', 'Trạng thái') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of stats(); track row.key) {
-          <tr>
-            <td>{{ i18n.t(row.labelKey, row.labelFallback) }}</td>
-            <td>{{ row.count ?? '-' }}</td>
-            <td>
-              @if (row.count === null) {
-                <span>-</span>
-              } @else if (row.count === 0) {
-                <nz-tag nzColor="success">{{ i18n.t('dashboard.status.stable', 'Ổn định') }}</nz-tag>
-              } @else if (row.isWarning) {
-                <nz-tag nzColor="warning">{{ i18n.t('dashboard.status.needAction', 'Cần xử lý') }}</nz-tag>
-              } @else {
-                <nz-tag nzColor="processing">{{ i18n.t('dashboard.status.registered', 'Đã đăng ký') }}</nz-tag>
+    <!-- Hàng dưới (index_center) -->
+    <div class="dbh-center">
+      <!-- Chấm công - link nhanh (index_Record) -->
+      <div class="dbh-card dbh-record" id="dbh-record">
+        <div class="dbh-card-head">
+          <i><img src="/assets/images/dashboard/index_bt2.png" alt="" /></i>
+          <h3>{{ i18n.t('ess.main.attendance', 'Chấm công') }}</h3>
+        </div>
+        <ul class="dbh-record-list">
+          @for (link of quickLinks(); track link.url) {
+            <li>
+              <a (click)="openQuickLink(link)"><span>{{ i18n.t(link.key, link.fallback) }}</span></a>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <!-- TT phê duyệt / Chưa duyệt / Thông báo (left_tab) -->
+      <div class="dbh-card dbh-tab-box dbh-affirm" id="dbh-affirm-tabs">
+        <div class="dbh-tab-bar">
+          <a class="dbh-tab" [class.active]="affirmTab() === 'notAffirm'" (click)="affirmTab.set('notAffirm')" id="dbh-tab-not-affirm">
+            {{ i18n.t('ess.main.approval_status', 'TT phê duyệt') }}({{ notAffirmList().length }})
+          </a>
+          <a class="dbh-tab" [class.active]="affirmTab() === 'approval'" (click)="affirmTab.set('approval')" id="dbh-tab-approval">
+            {{ i18n.t('ess.affirmApply.title.remark.weishenpi', 'Chưa duyệt') }}({{ approvalList().length }})
+          </a>
+          <a class="dbh-tab" [class.active]="affirmTab() === 'noticeed'" (click)="affirmTab.set('noticeed')" id="dbh-tab-noticeed">
+            {{ i18n.t('ess.infoApply.gonggao', 'Thông báo') }}({{ noticeTabCount() }})
+          </a>
+        </div>
+
+        <div class="dbh-tab-content">
+          <ul class="dbh-affirm-list">
+            @switch (affirmTab()) {
+              @case ('notAffirm') {
+                @for (row of notAffirmList(); track row.seq) {
+                  <li>
+                    <a [class.dbh-unread]="isUnread(row)" (click)="openAffirm(row, false)">* {{ row.title }}</a>
+                  </li>
+                }
               }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </nz-table>
+              @case ('approval') {
+                @for (row of approvalList(); track row.seq) {
+                  <li>
+                    <a [class.dbh-unread]="isUnread(row)" (click)="openAffirm(row, true)">* {{ row.title }}</a>
+                  </li>
+                }
+              }
+              @case ('noticeed') {
+                @for (row of noticeedList(); track row.seq) {
+                  <li>
+                    <a [class.dbh-unread]="isUnread(row)" (click)="openAffirm(row, false)">* {{ row.title }}</a>
+                  </li>
+                }
+                @for (m of meetingList(); track m.roomNo) {
+                  <li>
+                    <a class="dbh-meeting" (click)="openMeeting(m)">
+                      * {{ i18n.t('ga.meetingRoom.MEETING_WITH_EMPLOYEE', 'Nội dung trao đổi') }} {{ m.roomDate }}
+                    </a>
+                  </li>
+                }
+              }
+            }
+          </ul>
+        </div>
+      </div>
+
+      <!-- Tình hình chấm công (index_news) -->
+      <div class="dbh-card dbh-news" id="dbh-att-status">
+        <div class="dbh-card-head dbh-card-head-line">
+          <i><img src="/assets/images/dashboard/index_bt1.png" alt="" /></i>
+          <h3>{{ i18n.t('ess.main.attendance_status', 'Tình hình chấm công') }}</h3>
+          @if (attStatusMoreUrl()) {
+            <a class="dbh-dot-more" id="dbh-att-status-more" (click)="openAttStatusMore()"></a>
+          }
+        </div>
+        <ul class="dbh-news-list">
+          @for (item of attStatusItems(); track $index) {
+            <li (click)="openAttStatus(item.url)">
+              <span>{{ item.date }}</span>
+              <a>{{ item.label }}</a>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
   </div>
+</nz-spin>
 
-  <nz-card
-    id="hae-dbhome-chart-card"
-    class="hae-dbhome-chart"
-    [nzTitle]="i18n.t('dashboard.chart.title', 'Biểu đồ chấm công & Tăng ca')"
-  >
-    <apx-chart
-      [series]="chartOptions.series"
-      [chart]="chartOptions.chart"
-      [xaxis]="chartOptions.xaxis"
-      [yaxis]="chartOptions.yaxis"
-      [stroke]="chartOptions.stroke"
-      [fill]="chartOptions.fill"
-      [markers]="chartOptions.markers"
-      [dataLabels]="chartOptions.dataLabels"
-      [plotOptions]="chartOptions.plotOptions"
-      [tooltip]="chartOptions.tooltip"
-      [noData]="chartOptions.noData"
-      [grid]="chartOptions.grid"
-      [legend]="chartOptions.legend"
-      [colors]="chartOptions.colors"
-    ></apx-chart>
-  </nz-card>
-</div>
+<!-- Chi tiết thông báo - thay dialog /sys/notice/viewNotice?ID=... của bản cũ -->
+<nz-modal
+  [nzVisible]="noticeVisible()"
+  [nzTitle]="i18n.t('ess.main.announcement', 'Thông báo')"
+  [nzWidth]="1000"
+  [nzFooter]="null"
+  (nzOnCancel)="closeNotice()"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="noticeLoading()">
+      @if (notice(); as n) {
+        <div class="dbh-notice-detail" id="dbh-notice-detail">
+          <div class="dbh-notice-title" [class.dbh-notice-title-red]="n.colorFlag === '1'">{{ n.title }}</div>
+          @if (n.fromDate || n.toDate) {
+            <div class="dbh-notice-date">{{ n.fromDate }} ~ {{ n.toDate }}</div>
+          }
+          <div class="dbh-notice-content" [innerHTML]="n.content ?? ''"></div>
+          @if (n.fileList?.length) {
+            <div class="dbh-notice-files">
+              <div class="dbh-notice-files-title">{{ i18n.t('dashboard.notice.attachment', 'Tệp đính kèm') }}</div>
+              @for (f of n.fileList; track f.fileNo) {
+                @if (isEmbeddable(f.fileUrl)) {
+                  <iframe [src]="fileFrameUrl(f.fileUrl!)" width="100%" height="900" [title]="f.fileName ?? ''"></iframe>
+                } @else if (f.fileUrl) {
+                  <a [href]="f.fileUrl" target="_blank" rel="noopener">{{ f.fileName || f.fileUrl }}</a>
+                }
+              }
+            </div>
+          }
+        </div>
+      }
+    </nz-spin>
+  </ng-container>
+</nz-modal>
 
-<div class="hae-dbhome-banner">
-  <img src="/assets/images/BannerPC.png" alt="Banner" />
-</div>
+<app-apply-detail-modal #otModal variant="ot" (approved)="loadHome()"></app-apply-detail-modal>
+<app-apply-detail-modal #leaveModal variant="leave" (approved)="loadHome()"></app-apply-detail-modal>
+<app-apply-detail-modal #attendanceExModal variant="attendanceEx" (approved)="loadHome()"></app-apply-detail-modal>

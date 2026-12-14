@@ -12,14 +12,25 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { I18nService } from '../../../i18n/i18n.service';
+import { EvsCommonService } from '../shared/evs-common.service';
 import { EvsItemSst, EvsPersonalTargetInfo, EvsResumeOption, RegPersonalTargetService } from './reg-personal-target.service';
 
+/** ACTIVITY của EVS_OBJECT cho phép sửa mục tiêu (bản cũ: 14015354 hoặc 14015362). */
 const EDITABLE_ACTIVITIES = ['14015362', '14015354'];
 
+type Section = 'strategic' | 'operation';
+
+/** Dòng mục tiêu đang nhập trên màn hình. */
+interface TargetRow {
+  key: number;
+  itemName: string;
+  itemContent: string;
+  itemScore: number | null;
+}
+
 /**
- * Đăng ký mục tiêu cá nhân (viewRegPersonalTarget) - port lại từ
- * evs/manage/viewRegPersonalTarget.html (đã xoá). Xem ghi chú modal-CRUD
- * và textarea thay Quill trong reg-personal-target.service.ts.
+ * Đăng ký mục tiêu cá nhân (viewRegPersonalTarget) - port viewRegPersonalTarget.jsp.
+ * Xem ghi chú trong reg-personal-target.service.ts.
  */
 @Component({
   selector: 'app-reg-personal-target',
@@ -40,41 +51,32 @@ const EDITABLE_ACTIVITIES = ['14015362', '14015354'];
 })
 export class RegPersonalTargetComponent implements OnInit {
   private readonly service = inject(RegPersonalTargetService);
+  private readonly common = inject(EvsCommonService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   private readonly route = inject(ActivatedRoute);
   protected readonly i18n = inject(I18nService);
 
   private evsType = '';
+  private keySeq = 0;
 
   protected readonly hasAnyResume = signal(true);
   protected readonly resumeOptions = signal<EvsResumeOption[]>([]);
   protected readonly searchResumeSeq = signal<string | null>(null);
 
   protected readonly info = signal<EvsPersonalTargetInfo | null>(null);
-  protected readonly items = signal<EvsItemSst[]>([]);
+  protected readonly strategicRows = signal<TargetRow[]>([]);
+  protected readonly operationRows = signal<TargetRow[]>([]);
   protected readonly loading = signal(false);
-  protected readonly executing = signal(false);
+  protected readonly saving = signal(false);
 
   protected readonly editable = computed(() => {
     const act = this.info()?.activity;
     return !!act && EDITABLE_ACTIVITIES.includes(String(act));
   });
 
-  protected readonly strategicItems = computed(() => this.items().filter((r) => String(r.itemType) === '1'));
-  protected readonly operationItems = computed(() => this.items().filter((r) => String(r.itemType) !== '1'));
-  protected readonly strategicTotal = computed(() => this.sumScore(this.strategicItems()));
-  protected readonly operationTotal = computed(() => this.sumScore(this.operationItems()));
-  protected readonly grandTotal = computed(() => Math.round((this.strategicTotal() + this.operationTotal()) * 100) / 100);
-
-  // ── Modal Thêm/Sửa mục tiêu ──
-  protected readonly itemModalVisible = signal(false);
-  protected readonly itemSaving = signal(false);
-  protected readonly formSeq = signal('');
-  protected readonly formSection = signal<'strategic' | 'operation'>('operation');
-  protected readonly formItemName = signal('');
-  protected readonly formItemContent = signal('');
-  protected readonly formItemScore = signal<number | null>(null);
+  protected readonly strategicTotal = computed(() => this.sumScore(this.strategicRows()));
+  protected readonly operationTotal = computed(() => this.sumScore(this.operationRows()));
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -86,16 +88,31 @@ export class RegPersonalTargetComponent implements OnInit {
         return;
       }
       this.resumeOptions.set(resumeList);
-      this.searchResumeSeq.set(resumeList[0].seq ?? null);
+      this.searchResumeSeq.set(this.common.pickResumeSeq(resumeList));
       await this.search();
     } catch {
       this.hasAnyResume.set(false);
     }
   }
 
-  private sumScore(rows: EvsItemSst[]): number {
-    const total = rows.reduce((acc, r) => acc + (Number(r.itemScore) || 0), 0);
-    return Math.round(total * 100) / 100;
+  private sumScore(rows: TargetRow[]): number {
+    // Bản cũ cộng parseInt từng ô tỷ lệ.
+    return rows.reduce((acc, r) => acc + (Math.trunc(Number(r.itemScore)) || 0), 0);
+  }
+
+  private toRow(item: EvsItemSst): TargetRow {
+    return {
+      key: ++this.keySeq,
+      itemName: item.itemName ?? '',
+      itemContent: item.itemContent ?? '',
+      itemScore: item.itemScore != null && item.itemScore !== '' ? Number(item.itemScore) : 0,
+    };
+  }
+
+  onResumeChange(seq: string | null): void {
+    this.searchResumeSeq.set(seq);
+    this.common.rememberResumeSeq(seq);
+    this.search();
   }
 
   async search(): Promise<void> {
@@ -106,137 +123,101 @@ export class RegPersonalTargetComponent implements OnInit {
       const data = await this.service.getObjectInfo(resumeSeq, this.evsType);
       if (!data?.seq) {
         this.info.set(null);
-        this.items.set([]);
+        this.strategicRows.set([]);
+        this.operationRows.set([]);
         this.message.warning(this.i18n.t('evs.viewRegPersonalTarget.msg.noData', 'Không tìm thấy thông tin. Vui lòng kiểm tra lại đợt đánh giá.'));
         return;
       }
       this.info.set(data);
-      await this.reloadItems();
+      const items = await this.service.getItemList(data.seq);
+      this.strategicRows.set(items.filter((i) => String(i.itemType) === '1').map((i) => this.toRow(i)));
+      this.operationRows.set(items.filter((i) => String(i.itemType) !== '1').map((i) => this.toRow(i)));
     } catch {
       this.info.set(null);
-      this.items.set([]);
+      this.strategicRows.set([]);
+      this.operationRows.set([]);
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
       this.loading.set(false);
     }
   }
 
-  private async reloadItems(): Promise<void> {
-    const seq = this.info()?.seq;
-    if (!seq) return;
-    this.items.set(await this.service.getItemList(seq));
+  private rowsOf(section: Section) {
+    return section === 'strategic' ? this.strategicRows : this.operationRows;
   }
 
-  openAddModal(section: 'strategic' | 'operation'): void {
-    this.formSeq.set('');
-    this.formSection.set(section);
-    this.formItemName.set('');
-    this.formItemContent.set('');
-    this.formItemScore.set(null);
-    this.itemModalVisible.set(true);
+  /** Thêm dòng mới ngay sau dòng index (index = -1: chèn lên đầu, giống nút + ở header bản cũ). */
+  addRow(section: Section, index: number): void {
+    const rows = [...this.rowsOf(section)()];
+    rows.splice(index + 1, 0, { key: ++this.keySeq, itemName: '', itemContent: '', itemScore: 0 });
+    this.rowsOf(section).set(rows);
   }
 
-  openEditModal(row: EvsItemSst): void {
-    this.formSeq.set(row.seq ?? '');
-    this.formSection.set(String(row.itemType) === '1' ? 'strategic' : 'operation');
-    this.formItemName.set(row.itemName ?? '');
-    this.formItemContent.set(row.itemContent ?? '');
-    this.formItemScore.set(row.itemScore != null ? Number(row.itemScore) : null);
-    this.itemModalVisible.set(true);
+  removeRow(section: Section, index: number): void {
+    const rows = [...this.rowsOf(section)()];
+    rows.splice(index, 1);
+    this.rowsOf(section).set(rows);
   }
 
-  async saveItemModal(): Promise<void> {
-    const evsObjectSeq = this.info()?.seq;
-    const itemName = this.formItemName().trim();
-    if (!evsObjectSeq) return;
-    if (!itemName) {
-      this.message.warning(this.i18n.t('evs.viewRegPersonalTarget.msg.itemNameRequired', 'Vui lòng nhập Hạng mục đánh giá.'));
-      return;
-    }
-    if (!this.formItemContent().trim()) {
-      this.message.warning(this.i18n.t('evs.viewRegPersonalTarget.msg.itemContentRequired', 'Vui lòng nhập Nội dung mục tiêu.'));
-      return;
-    }
-    const score = this.formItemScore() ?? 0;
-    if (score <= 0) {
-      this.message.warning(this.i18n.t('evs.viewRegPersonalTarget.msg.itemScoreZero', 'Tỷ lệ (%) phải lớn hơn 0.'));
-      return;
-    }
-    this.itemSaving.set(true);
-    try {
-      const res = await this.service.saveItem({
-        seq: this.formSeq() || undefined,
-        evsObjectSeq,
-        resumeSeq: this.searchResumeSeq() ?? undefined,
-        itemName,
-        itemContent: this.formItemContent().trim(),
-        itemType: this.formSection() === 'strategic' ? '1' : undefined,
-        itemScore: String(score),
-        flag: '0',
-      });
-      if (res.success !== false) {
-        this.itemModalVisible.set(false);
-        await this.reloadItems();
-      } else {
-        this.message.error(res.message || this.i18n.t('evs.viewRegPersonalTarget.msg.saveFail', 'Lỗi khi lưu dữ liệu. Vui lòng thử lại.'));
+  updateRow(section: Section, index: number, patch: Partial<TargetRow>): void {
+    const rows = [...this.rowsOf(section)()];
+    rows[index] = { ...rows[index], ...patch };
+    this.rowsOf(section).set(rows);
+  }
+
+  /** flag 0 = Lưu tạm thời, 1 = Thực hiện - saveObjectTarget(flag) bản cũ. */
+  saveObjectTarget(flag: '0' | '1'): void {
+    const d = this.info();
+    const resumeSeq = this.searchResumeSeq();
+    if (!d?.seq || !resumeSeq) return;
+    let msg = this.i18n.t('evs.viewAffirmTarget1.LINGSHIBAOCUN.a', 'Lưu tạm thời');
+    if (flag === '1') {
+      if (this.strategicTotal() > 40) {
+        this.message.error(this.i18n.t('evs.objectiveShallNotExceed40.a', 'Mục tiêu chiến lược không lớn hơn 40%'));
+        return;
       }
-    } catch {
-      this.message.error(this.i18n.t('evs.viewRegPersonalTarget.msg.saveFail', 'Lỗi khi lưu dữ liệu. Vui lòng thử lại.'));
-    } finally {
-      this.itemSaving.set(false);
+      if (this.strategicTotal() + this.operationTotal() !== 100) {
+        this.message.error(this.i18n.t('evs.viewRegPersonalProbation.BILVBUSHIBAIFENZHIBAI.a', 'Tỷ lệ không phải 100%, vui lòng kiểm tra lại'));
+        return;
+      }
+      msg = this.i18n.t('evs.viewConfirmTargetInfoAbility.SHIXING.a', 'Thực hiện');
     }
-  }
-
-  deleteItem(row: EvsItemSst): void {
-    if (!row.seq) return;
-    this.modal.confirm({
-      nzTitle: this.i18n.t('evs.viewRegPersonalTarget.msg.confirmDelete', 'Bạn có chắc muốn xóa mục tiêu này không?'),
-      nzOkDanger: true,
-      nzOnOk: async () => {
-        try {
-          const res = await this.service.deleteItem(row.seq!);
-          if (res.success !== false) {
-            await this.reloadItems();
-          } else {
-            this.message.error(res.message || this.i18n.t('evs.viewRegPersonalTarget.msg.deleteFail', 'Lỗi khi xóa dữ liệu. Vui lòng thử lại.'));
-          }
-        } catch {
-          this.message.error(this.i18n.t('evs.viewRegPersonalTarget.msg.deleteFail', 'Lỗi khi xóa dữ liệu. Vui lòng thử lại.'));
-        }
-      },
+    // Validate bắt buộc như class "required" của form bản cũ.
+    const all = [...this.strategicRows(), ...this.operationRows()];
+    if (all.some((r) => !r.itemName.trim() || !r.itemContent.trim() || r.itemScore == null)) {
+      this.message.warning(this.i18n.t('evs.viewRegPersonalTarget.msg.required', 'Vui lòng nhập đầy đủ Hạng mục đánh giá, Mục tiêu và Tỷ lệ.'));
+      return;
+    }
+    const toItem = (r: TargetRow, itemType?: string): EvsItemSst => ({
+      itemName: r.itemName.trim(),
+      itemContent: r.itemContent.trim(),
+      itemScore: String(r.itemScore ?? 0),
+      itemType,
     });
-  }
-
-  execute(): void {
-    const seq = this.info()?.seq;
-    if (!seq) return;
-    if (this.strategicTotal() > 40) {
-      this.message.warning(this.i18n.t('evs.viewRegPersonalTarget.msg.strategicOver40', 'Tổng tỷ lệ (%) của Mục tiêu chiến lược không được vượt quá 40.'));
-      return;
-    }
-    if (this.grandTotal() !== 100) {
-      this.message.warning(`${this.i18n.t('evs.viewRegPersonalTarget.msg.totalNot100', 'Tổng tỷ lệ (%) phải bằng 100. Hiện tại:')} ${this.grandTotal()}`);
-      return;
-    }
-    if (this.items().some((item) => (Number(item.itemScore) || 0) <= 0)) {
-      this.message.warning(this.i18n.t('evs.viewRegPersonalTarget.msg.itemScoreZero', 'Tỷ lệ (%) phải lớn hơn 0.'));
-      return;
-    }
     this.modal.confirm({
-      nzTitle: this.i18n.t('evs.viewRegPersonalTarget.msg.confirmExecute', 'Bạn có chắc muốn thực hiện? Dữ liệu sẽ được gửi đi xác nhận.'),
+      nzTitle: `${msg} ${this.i18n.t('ess.viewMonthDetailConfirmList.MAO.a', '?')}`,
       nzOnOk: async () => {
-        this.executing.set(true);
+        this.saving.set(true);
         try {
-          const res = await this.service.execute(seq);
+          const res = await this.service.saveAll({
+            resumeSeq,
+            evsObjectSeq: d.seq!,
+            flag,
+            items: [
+              ...this.strategicRows().map((r) => toItem(r, '1')),
+              ...this.operationRows().map((r) => toItem(r)),
+            ],
+          });
           if (res.success) {
-            this.message.success(this.i18n.t('evs.viewRegPersonalTarget.msg.executeSuccess', 'Thực hiện thành công!'));
+            this.message.success(this.i18n.t(res.messageKey || 'pa.salary.canShu.caozuo_success', 'Thao tác thành công!'));
             await this.search();
           } else {
-            this.message.error(res.message || this.i18n.t('evs.viewRegPersonalTarget.msg.saveFail', 'Lỗi khi lưu dữ liệu. Vui lòng thử lại.'));
+            this.message.error(res.message || this.i18n.t('pa.salary.canShu.caozuo_fail', 'Thao tác thất bại!'));
           }
         } catch {
-          this.message.error(this.i18n.t('evs.viewRegPersonalTarget.msg.saveFail', 'Lỗi khi lưu dữ liệu. Vui lòng thử lại.'));
+          this.message.error(this.i18n.t('pa.salary.canShu.caozuo_fail', 'Thao tác thất bại!'));
         } finally {
-          this.executing.set(false);
+          this.saving.set(false);
         }
       },
     });

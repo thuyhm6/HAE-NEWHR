@@ -55,6 +55,12 @@ public class EvsAffirmTarget1Dto {
 
     // Bộ lọc
     private String affirmLevel;
+
+    /** Bộ lọc phòng ban (gồm phòng ban con) - seach_DEPTNO + SON_FLAG bản cũ. */
+    private String searchDeptNo;
+
+    /** Bộ lọc nhóm đánh giá (EVS_GROUP IN ...) - ait:evsCodeMulti EVS_GROUP bản cũ. */
+    private List<String> evsGroups;
     private String evsType;
 
     // Lưu tạm thời - dữ liệu từng dòng

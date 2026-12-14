@@ -2,6 +2,7 @@ package com.ait.evs.manage.service.impl;
 
 import com.ait.evs.manage.dto.EvsItemSstDto;
 import com.ait.evs.manage.dto.EvsPersonalTargetDto;
+import com.ait.evs.manage.dto.EvsPersonalTargetSaveRequest;
 import com.ait.evs.manage.mapper.EvsPersonalTargetMapper;
 import com.ait.evs.manage.service.EvsPersonalTargetService;
 import org.slf4j.Logger;
@@ -82,6 +83,46 @@ public class EvsPersonalTargetServiceImpl implements EvsPersonalTargetService {
         } catch (Exception e) {
             log.error("Lỗi khi xóa mục tiêu: seq={}, {}", dto.getSeq(), e.getMessage(), e);
             throw e;
+        }
+    }
+
+    /**
+     * Port addRegPersonalTarget / EvsManageDaoImpl.addSSTEvsItem bản cũ: xóa toàn bộ EVS_ITEM_SST của
+     * đối tượng, thêm lại các dòng trên màn hình, FLAG=1 thì gọi PR_MODIFY_OBJECT_ACTIVITY.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void saveAll(EvsPersonalTargetSaveRequest request) {
+        String evsObjectSeq = request.getEvsObjectSeq();
+        try {
+            if (evsObjectSeq == null || evsObjectSeq.isEmpty()) {
+                throw new IllegalStateException("Thiếu thông tin đối tượng đánh giá.");
+            }
+            EvsItemSstDto del = new EvsItemSstDto();
+            del.setEvsObjectSeq(evsObjectSeq);
+            mapper.deleteItemsByObject(del);
+            if (request.getItems() != null) {
+                for (EvsItemSstDto item : request.getItems()) {
+                    item.setSeq(mapper.getNextItemSeq());
+                    item.setResumeSeq(request.getResumeSeq());
+                    item.setEvsObjectSeq(evsObjectSeq);
+                    mapper.insertItem(item);
+                }
+            }
+            log.info("Lưu mục tiêu cá nhân: evsObjectSeq={}, số dòng={}, flag={}", evsObjectSeq,
+                    request.getItems() == null ? 0 : request.getItems().size(), request.getFlag());
+            if ("1".equals(request.getFlag())) {
+                EvsItemSstDto exec = new EvsItemSstDto();
+                exec.setEvsObjectSeq(evsObjectSeq);
+                exec.setFlag("1");
+                mapper.callModifyObjectActivity(exec);
+                if (exec.getMessage() != null && !exec.getMessage().isEmpty() && !"OK".equals(exec.getMessage())) {
+                    throw new IllegalStateException(exec.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            log.error("Lỗi khi lưu toàn bộ mục tiêu: evsObjectSeq={}, {}", evsObjectSeq, e.getMessage(), e);
+            throw e instanceof RuntimeException ? (RuntimeException) e : new RuntimeException(e);
         }
     }
 }

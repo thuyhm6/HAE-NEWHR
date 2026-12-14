@@ -1,29 +1,40 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
+import { NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import * as XLSX from 'xlsx';
+import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
+import { TabService } from '../../../shell/tab.service';
 import { EmpSearchService, EmployeeSearchResult } from '../../hrm/empinfo/shared/emp-search.service';
-import { OrgComposeService, OrgResumeOption } from '../org-compose/org-compose.service';
+import { OrgChangeProcessService, RESUME_CONFIRMED, ResumeOption } from '../org-change-process.service';
+import { exportRowsToXlsx, printElement } from '../org-table-export.util';
 import { DeptManagerCheckRow, OrgDeptManagerCheckService } from './org-dept-manager-check.service';
 
+/** Dòng đang sửa trên màn hình (giữ giá trị gốc để biết dòng nào đã đổi). */
+interface EditRow extends DeptManagerCheckRow {
+  vacancy: boolean;
+  partTime: boolean;
+  hasChildren: boolean;
+  modified: boolean;
+}
+
 /**
- * Kiểm tra trưởng bộ phận (viewDeptManagerCheck) - xem ghi chú trong org-dept-manager-check.service.ts.
- * DataTables (không phân trang, cuộn dọc) thay bằng nz-table cuộn dọc tương đương. EmployeeSearchModal
- * (jQuery, mở modal DataTables riêng để tìm nhân viên) thay bằng nz-select nzServerSearch, tái sử dụng
- * nguyên EmpSearchService đã dùng ở các trang CRUD module hrm/empinfo thay vì viết lại logic tìm kiếm.
- * Dropdown phiên bản thay đổi tái sử dụng OrgComposeService.getResumeDropdown() (cùng API với trang
- * org-compose). Nút Excel/PDF/Print (DataTables buttons) chỉ giữ lại Excel - xuất file thật .xlsx bằng
- * thư viện xlsx phía client vì backend không có endpoint export riêng cho trang này.
+ * Kiểm tra trưởng bộ phận (/org/orgManage/viewDeptManagerCheck) - port viewDeptManagerCheck.jsp dự án cũ:
+ *  - Lọc: phiên bản, phòng ban (cây theo phiên bản), mã NV/họ tên, loại lỗi (D trùng / N chưa có / F chỉ
+ *    kiêm nhiệm). Không chọn loại lỗi thì hiển thị dạng cây (treeTable) có thu/mở nhánh.
+ *  - Sửa trực tiếp trên bảng: chọn trưởng bộ phận (thay lookUp tìm NV), tick Vacancy (bỏ trưởng bộ phận),
+ *    tick Kiêm nhiệm; Lưu ghi toàn bộ dòng đang hiển thị như bản cũ. Phiên bản đã xác nhận thì ẩn Lưu.
+ *  - In / Xuất Excel / Tiếp theo (quay về Quy trình thay đổi).
  */
 @Component({
   selector: 'app-org-dept-manager-check',
@@ -35,75 +46,125 @@ import { DeptManagerCheckRow, OrgDeptManagerCheckService } from './org-dept-mana
     NzCheckboxModule,
     NzIconModule,
     NzInputModule,
-    NzModalModule,
     NzSelectModule,
     NzTableModule,
+    NzTreeSelectModule,
   ],
   templateUrl: './org-dept-manager-check.component.html',
   styleUrl: './org-dept-manager-check.component.scss',
 })
 export class OrgDeptManagerCheckComponent implements OnInit {
-  private readonly composeService = inject(OrgComposeService);
+  private readonly api = inject(OrgChangeProcessService);
   private readonly service = inject(OrgDeptManagerCheckService);
+  private readonly route = inject(ActivatedRoute);
   private readonly employeeService = inject(EmpSearchService);
+  private readonly tabs = inject(TabService);
   private readonly message = inject(NzMessageService);
+  private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly resumeOptions = signal<OrgResumeOption[]>([]);
-  protected readonly loadingResume = signal(false);
+  private readonly printArea = viewChild<ElementRef<HTMLElement>>('printArea');
+
+  protected readonly resumeOptions = signal<ResumeOption[]>([]);
   protected readonly selectedResumeNo = signal<string | null>(null);
+  protected readonly deptNodes = signal<NzTreeNodeOptions[]>([]);
+  protected deptNo: string | null = null;
+  protected keyword = '';
+  protected errorType: string | null = null;
 
-  protected readonly rows = signal<DeptManagerCheckRow[]>([]);
+  protected readonly rows = signal<EditRow[]>([]);
   protected readonly loadingRows = signal(false);
-
-  protected readonly modalVisible = signal(false);
   protected readonly saving = signal(false);
-  protected readonly editDeptNo = signal('');
-  protected readonly editDeptLabel = signal('');
-  protected readonly editManagerEmpId = signal('');
-  protected readonly editEmpLabel = signal<string | null>(null);
-  protected readonly editIsPartTime = signal(false);
+  /** Nhánh đang thu gọn (deptNo). */
+  protected readonly collapsed = signal<Set<string>>(new Set());
+  /** Chế độ cây (không lọc loại lỗi) - chụp lại tại thời điểm tìm kiếm. */
+  protected readonly treeMode = signal(true);
+
+  /** Dòng đang mở ô tìm nhân viên. */
+  protected readonly editingDeptNo = signal<string | null>(null);
   protected readonly employeeOptions = signal<EmployeeSearchResult[]>([]);
   protected readonly employeeSearching = signal(false);
 
+  protected readonly confirmed = computed(
+    () => this.resumeOptions().find((r) => r.no === this.selectedResumeNo())?.activity === RESUME_CONFIRMED,
+  );
+
+  /** Ẩn các dòng có tổ tiên đang thu gọn (thay treeTable bản cũ). */
+  protected readonly visibleRows = computed(() => {
+    const rows = this.rows();
+    if (!this.treeMode()) return rows;
+    const collapsed = this.collapsed();
+    const parentOf = new Map(rows.map((r) => [r.deptNo, r.parentDeptNo ?? null]));
+    const hidden = (r: EditRow): boolean => {
+      let p = r.parentDeptNo ?? null;
+      const seen = new Set<string>();
+      while (p && parentOf.has(p) && !seen.has(p)) {
+        if (collapsed.has(p)) return true;
+        seen.add(p);
+        p = parentOf.get(p) ?? null;
+      }
+      return false;
+    };
+    return rows.filter((r) => !hidden(r));
+  });
+
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.loadResumeDropdown();
-  }
-
-  protected resumeLabel(r: OrgResumeOption): string {
-    return r.no ? `${r.no} ${r.resumeName ?? ''}` : (r.resumeName ?? '');
-  }
-
-  private async loadResumeDropdown(): Promise<void> {
-    this.loadingResume.set(true);
+    const queryNo = this.route.snapshot.queryParamMap.get('RESUME_NO');
     try {
-      const list = await this.composeService.getResumeDropdown();
-      this.resumeOptions.set(list ?? []);
-      if (list?.length) {
-        this.selectedResumeNo.set(list[0].no);
-        await this.loadRows();
-      }
+      const list = (await this.api.getResumes()) ?? [];
+      this.resumeOptions.set(list);
+      // Mở từ Quy trình thay đổi (viewResumeProcess) thì chọn đúng phiên bản RESUME_NO được truyền sang.
+      this.selectedResumeNo.set(list.find((r) => r.no === queryNo)?.no ?? list[0]?.no ?? null);
     } catch {
-      this.resumeOptions.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    } finally {
-      this.loadingResume.set(false);
     }
+    await this.loadDepts();
+    await this.loadRows();
+  }
+
+  protected resumeLabel(r: ResumeOption): string {
+    return this.api.resumeLabel(r);
   }
 
   async onResumeChange(resumeNo: string | null): Promise<void> {
     this.selectedResumeNo.set(resumeNo);
-    if (resumeNo) await this.loadRows();
-    else this.rows.set([]);
+    this.deptNo = null;
+    await this.loadDepts();
+    await this.loadRows();
   }
 
-  private async loadRows(): Promise<void> {
-    const resumeNo = this.selectedResumeNo();
-    if (!resumeNo) return;
-    this.loadingRows.set(true);
+  private async loadDepts(): Promise<void> {
     try {
-      this.rows.set((await this.service.getManagerCheckList(resumeNo)) ?? []);
+      this.deptNodes.set(this.api.buildDeptTree(await this.api.getResumeDepts(this.selectedResumeNo())));
+    } catch {
+      this.deptNodes.set([]);
+    }
+  }
+
+  protected async loadRows(): Promise<void> {
+    this.loadingRows.set(true);
+    this.editingDeptNo.set(null);
+    try {
+      const list =
+        (await this.service.getList({
+          resumeNo: this.selectedResumeNo(),
+          deptNo: this.deptNo,
+          keyword: this.keyword,
+          errorType: this.errorType,
+        })) ?? [];
+      const parents = new Set(list.map((r) => r.parentDeptNo).filter((p): p is string => !!p));
+      this.treeMode.set(!this.errorType);
+      this.collapsed.set(new Set());
+      this.rows.set(
+        list.map((r) => ({
+          ...r,
+          vacancy: !r.managerEmpId,
+          partTime: r.isPartTime === '1',
+          hasChildren: parents.has(r.deptNo),
+          modified: false,
+        })),
+      );
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
@@ -112,28 +173,27 @@ export class OrgDeptManagerCheckComponent implements OnInit {
     }
   }
 
-  protected deptIndentPx(row: DeptManagerCheckRow): string {
-    return `${(row.DEPT_LEVEL || 0) * 20}px`;
+  protected indentPx(row: EditRow): string {
+    return `${Math.max((row.treeLevel ?? 1) - 1, 0) * 18}px`;
   }
 
-  protected isVacant(row: DeptManagerCheckRow): boolean {
-    return String(row.VACANCY) === '1';
+  protected toggleCollapse(row: EditRow): void {
+    const next = new Set(this.collapsed());
+    if (next.has(row.deptNo)) next.delete(row.deptNo);
+    else next.add(row.deptNo);
+    this.collapsed.set(next);
   }
 
-  protected isPartTimeRow(row: DeptManagerCheckRow): boolean {
-    return row.IS_PART_TIME === '1';
+  protected isCollapsed(row: EditRow): boolean {
+    return this.collapsed().has(row.deptNo);
   }
 
-  // ==================== Modal cập nhật trưởng bộ phận ====================
+  // ==================== Sửa trên bảng ====================
 
-  protected openEditModal(row: DeptManagerCheckRow): void {
-    this.editDeptNo.set(row.DEPTNO);
-    this.editDeptLabel.set(`${row.DEPTNO} - ${row.ORG_NAME_LOCAL ?? ''}`);
-    this.editManagerEmpId.set(row.MANAGER_EMP_ID ?? '');
-    this.editEmpLabel.set(row.MANAGER_EMP_ID ? `${row.MANAGER_EMP_ID} - ${row.MANAGER_NAME ?? ''}` : null);
-    this.editIsPartTime.set(row.IS_PART_TIME === '1');
+  protected startEdit(row: EditRow): void {
+    if (this.confirmed()) return;
     this.employeeOptions.set([]);
-    this.modalVisible.set(true);
+    this.editingDeptNo.set(row.deptNo);
   }
 
   protected async onEmployeeSearch(keyword: string): Promise<void> {
@@ -144,7 +204,7 @@ export class OrgDeptManagerCheckComponent implements OnInit {
     }
     this.employeeSearching.set(true);
     try {
-      this.employeeOptions.set(await this.employeeService.searchEmployees(kw));
+      this.employeeOptions.set((await this.employeeService.searchEmployees(kw)) ?? []);
     } catch {
       this.employeeOptions.set([]);
     } finally {
@@ -152,62 +212,125 @@ export class OrgDeptManagerCheckComponent implements OnInit {
     }
   }
 
-  protected onEmployeeSelected(personId: string | null): void {
-    this.editManagerEmpId.set(personId ?? '');
+  /** Đóng dropdown (bấm ra ngoài / Esc) thì thoát chế độ sửa - trễ 1 nhịp để ngModelChange chạy trước. */
+  protected onEmpOpenChange(open: boolean): void {
+    if (!open) setTimeout(() => this.editingDeptNo.set(null), 150);
+  }
+
+  /** Bản cũ (submitKeyClick_org): chọn được 1 NV thì điền mã/tên và bỏ tick Vacancy. */
+  protected onEmployeeSelected(row: EditRow, personId: string | null): void {
     const found = this.employeeOptions().find((e) => e.personId === personId);
-    if (found) this.editEmpLabel.set(`${found.empId} - ${found.localName}`);
-  }
-
-  protected clearSelectedManager(): void {
-    this.editManagerEmpId.set('');
-    this.editEmpLabel.set(null);
-    this.employeeOptions.set([]);
-  }
-
-  protected async saveManager(): Promise<void> {
-    const resumeNo = this.selectedResumeNo();
-    if (!resumeNo) return;
-    this.saving.set(true);
-    try {
-      const res = await this.service.updateManager({
-        resumeNo,
-        deptNo: this.editDeptNo(),
-        managerEmpId: this.editManagerEmpId(),
-        isPartTime: this.editIsPartTime() ? '1' : '0',
-      });
-      this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-      this.modalVisible.set(false);
-      await this.loadRows();
-    } catch (err: any) {
-      this.message.error(err?.error?.error || this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
-    } finally {
-      this.saving.set(false);
+    if (found) {
+      row.managerEmpId = found.personId ?? null;
+      row.localName = found.localName ?? null;
+      row.empId = found.empId ?? null;
+      row.positionNoName = found.positionName ?? null;
+      row.postGradeName = null;
+      row.statusCodeName = null;
+      row.vacancy = false;
+      row.modified = true;
     }
+    this.editingDeptNo.set(null);
+    this.rows.set([...this.rows()]);
   }
 
-  // ==================== Xuất Excel ====================
+  /** Bản cũ (changeVacancy): tick/bỏ tick Vacancy đều xóa trưởng bộ phận và bỏ Kiêm nhiệm. */
+  protected onVacancyChange(row: EditRow, value: boolean): void {
+    row.vacancy = value;
+    row.managerEmpId = null;
+    row.localName = null;
+    row.empId = null;
+    row.postGradeName = null;
+    row.positionNoName = null;
+    row.statusCodeName = null;
+    row.partTime = false;
+    row.modified = true;
+    this.rows.set([...this.rows()]);
+  }
+
+  protected onPartTimeChange(row: EditRow, value: boolean): void {
+    row.partTime = value;
+    row.modified = true;
+  }
+
+  protected save(): void {
+    const resumeNo = this.selectedResumeNo();
+    const items = this.rows().map((r) => ({
+      deptNo: r.deptNo,
+      managerPersonId: r.managerEmpId ?? null,
+      isPartTime: r.partTime ? '1' : '0',
+    }));
+    if (!resumeNo || !items.length) {
+      this.message.info(this.i18n.t('org.title.NOTSAVE_DATA', 'Không có dữ liệu cần lưu'));
+      return;
+    }
+    this.modal.confirm({
+      nzTitle: this.i18n.t('org.title.SAVE_CONFIRM', 'Đồng ý lưu không?'),
+      nzOnOk: async () => {
+        this.saving.set(true);
+        try {
+          const res = await this.service.save(resumeNo, items);
+          if (res.success) {
+            this.message.success(this.i18n.t(res.messageKey || '', 'Thành công'));
+            await this.loadRows();
+          } else {
+            this.message.error(res.message || this.i18n.t(res.messageKey || '', 'Thất bại'));
+          }
+        } catch {
+          this.message.error(this.i18n.t('liang.alert.message.ess.trans.operation_failure', 'Thất bại'));
+        } finally {
+          this.saving.set(false);
+        }
+      },
+    });
+  }
+
+  protected vacancyText(): string {
+    return this.i18n.t('org.title.Vacancy', 'Trống');
+  }
+
+  protected print(): void {
+    printElement(this.printArea()?.nativeElement, this.i18n.t('org.title.OCCUPANT_CHECK', 'Kiểm tra trưởng bộ phận'));
+  }
 
   protected exportExcel(): void {
-    const headers = [
-      this.i18n.t('org.deptMgr.deptColumn', 'Mã bộ phận - Tên bộ phận'),
-      this.i18n.t('org.orgManage.DEPARTMENT_INFORMATION.Z', 'Trưởng phòng'),
-      this.i18n.t('org.title.BUSINESS_NAME', 'Chức vụ'),
-      this.i18n.t('org.title.POSITION_NO', 'Chức danh'),
-      this.i18n.t('org.compose.isPartTime', 'Kiêm nhiệm'),
-      this.i18n.t('org.deptMgr.vacancyColumn', 'Trống (Vacancy)'),
-    ];
-    const dataRows = this.rows().map((r) => [
-      `${r.DEPTNO} - ${r.ORG_NAME_LOCAL ?? ''}`,
-      r.MANAGER_NAME || this.i18n.t('org.deptMgr.noManager', 'Chưa có'),
-      r.POST_GRADE_NAME ?? '',
-      r.POSITION_NAME ?? '',
-      this.isPartTimeRow(r) ? 'X' : '',
-      this.isVacant(r) ? this.i18n.t('org.deptMgr.vacant', 'Trống') : this.i18n.t('org.deptMgr.appointed', 'Đã bổ nhiệm'),
-    ]);
+    const t = (k: string, f: string) => this.i18n.t(k, f);
+    exportRowsToXlsx(
+      'kiem_tra_truong_bo_phan.xlsx',
+      'KiemTraTruongBoPhan',
+      [
+        [
+          t('org.title.dept', 'Phòng ban'),
+          t('org.title.LOCAL_NAME', 'Họ tên'),
+          t('org.title.Vacancy', 'Trống'),
+          t('org.title.EMPID', 'Mã nhân viên'),
+          t('org.title.POST_GRADE_NAME', 'Chức vụ'),
+          t('org.title.POSITION_NO', 'Chức danh'),
+          t('org.title.EMP_OFFICE_NAME', 'Trạng thái'),
+          t('org.title.IS_PART_TIME', 'Kiêm nhiệm'),
+          t('org.title.UPDATED_IP', 'Người thay đổi'),
+          t('org.title.UPDATE_DATE', 'Thời gian thay đổi'),
+        ],
+      ],
+      this.rows().map((r) => [
+        `${'  '.repeat(Math.max((r.treeLevel ?? 1) - 1, 0))}${r.deptName ?? ''}`,
+        r.localName || this.vacancyText(),
+        r.vacancy ? 'X' : '',
+        r.empId || this.vacancyText(),
+        r.postGradeName,
+        r.positionNoName,
+        r.statusCodeName,
+        r.partTime ? 'X' : '',
+        r.updatedBy,
+        r.updateDate,
+      ]),
+    );
+  }
 
-    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'KiemTraTruongBoPhan');
-    XLSX.writeFile(workbook, 'kiem_tra_truong_bo_phan.xlsx');
+  /** Bản cũ: "Tiếp theo" quay về Quy trình thay đổi của phiên bản hiện tại. */
+  protected nextStage(): void {
+    const no = this.selectedResumeNo();
+    const path = '/org/orgManage/viewResumeProcess' + (no ? `?RESUME_NO=${encodeURIComponent(no)}` : '');
+    this.tabs.openTab(path, this.i18n.t('org.title.ADAPTATION_PROCESS', 'Quy trình thay đổi'), 'route');
   }
 }

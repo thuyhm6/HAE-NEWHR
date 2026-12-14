@@ -13,9 +13,15 @@ import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
+import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
+import { NzTimePickerModule } from 'ng-zorro-antd/time-picker';
+import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { ApplyDetailModalComponent } from '../../../shared/apply-detail-modal/apply-detail-modal.component';
+import { buildDeptTree } from '../../hrm/contract/contract-info.util';
+import { ArPersonalListService } from '../ar-personal-list/ar-personal-list.service';
 import {
   ApproverInput,
   ApplyOtBatchService,
@@ -62,21 +68,36 @@ interface OtRowVm {
   updateDate: string;
   postFamily: string;
   shiftEndTime: string;
+  affirmFlagName: string;
+  offsetYn: boolean;
+  shiftName: string;
+  shiftTime: string;
+  weekdayOtTotal: string;
+  saturdayOtTotal: string;
+  weekendOtTotal: string;
+  holidayOtTotal: string;
   approvers: ApproverInput[];
 }
 
 type PickerTarget = 'searchFilter' | 'rowEmployee' | 'approver';
 
-const CANCELABLE_FLAGS = ['14014306', '14014307', '14014308'];
+/** Đơn bị từ chối / đã hủy: JSP cũ khóa checkbox. */
+const LOCKED_FLAGS = ['14014309', '14014310'];
+const APPROVED_FLAG = '14014308';
+/** Mã cha SY_CODE: loại ca (400223), loại tăng ca (31), trạng thái duyệt (14014304) - giống JSP cũ. */
+const SHIFT_TYPE_PARENT_CODE = '400223';
+const OT_TYPE_PARENT_CODE = '31';
+const AFFIRM_FLAG_PARENT_CODE = '14014304';
 
-function currentWeekRange(): { from: Date; to: Date } {
+/** JSP cũ mặc định khoảng ngày = hôm nay ~ hôm nay. */
+function defaultDateRange(): { from: Date; to: Date } {
   const today = new Date();
-  const day = today.getDay() || 7;
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - day + 1);
-  const sunday = new Date(today);
-  sunday.setDate(today.getDate() - day + 7);
-  return { from: monday, to: sunday };
+  return { from: today, to: new Date(today) };
+}
+
+/** Ghép ngày + giờ "HH:mm" của một Date khác. */
+function combineDateTime(day: Date, time: Date): Date {
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.getHours(), time.getMinutes());
 }
 
 function parseApiDate(value: string | undefined): Date | null {
@@ -113,15 +134,12 @@ function newRowId(): string {
 }
 
 /**
- * HR/quản lý xem+xin tăng ca hàng loạt thay bất kỳ nhân viên nào - port lại
- * từ ess/infoApply/viewApplyOtLBatchByAnyApproverList.html (đã xoá) sang
- * Angular + NG-ZORRO, dùng nz-table thay jQuery DataTables. LƯU Ý: 2 bộ lọc
- * "Trạng thái đơn tăng ca"/"Trạng thái xác nhận" (affirmFlag/confirmFlag)
- * tồn tại y hệt ở bản gốc nhưng KHÔNG có tác dụng thực sự - endpoint
- * `/api/overtime/list` (ArOvertimeManagentController) chỉ nhận
- * empId/localName/fromDate/toDate, 2 tham số kia bị bỏ qua âm thầm. Đây là
- * lỗi có sẵn ở backend (ngoài phạm vi sửa), giữ nguyên UI để không đổi hành
- * vi hiển thị, chỉ ghi chú lại. Modal chi tiết dòng đã lưu tái sử dụng
+ * Màn ar/attendanceMintenance/viewApplyOtManagentByAnyApproverList (JSP cũ cùng tên):
+ * bộ lọc Mã NV/Họ tên, phòng ban (gồm con), khoảng ngày, loại ca, loại tăng ca,
+ * trạng thái duyệt (+ "Hủy bỏ" = ẩn đơn đã hủy); khối "Thực hiện tất cả" áp ngày/giờ/lý do
+ * cho dòng đã chọn; nút Tra cứu / Thêm mới / Xóa (xóa mềm + hủy phê duyệt) / Lưu / Xuất Excel;
+ * cột ca, giờ vào/ra, tăng ca, qua ngày, xe đưa đón, tổng tăng ca (năm/tháng/thường/
+ * nghỉ có lương/cuối tuần/lễ). Modal chi tiết dòng đã lưu tái sử dụng
  * ApplyDetailModalComponent (variant="ot"); tìm nhân viên/tuyến xe/HR dept
  * manager tái sử dụng nguyên vẹn SstOtApplyService.
  */
@@ -143,6 +161,8 @@ function newRowId(): string {
     NzSelectModule,
     NzTableModule,
     NzTagModule,
+    NzTreeSelectModule,
+    NzTimePickerModule,
   ],
   templateUrl: './apply-ot-batch.component.html',
   styleUrl: './apply-ot-batch.component.scss',
@@ -156,20 +176,34 @@ export class ApplyOtBatchComponent implements OnInit {
 
   private readonly service = inject(ApplyOtBatchService);
   private readonly otService = inject(SstOtApplyService);
+  private readonly deptService = inject(ArPersonalListService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly searchKeyword = signal('');
-  protected readonly searchEmpId = signal('');
-  protected readonly searchLocalName = signal('');
+  protected readonly searchDeptNo = signal<string | null>(null);
   protected readonly searchFromDate = signal<Date | null>(null);
   protected readonly searchToDate = signal<Date | null>(null);
+  protected readonly searchShiftNo = signal<string | null>(null);
+  protected readonly searchOtTypeCode = signal<string | null>(null);
   protected readonly searchAffirmFlag = signal<string | null>(null);
-  protected readonly searchConfirmFlag = signal<string | null>(null);
+  protected readonly searchCancelFlag = signal(false);
+
+  protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
+  protected readonly shiftTypeOptions = signal<SyCodeOption[]>([]);
+  protected readonly otTypeOptions = signal<SyCodeOption[]>([]);
+  protected readonly affirmFlagOptions = signal<SyCodeOption[]>([]);
+
+  // Khối "Thực hiện tất cả" (otAffirm_fillItem JSP cũ).
+  protected readonly fillDate = signal<Date | null>(null);
+  protected readonly fillFromTime = signal<Date | null>(null);
+  protected readonly fillToTime = signal<Date | null>(null);
+  protected readonly fillRemark = signal('');
 
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly deleting = signal(false);
   protected readonly rows = signal<OtRowVm[]>([]);
 
   protected readonly pickerVisible = signal(false);
@@ -195,14 +229,21 @@ export class ApplyOtBatchComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    const { from, to } = currentWeekRange();
+    const { from, to } = defaultDateRange();
     this.searchFromDate.set(from);
     this.searchToDate.set(to);
-    try {
-      this.carAddressOptions.set(await this.otService.getCarAddressOptions());
-    } catch {
-      this.carAddressOptions.set([]);
-    }
+    const [carAddresses, depts, shiftTypes, otTypes, affirmFlags] = await Promise.all([
+      this.otService.getCarAddressOptions().catch(() => [] as SyCodeOption[]),
+      this.deptService.getAuthorizedDepartments().catch(() => []),
+      this.deptService.getCodeList(SHIFT_TYPE_PARENT_CODE).catch(() => [] as SyCodeOption[]),
+      this.deptService.getCodeList(OT_TYPE_PARENT_CODE).catch(() => [] as SyCodeOption[]),
+      this.deptService.getCodeList(AFFIRM_FLAG_PARENT_CODE).catch(() => [] as SyCodeOption[]),
+    ]);
+    this.carAddressOptions.set(carAddresses);
+    this.deptTreeNodes.set(buildDeptTree(depts));
+    this.shiftTypeOptions.set(shiftTypes);
+    this.otTypeOptions.set(otTypes);
+    this.affirmFlagOptions.set(affirmFlags);
     try {
       const mgr = await this.otService.getHrDeptManager();
       if (mgr.PERSON_ID) {
@@ -211,11 +252,17 @@ export class ApplyOtBatchComponent implements OnInit {
     } catch {
       this.hrDeptManager = null;
     }
+    // JSP cũ mở trang là hiển thị danh sách ngay.
     await this.search();
   }
 
+  protected codeLabel(opt: SyCodeOption): string {
+    return opt.codeName || opt.nameVi || opt.codeNo;
+  }
+
+  /** Checkbox: dòng mới hoặc đơn chưa bị từ chối/hủy (JSP cũ disable 14014309/14014310). */
   isSelectable(row: OtRowVm): boolean {
-    return row.isNew || CANCELABLE_FLAGS.includes(row.affirmFlag);
+    return row.isNew || !LOCKED_FLAGS.includes(row.affirmFlag);
   }
 
   private toRowVm(r: OtBatchRow): OtRowVm {
@@ -254,6 +301,14 @@ export class ApplyOtBatchComponent implements OnInit {
       updateDate: r.updateDate ?? '',
       postFamily: r.postFamily ?? '',
       shiftEndTime: r.shiftEndTime ?? '',
+      affirmFlagName: r.affirmFlagName ?? '',
+      offsetYn: r.offsetYn === '1',
+      shiftName: r.shiftName ?? '',
+      shiftTime: r.shiftTime ?? '',
+      weekdayOtTotal: r.weekdayOtTotal ?? '',
+      saturdayOtTotal: r.saturdayOtTotal ?? '',
+      weekendOtTotal: r.weekendOtTotal ?? '',
+      holidayOtTotal: r.holidayOtTotal ?? '',
       approvers: [],
     };
   }
@@ -294,6 +349,14 @@ export class ApplyOtBatchComponent implements OnInit {
       updateDate: '',
       postFamily: '',
       shiftEndTime: '',
+      affirmFlagName: '',
+      offsetYn: false,
+      shiftName: '',
+      shiftTime: '',
+      weekdayOtTotal: '',
+      saturdayOtTotal: '',
+      weekendOtTotal: '',
+      holidayOtTotal: '',
       approvers: [],
     };
   }
@@ -318,12 +381,14 @@ export class ApplyOtBatchComponent implements OnInit {
     this.loading.set(true);
     try {
       const filter: OtBatchFilter = {
-        empId: this.searchEmpId() || undefined,
-        localName: this.searchLocalName() || undefined,
+        keyword: this.searchKeyword().trim() || undefined,
+        deptNo: this.searchDeptNo() ?? undefined,
         fromDate: this.toApiDate(this.searchFromDate()),
         toDate: this.toApiDate(this.searchToDate()),
+        shiftNo: this.searchShiftNo() ?? undefined,
+        otTypeCode: this.searchOtTypeCode() ?? undefined,
         affirmFlag: this.searchAffirmFlag() ?? undefined,
-        confirmFlag: this.searchConfirmFlag() ?? undefined,
+        cancelFlag: this.searchCancelFlag() ? '1' : undefined,
       };
       const rows = await this.service.getList(filter);
       this.rows.set(rows.map((r) => this.toRowVm(r)));
@@ -337,14 +402,52 @@ export class ApplyOtBatchComponent implements OnInit {
 
   clearSearch(): void {
     this.searchKeyword.set('');
-    this.searchEmpId.set('');
-    this.searchLocalName.set('');
-    const { from, to } = currentWeekRange();
+    this.searchDeptNo.set(null);
+    const { from, to } = defaultDateRange();
     this.searchFromDate.set(from);
     this.searchToDate.set(to);
+    this.searchShiftNo.set(null);
+    this.searchOtTypeCode.set(null);
     this.searchAffirmFlag.set(null);
-    this.searchConfirmFlag.set(null);
+    this.searchCancelFlag.set(false);
     this.search();
+  }
+
+  /**
+   * "Thực hiện tất cả" - port otAffirm_fillItem_ar0708(): áp ngày/giờ tăng ca (+ lý do nếu có)
+   * cho dòng đã chọn, bỏ tick ăn cơm/đặt xe, "qua ngày" khi giờ bắt đầu > giờ kết thúc, rồi tính lại
+   * số giờ + loại tăng ca từ server.
+   */
+  async fillAll(): Promise<void> {
+    const day = this.fillDate();
+    if (!day) {
+      this.message.error(this.i18n.t('ar.viewArOvertimeManagentFast.QINGXUANZEZHENGQUERIQI.b', 'Xin chọn ngày chính xác'));
+      return;
+    }
+    const targets = this.rows().filter((r) => r.checked && this.isSelectable(r));
+    if (!targets.length) {
+      this.message.error(this.i18n.t('ar.viewApplyAttenanceManagentInfoList.QINGXUANZEXIUGAINEIRONG.b', 'Xin chọn nội dung sửa'));
+      return;
+    }
+    const fromT = this.fillFromTime();
+    const toT = this.fillToTime();
+    const remark = this.fillRemark();
+    for (const row of targets) {
+      const patch: Partial<OtRowVm> = { applyOtDate: new Date(day), deductYn: false, usecarYn: false };
+      if (fromT && toT) {
+        const from = combineDateTime(day, fromT);
+        const to = combineDateTime(day, toT);
+        const crossDay = to.getTime() < from.getTime();
+        if (crossDay) to.setDate(to.getDate() + 1);
+        patch.otFromTime = from;
+        patch.otToTime = to;
+        patch.offsetYn = crossDay;
+        patch.otApplyHour = calcApplyHour(from, to);
+      }
+      if (remark) patch.applyOtRemark = remark;
+      this.updateRow(row.rowKey, patch);
+    }
+    await Promise.all(targets.map((r) => this.resolveDefaultOtInfo(r.rowKey)));
   }
 
   addEmptyRow(): void {
@@ -409,9 +512,7 @@ export class ApplyOtBatchComponent implements OnInit {
     if (!emp) return;
 
     if (this.pickerTarget === 'searchFilter') {
-      this.searchEmpId.set(emp.empId ?? '');
-      this.searchLocalName.set(emp.localName ?? '');
-      this.searchKeyword.set(`${emp.empId ?? ''} - ${emp.localName ?? ''}`);
+      this.searchKeyword.set(emp.empId ?? '');
       this.closePicker();
       return;
     }
@@ -539,9 +640,23 @@ export class ApplyOtBatchComponent implements OnInit {
     }
   }
 
+  /** Sửa ô nào thì tự tick dòng đó (giống editable của JSP cũ). */
+  markChecked(rowKey: string): void {
+    const row = this.getRow(rowKey);
+    if (row && !row.checked && this.isSelectable(row)) {
+      this.updateRow(rowKey, { checked: true });
+    }
+  }
+
+  onRemarkChange(rowKey: string, value: string): void {
+    this.updateRow(rowKey, { applyOtRemark: value });
+    this.markChecked(rowKey);
+  }
+
   async onRowDateChange(rowKey: string, newDate: Date | null): Promise<void> {
     const row = this.getRow(rowKey);
     if (!row) return;
+    this.markChecked(rowKey);
     this.updateRow(rowKey, { applyOtDate: newDate });
     const applyOtDate = this.toApiDate(newDate);
     if (row.isNew && row.personId) {
@@ -564,6 +679,7 @@ export class ApplyOtBatchComponent implements OnInit {
     if (value) {
       patch.applyOtDate = new Date(value.getFullYear(), value.getMonth(), value.getDate());
     }
+    this.markChecked(rowKey);
     this.updateRow(rowKey, patch);
     const row = this.getRow(rowKey);
     if (row) {
@@ -573,6 +689,7 @@ export class ApplyOtBatchComponent implements OnInit {
   }
 
   async onToTimeChange(rowKey: string, value: Date | null): Promise<void> {
+    this.markChecked(rowKey);
     this.updateRow(rowKey, { otToTime: value });
     const row = this.getRow(rowKey);
     if (row) {
@@ -582,11 +699,13 @@ export class ApplyOtBatchComponent implements OnInit {
   }
 
   async onDeductChange(rowKey: string, checked: boolean): Promise<void> {
+    this.markChecked(rowKey);
     this.updateRow(rowKey, { deductYn: checked });
     await this.resolveDefaultOtInfo(rowKey);
   }
 
   async onCarAddressChange(rowKey: string, parentCode: string | null): Promise<void> {
+    this.markChecked(rowKey);
     this.updateRow(rowKey, { carAddress: parentCode ?? '', carAddressDetail: '', carAddressDetailOptions: [] });
     if (!parentCode) return;
     try {
@@ -707,9 +826,14 @@ export class ApplyOtBatchComponent implements OnInit {
   }
 
   async saveChecked(): Promise<void> {
-    const checked = this.rows().filter((r) => r.checked);
+    const checked = this.rows().filter((r) => r.checked && this.isSelectable(r));
     if (!checked.length) {
-      this.message.warning(this.i18n.t('arOtf.msg.noCheckedRows', 'Vui lòng chọn ít nhất một dòng để lưu'));
+      this.message.info(this.i18n.t('ar.alert.message.viewardetail.choosetoadd', 'Vui lòng chọn ít nhất một dòng để lưu'));
+      return;
+    }
+    // JSP cũ: đơn đã có chỉ được lưu lại khi trạng thái duyệt = đã duyệt.
+    if (checked.some((r) => !r.isNew && r.affirmFlag !== APPROVED_FLAG)) {
+      this.message.error(this.i18n.t('ar.viewApplyAttenanceManagentInfoList.SHENPIZHUANGTAIWEITONGGUO.b', 'Chỉ có thể lưu khi trạng thái phê duyệt là duyệt'));
       return;
     }
 
@@ -767,61 +891,128 @@ export class ApplyOtBatchComponent implements OnInit {
     }
   }
 
-  cancelBatch(): void {
-    const applyNos = this.rows()
-      .filter((r) => r.checked && !r.isNew && r.applyNo)
-      .map((r) => r.applyNo);
-    if (!applyNos.length) {
-      this.message.warning(this.i18n.t('arOtf.msg.noCancelSelected', 'Vui lòng chọn ít nhất một đơn tăng ca để hủy'));
+  /** Nút "Xóa" - port delOtApplyCallback(): xóa mềm các đơn đã chọn + hủy phê duyệt. */
+  deleteSelected(): void {
+    const checked = this.rows().filter((r) => r.checked && this.isSelectable(r));
+    if (!checked.length) {
+      this.message.error(this.i18n.t('alert.message.ess.affirmApply.chooseApplyRecordFirstForBatch', 'Lựa chọn danh sách đăng ký sau đó thực hiện hàng loạt!'));
       return;
     }
     this.modal.confirm({
-      nzTitle: this.i18n.t('arOtf.msg.confirmCancelBatch', 'Bạn có chắc chắn muốn hủy {n} đơn tăng ca đã chọn không?').replace('{n}', String(applyNos.length)),
-      nzOnOk: () => this.doCancelBatch(applyNos),
+      nzTitle: this.i18n.t('ar.viewApplyAttenanceManagentInfoList.QUEDINGPILIANGQUXIAOMA.b', 'Đồng ý hủy bỏ không?'),
+      nzOnOk: () => this.doDeleteSelected(checked),
     });
   }
 
-  private async doCancelBatch(applyNos: string[]): Promise<void> {
+  private async doDeleteSelected(checked: OtRowVm[]): Promise<void> {
+    // Dòng mới chưa lưu chỉ cần bỏ khỏi bảng.
+    const newKeys = new Set(checked.filter((r) => r.isNew).map((r) => r.rowKey));
+    if (newKeys.size) {
+      this.rows.update((rows) => rows.filter((r) => !newKeys.has(r.rowKey)));
+    }
+    const applyNos = checked.filter((r) => !r.isNew && r.applyNo).map((r) => r.applyNo);
+    if (!applyNos.length) return;
+    this.deleting.set(true);
     try {
-      const res = await this.service.cancelBatch(applyNos);
+      const res = await this.service.deleteBatch(applyNos);
       if (res.success) {
-        this.message.success(
-          this.i18n.t('arOtf.msg.cancelBatchSuccess', 'Đã hủy thành công {n} đơn tăng ca').replace('{n}', String(res.count ?? applyNos.length)),
-        );
+        this.message.success(this.i18n.t(res.messageKey || 'alert.message.delete_success', 'Xóa thành công!'));
         await this.search();
       } else {
-        this.message.error(res.error || this.i18n.t('arOtf.msg.cancelError', 'Lỗi khi gửi yêu cầu hủy đơn'));
+        this.message.error(res.message || this.i18n.t(res.messageKey || 'alert.message.delete_fail', 'Xóa thất bại!'));
       }
     } catch {
-      this.message.error(this.i18n.t('arOtf.msg.cancelError', 'Lỗi khi gửi yêu cầu hủy đơn'));
+      this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
+    } finally {
+      this.deleting.set(false);
     }
   }
 
-  resubmitLine(rowKey: string): void {
-    const row = this.getRow(rowKey);
-    if (!row) return;
-    this.modal.confirm({
-      nzTitle: this.i18n.t('arOtf.msg.confirmResubmit', 'Đơn này đã được duyệt. Lưu sẽ xóa đơn hiện tại và tạo lại đơn mới. Bạn có muốn tiếp tục không?'),
-      nzOnOk: () => this.doResubmitLine(rowKey),
-    });
+  protected shiftDisplay(row: OtRowVm): string {
+    if (!row.shiftName && !row.shiftTime) return '';
+    return `${row.shiftName} (${row.shiftTime})`;
   }
 
-  private async doResubmitLine(rowKey: string): Promise<void> {
-    let row = this.getRow(rowKey);
-    if (!row) return;
-    row = this.maybeAddHrManager(row);
-    if (!this.validateRow(row)) return;
-    try {
-      const res = await this.service.resubmit(this.buildPayload(row));
-      if (res.success) {
-        this.message.success(res.message || this.i18n.t('arOtf.msg.resubmitSuccess', 'Đã lưu lại đơn tăng ca thành công'));
-        await this.search();
-      } else {
-        this.message.error(res.error || this.i18n.t('arOtf.msg.saveError', 'Lỗi khi gửi dữ liệu'));
-      }
-    } catch {
-      this.message.error(this.i18n.t('arOtf.msg.saveError', 'Lỗi khi gửi dữ liệu'));
-    }
+  /** Xuất Excel các cột như bảng (JSP cũ dùng autoExcel SQL_SEQMEAN=130). */
+  exportExcel(): void {
+    const t = (k: string, f: string) => this.i18n.t(k, f);
+    const yes = 'Y';
+    const fmt = (d: Date | null, p: string) => (d ? formatDate(d, p, 'en-US') : '');
+    const header = [
+      'NO',
+      t('org.title.LOCAL_NAME', 'Họ tên'),
+      t('ess.infoApply.EMPID', 'Mã nhân viên'),
+      t('ess.infoApply.DEPT', 'Phòng ban'),
+      t('hr.viewPersonalInfo.title.banzu', 'Ca'),
+      t('ess.infoApply.attendance_date', 'Ngày công'),
+      t('ess.infoApply.in_door_time', 'Thời gian vào'),
+      t('ess.infoApply.out_door_time', 'Thời gian ra'),
+      t('public.title.startDate', 'Ngày bắt đầu'),
+      t('ess.infoApply.title.startTime', 'Thời gian bắt đầu'),
+      t('public.title.endDate', 'Ngày kết thúc'),
+      t('ess.infoApply.title.endTime', 'Thời gian kết thúc'),
+      t('ess.infoApply.overtime_hours', 'Thời lượng'),
+      t('ess.viewPiciOtAffirmLBatchList.DEDUCT_MEAL_TIME.b', 'Báo cơm'),
+      t('ess.title.KUATIAN', 'Qua đêm'),
+      t('ess.title.USE_CAR', 'Đặt xe'),
+      t('ess.title.NAME_CAR', 'Tên xe'),
+      t('ess.title.ADDRESS_CAR', 'Điểm đưa/đón'),
+      t('ess.title.JIABANZHUANGTAI', 'Trạng thái'),
+      t('ess.infoApply.Reason', 'Lý do'),
+      t('hrm.contractInfo.APPROVAL_PERSON', 'Người duyệt'),
+      t('ess.affirmApply.title.remark.shenpizhuangtai', 'Trạng thái duyệt'),
+      t('ess.viewPiciOtAffirmBatchList.BENNIAN.b', 'Năm nay'),
+      t('ess.viewPiciOtAffirmBatchList.BENYUE.b', 'Tháng này'),
+      t('ar.viewitemparameter.title.pingshi', 'Ngày thường'),
+      t('ar.viewComanyCalendar.DAIXINJIA.b', 'Nghỉ hưởng lương'),
+      t('ar.viewitemparameter.title.zhoumo', 'Cuối tuần'),
+      t('ar.viewitemparameter.title.jiejiari', 'Ngày nghỉ lễ'),
+      t('ar.viewApplyAttenanceManagentInfoList.CHUANGJIANREN.b', 'Người tạo'),
+      t('pa.salary.canShu.chuanJianRiQi', 'Ngày tạo'),
+      t('ar.viewApplyAttenanceManagentInfoList.XIUGAIZHE.b', 'Người sửa'),
+      t('ar.viewApplyAttenanceManagentInfoList.XIUGAIRIQI.b', 'Thời gian sửa'),
+    ];
+    const data = this.rows()
+      .filter((r) => !r.isNew)
+      .map((r, i) => [
+        i + 1,
+        r.localName,
+        r.empId,
+        r.deptName,
+        this.shiftDisplay(r),
+        fmt(r.applyOtDate, 'dd/MM/yyyy'),
+        r.indoorTime,
+        r.outdoorTime,
+        fmt(r.otFromTime, 'dd/MM/yyyy'),
+        fmt(r.otFromTime, 'HH:mm'),
+        fmt(r.otToTime, 'dd/MM/yyyy'),
+        fmt(r.otToTime, 'HH:mm'),
+        r.otApplyHour,
+        r.deductYn ? yes : '',
+        r.offsetYn ? yes : '',
+        r.usecarYn ? yes : '',
+        r.carAddressName,
+        r.carAddressDetailName,
+        r.otTypeName,
+        r.applyOtRemark,
+        (r.affirmStr || '').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '').trim(),
+        r.affirmFlagName,
+        r.otTotalYear,
+        r.otTotalMonth,
+        r.weekdayOtTotal,
+        r.saturdayOtTotal,
+        r.weekendOtTotal,
+        r.holidayOtTotal,
+        r.createdBy,
+        r.createDate,
+        r.updatedBy,
+        r.updateDate,
+      ]);
+    const ws = XLSX.utils.aoa_to_sheet([header, ...data]);
+    ws['!cols'] = header.map((_, i) => ({ wch: [6, 22, 12, 28, 24][i] ?? 14 }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    XLSX.writeFile(wb, `ApplyOtManagent_${formatDate(new Date(), 'yyyyMMddHHmmss', 'en-US')}.xlsx`);
   }
 
   // ── Import / export Excel ───────────────────────────────────────────────

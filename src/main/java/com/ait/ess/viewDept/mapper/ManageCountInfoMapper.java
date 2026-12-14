@@ -5,6 +5,7 @@ import com.ait.ess.viewDept.dto.ManageCountItemDto;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface ManageCountInfoMapper {
@@ -26,4 +27,7 @@ public interface ManageCountInfoMapper {
     int countList(ManageCountInfoEmpDto params);
 
     List<ManageCountInfoEmpDto> selectListPage(ManageCountInfoEmpDto params);
+
+    /** Toàn bộ phòng ban đang hoạt động của công ty (id/text/parent). */
+    List<Map<String, Object>> selectCompanyDepartments();
 }

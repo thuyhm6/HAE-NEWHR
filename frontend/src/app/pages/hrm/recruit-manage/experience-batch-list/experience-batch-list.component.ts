@@ -352,6 +352,7 @@ export class ExperienceBatchListComponent implements OnInit {
         this.i18n.t('ebl.col.empType', 'Loại nhân viên'),
         this.i18n.t('ebl.col.job', 'Công việc'),
         this.i18n.t('ebl.col.costCenter', 'Mã chi phí'),
+        this.i18n.t('ar.viewarcardrecord.title.beizhu', 'Ghi chú'),
       ];
       const data = allRows.map((r, idx) => [
         idx + 1,
@@ -367,6 +368,7 @@ export class ExperienceBatchListComponent implements OnInit {
         r.empTypeName ?? '',
         r.mainBusinessName ?? '',
         r.costCenter ?? '',
+        r.remarks ?? '',
       ]);
       const worksheet = XLSX.utils.aoa_to_sheet([header, ...data]);
       const workbook = XLSX.utils.book_new();

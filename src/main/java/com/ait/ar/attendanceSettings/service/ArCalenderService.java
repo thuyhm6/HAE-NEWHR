@@ -7,15 +7,6 @@ import java.util.List;
 
 public interface ArCalenderService {
 
-    List<ArCalenderDto> getHolidayList(String iyear, String imonth, String keyword);
-
-    List<ArCalenderDto> getCalendarMonth(int year, int month);
-
-    ArCalenderDto getHolidayByPk(String ddateStr);
-
-    void saveHoliday(ArCalenderDto dto);
-
-    void deleteHoliday(String ddateStr);
 
     // --- Class Calendar ---
 

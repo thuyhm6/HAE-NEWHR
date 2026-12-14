@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 
 /**
  * Quản lý truy vấn SQL tự động xuất Excel (viewRetrieveSqlMasterList).
@@ -100,13 +101,15 @@ public class DiscAutoExcelController {
 
     @GetMapping("/api/sqlMaster/export")
     public ResponseEntity<byte[]> export(@RequestParam String sqlSeq,
-                                          @RequestParam(required = false) String paramsJson) {
+                                          @RequestParam(required = false) String paramsJson,
+                                          HttpSession session) {
         try {
-            Map<String, String> paramValues = null;
+            Map<String, String> paramValues = new HashMap<>();
             if (paramsJson != null && !paramsJson.isEmpty()) {
                 paramValues = objectMapper.readValue(paramsJson, new TypeReference<Map<String, String>>() {
                 });
             }
+            applySessionParams(paramValues, session);
             byte[] bytes = sqlMasterService.exportExcel(sqlSeq, paramValues);
             String filename = URLEncoder.encode("SqlMasterExport_" + sqlSeq + ".xlsx", StandardCharsets.UTF_8.name());
             return ResponseEntity.ok()
@@ -119,6 +122,31 @@ public class DiscAutoExcelController {
         } catch (Exception e) {
             log.error("Loi khi xuat Excel truy van SQL, sqlSeq={}", sqlSeq, e);
             return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    /**
+     * Bản cũ (exportLOtImportExcel) nhận ADMIN_ID/CPNY... từ hidden field của form tìm kiếm. Ở đây lấy từ
+     * session phía server và GHI ĐÈ giá trị client gửi lên, tránh người dùng đổi ADMIN_ID để xem dữ liệu
+     * phạm vi quản lý của người khác.
+     */
+    private static void applySessionParams(Map<String, String> paramValues, HttpSession session) {
+        if (session == null) {
+            return;
+        }
+        Object adminId = session.getAttribute("adminID");
+        Object cpnyId = session.getAttribute("cpnyId");
+        if (adminId != null) {
+            paramValues.put("ADMIN_ID", adminId.toString());
+            paramValues.put("AR_SUPERVISIOR_INFO", adminId.toString());
+        }
+        if (cpnyId != null) {
+            paramValues.put("CPNY_ID", cpnyId.toString());
+            paramValues.put("CPNY", cpnyId.toString());
+        }
+        Object language = session.getAttribute("language");
+        if (language != null && !paramValues.containsKey("interLanguage")) {
+            paramValues.put("interLanguage", language.toString());
         }
     }
 }

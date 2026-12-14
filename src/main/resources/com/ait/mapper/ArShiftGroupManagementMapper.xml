@@ -52,7 +52,8 @@
         ORDER BY s.START_DATE DESC, e.EMPID
     </select>
 
-    <!-- ESS: Lấy lịch sử nhóm ca của chính user hiện tại -->
+    <!-- ESS: Lấy lịch sử nhóm ca của chính user hiện tại.
+         Port từ select "viewArShiftGroupList" (sqlPersonShfit.xml) dự án cũ. Tham số ngày dạng YYYY-MM-DD. -->
     <select id="selectByPersonId" resultMap="DtoResultMap">
         SELECT
             s.AR_SHIFTGROUP_MANAGE_NO,
@@ -60,27 +61,31 @@
             e.EMPID,
             e.LOCAL_NAME,
             s.BEFOR_SHIFT_NO,
+            GET_GLOBAL_NAME(s.BEFOR_SHIFT_NO, #{lang, jdbcType=VARCHAR}) AS BEFOR_SHIFT_NAME,
             s.SHIFT_NO,
+            GET_GLOBAL_NAME(s.SHIFT_NO, #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
             TO_CHAR(s.START_DATE, 'DD/MM/YYYY') AS START_DATE,
             s.REMARK,
-            TO_CHAR(s.CREATE_DATE, 'YYYY-MM-DD') AS CREATE_DATE,
-            s.CREATED_BY,
-            TO_CHAR(s.UPDATE_DATE, 'YYYY-MM-DD') AS UPDATE_DATE,
+            TO_CHAR(s.CREATE_DATE, 'DD/MM/YYYY HH24:MI') AS CREATE_DATE,
+            GET_EMP_LOCAL_NAME(s.CREATED_BY, #{cpnyId, jdbcType=VARCHAR}) || ' ' || s.CREATED_IP AS CREATED_BY,
+            TO_CHAR(s.UPDATE_DATE, 'DD/MM/YYYY HH24:MI') AS UPDATE_DATE,
             s.UPDATED_BY,
             s.ACTIVITY
         FROM AR_SHIFTGROUP_MANAGEMENT s
-        LEFT JOIN HR_EMPLOYEE e ON e.PERSON_ID = s.PERSON_ID
-        WHERE s.PERSON_ID = #{personId}
+        JOIN HR_EMPLOYEE e ON e.PERSON_ID = s.PERSON_ID
+        WHERE s.ACTIVITY = 1
+          AND s.PERSON_ID = #{personId, jdbcType=VARCHAR}
+          AND e.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
           <if test="shiftNo != null and shiftNo != ''">
-              AND s.SHIFT_NO = #{shiftNo}
+              AND s.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
           </if>
           <if test="fromDate != null and fromDate != ''">
-              AND s.START_DATE &gt;= TO_DATE(#{fromDate}, 'YYYY-MM-DD')
+              AND s.START_DATE &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
           </if>
           <if test="toDate != null and toDate != ''">
-              AND s.START_DATE &lt;= TO_DATE(#{toDate}, 'YYYY-MM-DD')
+              AND s.START_DATE &lt;= TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
           </if>
-        ORDER BY s.START_DATE DESC
+        ORDER BY s.CREATE_DATE DESC
     </select>
 
     <!-- Gọi Procedure AR_SHIFTGROUP_CHANGE_P -->

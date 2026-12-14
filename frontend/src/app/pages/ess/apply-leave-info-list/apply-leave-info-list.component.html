@@ -1,201 +1,136 @@
 <div class="ali-page">
-  <nz-card class="ali-search-card">
-    <div class="ali-search-row">
-      <span class="ali-label">{{ i18n.t('essLeave.startDate', 'Ngày bắt đầu') }}</span>
-      <nz-date-picker id="ali-start-date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
-      <span class="ali-label">{{ i18n.t('essLeave.endDate', 'Ngày kết thúc') }}</span>
-      <nz-date-picker id="ali-end-date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" nzFormat="dd/MM/yyyy"></nz-date-picker>
-      <span class="ali-label">{{ i18n.t('essLeave.approvalStatus', 'Trạng thái duyệt') }}</span>
-      <nz-select
-        id="ali-affirm-flag"
-        [ngModel]="affirmFlag()"
-        (ngModelChange)="affirmFlag.set($event)"
-        [nzAllowClear]="true"
-        [nzPlaceHolder]="i18n.t('epi.select.choose', '-- Chọn --')"
-        style="min-width: 160px"
-      >
-        <nz-option *ngFor="let opt of affirmFlagOptions()" [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
-      </nz-select>
-      <button id="ali-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-        {{ i18n.t('essLeave.search', 'Tra cứu') }}
-      </button>
-    </div>
+  <app-ess-personal-head></app-ess-personal-head>
+
+  <nz-card nzSize="small">
+    <form nz-form nzLayout="inline" class="ali-form" (ngSubmit)="search()">
+      <nz-form-item>
+        <nz-form-label nzFor="ali-start-date">{{ i18n.t('public.title.startDate', 'Ngày bắt đầu') }}</nz-form-label>
+        <nz-form-control>
+          <nz-date-picker nzId="ali-start-date" name="aliStartDate" nzFormat="dd/MM/yyyy" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)"></nz-date-picker>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="ali-end-date">{{ i18n.t('public.title.endDate', 'Ngày kết thúc') }}</nz-form-label>
+        <nz-form-control>
+          <nz-date-picker nzId="ali-end-date" name="aliEndDate" nzFormat="dd/MM/yyyy" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)"></nz-date-picker>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="ali-affirm-flag">{{ i18n.t('ess.infoApply.approval_status', 'Trạng thái duyệt') }}</nz-form-label>
+        <nz-form-control>
+          <nz-select
+            nzId="ali-affirm-flag"
+            class="ali-select"
+            name="aliAffirmFlag"
+            nzAllowClear
+            [nzPlaceHolder]="i18n.t('ess.infoApply.whole', 'Tất cả')"
+            [ngModel]="affirmFlag()"
+            (ngModelChange)="affirmFlag.set($event)"
+          >
+            @for (opt of affirmFlagOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <button id="ali-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
+      </nz-form-item>
+    </form>
   </nz-card>
 
-  <div class="ali-toolbar">
-    <span class="ali-toolbar-label">{{ i18n.t('essCommon.quickFilter', 'Lọc nhanh') }}</span>
-    <input
-      id="ali-filter-input"
-      nz-input
-      [ngModel]="quickFilter()"
-      (ngModelChange)="onQuickFilterChange($event)"
-      style="max-width: 160px"
-    />
-    <button id="ali-cancel-btn" nz-button nzDanger class="ali-cancel-btn" (click)="cancelSelected()">
-      {{ i18n.t('essLeave.cancelBtn', 'Hủy bỏ') }}
-    </button>
-  </div>
+  <nz-card nzSize="small">
+    <div class="ali-toolbar">
+      <button id="ali-cancel-btn" nz-button nzDanger (click)="cancelSelected()">
+        <span nz-icon nzType="close-circle"></span>
+        {{ i18n.t('ess.affirmApply.title.quxiaoshenqing', 'Hủy bỏ') }}
+      </button>
+      <input
+        id="ali-quick-filter"
+        class="ali-quick-filter"
+        nz-input
+        [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
+        [ngModel]="quickFilter()"
+        (ngModelChange)="quickFilter.set($event)"
+      />
+    </div>
 
-  <nz-card class="ali-table-card">
     <nz-table
       id="ali-data-table"
+      #aliTable
+      nzBordered
+      nzSize="small"
       [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzPageSize]="50"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
-      nzSize="small"
-      #aliTable
+      [nzShowTotal]="totalTpl"
+      [nzScroll]="{ x: '1300px', y: 'calc(100vh - 470px)' }"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
     >
       <thead>
         <tr>
-          <th nzWidth="50px" class="ali-col-center">{{ i18n.t('common.stt', 'NO.') }}</th>
-          <th nzWidth="40px" class="ali-col-center"></th>
-          <th class="ali-col-center">{{ i18n.t('essCommon.attendanceDate', 'Ngày công') }}</th>
-          <th>{{ i18n.t('essCommon.category', 'Phân loại') }}</th>
-          <th class="ali-col-center">{{ i18n.t('essCommon.cardSwipeTime', 'Thời gian quẹt thẻ') }}</th>
-          <th class="ali-col-center">{{ i18n.t('essOt.timeRange', 'Thời gian') }}</th>
-          <th class="ali-col-center">{{ i18n.t('essCommon.shift', 'Ca') }}</th>
-          <th class="ali-col-center">{{ i18n.t('essCommon.workTime', 'Thời gian làm việc') }}</th>
-          <th>{{ i18n.t('common.remark', 'Lý do') }}</th>
-          <th class="ali-col-center">{{ i18n.t('essLeave.approvalStatus', 'Trạng thái duyệt') }}</th>
-          <th>{{ i18n.t('essCommon.hrOpinion', 'Ý kiến của nhân sự') }}</th>
+          <th nzWidth="50px" nzAlign="center">NO.</th>
+          <th nzWidth="45px" nzAlign="center" [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="toggleAll($event)"></th>
+          <th nzWidth="100px" nzAlign="center" [nzSortFn]="sortArDate">{{ i18n.t('ess.infoApply.attendance_date', 'Ngày công') }}</th>
+          <th nzWidth="130px" nzAlign="center" [nzSortFn]="sortItem">{{ i18n.t('ess.infoApply.yichangleixing', 'Phân loại') }}</th>
+          <th nzWidth="130px" nzAlign="center" [nzSortFn]="sortClock">{{ i18n.t('ess.infoApply.card_clock_time', 'Thời gian quẹt thẻ') }}</th>
+          <th nzWidth="170px" nzAlign="center" [nzSortFn]="sortFrom">{{ i18n.t('ess.infoApply.time_quantum', 'Thời gian') }}</th>
+          <th nzWidth="120px" nzAlign="center" [nzSortFn]="sortShift">{{ i18n.t('ess.message.work_shift', 'Ca') }}</th>
+          <th nzWidth="150px" nzAlign="center" [nzSortFn]="sortShiftTime">{{ i18n.t('ess.infoApply.working_hours', 'Thời gian làm việc') }}</th>
+          <th nzWidth="220px" nzAlign="center" [nzSortFn]="sortReason">{{ i18n.t('ess.infoApply.Reason', 'Lý do') }}</th>
+          <th nzWidth="180px" nzAlign="center" [nzSortFn]="sortStatus">{{ i18n.t('ess.infoApply.approval_status', 'Trạng thái duyệt') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of aliTable.data; track $index; let idx = $index) {
-          <tr class="ali-row" (click)="openDetail(row)">
-            <td class="ali-col-center">{{ idx + 1 }}</td>
-            <td class="ali-col-center" (click)="$event.stopPropagation()">
-              @if (isCancellable(row)) {
-                <label nz-checkbox [(ngModel)]="row.checked"></label>
+        @for (row of aliTable.data; track row.applyNo; let idx = $index) {
+          <tr>
+            <td nzAlign="center">{{ (aliTable.nzPageIndex - 1) * aliTable.nzPageSize + idx + 1 }}</td>
+            <td nzAlign="center">
+              @if (isCancelable(row)) {
+                <label nz-checkbox [ngModel]="isChecked(row)" (ngModelChange)="toggleRow(row, $event)"></label>
               }
             </td>
-            <td class="ali-col-center">{{ row.arDateStr }}</td>
-            <td>
-              <a class="ali-name-link" (click)="$event.stopPropagation(); openDetail(row)">{{ row.itemName || row.itemNo }}</a>
+            <td nzAlign="center">{{ row.arDateStr }}</td>
+            <td nzAlign="center">
+              <a class="ali-link" [title]="i18n.t('ar.viewApplyAttenanceManagentInfoList.MINGXICHAKAN.b', 'Xem')" (click)="openDetail(row)">
+                {{ row.itemName || row.itemNo }}
+              </a>
             </td>
-            <td class="ali-col-center ali-small">
-              <div>Vào: {{ row.indoorTime || '**:**' }}</div>
-              <div>Ra: {{ row.outdoorTime || '**:**' }}</div>
+            <td nzAlign="center" class="ali-small">
+              <div>{{ i18n.t('ess.infoApply.in_door_card', 'Vào:') }} {{ row.indoorTime }}</div>
+              <div>{{ i18n.t('ess.infoApply.out_door_card', 'Ra:') }} {{ row.outdoorTime }}</div>
             </td>
-            <td class="ali-col-center ali-small">
-              <div>Vào: {{ row.fromTime }}</div>
-              <div>Ra: {{ row.toTime }}</div>
+            <td nzAlign="center" class="ali-small">
+              <div>{{ i18n.t('ess.infoApply.in_door_card', 'Vào:') }} {{ row.fromTime }}</div>
+              <div>{{ i18n.t('ess.infoApply.out_door_card', 'Ra:') }} {{ row.toTime }}</div>
             </td>
-            <td class="ali-col-center">{{ row.shiftName }}</td>
-            <td class="ali-col-center ali-small">{{ row.workTime }}</td>
+            <td nzAlign="center">{{ row.shiftName }}</td>
+            <td nzAlign="center" class="ali-small">
+              <div>{{ row.shiftStartTime }}</div>
+              @if (row.shiftEndTime) {
+                <div>- {{ row.shiftEndTime }}</div>
+              }
+            </td>
             <td>{{ row.applyReason }}</td>
-            <td class="ali-col-center">{{ row.affirmFlagName || row.affirmFlag }}</td>
-            <td>{{ row.hrComment }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="11" class="ali-col-center">{{ i18n.t('essCommon.noData', 'Không có dữ liệu') }}</td>
+            <td nzAlign="center">
+              {{ row.affirmFlagName || row.affirmFlag }}
+              @if (row.confirmFlag === '1') {
+                / <span class="ali-hr-ok">{{ i18n.t('ess.title.RENSHITONGGUO', 'Nhân sự phê duyệt') }}</span>
+              } @else if (row.confirmFlag === '2') {
+                / <span class="ali-hr-reject">{{ i18n.t('ess.title.RENSHIFOUJUE', 'Nhân sự từ chối') }}</span>
+              }
+            </td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #totalTpl let-total let-range="range">{{ range[0] }}-{{ range[1] }} / {{ total }}</ng-template>
   </nz-card>
 </div>
 
-<nz-modal
-  id="ali-detail-modal"
-  [nzVisible]="showDetailModal()"
-  [nzTitle]="i18n.t('essLeave.approvalInfo', 'Thông tin phê duyệt')"
-  [nzWidth]="900"
-  (nzOnCancel)="closeDetail()"
-  (nzVisibleChange)="showDetailModal.set($event)"
-  [nzFooter]="aliDetailFooter"
->
-  <ng-container *nzModalContent>
-    @if (detail(); as d) {
-      <div class="ali-detail-body">
-        <table class="ali-detail-info-table">
-          <tr>
-            <th>{{ i18n.t('essCommon.title', 'Tiêu đề') }}</th>
-            <td>{{ d.leaveInfo?.leaveTypeName }}</td>
-          </tr>
-          <tr>
-            <th>{{ i18n.t('essCommon.applicant', 'Người xin phép') }}</th>
-            <td>{{ (d.employeeInfo?.localName || d.leaveInfo?.localName) }} / {{ d.employeeInfo?.postGradeName || d.leaveInfo?.postGradeName }} / {{ d.employeeInfo?.deptName || d.leaveInfo?.deptName }}</td>
-          </tr>
-        </table>
-
-        <nz-table [nzData]="d.approvalList ?? []" [nzLoading]="detailLoading()" [nzShowPagination]="false" nzSize="small" class="ali-approval-table">
-          <thead>
-            <tr>
-              <th nzWidth="50px" class="ali-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-              <th nzWidth="90px" class="ali-col-center">{{ i18n.t('essCommon.approvalOrder', 'Trình tự duyệt') }}</th>
-              <th nzWidth="110px" class="ali-col-center">{{ i18n.t('essCommon.approvalStatus', 'Trạng thái duyệt') }}</th>
-              <th>{{ i18n.t('essCommon.fullName', 'Họ tên') }}</th>
-              <th>{{ i18n.t('essCommon.opinion', 'Ý kiến') }}</th>
-              <th nzWidth="170px" class="ali-col-center">{{ i18n.t('essCommon.executionTime', 'Thời gian thực hiện') }}</th>
-              <th nzWidth="120px">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of d.approvalList; track $index; let idx = $index) {
-              <tr>
-                <td class="ali-col-center">{{ approvalStt(item, idx) }}</td>
-                <td class="ali-col-center">{{ item.affirmTypeName }}</td>
-                <td class="ali-col-center">{{ item.affirmFlagName }}</td>
-                <td>{{ item.affirmName }}</td>
-                <td>{{ item.affirmContent }}</td>
-                <td class="ali-col-center">{{ item.updateDate }}</td>
-                <td>{{ item.deptName }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="ali-col-center">{{ i18n.t('essCommon.noData', 'Không có dữ liệu') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-
-        <h4 class="ali-section-title">{{ i18n.t('essCommon.empInfo', 'Thông tin nhân viên') }}</h4>
-        <table class="ali-detail-info-table">
-          <tr>
-            <th>{{ i18n.t('essCommon.fullName', 'Họ tên') }}</th>
-            <td>{{ d.employeeInfo?.localName }}</td>
-            <th>{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-            <td>{{ d.employeeInfo?.empId }}</td>
-          </tr>
-          <tr>
-            <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-            <td>{{ d.employeeInfo?.deptName }}</td>
-            <th>{{ i18n.t('essCommon.position', 'Chức vụ') }}</th>
-            <td>{{ d.employeeInfo?.postGradeName }}</td>
-          </tr>
-        </table>
-
-        <h4 class="ali-section-title">{{ i18n.t('essCommon.applyInfo', 'Thông tin xin phép') }}</h4>
-        <table class="ali-detail-info-table">
-          <thead>
-            <tr>
-              <th>{{ i18n.t('essCommon.leaveType', 'Loại nghỉ phép') }}</th>
-              <th>{{ i18n.t('essCommon.startTime', 'Thời gian bắt đầu') }}</th>
-              <th>{{ i18n.t('essCommon.endTime', 'Thời gian kết thúc') }}</th>
-              <th>{{ i18n.t('essCommon.duration', 'Số giờ') }}</th>
-              <th>{{ i18n.t('essCommon.reason', 'Lý do') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="ali-col-center">{{ d.leaveInfo?.leaveTypeName }}</td>
-              <td class="ali-col-center">{{ d.leaveInfo?.leaveFromTime }}</td>
-              <td class="ali-col-center">{{ d.leaveInfo?.leaveToTime }}</td>
-              <td class="ali-col-center">{{ d.leaveInfo?.applyLength }}</td>
-              <td class="ali-col-center">{{ d.leaveInfo?.leaveReason }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    }
-  </ng-container>
-</nz-modal>
-
-<ng-template #aliDetailFooter>
-  <button nz-button (click)="closeDetail()">{{ i18n.t('common.close', 'Đóng') }}</button>
-</ng-template>
+<app-apply-detail-modal #detailModal variant="attendanceEx"></app-apply-detail-modal>

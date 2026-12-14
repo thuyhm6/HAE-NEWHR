@@ -4,41 +4,57 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Dòng danh sách + tham số tìm kiếm trang /ess/viewDept/ManageEmpPositionInfoList
+ * (port từ select "ManageEmpPositionInfoList" - sqlDeptPer.xml dự án cũ).
+ * Tham số tìm kiếm cũng dùng cho trang viewDeptPersonalInfoManageList.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class ManageEmpPositionInfoDto {
+    // ===== Cột hiển thị =====
+    private String personId;
     private String empId;
     private String localName;
-    private String personId;
-    private String personSupplierCompany;
-    private String nationalityCode;
-    private String nationalityName;
-    private String postFamily;
-    private String postFamilyName;
-    private String empTypeCode;
-    private String empTypeName;
-    private String dutyNo;
-    private String dutyName;
-    private String position;
-    private String positionName;
-    private String positionNoName;
-    private String employeeOwned;
-    private String deptName;
-    private String deptNo;
-    private String orgNameLocal;
-    private String managerEmpName;
-    private String postGradeNo;
+    private String team;
+    private String part;
+    private String cell;
+    private String workShiftName;
+    private String workAsName;
     private String mainBusiness;
+    private String positionName;
+    private String rank;
+    private String postFamily;
+    private String degreeName;
+    private String gender;
+    private String dob;
     private String dateStarted;
-    private String managerName;
-    private String empOffice;
-    private String empOfficeName;
-    private String photoPath;
+    /** Ngày thăng chức gần nhất (GET_GRADE_STEP_OTHER ... 'START_TIME_MAX'). */
+    private String startTimeMax;
+    private String dateLeft;
+    private String cellphone;
+    private String email;
+    private String address;
+    private String managerEmpName;
+    /** Ngày bắt đầu / kết thúc nghỉ tạm thời (đơn nghỉ 80000226 đã duyệt). */
+    private String startDateLeft;
+    private String endDateLeft;
 
+    // ===== Tham số tìm kiếm (tên field form bản cũ ghi trong comment) =====
+    /** seach_DEPT_NO - phòng ban (gồm cấp dưới); rỗng = phạm vi quản lý của người đăng nhập. */
+    private String deptNo;
+    /** seach_KEY - mã NV / họ tên. */
     private String keyword;
-    private String deptNos;
-    private String fromDate;
-    private String toDate;
-    private String asOfDate;
+    /** seach_EMP_TYPE_CODE. */
+    private String empTypeCode;
+    /** seach_EMP_OFFICE. */
+    private String empOffice;
+    /** DATE_FROM_STARTED / DATE_TO_STARTED - dạng YYYY/MM/DD. */
+    private String dateFromStarted;
+    private String dateToStarted;
+    /** AT_THE_DATE - "Tại thời điểm", dạng YYYY/MM/DD. */
+    private String atTheDate;
+    /** NATIONALITY_CODE. */
+    private String nationalityCode;
 }

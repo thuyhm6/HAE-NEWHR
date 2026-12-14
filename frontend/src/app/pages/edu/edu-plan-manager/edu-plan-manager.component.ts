@@ -196,7 +196,6 @@ export class EduPlanManagerComponent implements OnInit {
     this.diffOptions.set(diff);
     this.formOptions.set(forms);
     this.loadDeptTree();
-    await this.search();
   }
 
   private async loadDeptTree(): Promise<void> {

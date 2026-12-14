@@ -2,110 +2,144 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ait.ar.attendanceSettings.mapper.ArStaItemParamMapper">
 
-    <resultMap id="BaseResultMap" type="com.ait.ar.attendanceSettings.model.ArStaItemParam">
-        <id column="PARAM_NO" property="paramNo" />
+    <resultMap id="StaItemParamMap" type="com.ait.ar.attendanceSettings.dto.ArStaItemParamDto">
+        <result column="PARAM_NO" property="paramNo" />
         <result column="ITEM_NO" property="itemNo" />
+        <result column="STA_ITEM_ID" property="staItemId" />
+        <result column="ITEM_NAME" property="itemName" />
         <result column="CPNY_ID" property="cpnyId" />
+        <result column="CPNY_NAME" property="cpnyName" />
         <result column="UNIT" property="unit" />
         <result column="MIN_UNIT" property="minUnit" />
-        <result column="CAL_ORDER" property="calOrder" />
         <result column="ACTIVITY" property="activity" />
-        <result column="ORDERNO" property="orderno" />
-        <result column="MANAGE_FLAG" property="manageFlag" />
-        <result column="CREATE_DATE" property="createDate" />
-        <result column="CREATED_BY" property="createdBy" />
-        <result column="UPDATE_DATE" property="updateDate" />
-        <result column="UPDATED_BY" property="updatedBy" />
-        <result column="CREATED_IP" property="createdIp" />
-        <result column="UPDATED_IP" property="updatedIp" />
+        <result column="CAL_ORDER" property="calOrder" />
     </resultMap>
 
-    <resultMap id="DtoResultMap" type="com.ait.ar.attendanceSettings.dto.ArStaItemParamDto" extends="BaseResultMap">
-        <result column="ITEM_NAME_VI" property="itemNameVi" />
-        <result column="ITEM_NAME_EN" property="itemNameEn" />
-        <result column="ITEM_NAME_ZH" property="itemNameZh" />
-        <result column="ITEM_NAME_KO" property="itemNameKo" />
-        <result column="COMPANY_NAME" property="companyName" />
-    </resultMap>
+    <sql id="selectColumns">
+        SELECT TO_CHAR(T.PARAM_NO) PARAM_NO,
+               TO_CHAR(T.ITEM_NO) ITEM_NO,
+               AI.STA_ITEM_ID,
+               S1.CONTENT ITEM_NAME,
+               T.CPNY_ID,
+               S2.CONTENT CPNY_NAME,
+               T.UNIT,
+               TO_CHAR(T.MIN_UNIT) MIN_UNIT,
+               T.ACTIVITY,
+               T.CAL_ORDER
+          FROM AR_STA_ITEM_PARAM T
+          JOIN AR_STA_ITEM AI ON AI.ITEM_NO = T.ITEM_NO
+          JOIN HR_COMPANY CPNY ON CPNY.CPNY_ID = T.CPNY_ID
+          LEFT JOIN SY_GLOBAL_NAME S1
+            ON S1.NO = T.ITEM_NO AND S1.LANGUAGE = #{lang, jdbcType=VARCHAR}
+          LEFT JOIN SY_GLOBAL_NAME S2
+            ON S2.NO = CPNY.CPNY_NO AND S2.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </sql>
 
-    <select id="getNextParamNoSeq" resultType="String">
-        SELECT AR_STA_ITEM_PARAM_SEQ.NEXTVAL FROM DUAL
-    </select>
-
-    <select id="getMaxCalOrder" resultType="Integer">
-        SELECT NVL(MAX(CAL_ORDER), 0) FROM AR_STA_ITEM_PARAM WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-    </select>
-
-    <select id="getAvailableItems" resultType="java.util.Map">
-        SELECT a.ITEM_NO as itemNo,
-               gvi.CONTENT as nameVi,
-               gen.CONTENT as nameEn,
-               gzh.CONTENT as nameZh,
-               gko.CONTENT as nameKo
-        FROM AR_STA_ITEM a
-        LEFT JOIN SY_GLOBAL_NAME gvi ON a.ITEM_NO = gvi.NO AND gvi.LANGUAGE = 'vi'
-        LEFT JOIN SY_GLOBAL_NAME gen ON a.ITEM_NO = gen.NO AND gen.LANGUAGE = 'en'
-        LEFT JOIN SY_GLOBAL_NAME gzh ON a.ITEM_NO = gzh.NO AND gzh.LANGUAGE = 'zh'
-        LEFT JOIN SY_GLOBAL_NAME gko ON a.ITEM_NO = gko.NO AND gko.LANGUAGE = 'ko'
-        WHERE a.ITEM_NO NOT IN (
-            SELECT ITEM_NO FROM AR_STA_ITEM_PARAM WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        )
-        ORDER BY a.ORDERNO, a.ITEM_NO
-    </select>
-
-    <select id="findAll" resultMap="DtoResultMap">
-        SELECT a.*,
-               c.CPNY_LOCATION AS COMPANY_NAME,
-               gvi.CONTENT AS ITEM_NAME_VI,
-               gen.CONTENT AS ITEM_NAME_EN,
-               gzh.CONTENT AS ITEM_NAME_ZH,
-               gko.CONTENT AS ITEM_NAME_KO
-        FROM AR_STA_ITEM_PARAM a
-        LEFT JOIN HR_COMPANY c ON a.CPNY_ID = c.CPNY_ID
-        LEFT JOIN SY_GLOBAL_NAME gvi ON a.ITEM_NO = gvi.NO AND gvi.LANGUAGE = 'vi'
-        LEFT JOIN SY_GLOBAL_NAME gen ON a.ITEM_NO = gen.NO AND gen.LANGUAGE = 'en'
-        LEFT JOIN SY_GLOBAL_NAME gzh ON a.ITEM_NO = gzh.NO AND gzh.LANGUAGE = 'zh'
-        LEFT JOIN SY_GLOBAL_NAME gko ON a.ITEM_NO = gko.NO AND gko.LANGUAGE = 'ko'
-        WHERE a.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        <if test="searchText != null and searchText != ''">
-            AND (a.ITEM_NO LIKE '%' || #{searchText} || '%' OR 
-                 gvi.CONTENT LIKE '%' || #{searchText} || '%')
+    <!-- Port từ select "getSummaryParamItemList" (sqlSummaryItem.xml) dự án cũ, ACTIVITY = 1 như getSummaryParamItemList1. -->
+    <select id="selectParamList" resultMap="StaItemParamMap">
+        <include refid="selectColumns" />
+           AND T.ACTIVITY = 1
+           AND AI.ACTIVITY = 1
+        <if test="itemName != null and itemName != ''">
+           AND CONVERTTOUNSIGN(UPPER(S1.CONTENT)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{itemName, jdbcType=VARCHAR})) || '%'
         </if>
-        ORDER BY a.ORDERNO, a.CAL_ORDER, a.PARAM_NO
+         ORDER BY T.CAL_ORDER
     </select>
 
-    <select id="selectByParamNo" resultMap="BaseResultMap">
-        SELECT *
-        FROM AR_STA_ITEM_PARAM
-        WHERE PARAM_NO = #{paramNo}
+    <!-- Port từ select "getSummaryParamItemList" với PARAM_NO (getSummaryParamItem) dự án cũ. -->
+    <select id="selectParamByNo" resultMap="StaItemParamMap">
+        <include refid="selectColumns" />
+           AND T.PARAM_NO = #{paramNo, jdbcType=VARCHAR}
     </select>
 
-    <insert id="insert" parameterType="com.ait.ar.attendanceSettings.model.ArStaItemParam">
+    <resultMap id="StaItemOptionMap" type="com.ait.ar.attendanceSettings.dto.ArStaItemDto">
+        <result column="ITEM_NO" property="itemNo" />
+        <result column="STA_ITEM_ID" property="staItemId" />
+        <result column="ITEM_NAME" property="itemName" />
+    </resultMap>
+
+    <!-- Port từ select "getSummaryItemByCpnyList" (sqlSummaryItem.xml) dự án cũ. -->
+    <select id="selectAvailableItems" resultMap="StaItemOptionMap">
+        SELECT TO_CHAR(T.ITEM_NO) ITEM_NO,
+               T.STA_ITEM_ID,
+               S1.CONTENT ITEM_NAME
+          FROM AR_STA_ITEM T
+          LEFT JOIN SY_GLOBAL_NAME S1
+            ON S1.NO = T.ITEM_NO AND S1.LANGUAGE = #{lang, jdbcType=VARCHAR}
+         WHERE T.ACTIVITY = 1
+           AND T.ITEM_NO NOT IN (SELECT P.ITEM_NO FROM AR_STA_ITEM_PARAM P WHERE P.CPNY_ID = #{cpnyId, jdbcType=VARCHAR})
+         ORDER BY S1.CONTENT
+    </select>
+
+    <!-- Port từ select "checkForItemParamUnique" (sqlSummaryItem.xml) dự án cũ. -->
+    <select id="countDuplicate" resultType="int">
+        SELECT COUNT(PARAM_NO)
+          FROM AR_STA_ITEM_PARAM
+         WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND ITEM_NO = #{itemNo, jdbcType=VARCHAR}
+        <if test="paramNo != null and paramNo != ''">
+           AND PARAM_NO &lt;&gt; #{paramNo, jdbcType=VARCHAR}
+        </if>
+    </select>
+
+    <!-- Port từ insert "addSummaryParamItemInfo" (sqlSummaryItem.xml) dự án cũ. -->
+    <insert id="insertParam">
         INSERT INTO AR_STA_ITEM_PARAM (
-            PARAM_NO, ITEM_NO, CPNY_ID, UNIT, MIN_UNIT, CAL_ORDER, 
-            ACTIVITY, ORDERNO, MANAGE_FLAG, CREATE_DATE, CREATED_BY, CREATED_IP
+            ITEM_NO, ACTIVITY, CREATE_DATE, CREATED_BY, CPNY_ID, MIN_UNIT, CAL_ORDER, PARAM_NO, UNIT, CREATED_IP
         ) VALUES (
-            #{paramNo}, #{itemNo}, #{cpnyId, jdbcType=VARCHAR}, #{unit}, #{minUnit}, #{calOrder}, 
-            #{activity}, #{orderno}, #{manageFlag}, SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+            #{req.itemNo, jdbcType=VARCHAR},
+            #{req.activity, jdbcType=NUMERIC},
+            SYSDATE,
+            #{adminID, jdbcType=VARCHAR},
+            #{cpnyId, jdbcType=VARCHAR},
+            #{req.minUnit, jdbcType=VARCHAR},
+            (SELECT NVL(MAX(P.CAL_ORDER), 0) + 1 FROM AR_STA_ITEM_PARAM P WHERE P.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}),
+            AR_STA_ITEM_PARAM_SEQ.NEXTVAL,
+            #{req.unit, jdbcType=VARCHAR},
+            #{adminIP, jdbcType=VARCHAR}
         )
     </insert>
 
-    <update id="update" parameterType="com.ait.ar.attendanceSettings.model.ArStaItemParam">
+    <!-- Port từ update "updateSummaryParamItemInfo" (sqlSummaryItem.xml) dự án cũ (giữ nguyên ITEM_NO/CPNY_ID). -->
+    <update id="updateParam">
         UPDATE AR_STA_ITEM_PARAM
-        SET UNIT = #{unit},
-            MIN_UNIT = #{minUnit},
-            CAL_ORDER = #{calOrder},
-            ACTIVITY = #{activity},
-            ORDERNO = #{orderno},
-            MANAGE_FLAG = #{manageFlag},
-            UPDATE_DATE = SYSDATE,
-            UPDATED_BY = #{adminID, jdbcType=VARCHAR},
-            UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
-        WHERE PARAM_NO = #{paramNo}
+           SET ACTIVITY    = #{req.activity, jdbcType=NUMERIC},
+               MIN_UNIT    = #{req.minUnit, jdbcType=VARCHAR},
+               UNIT        = #{req.unit, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP  = #{adminIP, jdbcType=VARCHAR}
+         WHERE PARAM_NO = #{req.paramNo, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
     </update>
 
-    <delete id="delete" parameterType="String">
-        DELETE FROM AR_STA_ITEM_PARAM WHERE PARAM_NO = #{paramNo}
-    </delete>
+    <!-- Port từ select "checkForItemParamDelete" (sqlSummaryItem.xml) dự án cũ. -->
+    <select id="countSummaryColumn" resultType="int">
+        SELECT COUNT(C.TABLE_NAME)
+          FROM USER_TAB_COLUMNS C
+          JOIN AR_STA_ITEM_PARAM T ON T.PARAM_NO = #{paramNo, jdbcType=VARCHAR}
+          JOIN AR_STA_ITEM AI ON AI.ITEM_NO = T.ITEM_NO
+         WHERE C.TABLE_NAME = 'AR_SUMMARY_' || T.CPNY_ID
+           AND C.COLUMN_NAME = AI.STA_ITEM_ID
+    </select>
 
+    <!-- Port từ update "updateSummaryParamItemActivityInfo" (sqlSummaryItem.xml) dự án cũ: xóa mềm. -->
+    <update id="deactivateParam">
+        UPDATE AR_STA_ITEM_PARAM
+           SET ACTIVITY    = 0,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP  = #{adminIP, jdbcType=VARCHAR}
+         WHERE PARAM_NO = #{paramNo, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ update "updateSummaryParamItemInfoCalOrder" (sqlSummaryItem.xml) dự án cũ. -->
+    <update id="updateCalOrder">
+        UPDATE AR_STA_ITEM_PARAM
+           SET CAL_ORDER = #{calOrder, jdbcType=NUMERIC}
+         WHERE PARAM_NO = #{paramNo, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
 </mapper>

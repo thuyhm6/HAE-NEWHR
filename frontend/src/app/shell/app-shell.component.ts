@@ -34,10 +34,18 @@ import { MenuNodeComponent } from './menu-node.component';
 import { MenuAccordionService } from './menu-accordion.service';
 import { ExternalTabComponent } from './external-tab.component';
 import { TabItem, TabService } from './tab.service';
+import { ShellNavigationHandler, ShellNavigationService } from './shell-navigation.service';
 import { LockScreenComponent } from './lock-screen/lock-screen.component';
 import { IdleLockService } from '../core/services/idle-lock.service';
 
 const PENDING_COUNTS_POLL_MS = 3 * 60 * 1000;
+
+/** Tiêu đề tab trình duyệt theo hệ thống: ESS (mặc định khi đăng nhập) và HR Management System
+ *  (mở ở tab trình duyệt riêng - xem openHrmManagementSystem). */
+const DOCUMENT_TITLES: Record<'0' | '1', string> = {
+  '0': 'HAE HR Management System',
+  '1': 'HAE HR ESS System',
+};
 
 /** sysType hiện có 2 giá trị: '1' = ESS (dashboard, mặc định), '0' = HR Management System
  *  (hrm-dashboard). Route con nào không khai báo data.sysType thì GIỮ NGUYÊN sysType hiện tại
@@ -78,7 +86,11 @@ type SysType = '0' | '1';
 })
 export class AppShellComponent implements OnInit, OnDestroy {
   /** Route Angular dùng chung cho nhiều menu, phân biệt nội dung theo menuNo (xem openInternalTab). */
-  private static readonly MENU_NO_QUERY_ROUTES = new Set<string>(['/report/ar/viewArReportsList']);
+  private static readonly MENU_NO_QUERY_ROUTES = new Set<string>([
+    '/report/ar/viewArReportsList',
+    // Thông báo: menuNo 2505 (ESS) chỉ xem thông báo hiệu lực, menu quản trị xem tất cả + thêm/sửa/xóa.
+    '/sys/notice/viewNoticeInfo',
+  ]);
 
   /** Map URL menu cũ (SyMenu.menuUrl) -> route Angular đã migrate. HAE-VHR đang giữ nguyên URL cũ
    *  làm route path (khác HVV-VHR đổi sang route kebab-case mới + map riêng) nên hiện là identity
@@ -96,8 +108,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/ess/viewDept/viewOtApplyPersonalSelfList': '/ess/viewDept/viewOtApplyPersonalSelfList',
     '/ess/viewDept/yearUseInfo': '/ess/viewDept/yearUseInfo',
     '/ess/viewDept/ManageCountInfoList': '/ess/viewDept/ManageCountInfoList',
+    '/ess/viewDept/monthCountInfoList': '/ess/viewDept/monthCountInfoList',
+    '/hrm/empinfo/employeeSearch': '/hrm/empinfo/employeeSearch',
+    '/hrm/approve/hrCountInfoList': '/hrm/approve/hrCountInfoList',
+    '/hrm/approve/ManageCountInfoList': '/hrm/approve/ManageCountInfoList',
     '/ess/viewDept/viewDeptPersonalInfoManageList': '/ess/viewDept/viewDeptPersonalInfoManageList',
     '/ess/viewDept/viewEmpCalendar': '/ess/viewDept/viewEmpCalendar',
+    '/ess/viewDept/viewUseOfAnnualLeaveList': '/ess/viewDept/viewUseOfAnnualLeaveList',
     '/ess/viewDept/viewEntryInfoList': '/ess/viewDept/viewEntryInfoList',
     '/ess/viewDept/viewManageEvsResultEmpList': '/ess/viewDept/viewManageEvsResultEmpList',
     '/ess/viewDept/viewOtApplyPersonalList': '/ess/viewDept/viewOtApplyPersonalList',
@@ -108,6 +125,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/ess/workgroup/viewWorkGroupExperList': '/ess/workgroup/viewWorkGroupExperList',
     '/ess/arConfirm/viewAttendanceExConfirm': '/ess/arConfirm/viewAttendanceExConfirm',
     '/ess/arConfirm/viewLeaveConfirmList': '/ess/arConfirm/viewLeaveConfirmList',
+    '/ess/arConfirm/viewSickLeaveProofConfirmList': '/ess/arConfirm/viewSickLeaveProofConfirmList',
     '/ess/arConfirm/viewPOtApplyInfoConfirmList': '/ess/arConfirm/viewPOtApplyInfoConfirmList',
     '/ess/infoApplyLeave/viewApplyLeaveInfoList': '/ess/infoApplyLeave/viewApplyLeaveInfoList',
     '/ess/empinfo/viewEssApplyInfo': '/ess/empinfo/viewEssApplyInfo',
@@ -128,10 +146,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/ess/infoApply/viewApprovalEmail': '/ess/infoApply/viewApprovalEmail',
     '/ess/infoApplyAttendance/viewApplyAttendanceInfoList':
       '/ess/infoApplyAttendance/viewApplyAttendanceInfoList',
+    '/ess/infoApplyAttendance/viewSSTApplyBussiness':
+      '/ess/infoApplyAttendance/viewSSTApplyBussiness',
     '/ess/infoApplyAttendance/viewSSTApplyAttendance':
       '/ess/infoApplyAttendance/viewSSTApplyAttendance',
     '/ess/infoApply/viewPOtApplyInfoList': '/ess/infoApply/viewPOtApplyInfoList',
     '/ess/infoApply/viewPiciOtAffirmPBatchList': '/ess/infoApply/viewPiciOtAffirmPBatchList',
+    '/ess/infoApply/viewSSTOtApplyInfoList': '/ess/infoApply/viewSSTOtApplyInfoList',
     '/ess/infoApply/viewSSTOtApplyInfo': '/ess/infoApply/viewSSTOtApplyInfo',
     '/ess/infoApply/viewSSTOtApplyInfoTx': '/ess/infoApply/viewSSTOtApplyInfoTx',
     '/ess/infoApply/viewShowCwaAbnormalApply': '/ess/infoApply/viewShowCwaAbnormalApply',
@@ -162,6 +183,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/ar/attendanceMintenance/viewArDetailCalculate':
       '/ar/attendanceMintenance/viewArDetailCalculate',
     '/ar/attendanceMintenance/addEmpShiftView': '/ar/attendanceMintenance/addEmpShiftView',
+    '/ar/attendanceMintenance/viewEmpCalendar': '/ar/attendanceMintenance/viewEmpCalendar',
     '/ar/attendanceMintenance/viewAttendanceManagentForSerchInfoList':
       '/ar/attendanceMintenance/viewAttendanceManagentForSerchInfoList',
     '/ar/attendanceMintenance/viewSearchApplyOtInfoList':
@@ -169,11 +191,14 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/ar/attendanceMintenance/viewOverTimeLimit': '/ar/attendanceMintenance/viewOverTimeLimit',
     '/ar/attendanceMintenance/viewArCardTemporary': '/ar/attendanceMintenance/viewArCardTemporary',
     '/ar/attendanceMintenance/viewArCardRecordCompany': '/ar/attendanceMintenance/viewArCardRecordCompany',
+    '/ar/attendanceSettings/viewItem': '/ar/attendanceSettings/viewItem',
+    '/ar/attendanceSettings/viewItemParamList': '/ar/attendanceSettings/viewItemParamList',
     '/ar/attendanceSettings/viewArItem': '/ar/attendanceSettings/viewArItem',
     '/ar/attendanceSettings/viewCycle': '/ar/attendanceSettings/viewCycle',
     '/ar/attendanceSettings/viewCycleParameter': '/ar/attendanceSettings/viewCycleParameter',
     '/ar/attendanceSettings/viewSummaryItem': '/ar/attendanceSettings/viewSummaryItem',
     '/ar/attendanceSettings/viewVacEmpList': '/ar/attendanceSettings/viewVacEmpList',
+    '/ar/attendanceSettings/viewAttendanceEmpSpecial': '/ar/attendanceSettings/viewAttendanceEmpSpecial',
     '/ar/attendanceSettings/viewDynamicGroup': '/ar/attendanceSettings/viewDynamicGroup',
     '/ar/attendanceSettings/viewDepartManagerList': '/ar/attendanceSettings/viewDepartManagerList',
     '/ar/attendanceSettings/viewAttendanceKeeper': '/ar/attendanceSettings/viewAttendanceKeeper',
@@ -191,6 +216,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/hrm/contractInfo/viewNOContractInfo': '/hrm/contractInfo/viewNOContractInfo',
     '/hrm/contractInfo/viewExpiredContract': '/hrm/contractInfo/viewExpiredContract',
     '/hrm/contractInfo/viewContractInfoForSearch': '/hrm/contractInfo/viewContractInfoForSearch',
+    '/hrm/contractInfo/viewContractChangeList': '/hrm/contractInfo/viewContractChangeList',
     '/hrm/empinfo/educationSearch': '/hrm/empinfo/educationSearch',
     '/hrm/empinfo/addressSearch': '/hrm/empinfo/addressSearch',
     '/hrm/empinfo/familySearch': '/hrm/empinfo/familySearch',
@@ -204,14 +230,25 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/hrm/empinfo/photoImport': '/hrm/empinfo/photoImport',
     '/hrm/empinfo/viewStartPoint': '/hrm/empinfo/viewStartPoint',
     '/hrm/empinfo/viewHAECardInfoList': '/hrm/empinfo/viewHAECardInfoList',
+    '/hrm/recruitManage/viewRecruitIndex': '/hrm/recruitManage/viewRecruitIndex',
+    '/hrm/recruitManage/viewResumeList': '/hrm/recruitManage/viewResumeList',
+    '/hrm/recruitManage/viewExperienceList': '/hrm/recruitManage/viewExperienceList',
     '/hrm/recruitManage/viewRecruitList': '/hrm/recruitManage/viewRecruitList',
     '/hrm/recruitManage/viewExperienceBatchList': '/hrm/recruitManage/viewExperienceBatchList',
     '/hrm/recruitManage/viewRecruitBatchList': '/hrm/recruitManage/viewRecruitBatchList',
+    '/hrm/recruit/addRecPageHub': '/hrm/recruit/addRecPageHub',
+    '/hrm/recruit/resumeSelection': '/hrm/recruit/resumeSelection',
+    '/hrm/recruit/resumeSearch': '/hrm/recruit/resumeSearch',
+    '/hrm/recruit/interviewSchedule': '/hrm/recruit/interviewSchedule',
+    '/hrm/recruit/interviewProcess': '/hrm/recruit/interviewProcess',
+    '/hrm/recruit/recHrConfirm': '/hrm/recruit/recHrConfirm',
     '/evs/manage/viewResumeList': '/evs/manage/viewResumeList',
     '/evs/manage/viewEvsFormulaList': '/evs/manage/viewEvsFormulaList',
     '/evs/manage/viewEvsDistributionRatePanel': '/evs/manage/viewEvsDistributionRatePanel',
     '/evs/manage/viewEvsParamPanel': '/evs/manage/viewEvsParamPanel',
     '/evs/manage/viewEvsAffirmorSetup': '/evs/manage/viewEvsAffirmorSetup',
+    '/evs/manage/viewEvsConfirmSetupList': '/evs/manage/viewEvsConfirmSetupList',
+    '/evs/manage/viewEvsTargetInfoList': '/evs/manage/viewEvsTargetInfoList',
     '/evs/manage/viewEvsItemPanel': '/evs/manage/viewEvsItemPanel',
     '/evs/manage/viewRegPersonalTarget': '/evs/manage/viewRegPersonalTarget',
     '/evs/manage/viewConfirmTarget1': '/evs/manage/viewConfirmTarget1',
@@ -251,6 +288,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/pa/workManagement/viewResultConfirmList': '/pa/workManagement/viewResultConfirmList',
     '/pa/workManagement/viewPaResultList': '/pa/workManagement/viewPaResultList',
     '/pa/workManagement/viewDeptPaResultList': '/pa/workManagement/viewDeptPaResultList',
+    '/pa/workManagement/viewPaParamDownloud': '/pa/workManagement/viewPaParamDownloud',
+    '/pa/salaryCanShu/viewHaoFengSetList': '/pa/salaryCanShu/viewHaoFengSetList',
     '/report/ar/viewArReportsList': '/report/ar/viewArReportsList',
     '/sys/basicMaintenance/viewCodeManage': '/sys/basicMaintenance/viewCodeManage',
     '/sys/basicMaintenance/viewCodePamers': '/sys/basicMaintenance/viewCodePamers',
@@ -261,6 +300,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/sys/rightsManagement/syRoleGroup/viewSyRolesGroupList': '/sys/rightsManagement/syRoleGroup/viewSyRolesGroupList',
     '/sys/rightsManagement/viewRolesGroup': '/sys/rightsManagement/viewRolesGroup',
     '/sys/viewFeedback': '/sys/viewFeedback',
+    '/sys/notice/viewNoticeInfo': '/sys/notice/viewNoticeInfo',
+    '/sys/notice/viewFeedbackComplaints': '/sys/notice/viewFeedbackComplaints',
+    '/sys/notice/viewFeedbackComplaintsList': '/sys/notice/viewFeedbackComplaintsList',
+    '/sys/notice/viewPersonalDataConfirmList': '/sys/notice/viewPersonalDataConfirmList',
     '/org/orgManage/viewComposeOrg': '/org/orgManage/viewComposeOrg',
     '/org/orgManage/viewCurrentOrgInfo': '/org/orgManage/viewCurrentOrgInfo',
     '/org/orgManage/viewDeptManagerCheck': '/org/orgManage/viewDeptManagerCheck',
@@ -270,6 +313,11 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/org/orgManage/viewOrgInfo': '/org/orgManage/viewOrgInfo',
     '/org/orgManage/viewResumeList': '/org/orgManage/viewResumeList',
     '/org/orgManage/viewResumeProcess': '/org/orgManage/viewResumeProcess',
+    '/org/orgManage/viewOrgExperirnceInsideList': '/org/orgManage/viewOrgExperirnceInsideList',
+    '/org/orgManage/viewOrgPreExperirnceInsideList': '/org/orgManage/viewOrgPreExperirnceInsideList',
+    '/org/orgManage/viewEmpChangeInfoList': '/org/orgManage/viewEmpChangeInfoList',
+    '/org/orgManage/viewOrgChangeInfoList': '/org/orgManage/viewOrgChangeInfoList',
+    '/org/orgManage/viewCommonOrgTreeInfo': '/org/orgManage/viewCommonOrgTreeInfo',
     '/disc/autoExcel/viewRetrieveSqlMasterList': '/disc/autoExcel/viewRetrieveSqlMasterList',
     // ===== Module `edu` (đào tạo) =====
     '/edu/traineducation/systemManager': '/edu/traineducation/systemManager',
@@ -305,6 +353,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
   readonly tabs = inject(TabService);
   protected readonly idleLock = inject(IdleLockService);
   private readonly menuAccordion = inject(MenuAccordionService);
+  private readonly shellNavigation = inject(ShellNavigationService);
+
+  /** Cho trang con (vd. hrm-home) mở tab/menu qua shell - xem ShellNavigationService. */
+  private readonly navigationHandler: ShellNavigationHandler = {
+    openUrl: (url, title) => this.openInternalTab(url, title),
+    openMenuByCode: (menuCode) => this.openMenuByCode(menuCode),
+  };
 
   protected readonly user = this.authService.currentUser;
   protected readonly menuTree = signal<MenuNode[]>([]);
@@ -400,6 +455,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     await this.i18n.load();
     // authGuard đã gọi loadCurrentUser() trước khi route này được kích hoạt
     const user: CurrentUser | null = this.authService.currentUser();
+    this.shellNavigation.register(this.navigationHandler);
     await this.syncMenuForActiveRoute();
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
@@ -418,6 +474,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.shellNavigation.unregister(this.navigationHandler);
     if (this.pendingCountsTimer) {
       clearInterval(this.pendingCountsTimer);
     }
@@ -441,6 +498,11 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (sysType === this.currentSysType) return;
     this.currentSysType = sysType;
     this.sysType.set(sysType);
+    document.title = DOCUMENT_TITLES[sysType];
+    // Cửa sổ HR Management System: tab Trang chủ là /hrm-dashboard thay vì /dashboard (ESS).
+    if (sysType === '0') {
+      this.tabs.setHomeTab('/hrm-dashboard', this.i18n.t('main.home.message.myPage', 'Trang chủ'));
+    }
     this.menuTree.set(await this.menuService.getMenuTree(sysType));
     this.loadPendingCounts();
   }
@@ -483,6 +545,35 @@ export class AppShellComponent implements OnInit, OnDestroy {
       targetPath += (query ? '&' : '?') + 'menuNo=' + encodeURIComponent(menuNo);
     }
     this.tabs.openTab(targetPath, title, ngRoute ? 'route' : 'external', menuNo);
+  }
+
+  /** Mở nhánh menu (tìm theo menuCode, vd. 'hr0000') trên sidebar - tương đương menuControl() của
+   *  home.jsp cũ khi bấm ô module trên trang chủ HRM. */
+  private openMenuByCode(menuCode: string): boolean {
+    const trail = this.findMenuPathByCode(menuCode, this.menuTree());
+    if (!trail.length) return false;
+    const node = trail[trail.length - 1];
+    this.siderCollapsed.set(false);
+    if (node.children?.length) {
+      const ancestorNos = trail.slice(0, -1).map((n) => n.menuNo);
+      this.menuAccordion.onOpenChange(ancestorNos, node.menuNo, true);
+      this.breadcrumbPath.set(trail);
+    } else {
+      this.onMenuSelect(node);
+    }
+    return true;
+  }
+
+  private findMenuPathByCode(menuCode: string, nodes: MenuNode[], trail: MenuNode[] = []): MenuNode[] {
+    for (const node of nodes) {
+      const nextTrail = [...trail, node];
+      if (node.menuCode === menuCode) return nextTrail;
+      if (node.children?.length) {
+        const found = this.findMenuPathByCode(menuCode, node.children, nextTrail);
+        if (found.length) return found;
+      }
+    }
+    return [];
   }
 
   /** Tìm đường đi từ root tới node có menuNo tương ứng trong cây menu (dùng để tính topbarNodes/

@@ -9,9 +9,11 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
 import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
 import { I18nService } from '../../../../i18n/i18n.service';
 import {
   AuthorizedDeptNode,
@@ -75,6 +77,7 @@ function toDdMmYyyy(value: Date | null): string {
     NzInputModule,
     NzModalModule,
     NzSelectModule,
+    NzTableModule,
     NzTreeSelectModule,
   ],
   templateUrl: './start-point.component.html',
@@ -96,7 +99,8 @@ export class StartPointComponent implements OnInit {
   protected readonly rows = signal<DecisionRow[]>([]);
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
-  protected readonly pageSize = 20;
+  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+  protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
   protected readonly selectedSeqs = signal<Set<number>>(new Set());
   protected readonly selectedSeq = signal<number | null>(null);
   private latestSeq: number | null = null;
@@ -217,8 +221,8 @@ export class StartPointComponent implements OnInit {
     if (!personId) return;
     this.listLoading.set(true);
     try {
-      const start = (this.pageIndex() - 1) * this.pageSize;
-      const res = await this.service.getDecisionList(personId, this.pageIndex(), start, this.pageSize);
+      const start = (this.pageIndex() - 1) * this.pageSize();
+      const res = await this.service.getDecisionList(personId, this.pageIndex(), start, this.pageSize());
       this.total.set(res.recordsTotal || 0);
       const data = res.data || [];
       this.latestSeq = data.length > 0 ? (data[0].seq ?? null) : null;
@@ -232,14 +236,9 @@ export class StartPointComponent implements OnInit {
     }
   }
 
-  get totalPages(): number {
-    return Math.max(1, Math.ceil(this.total() / this.pageSize));
-  }
-
-  async pageChange(dir: number): Promise<void> {
-    const next = Math.min(this.totalPages, Math.max(1, this.pageIndex() + dir));
-    if (next === this.pageIndex()) return;
-    this.pageIndex.set(next);
+  async onQueryParamsChange(params: NzTableQueryParams): Promise<void> {
+    this.pageIndex.set(params.pageIndex);
+    this.pageSize.set(params.pageSize);
     await this.loadDecisionList();
   }
 
@@ -438,7 +437,10 @@ export class StartPointComponent implements OnInit {
   }
 
   deleteSelected(): void {
-    const seqs = Array.from(this.selectedSeqs());
+    // Không tích chọn dòng nào thì xoá quyết định đang mở ở panel phải (giống nút Xóa bản cũ).
+    const checked = Array.from(this.selectedSeqs());
+    const current = this.selectedSeq();
+    const seqs = checked.length ? checked : current != null ? [current] : [];
     if (!seqs.length) {
       this.message.warning(this.i18n.t('vsp.js.selectRow', 'Vui lòng chọn ít nhất một quyết định'));
       return;

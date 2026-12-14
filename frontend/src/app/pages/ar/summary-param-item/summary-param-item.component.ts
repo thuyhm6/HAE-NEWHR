@@ -1,87 +1,81 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTagModule } from 'ng-zorro-antd/tag';
 
 import { I18nService } from '../../../i18n/i18n.service';
+import { CycleParameterService } from '../cycle-parameter/cycle-parameter.service';
+import { SummaryItemRow } from '../summary-item/summary-item.service';
 import {
-  AvailableItemOption,
+  SUMMARY_PARAM_MIN_UNITS,
+  SUMMARY_PARAM_UNITS,
   SummaryParamItemRow,
-  SummaryParamItemSavePayload,
   SummaryParamItemService,
 } from './summary-param-item.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 /**
- * CRUD phẳng "Thông số Hạng mục tổng hợp" - port lại từ
- * ar/attendanceSettings/viewSummaryParamItem.html (đã xoá). Dropdown Hạng
- * mục chỉ liệt kê các hạng mục CHƯA có thông số (`availableItems` loại trừ
- * item đã tồn tại trong AR_STA_ITEM_PARAM) - khi sửa, khóa dropdown và tự
- * thêm item hiện tại vào danh sách để hiển thị đúng, khớp hành vi
- * `loadAvailableItems(selectedItemNo, ...)` bản gốc. `Thứ tự tính toán (Cal
- * Order)` tự tăng ở backend khi thêm mới, chỉ hiển thị (readonly) khi sửa.
+ * Thông số hạng mục tổng hợp - port từ ar/attendanceSettings/viewSummaryParamItem.jsp,
+ * addSummaryParamItemView.jsp, updateSummaryParamItemView.jsp (dự án cũ).
+ * - Bảng theo công ty đăng nhập, sắp theo thứ tự tính (CAL_ORDER), nút lên/xuống đổi thứ tự.
+ * - Thêm: chọn hạng mục chưa có thông số; Sửa: đơn vị, giá trị nhỏ nhất, trạng thái; Xóa: xóa mềm
+ *   (không cho xóa nếu cột đã tồn tại trong bảng AR_SUMMARY_<CPNY>).
  */
 @Component({
   selector: 'app-summary-param-item',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     NzButtonModule,
     NzCardModule,
     NzFormModule,
-    NzGridModule,
     NzIconModule,
     NzInputModule,
-    NzInputNumberModule,
     NzModalModule,
+    NzRadioModule,
     NzSelectModule,
     NzTableModule,
-    NzTagModule,
   ],
   templateUrl: './summary-param-item.component.html',
   styleUrl: './summary-param-item.component.scss',
 })
 export class SummaryParamItemComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
-  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
-  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
-
-  protected readonly service = inject(SummaryParamItemService);
+  private readonly service = inject(SummaryParamItemService);
+  private readonly companyService = inject(CycleParameterService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly searchText = signal('');
+  protected readonly unitOptions = SUMMARY_PARAM_UNITS;
+  protected readonly minUnitOptions = SUMMARY_PARAM_MIN_UNITS;
 
-  protected readonly listLoading = signal(false);
+  protected readonly itemName = signal('');
+  protected readonly loading = signal(false);
   protected readonly rows = signal<SummaryParamItemRow[]>([]);
+  protected readonly selectedNo = signal<string | null>(null);
+  protected readonly moving = signal(false);
 
-  protected readonly itemOptions = signal<AvailableItemOption[]>([]);
-
-  protected readonly modalVisible = signal(false);
-  protected readonly modalIsEdit = signal(false);
-  protected readonly savingRecord = signal(false);
-
+  protected readonly editVisible = signal(false);
+  protected readonly editLoading = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly companyName = signal('');
+  protected readonly itemOptions = signal<SummaryItemRow[]>([]);
   protected readonly formParamNo = signal<string | null>(null);
   protected readonly formItemNo = signal<string | null>(null);
-  protected readonly formUnit = signal('DAY');
-  protected readonly formMinUnit = signal(1);
-  protected readonly formCalOrder = signal<number | null>(null);
-  protected readonly formManageFlag = signal<number | null>(null);
-  protected readonly formOrderno = signal<number | null>(0);
-  protected readonly formActive = signal(true);
+  protected readonly formItemName = signal('');
+  protected readonly formUnit = signal('HOUR');
+  protected readonly formMinUnit = signal('1');
+  protected readonly formActivity = signal(1);
+  protected readonly modalTitle = computed(() =>
+    this.formParamNo() ? this.i18n.t('common.edit', 'Sửa') : this.i18n.t('common.add', 'Thêm'),
+  );
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -89,127 +83,156 @@ export class SummaryParamItemComponent implements OnInit {
   }
 
   async search(): Promise<void> {
-    this.listLoading.set(true);
+    this.loading.set(true);
     try {
-      this.rows.set(await this.service.getList(this.searchText().trim() || undefined));
+      this.rows.set(await this.service.getList(this.itemName().trim()));
+      if (!this.rows().some((r) => r.paramNo === this.selectedNo())) this.selectedNo.set(null);
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
-      this.listLoading.set(false);
+      this.loading.set(false);
     }
   }
 
-  clearSearch(): void {
-    this.searchText.set('');
-    this.search();
+  protected unitLabel(unit?: string): string {
+    const opt = this.unitOptions.find((u) => u.value === unit);
+    return opt ? this.i18n.t(opt.key, opt.fallback) : (unit ?? '');
   }
 
-  itemLabel(item: AvailableItemOption): string {
-    return item.nameVi ? `${item.nameVi} (${item.itemNo})` : item.itemNo;
-  }
-
-  private async loadAvailableItems(currentItemNo?: string | null, currentItemName?: string | null): Promise<void> {
+  /** Đổi thứ tự với dòng liền trên/dưới (updateSummaryParamItemOrder bản cũ). */
+  async move(index: number, step: -1 | 1): Promise<void> {
+    const list = this.rows();
+    const a = list[index];
+    const b = list[index + step];
+    if (!a || !b || this.moving()) return;
+    this.moving.set(true);
     try {
-      const list = await this.service.getAvailableItems();
-      if (currentItemNo) {
-        list.unshift({ itemNo: currentItemNo, nameVi: currentItemName || currentItemNo });
-      }
-      this.itemOptions.set(list);
-    } catch {
-      this.itemOptions.set([]);
-    }
-  }
-
-  async openAddModal(): Promise<void> {
-    this.modalIsEdit.set(false);
-    this.formParamNo.set(null);
-    this.formItemNo.set(null);
-    this.formUnit.set('DAY');
-    this.formMinUnit.set(1);
-    this.formCalOrder.set(null);
-    this.formManageFlag.set(null);
-    this.formOrderno.set(0);
-    this.formActive.set(true);
-    await this.loadAvailableItems(null, null);
-    this.modalVisible.set(true);
-  }
-
-  async openEditModal(row: SummaryParamItemRow): Promise<void> {
-    if (!row.paramNo) return;
-    try {
-      const d = await this.service.getById(row.paramNo);
-      this.modalIsEdit.set(true);
-      this.formParamNo.set(d.paramNo ?? row.paramNo);
-      this.formItemNo.set(d.itemNo ?? row.itemNo ?? null);
-      this.formUnit.set(d.unit ?? 'DAY');
-      this.formMinUnit.set(d.minUnit ?? 1);
-      this.formCalOrder.set(d.calOrder ?? null);
-      this.formManageFlag.set(d.manageFlag ?? null);
-      this.formOrderno.set(d.orderno ?? 0);
-      this.formActive.set((d.activity ?? 1) === 1);
-      await this.loadAvailableItems(d.itemNo ?? row.itemNo, d.itemNameVi ?? row.itemNameVi ?? d.itemNo);
-      this.modalVisible.set(true);
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
-  }
-
-  closeModal(): void {
-    this.modalVisible.set(false);
-  }
-
-  async saveRecord(): Promise<void> {
-    const itemNo = this.formItemNo();
-    if (!itemNo) {
-      this.message.warning(this.i18n.t('ar.viewSummaryParamItem.msg.selectItem', 'Vui lòng chọn Hạng mục tổng hợp!'));
-      return;
-    }
-    const paramNo = this.formParamNo();
-    const payload: SummaryParamItemSavePayload = {
-      paramNo,
-      itemNo,
-      unit: this.formUnit(),
-      minUnit: this.formMinUnit(),
-      manageFlag: this.formManageFlag(),
-      orderno: this.formOrderno(),
-      activity: this.formActive() ? 1 : 0,
-    };
-    if (paramNo) {
-      payload.calOrder = this.formCalOrder();
-    }
-    this.savingRecord.set(true);
-    try {
-      const res = await this.service.save(payload);
+      const res = await this.service.swapOrder(a.paramNo, b.paramNo);
+      const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Sắp xếp lại thứ tự thành công' : 'Sắp xếp thứ tự thất bại');
       if (res.success) {
-        this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-        this.modalVisible.set(false);
+        this.message.success(text);
         await this.search();
       } else {
-        this.message.error(res.error || this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+        this.message.error(text);
       }
     } catch {
-      this.message.error(this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+      this.message.error(this.i18n.t('ar.alert.message.viewsummaryitem.rerowfail', 'Sắp xếp thứ tự thất bại'));
     } finally {
-      this.savingRecord.set(false);
+      this.moving.set(false);
     }
   }
 
-  deleteOne(paramNo: string | undefined): void {
-    if (!paramNo) return;
+  private async ensureCompany(): Promise<void> {
+    if (!this.companyName()) {
+      this.companyName.set((await this.companyService.getCurrentCompany()).cpnyName ?? '');
+    }
+  }
+
+  async openAdd(): Promise<void> {
+    this.editLoading.set(true);
+    try {
+      const [items] = await Promise.all([this.service.getAvailableItems(), this.ensureCompany()]);
+      this.itemOptions.set(items);
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+      return;
+    } finally {
+      this.editLoading.set(false);
+    }
+    this.formParamNo.set(null);
+    this.formItemNo.set(this.itemOptions()[0]?.itemNo ?? null);
+    this.formItemName.set('');
+    this.formUnit.set('HOUR');
+    this.formMinUnit.set('1');
+    this.formActivity.set(1);
+    this.editVisible.set(true);
+  }
+
+  async openEdit(paramNo?: string): Promise<void> {
+    const target = paramNo ?? this.selectedNo();
+    if (!target) {
+      this.message.warning(this.i18n.t('common.selectRowRequired', 'Vui lòng chọn một bản ghi!'));
+      return;
+    }
+    this.selectedNo.set(target);
+    this.editLoading.set(true);
+    try {
+      const [d] = await Promise.all([this.service.getDetail(target), this.ensureCompany()]);
+      this.formParamNo.set(d.paramNo);
+      this.formItemNo.set(d.itemNo);
+      this.formItemName.set(d.itemName ?? '');
+      this.formUnit.set(d.unit ?? 'HOUR');
+      this.formMinUnit.set(this.minUnitOptions.includes(d.minUnit ?? '') ? (d.minUnit as string) : this.normalizeMinUnit(d.minUnit));
+      this.formActivity.set(d.activity === 0 ? 0 : 1);
+      this.editVisible.set(true);
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+    } finally {
+      this.editLoading.set(false);
+    }
+  }
+
+  /** Oracle trả ".5" cho 0.5 -> chuẩn hóa về đúng giá trị option. */
+  private normalizeMinUnit(value?: string): string {
+    const n = Number(value);
+    return this.minUnitOptions.find((o) => Number(o) === n) ?? '1';
+  }
+
+  async save(): Promise<void> {
+    const itemNo = this.formItemNo();
+    if (!itemNo) {
+      this.message.warning(this.i18n.t('common.requiredFields', 'Vui lòng nhập đầy đủ thông tin bắt buộc'));
+      return;
+    }
+    const isNew = !this.formParamNo();
+    this.saving.set(true);
+    try {
+      const res = await this.service.save({
+        paramNo: this.formParamNo(),
+        itemNo,
+        unit: this.formUnit(),
+        minUnit: this.formMinUnit(),
+        activity: this.formActivity(),
+      });
+      const fallback = res.success ? (isNew ? 'Thêm thành công!' : 'Sửa thành công!') : isNew ? 'Lưu thất bại!' : 'Sửa thất bại!';
+      const text = this.i18n.t(res.messageKey ?? '', fallback);
+      if (res.success) {
+        this.message.success(text);
+        this.editVisible.set(false);
+        await this.search();
+      } else {
+        this.message.error(text);
+      }
+    } catch {
+      this.message.error(this.i18n.t(isNew ? 'alert.message.add_fail' : 'alert.message.update_fail', 'Lưu thất bại!'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  deleteSelected(): void {
+    const paramNo = this.selectedNo();
+    if (!paramNo) {
+      this.message.warning(this.i18n.t('common.selectRowRequired', 'Vui lòng chọn một bản ghi!'));
+      return;
+    }
     this.modal.confirm({
-      nzTitle: this.i18n.t('ar.viewSummaryParamItem.confirm.delete', 'Bạn có chắc chắn muốn xóa thông số này?'),
+      nzTitle: this.i18n.t('common.confirmDelete', 'Bạn có chắc muốn xóa không?'),
       nzOkDanger: true,
       nzOnOk: async () => {
         try {
           const res = await this.service.delete(paramNo);
+          const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Xóa thành công!' : 'Xóa thất bại!');
           if (res.success) {
+            this.message.success(text);
+            this.selectedNo.set(null);
             await this.search();
           } else {
-            this.message.error(res.error || this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+            this.message.error(text);
           }
         } catch {
-          this.message.error(this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+          this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
         }
       },
     });

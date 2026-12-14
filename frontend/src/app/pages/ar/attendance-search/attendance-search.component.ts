@@ -21,7 +21,7 @@ import { AttendanceExForBatchService, POST_FAMILY_PARENT_CODE, SyCodeOption } fr
 import { ArPersonalListService, AuthorizedDeptNode } from '../../ess/ar-personal-list/ar-personal-list.service';
 import { CardRecordDayService, ShiftOption } from '../card-record-day/card-record-day.service';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AttendanceSearchFilter, AttendanceSearchRow, AttendanceSearchService, ItemOption, SyncCleverseTestResponse } from './attendance-search.service';
+import { AttendanceSearchFilter, AttendanceSearchRow, AttendanceSearchService, ItemOption, SyncCleverseTestResponse, durationLabel, weekLabel } from './attendance-search.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 function yesterday(): Date {
@@ -85,7 +85,8 @@ export class AttendanceSearchComponent implements OnInit {
   protected readonly toDate = signal<Date | null>(todayStr());
   protected readonly postFamily = signal<string | null>(null);
   protected readonly shiftNo = signal<string | null>(null);
-  protected readonly itemNo = signal<string | null>(null);
+  /** Loại chấm công - chọn nhiều (AR_DETAIL_ITEM của JSP) */
+  protected readonly itemNos = signal<string[]>([]);
 
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
   protected readonly postFamilyOptions = signal<SyCodeOption[]>([]);
@@ -117,6 +118,7 @@ export class AttendanceSearchComponent implements OnInit {
     await this.i18n.load();
     void this.loadSyncCleverseConfig();
     await this.loadFilterOptions();
+    // JSP cũ tra cứu ngay khi mở màn hình (mặc định hôm qua ~ hôm nay)
     await this.search();
   }
 
@@ -181,13 +183,13 @@ export class AttendanceSearchComponent implements OnInit {
 
   protected buildFilter(): AttendanceSearchFilter {
     return {
-      keyword: this.keyword() || undefined,
+      keyword: this.keyword().trim() || undefined,
       deptNos: this.selectedDeptCodes().join(',') || undefined,
       fromDate: this.toApiDate(this.fromDate()),
       toDate: this.toApiDate(this.toDate()),
       postFamily: this.postFamily() ?? undefined,
       shiftNo: this.shiftNo() ?? undefined,
-      itemNo: this.itemNo() ?? undefined,
+      itemNos: this.itemNos().join(',') || undefined,
     };
   }
 
@@ -208,12 +210,21 @@ export class AttendanceSearchComponent implements OnInit {
     this.selectedDeptCodes.set([]);
     this.postFamily.set(null);
     this.shiftNo.set(null);
-    this.itemNo.set(null);
+    this.itemNos.set([]);
     this.fromDate.set(yesterday());
     this.toDate.set(todayStr());
     this.search();
   }
 
+  protected weekText(row: AttendanceSearchRow): string {
+    return weekLabel((k, d) => this.i18n.t(k, d), row.iWeek);
+  }
+
+  protected durationText(row: AttendanceSearchRow): string {
+    return durationLabel((k, d) => this.i18n.t(k, d), row.quantity, row.unit);
+  }
+
+  /** Xuất Excel toàn bộ dữ liệu đã tra cứu - cột giống bảng JSP cũ. */
   exportExcel(): void {
     const rows = this.rows();
     if (!rows.length) {
@@ -221,40 +232,40 @@ export class AttendanceSearchComponent implements OnInit {
       return;
     }
     const header = [
-      this.i18n.t('common.stt', 'STT'),
-      this.i18n.t('attSearch.workDate', 'Ngày công'),
-      this.i18n.t('common.empId', 'Mã nhân viên'),
-      this.i18n.t('common.empName', 'Tên nhân viên'),
-      this.i18n.t('common.deptName', 'Phòng ban'),
-      this.i18n.t('attSearch.position', 'Chức vụ'),
-      this.i18n.t('attSearch.shiftType', 'Ca làm việc'),
-      this.i18n.t('attSearch.leaveType', 'Loại nghỉ phép'),
-      this.i18n.t('attSearch.fromTime', 'Từ thời gian'),
-      this.i18n.t('attSearch.toTime', 'Đến thời gian'),
-      this.i18n.t('attSearch.quantity', 'Số lượng'),
-      this.i18n.t('attSearch.unit', 'Đơn vị'),
+      'NO',
+      this.i18n.t('ess.infoApply.EMPID', 'Mã nhân viên'),
+      this.i18n.t('org.title.LOCAL_NAME', 'Họ tên'),
+      this.i18n.t('ess.infoApply.DEPT_NAME', 'Phòng ban'),
+      this.i18n.t('sys.postManage.title.postGrade', 'Chức vụ'),
+      this.i18n.t('hr.viewPersonalInfo.title.banzu', 'Ca'),
+      this.i18n.t('ess.infoApply.attendance_date', 'Ngày công'),
+      this.i18n.t('ess.infoApply.week', 'Thứ'),
+      this.i18n.t('ess.infoApply.localyn', 'Trạng thái chấm công'),
+      this.i18n.t('ess.infoApply.title.startTime', 'Thời gian bắt đầu'),
+      this.i18n.t('ess.infoApply.title.endTime', 'Thời gian kết thúc'),
+      this.i18n.t('ess.infoApply.duration', 'Thời lượng'),
     ];
     const data: (string | number)[][] = [header];
     rows.forEach((row, idx) => {
       data.push([
         idx + 1,
-        row.arDateStr ?? '',
         row.empId ?? '',
         row.localName ?? '',
         row.deptName ?? '',
         row.postGradeName ?? '',
         row.shiftName ?? '',
+        row.arDateStr ?? '',
+        this.weekText(row),
         row.itemName ?? '',
         row.fromTime ?? '',
         row.toTime ?? '',
-        row.quantity ?? '',
-        row.unit ?? '',
+        this.durationText(row),
       ]);
     });
     const worksheet = XLSX.utils.aoa_to_sheet(data);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
-    XLSX.writeFile(workbook, 'attendance_search_export.xlsx');
+    XLSX.writeFile(workbook, 'AttendanceManagentForSearchInfoList.xlsx');
   }
 
   // ── Modal Test Sync Cleverse ──────────────────────────────────────────

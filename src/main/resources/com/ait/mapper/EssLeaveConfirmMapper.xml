@@ -31,17 +31,22 @@
         <result property="postFamily"        column="POST_FAMILY"/>
         <result property="postFamilyName"    column="POST_FAMILY_NAME"/>
         <result property="confirmBy"         column="CONFIRM_BY"/>
+        <result property="shengyuVacCnt"     column="SHENGYU_VAC_CNT"/>
+        <result property="proofYn"           column="PROOF_YN"/>
+        <result property="proofConfirmBy"    column="PROOF_CONFIRM_BY"/>
     </resultMap>
 
-    <!-- SQL base dùng chung cho countList và selectListPage -->
-    <sql id="baseQuery">
+    <!-- Cột SELECT dùng chung cho viewLeaveConfirmList và viewSickLeaveProofConfirmList (sqlAttendanceExConfirm.xml dự án cũ). -->
+    <sql id="selectColumns">
         SELECT EL.APPLY_NO,
-               TO_CHAR(EL.APPLY_TIME, 'DD-MM-YYYY') AS APPLY_TIME,
+               EL.APPLY_TIME AS APPLY_TIME_RAW,
+               TO_CHAR(EL.APPLY_TIME, 'DD/MM/YYYY') AS APPLY_TIME,
                EL.PERSON_ID,
                AR_GET_DAY_HOURS(EL.PERSON_ID,
                                 TO_CHAR(EL.LEAVE_FROM_TIME, 'YYYY/MM/DD')) AS DAY_HOURS,
-               TO_CHAR(EL.LEAVE_FROM_TIME, 'DD-MM-YYYY HH24:MI') AS LEAVE_FROM_TIME,
-               TO_CHAR(EL.LEAVE_TO_TIME,   'DD-MM-YYYY HH24:MI') AS LEAVE_TO_TIME,
+               TO_CHAR(EL.LEAVE_FROM_TIME, 'YYYY/MM/DD') AS LEAVE_FROM_YMD,
+               TO_CHAR(EL.LEAVE_FROM_TIME, 'DD/MM/YYYY HH24:MI') AS LEAVE_FROM_TIME,
+               TO_CHAR(EL.LEAVE_TO_TIME,   'DD/MM/YYYY HH24:MI') AS LEAVE_TO_TIME,
                TRUNC(EL.LEAVE_TO_TIME - SYSDATE) AS OVER_DAY,
                TRUNC(((EL.LEAVE_TO_TIME - SYSDATE) - TRUNC(EL.LEAVE_TO_TIME - SYSDATE)) * 24) AS OVER_HOUR,
                EL.LEAVE_REASON,
@@ -52,7 +57,7 @@
                EL.CONFIRM_FLAG,
                EL.ACTIVITY,
                EL.CREATED_BY,
-               GET_UPDATED_INFO(EL.CREATED_BY) AS CREATED_NAME,
+               GET_LOCAL_NAME_BY_PERSONID(EL.CREATED_BY, #{cpnyId, jdbcType=VARCHAR}) AS CREATED_NAME,
                HR.LOCAL_NAME,
                HR.DEPTNO,
                HR.EMPID,
@@ -61,19 +66,27 @@
                GET_GLOBAL_NAME(HR.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
                HR.POST_FAMILY,
                GET_GLOBAL_NAME(HR.POST_FAMILY, #{lang, jdbcType=VARCHAR}) AS POST_FAMILY_NAME,
-               GET_UPDATED_INFO(EL.CONFIRM_BY) AS CONFIRM_BY
+               GET_UPDATED_INFO(EL.CONFIRM_BY) AS CONFIRM_BY,
+               EL.PROOF_YN,
+               GET_UPDATED_INFO(EL.PROOF_CONFIRM_BY) AS PROOF_CONFIRM_BY
           FROM ESS_LEAVE_APPLY_TB EL
           JOIN HR_EMPLOYEE HR ON EL.PERSON_ID = HR.PERSON_ID
-         WHERE EL.AFFIRM_FLAG = 14014308
-           AND EL.PERSON_ID NOT LIKE '111111%'
-           AND EL.ACTIVITY = '1'
-           AND EL.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        <if test="searchConfirmFlag != null and searchConfirmFlag != ''">
-            AND EL.CONFIRM_FLAG = #{searchConfirmFlag, jdbcType=VARCHAR}
+    </sql>
+
+    <!-- Điều kiện tìm kiếm chung: phòng ban (gồm phòng con), từ khoá, loại nghỉ, loại NV, khoảng thời gian giao nhau. -->
+    <sql id="commonFilters">
+        <if test="searchDeptNo != null and searchDeptNo != ''">
+            AND EXISTS (SELECT 1
+                          FROM HR_DEPARTMENT D
+                         WHERE D.DEPTNO = HR.DEPTNO
+                           AND D.ACTIVITY = 1
+                         START WITH D.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
+                       CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
         </if>
         <if test="searchEmpId != null and searchEmpId != ''">
-            AND (UPPER(HR.EMPID) LIKE '%' || UPPER(#{searchEmpId, jdbcType=VARCHAR}) || '%'
-              OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%')
+            AND (CONVERTTOUNSIGN(UPPER(HR.EMPID)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%'
+              OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%'
+              OR CONVERTTOUNSIGN(UPPER(HR.ENGLISH_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%')
         </if>
         <if test="searchLocalName != null and searchLocalName != ''">
             AND CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchLocalName, jdbcType=VARCHAR})) || '%'
@@ -81,12 +94,29 @@
         <if test="searchLeaveTypeCode != null and searchLeaveTypeCode != ''">
             AND EL.LEAVE_TYPE_CODE = #{searchLeaveTypeCode, jdbcType=VARCHAR}
         </if>
+        <if test="searchEmpTypeCode != null and searchEmpTypeCode != ''">
+            AND HR.EMP_TYPE_CODE = #{searchEmpTypeCode, jdbcType=VARCHAR}
+        </if>
+        <!-- JSP cũ: lấy các đơn có khoảng nghỉ giao với [Từ ngày ~ Đến ngày]. -->
         <if test="fromDate != null and fromDate != ''">
-            AND EL.LEAVE_FROM_TIME &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
+            AND EL.LEAVE_TO_TIME &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
         </if>
         <if test="toDate != null and toDate != ''">
             AND EL.LEAVE_FROM_TIME &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') + 1
         </if>
+    </sql>
+
+    <!-- Port từ select "viewLeaveConfirmList" (sqlAttendanceExConfirm.xml) dự án cũ. -->
+    <sql id="baseQuery">
+        <include refid="selectColumns"/>
+         WHERE EL.AFFIRM_FLAG = 14014308
+           AND EL.PERSON_ID NOT LIKE '111111%'
+           AND EL.ACTIVITY = '1'
+           AND EL.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <if test="searchConfirmFlag != null and searchConfirmFlag != ''">
+            AND NVL(EL.CONFIRM_FLAG, '0') = #{searchConfirmFlag, jdbcType=VARCHAR}
+        </if>
+        <include refid="commonFilters"/>
     </sql>
 
     <select id="countList" resultType="int">
@@ -95,15 +125,63 @@
         )
     </select>
 
+    <!-- SHENGYU_VAC_CNT (phép năm còn lại) tính ở vòng ngoài để chỉ gọi hàm cho các dòng của trang hiện tại. -->
     <select id="selectListPage" resultMap="EssLeaveConfirmResultMap">
-        SELECT * FROM (
+        SELECT P.*,
+               AR_GET_VAC_FOR_ESS(P.LEAVE_FROM_YMD, #{cpnyId, jdbcType=VARCHAR}, P.PERSON_ID, '3') AS SHENGYU_VAC_CNT
+          FROM (
             SELECT INNER_Q.*, ROWNUM AS RN FROM (
                 <include refid="baseQuery"/>
                 ORDER BY EL.APPLY_TIME DESC
             ) INNER_Q
             WHERE ROWNUM &lt;= #{start, jdbcType=INTEGER} + #{length, jdbcType=INTEGER}
+        ) P WHERE P.RN &gt; #{start, jdbcType=INTEGER}
+        ORDER BY P.RN
+    </select>
+
+    <!-- Port từ select "viewSickLeaveProofConfirmList" (sqlAttendanceExConfirm.xml) dự án cũ. -->
+    <sql id="sickLeaveProofQuery">
+        <include refid="selectColumns"/>
+         WHERE EL.AFFIRM_FLAG NOT IN ('14014309', '14014310')
+           AND EL.PERSON_ID NOT LIKE '111111%'
+           AND EL.LEAVE_TYPE_CODE IN ('15821', '14015956', '14013816', '27', '28', '482')
+           AND EL.APPLY_TIME &gt;= TO_DATE('01/06/2023', 'DD/MM/YYYY')
+           AND EL.ACTIVITY = '1'
+           AND NVL(EL.CONFIRM_FLAG, '0') &lt;&gt; '2'
+           AND EL.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND (HR.DATE_LEFT IS NULL OR HR.DATE_LEFT &gt; TRUNC(SYSDATE))
+        <if test="searchProofYn != null and searchProofYn != ''">
+            AND NVL(EL.PROOF_YN, '0') = #{searchProofYn, jdbcType=VARCHAR}
+        </if>
+        <include refid="commonFilters"/>
+    </sql>
+
+    <select id="countSickLeaveProofList" resultType="int">
+        SELECT COUNT(*) FROM (
+            <include refid="sickLeaveProofQuery"/>
+        )
+    </select>
+
+    <select id="selectSickLeaveProofListPage" resultMap="EssLeaveConfirmResultMap">
+        SELECT * FROM (
+            SELECT INNER_Q.*, ROWNUM AS RN FROM (
+                <include refid="sickLeaveProofQuery"/>
+                ORDER BY EL.APPLY_TIME DESC
+            ) INNER_Q
+            WHERE ROWNUM &lt;= #{start, jdbcType=INTEGER} + #{length, jdbcType=INTEGER}
         ) WHERE RN &gt; #{start, jdbcType=INTEGER}
     </select>
+
+    <!-- Port từ update "sickLeaveProofConfirm" (sqlAttendanceExConfirm.xml) dự án cũ. -->
+    <update id="updateSickLeaveProof">
+        UPDATE ESS_LEAVE_APPLY_TB TB
+           SET TB.PROOF_YN = #{flag, jdbcType=VARCHAR},
+               TB.PROOF_CONFIRM_DATE = SYSDATE,
+               TB.PROOF_CONFIRM_BY = #{adminID, jdbcType=VARCHAR},
+               TB.PROOF_CONFIRM_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE TB.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
+           AND TB.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
 
     <update id="callLeaveConfirm" statementType="CALLABLE">
         {CALL PKG_AFFIRM_EMAIL.PR_LEAVE_CONFIRM(

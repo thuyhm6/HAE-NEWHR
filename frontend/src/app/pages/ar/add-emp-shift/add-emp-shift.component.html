@@ -1,200 +1,223 @@
-<div class="sv-page">
-  <nz-card class="sv-search-card">
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('addShift.month', 'Tháng') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="sv-search-month" [ngModel]="searchMonth()" (ngModelChange)="searchMonth.set($event)" name="svSearchMonth" nzMode="month" nzFormat="MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('addShift.employee', 'Nhân viên') }}</nz-form-label>
-            <nz-form-control>
-              <input id="sv-search-emp" nz-input [ngModel]="searchEmpId()" (ngModelChange)="searchEmpId.set($event)" name="svSearchEmpId" [placeholder]="i18n.t('addShift.placeholder.empIdOrName', 'Nhập mã / tên nhân viên')" (keydown.enter)="search()" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-      </div>
-      <div class="sv-toolbar-actions">
-        <button id="sv-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="listLoading()">
-          <span nz-icon nzType="search"></span>
-          {{ i18n.t('common.search', 'Tìm kiếm') }}
-        </button>
-        <button id="sv-clear-btn" nz-button (click)="clearSearch()">
-          <span nz-icon nzType="close"></span>
-          {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-        </button>
-        <button id="sv-add-btn" nz-button nzType="default" (click)="openAddModal()">
-          <span nz-icon nzType="plus"></span>
-          {{ i18n.t('common.addNew', 'Thêm mới') }}
-        </button>
-        <button id="sv-download-template-btn" nz-button (click)="downloadTemplate()">
-          <span nz-icon nzType="download"></span>
-          {{ i18n.t('common.downloadTemplate', 'Tải File Mẫu') }}
-        </button>
-        <button id="sv-import-btn" nz-button (click)="openImportModal()">
-          <span nz-icon nzType="upload"></span>
-          {{ i18n.t('common.importExcel', 'Import Excel') }}
-        </button>
-      </div>
-    </form>
+<div class="aes-page">
+  <!-- Thông tin ca làm -->
+  <nz-card class="aes-panel" nzSize="small" [nzTitle]="i18n.t('ar.addempshift.title.banciinfo', 'Thông tin ca làm')">
+    <table class="aes-form-table">
+      <tr>
+        <td class="aes-title">{{ i18n.t('ar.addempshift.title.choosetype', 'Lựa chọn') }}</td>
+        <td>
+          <div class="aes-type-row">
+            <nz-radio-group id="aes-type" [ngModel]="type()" (ngModelChange)="type.set($event)">
+              <label nz-radio nzValue="EMPLOYEE">{{ i18n.t('ar.addempshift.title.byperson', 'Nhân viên') }}</label>
+              <label nz-radio nzValue="DEPARTMENT">{{ i18n.t('ar.addempshift.title.bydept', 'Phòng ban') }}</label>
+              <label nz-radio nzValue="GROUP">{{ i18n.t('ar.addempshift.title.bygroup', 'NV đặc biệt') }}</label>
+              <label nz-radio nzValue="CLASS">{{ i18n.t('ar.addempshift.title.byclass', 'Ca') }}</label>
+            </nz-radio-group>
+            <span class="aes-buttons">
+              <button id="aes-submit" nz-button nzType="primary" [nzLoading]="saving()" (click)="submit()">
+                <span nz-icon nzType="save"></span>{{ i18n.t('submit', 'Lưu') }}
+              </button>
+              <a id="aes-download-template" nz-button [href]="downloadTemplateUrl">
+                <span nz-icon nzType="download"></span>{{ i18n.t('ar.addempshift.title.downloadmodule', 'Bản mẫu') }}
+              </a>
+              <button id="aes-import" nz-button (click)="openImportModal()">
+                <span nz-icon nzType="upload"></span>{{ i18n.t('ar.addempshift.title.excelimport', 'Chèn file') }}
+              </button>
+              <button id="aes-export" nz-button [nzLoading]="exporting()" (click)="exportExcel()">
+                <span nz-icon nzType="file-excel"></span>{{ i18n.t('ar.addempshift.title.excelexport', 'Xuất Excel') }}
+              </button>
+            </span>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="aes-title">{{ i18n.t('ar.addempshift.title.paibantime', 'Thời gian') }}</td>
+        <td>
+          <label for="aes-from-date">{{ i18n.t('ar.viewshift.title.start', 'Bắt đầu') }}:</label>
+          <nz-date-picker
+            id="aes-from-date"
+            nzFormat="dd/MM/yyyy"
+            [ngModel]="fromDate()"
+            (ngModelChange)="fromDate.set($event)"
+          ></nz-date-picker>
+          <label class="aes-gap" for="aes-to-date">{{ i18n.t('ar.viewshift.title.end', 'Kết thúc') }}:</label>
+          <nz-date-picker
+            id="aes-to-date"
+            nzFormat="dd/MM/yyyy"
+            [ngModel]="toDate()"
+            (ngModelChange)="toDate.set($event)"
+          ></nz-date-picker>
+        </td>
+      </tr>
+    </table>
   </nz-card>
 
-  <nz-card class="sv-table-card">
-    <nz-table #svTable id="sv-shift-table" [nzData]="rows()" [nzLoading]="listLoading()" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }" nzSize="small">
-      <thead>
-        <tr>
-          <th nzWidth="60px" class="sv-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th class="sv-col-center">{{ i18n.t('common.date', 'Ngày') }}</th>
-          <th class="sv-col-center">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('common.empName', 'Tên nhân viên') }}</th>
-          <th>{{ i18n.t('addShift.shift', 'Ca quy định') }}</th>
-          <th>{{ i18n.t('addShift.dayType', 'Loại ngày') }}</th>
-          <th>{{ i18n.t('common.remark', 'Ghi chú') }}</th>
-          <th nzWidth="100px" class="sv-col-center">{{ i18n.t('common.action', 'Thao tác') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of svTable.data; track row.pkNo; let idx = $index) {
+  <!-- Phương thức xếp ca (theo kiểu đã chọn) -->
+  <nz-card class="aes-panel" nzSize="small" [nzTitle]="i18n.t('ar.addempshift.title.paibantype', 'Phương thức')">
+    <table class="aes-form-table">
+      @switch (type()) {
+        @case ('EMPLOYEE') {
           <tr>
-            <td class="sv-col-center">{{ idx + 1 }}</td>
-            <td class="sv-col-center">{{ row.arDateStr }}</td>
-            <td class="sv-col-center">{{ row.empId }}</td>
-            <td>{{ row.localName }}</td>
-            <td>{{ row.shiftName }}</td>
-            <td>{{ row.typeName }}</td>
-            <td>{{ row.remark }}</td>
-            <td class="sv-col-center">
-              <button nz-button nzSize="small" (click)="openEditModal(row.pkNo)" [title]="i18n.t('common.edit', 'Sửa')">
-                <span nz-icon nzType="edit"></span>
-              </button>
-              <button nz-button nzSize="small" nzDanger (click)="deleteOne(row.pkNo)" [title]="i18n.t('common.delete', 'Xóa')">
-                <span nz-icon nzType="delete"></span>
+            <td class="aes-title">{{ i18n.t('ar.addempshift.title.paibanperson', 'Nhân viên') }}</td>
+            <td>
+              <div id="aes-emp-names" class="aes-emp-names">
+                @for (emp of chosenEmps(); track emp.personId) {
+                  <div
+                    class="aes-emp-name"
+                    [title]="i18n.t('button.delete.sure', 'Đồng ý xóa không?')"
+                    (click)="removeEmp(emp)"
+                  >
+                    {{ emp.localName }}({{ emp.empId }})
+                  </div>
+                }
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td class="aes-title">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</td>
+            <td>
+              <button id="aes-pick-emp" nz-button nzSize="small" (click)="openPicker()">
+                <span nz-icon nzType="search"></span>
+                {{ i18n.t('ar.alert.message.viewattendencekeeper.chazhaodaihui', 'Tìm kiếm') }}
               </button>
             </td>
           </tr>
-        } @empty {
+        }
+        @case ('DEPARTMENT') {
           <tr>
-            <td colspan="8" class="sv-col-center">{{ i18n.t('essCwa.noData', 'Không có dữ liệu') }}</td>
+            <td class="aes-title">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</td>
+            <td>
+              <nz-tree-select
+                id="aes-dept"
+                class="aes-dept"
+                [nzNodes]="deptTreeNodes()"
+                nzShowSearch
+                nzAllowClear
+                [nzDropdownMatchSelectWidth]="false"
+                [ngModel]="deptNo()"
+                (ngModelChange)="deptNo.set($event)"
+              ></nz-tree-select>
+              <label
+                id="aes-include-sub"
+                class="aes-gap"
+                nz-checkbox
+                [ngModel]="includeSubDept()"
+                (ngModelChange)="includeSubDept.set($event)"
+              >
+                {{ i18n.t('hr.viewCondSql.title.BAOHANZIBUMEN', 'Gồm phòng ban con') }}
+              </label>
+            </td>
           </tr>
         }
-      </tbody>
-    </nz-table>
+        @case ('GROUP') {
+          <tr>
+            <td class="aes-title">{{ i18n.t('ar.addempshift.title.dynamicgroup', 'NV đặc thù') }}</td>
+            <td>
+              <div id="aes-dynamic-group" class="aes-listbox aes-listbox-narrow">
+                @for (g of dynamicGroups(); track g.code) {
+                  <div
+                    class="aes-listbox-item"
+                    [class.active]="dynamicGroupNo() === g.code"
+                    (click)="dynamicGroupNo.set(g.code)"
+                  >
+                    {{ g.name }}
+                  </div>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+        @case ('CLASS') {
+          <tr>
+            <td class="aes-title">{{ i18n.t('hr.viewPersonalInfo.title.banzu', 'Ca') }}</td>
+            <td>
+              <nz-select
+                id="aes-class"
+                class="aes-class"
+                nzAllowClear
+                nzShowSearch
+                [ngModel]="classShiftNo()"
+                (ngModelChange)="classShiftNo.set($event)"
+              >
+                @for (c of classOptions(); track c.codeNo) {
+                  <nz-option [nzValue]="c.codeNo" [nzLabel]="codeLabel(c)"></nz-option>
+                }
+              </nz-select>
+            </td>
+          </tr>
+        }
+      }
+    </table>
+  </nz-card>
+
+  <!-- Bảng ca làm -->
+  <nz-card class="aes-panel" nzSize="small" [nzTitle]="i18n.t('ar.viewshift.title.banciliebiao', 'Bảng ca làm')">
+    <table class="aes-form-table">
+      <tr>
+        <td class="aes-title">{{ i18n.t('ar.addempshift.title.banciname', 'Ca làm') }}</td>
+        <td>
+          <div class="aes-shift-area">
+            <div id="aes-shifts" class="aes-listbox">
+              @for (s of shifts(); track s.code; let i = $index) {
+                <div
+                  class="aes-listbox-item"
+                  [class.active]="leftActive() === i"
+                  (click)="leftActive.set(i)"
+                  (dblclick)="addShift(i)"
+                >
+                  {{ s.name }}
+                </div>
+              }
+            </div>
+            <div class="aes-shift-buttons">
+              <button id="aes-shift-add" nz-button (click)="addShift()">{{ i18n.t('button.add', 'Thêm mới') }} --&gt;</button>
+              <button id="aes-shift-del" nz-button (click)="removeShift()">&lt;-- {{ i18n.t('button.delete', 'Xóa') }}</button>
+            </div>
+            <div id="aes-selected-shifts" class="aes-listbox">
+              @for (s of selectedShifts(); track $index; let i = $index) {
+                <div
+                  class="aes-listbox-item"
+                  [class.active]="rightActive() === i"
+                  (click)="rightActive.set(i)"
+                  (dblclick)="rightActive.set(i); removeShift()"
+                >
+                  {{ s.name }}
+                </div>
+              }
+            </div>
+            <div class="aes-shift-buttons">
+              <button id="aes-shift-up" nz-button (click)="moveShift(-1)">{{ i18n.t('ar.addempshift.title.up', 'Chuyển lên') }}</button>
+              <button id="aes-shift-down" nz-button (click)="moveShift(1)">{{ i18n.t('ar.addempshift.title.down', 'Chuyển xuống') }}</button>
+            </div>
+          </div>
+        </td>
+      </tr>
+    </table>
   </nz-card>
 </div>
+
+<!-- Popup chọn nhân viên (port viewShiftEmpList.jsp) -->
+<app-shift-emp-picker [(visible)]="pickerVisible" [multiple]="true" (picked)="onPicked($event)"></app-shift-emp-picker>
 
 <!-- Modal Import Excel -->
 <nz-modal
   [nzVisible]="importModalVisible()"
-  [nzTitle]="i18n.t('common.importExcel', 'Import Excel')"
+  [nzTitle]="i18n.t('ar.addempshift.title.excelimport', 'Chèn file')"
   (nzOnCancel)="closeImportModal()"
-  (nzVisibleChange)="importModalVisible.set($event)"
 >
   <ng-container *nzModalContent>
-    <input id="sv-import-file" type="file" accept=".xlsx,.xls" (change)="onImportFileSelected($event)" />
+    <input id="aes-import-file" type="file" accept=".xlsx,.xls" (change)="onImportFileSelected($event)" />
   </ng-container>
   <div *nzModalFooter>
     <button nz-button (click)="closeImportModal()">{{ i18n.t('common.close', 'Đóng') }}</button>
-    <button id="sv-import-submit-btn" nz-button nzType="primary" [nzLoading]="importing()" (click)="submitImport()">
+    <button
+      id="aes-import-submit"
+      nz-button
+      nzType="primary"
+      [disabled]="!importFile()"
+      [nzLoading]="importing()"
+      (click)="submitImport()"
+    >
       {{ i18n.t('common.importExcel', 'Import Excel') }}
     </button>
   </div>
-</nz-modal>
-
-<!-- Modal Thêm/Sửa -->
-<nz-modal
-  [nzVisible]="modalVisible()"
-  [nzTitle]="modalIsEdit() ? i18n.t('addShift.modal.title.edit', 'Cập nhật Xếp ca làm việc') : i18n.t('addShift.modal.title.add', 'Thêm mới Xếp ca làm việc')"
-  (nzOnCancel)="closeModal()"
-  (nzVisibleChange)="modalVisible.set($event)"
-  nzWidth="640px"
->
-  <ng-container *nzModalContent>
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label nzRequired>{{ i18n.t('addShift.employee', 'Nhân viên') }}</nz-form-label>
-            <nz-form-control>
-              <div class="sv-emp-field">
-                <input id="sv-f-emp-display" nz-input [ngModel]="formEmpNameDisplay()" name="svFEmpDisplay" readonly [placeholder]="i18n.t('addShift.selectEmployee', 'Chọn nhân viên...')" />
-                <button nz-button type="button" (click)="openEmpPicker()"><span nz-icon nzType="search"></span></button>
-              </div>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label nzRequired>{{ i18n.t('addShift.shiftDate', 'Ngày công') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="sv-f-ar-date" [ngModel]="formArDate()" (ngModelChange)="formArDate.set($event)" name="svFArDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label nzRequired>{{ i18n.t('addShift.shift', 'Ca làm việc') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="sv-f-shift-no" [ngModel]="formShiftNo()" (ngModelChange)="formShiftNo.set($event)" name="svFShiftNo" [nzPlaceHolder]="i18n.t('addShift.selectShift', '-- Chọn ca làm việc --')">
-                <nz-option *ngFor="let opt of shiftOptions()" [nzValue]="opt.shiftNo" [nzLabel]="opt.nameVi || opt.shiftNo || ''"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('addShift.dayType', 'Loại ngày') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="sv-f-typeid" [ngModel]="formTypeid()" (ngModelChange)="formTypeid.set($event)" name="svFTypeid" [nzAllowClear]="true">
-                <nz-option *ngFor="let opt of dayTypeOptions()" [nzValue]="opt.codeNo" [nzLabel]="opt.nameVi || opt.codeName || opt.codeNo"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="24">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.remark', 'Ghi chú') }}</nz-form-label>
-            <nz-form-control>
-              <textarea id="sv-f-remark" nz-input [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)" name="svFRemark" rows="2"></textarea>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-      </div>
-    </form>
-  </ng-container>
-  <div *nzModalFooter>
-    <button nz-button (click)="closeModal()">{{ i18n.t('common.close', 'Đóng') }}</button>
-    <button id="sv-save-btn" nz-button nzType="primary" [nzLoading]="savingRecord()" (click)="saveRecord()">
-      {{ i18n.t('common.save', 'Lưu') }}
-    </button>
-  </div>
-</nz-modal>
-
-<!-- Modal tìm nhân viên -->
-<nz-modal
-  [nzVisible]="empPickerVisible()"
-  [nzTitle]="i18n.t('empSearch.title', 'Tìm nhân viên')"
-  (nzOnCancel)="closeEmpPicker()"
-  (nzVisibleChange)="empPickerVisible.set($event)"
-  [nzFooter]="null"
->
-  <ng-container *nzModalContent>
-    <nz-select
-      id="sv-emp-picker-search"
-      [ngModel]="null"
-      (ngModelChange)="onEmpPickerSelected($event)"
-      [nzPlaceHolder]="i18n.t('empSearch.placeholder.keyword', 'Nhập mã hoặc tên nhân viên')"
-      nzShowSearch
-      [nzServerSearch]="true"
-      [nzLoading]="empPickerSearching()"
-      (nzOnSearch)="onEmpPickerSearch($event)"
-      style="width: 100%"
-    >
-      <nz-option *ngFor="let emp of empPickerSearchResults()" [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
-    </nz-select>
-  </ng-container>
 </nz-modal>

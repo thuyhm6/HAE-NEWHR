@@ -62,4 +62,15 @@ public class ArOvertimeManagentDto extends EmployeeNameDto {
     private String carAddressDetail;
     private String carAddressDetailName;
     private String shiftEndTime;
+
+    // Màn viewApplyOtManagentByAnyApproverList (port getNullBatchOTTSTOAffirmInfoList)
+    private String keyword;
+    /** "1" = bỏ đơn đã hủy (14014310). */
+    private String cancelFlag;
+    private String shiftTime;
+    private String applyDate;
+    private String weekdayOtTotal;
+    private String saturdayOtTotal;
+    private String weekendOtTotal;
+    private String holidayOtTotal;
 }

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+/** EVS_SCORE - xem EvsScoreMapper.xml. Các cột A..E (N, O) là tỷ lệ theo cấp đánh giá. */
 export interface EvsScore {
   seq?: string;
   resumeSeq?: string;
@@ -12,57 +13,49 @@ export interface EvsScore {
   deptName?: string;
   postGradeNo?: string;
   postGradeName?: string;
-  a?: string | number;
-  b?: string | number;
-  c?: string | number;
-  d?: string | number;
-  e?: string | number;
-  sum?: string | number;
+  a?: string;
+  b?: string;
+  c?: string;
+  d?: string;
+  e?: string;
+  n?: string;
+  o?: string;
+  sum?: string;
   activity?: string;
-  createDate?: string;
-  createdBy?: string;
   updateDate?: string;
   updatedBy?: string;
 }
 
-export interface EvsResumeOption {
+/** EVS_GRADE - cấp đánh giá (viewGradeList bản cũ). */
+export interface EvsGradeColumn {
   seq?: string;
-  resumeName?: string;
+  evsGrade?: string;
+  /** Tên mã gốc A..E = tên cột của EVS_SCORE. */
+  evsGradeOriginal?: string;
+  /** EX / VG / GD / NI / UN. */
+  evsGradeName?: string;
+  isInclude?: string;
 }
 
-const BASE_URL = '/evs/manage/api/evsScore';
+const SCORE_LIST_URL = '/evs/manage/api/evsScore/list';
+const SCORE_SAVE_URL = '/evs/manage/api/evsScore/save';
+const GRADE_LIST_URL = '/evs/manage/api/evsGrade/list';
 
-/**
- * Tỷ lệ phân bổ (viewEvsDistributionRatePanel) - port lại từ
- * evs/manage/viewEvsDistributionRatePanel.html (đã xoá). `evsType` truyền
- * qua query param dùng để tải danh sách "Tên đánh giá" (resumeSeq) giống
- * resume-list.service.ts.
- */
+/** Tỷ lệ phân bổ (viewEvsDistributionRatePanel + viewEvsDistributionRateInfoList.jsp). */
 @Injectable({ providedIn: 'root' })
 export class EvsDistributionRatePanelService {
   private readonly http = inject(HttpClient);
 
-  getResumeOptions(evsType: string): Promise<EvsResumeOption[]> {
-    return firstValueFrom(this.http.get<EvsResumeOption[]>('/evs/manage/api/resume/evsResumeList', { params: { evsType } }));
+  getGradeList(resumeSeq: string): Promise<EvsGradeColumn[]> {
+    return firstValueFrom(this.http.get<EvsGradeColumn[]>(GRADE_LIST_URL, { params: { resumeSeq } }));
   }
 
-  getList(resumeSeq: string, scoreType?: string, activity?: string, evsType?: string): Promise<EvsScore[]> {
-    return firstValueFrom(
-      this.http.get<EvsScore[]>(`${BASE_URL}/list`, {
-        params: { resumeSeq, scoreType: scoreType ?? '', activity: activity ?? '', evsType: evsType ?? '' },
-      }),
-    );
+  getScoreList(resumeSeq: string): Promise<EvsScore[]> {
+    return firstValueFrom(this.http.get<EvsScore[]>(SCORE_LIST_URL, { params: { resumeSeq } }));
   }
 
-  getOne(seq: string): Promise<EvsScore> {
-    return firstValueFrom(this.http.get<EvsScore>(`${BASE_URL}/${encodeURIComponent(seq)}`));
-  }
-
-  save(payload: EvsScore): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/save`, payload));
-  }
-
-  delete(seq: string): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/delete`, { seq }));
+  /** updateScoreInfo bản cũ (thêm mới nếu đợt chưa có dòng EVS_SCORE). */
+  save(payload: EvsScore): Promise<{ success?: boolean; message?: string }> {
+    return firstValueFrom(this.http.post<{ success?: boolean; message?: string }>(SCORE_SAVE_URL, payload));
   }
 }

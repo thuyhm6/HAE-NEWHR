@@ -2,6 +2,7 @@ package com.ait.ess.viewDept.service.impl;
 
 import com.ait.ess.viewDept.dto.OtApplyPersonalSelfDetailDto;
 import com.ait.ess.viewDept.dto.OtApplyPersonalSelfDto;
+import com.ait.ess.viewDept.dto.OtApplyPersonalSelfSumDto;
 import com.ait.ess.viewDept.mapper.OtApplyPersonalSelfMapper;
 import com.ait.ess.viewDept.service.OtApplyPersonalSelfService;
 import org.slf4j.Logger;
@@ -25,6 +26,16 @@ public class OtApplyPersonalSelfServiceImpl implements OtApplyPersonalSelfServic
             return mapper.selectSummaryList(params);
         } catch (Exception e) {
             log.error("Lỗi khi lấy dữ liệu tình hình tăng ca: {}", e.getMessage(), e);
+            throw e;
+        }
+    }
+
+    @Override
+    public List<OtApplyPersonalSelfSumDto> getSummaryFixed(OtApplyPersonalSelfSumDto params) {
+        try {
+            return mapper.selectSummaryFixed(params);
+        } catch (Exception e) {
+            log.error("Lỗi khi lấy tổng hợp tăng ca cá nhân: {}", e.getMessage(), e);
             throw e;
         }
     }

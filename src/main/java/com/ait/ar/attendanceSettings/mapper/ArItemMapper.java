@@ -1,37 +1,29 @@
 package com.ait.ar.attendanceSettings.mapper;
 
 import com.ait.ar.attendanceSettings.dto.ArItemDto;
-import com.ait.ar.attendanceSettings.model.ArItem;
-
+import com.ait.ar.attendanceSettings.dto.ArItemSaveRequest;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
 import java.util.List;
 
+/** AR_ITEM - port từ sqlItem.xml (ar.item) dự án cũ. */
 @Mapper
 public interface ArItemMapper {
 
-    /**
-     * Lấy danh sách hạng mục
-     */
-    List<ArItemDto> findAll(@Param("itemNo") String itemNo);
+    List<ArItemDto> selectItemList(@Param("itemName") String itemName);
 
-    /**
-     * Lấy thông số hạng mục theo itemNo
-     */
-    ArItem selectByItemNo(@Param("itemNo") String itemNo);
+    ArItemDto selectItemByNo(@Param("itemNo") String itemNo);
 
-    /**
-     * Thêm mới
-     */
-    void insert(ArItem item);
+    /** checkItemInfoUnique: trùng ITEM_ID (loại trừ itemNo khi sửa). */
+    int countItemId(@Param("itemId") String itemId, @Param("itemNo") String itemNo);
 
-    /**
-     * Cập nhật
-     */
-    void update(ArItem item);
+    int insertItem(@Param("itemNo") String itemNo, @Param("req") ArItemSaveRequest req);
 
-    /**
-     * Xóa
-     */
-    void delete(@Param("itemNo") String itemNo);
+    int updateItem(@Param("itemNo") String itemNo, @Param("req") ArItemSaveRequest req);
+
+    /** checkForItemDelete: số tham số (AR_ITEM_PARAM) đang dùng hạng mục. */
+    int countParamByItemNo(@Param("itemNo") String itemNo);
+
+    int deleteItem(@Param("itemNo") String itemNo);
 }

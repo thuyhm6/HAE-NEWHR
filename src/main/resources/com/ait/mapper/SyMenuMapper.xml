@@ -101,12 +101,22 @@
         LEFT JOIN SY_GLOBAL_NAME pvi ON m.MENU_PARENT_NO = pvi.NO AND pvi.LANGUAGE = 'vi'
         WHERE 1=1
         <if test="keyword != null and keyword != ''">
+            <!-- Tìm LIKE không phân biệt hoa/thường theo Mã, Tên (4 ngôn ngữ) và URL; tên TV bỏ dấu. -->
             AND (
-                m.MENU_CODE LIKE '%' || #{keyword} || '%' OR 
-                gvi.CONTENT LIKE '%' || #{keyword} || '%' OR
-                gen.CONTENT LIKE '%' || #{keyword} || '%' OR
-                gzh.CONTENT LIKE '%' || #{keyword} || '%' OR
-                gko.CONTENT LIKE '%' || #{keyword} || '%'
+                UPPER(m.MENU_CODE) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%' OR
+                UPPER(m.MENU_URL) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%' OR
+                CONVERTTOUNSIGN(UPPER(gvi.CONTENT)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%' OR
+                UPPER(gen.CONTENT) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%' OR
+                gzh.CONTENT LIKE '%' || #{keyword, jdbcType=VARCHAR} || '%' OR
+                gko.CONTENT LIKE '%' || #{keyword, jdbcType=VARCHAR} || '%'
+            )
+        </if>
+        <if test="parentNo != null and parentNo != ''">
+            <!-- Lọc theo Menu cha: lấy toàn bộ menu con/cháu (đệ quy) của menu được chọn. -->
+            AND m.MENU_NO IN (
+                SELECT c.MENU_NO FROM SY_MENU c
+                START WITH c.MENU_PARENT_NO = #{parentNo, jdbcType=VARCHAR}
+                CONNECT BY NOCYCLE PRIOR c.MENU_NO = c.MENU_PARENT_NO
             )
         </if>
         ORDER BY m.DEPTH, m.ORDERNO

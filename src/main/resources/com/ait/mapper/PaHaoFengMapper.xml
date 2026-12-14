@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ait.pa.salaryCanShu.mapper.PaHaoFengMapper">
+
+    <resultMap id="HaoFengResultMap" type="com.ait.pa.salaryCanShu.dto.PaHaoFengDto">
+        <result column="SEQ"             property="seq"           jdbcType="NUMERIC"/>
+        <result column="CPNY_ID"         property="cpnyId"        jdbcType="VARCHAR"/>
+        <result column="POST_GRADE_NO"   property="postGradeNo"   jdbcType="VARCHAR"/>
+        <result column="POST_GRADE_NAME" property="postGradeName" jdbcType="VARCHAR"/>
+        <result column="PAY_STEP"        property="payStep"       jdbcType="VARCHAR"/>
+        <result column="PAY_STEP_NAME"   property="payStepName"   jdbcType="VARCHAR"/>
+        <result column="START_MONTH"     property="startMonth"    jdbcType="VARCHAR"/>
+        <result column="END_MONTH"       property="endMonth"      jdbcType="VARCHAR"/>
+        <result column="BASE_PAY"        property="basePay"       jdbcType="NUMERIC"/>
+        <result column="ACTIVITY"        property="activity"      jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <resultMap id="PayStepResultMap" type="com.ait.pa.salaryCanShu.dto.PaHaoFengPayStepDto">
+        <result column="PAY_STEP"      property="payStep"     jdbcType="VARCHAR"/>
+        <result column="PAY_STEP_NAME" property="payStepName" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- Port từ select "viewHaoFengSetList" / "viewHaoFengSetListExcel" (sqlSalaryCs.xml) dự án cũ. -->
+    <select id="selectHaoFengList" parameterType="com.ait.pa.salaryCanShu.dto.PaHaoFengDto" resultMap="HaoFengResultMap">
+        SELECT B.SEQ,
+               B.CPNY_ID,
+               B.POST_GRADE_NO,
+               GET_GLOBAL_NAME(B.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME,
+               B.PAY_STEP,
+               GET_GLOBAL_NAME(B.PAY_STEP, #{lang, jdbcType=VARCHAR})      PAY_STEP_NAME,
+               B.START_MONTH,
+               B.END_MONTH,
+               B.BASE_PAY,
+               TO_CHAR(B.ACTIVITY) ACTIVITY
+          FROM PA_GRADE_HAOFENG B
+         WHERE B.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <if test="searchPostGradeNo != null and searchPostGradeNo != ''">
+           AND B.POST_GRADE_NO = #{searchPostGradeNo, jdbcType=VARCHAR}
+        </if>
+        <if test="searchPayStep != null and searchPayStep != ''">
+           AND B.PAY_STEP = #{searchPayStep, jdbcType=VARCHAR}
+        </if>
+        <if test="searchActivity != null and searchActivity != ''">
+           AND B.ACTIVITY = #{searchActivity, jdbcType=VARCHAR}
+        </if>
+         ORDER BY B.POST_GRADE_NO ASC
+    </select>
+
+    <!-- Port từ select "viewHaoFeng" (sqlSalaryCs.xml) dự án cũ; thêm DISTINCT vì 1 bậc có thể có nhiều dòng theo tháng. -->
+    <select id="selectPayStepList" resultMap="PayStepResultMap">
+        SELECT PAY_STEP,
+               GET_GLOBAL_NAME(PAY_STEP, #{lang, jdbcType=VARCHAR}) PAY_STEP_NAME
+          FROM (SELECT DISTINCT PAY_STEP
+                  FROM PA_GRADE_HAOFENG
+                 WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                   AND POST_GRADE_NO = #{postGradeNo, jdbcType=VARCHAR}
+                   AND ACTIVITY = '1')
+         ORDER BY PAY_STEP
+    </select>
+
+    <!--
+      Port từ select "panDuanShiFouChongFu" (sqlSalaryCs.xml) dự án cũ. Bản cũ so thêm POST_FAMILY = #ZHIQUN#
+      nhưng form không gửi ZHIQUN (đã comment) nên điều kiện luôn sai; ở đây bỏ POST_FAMILY để kiểm tra trùng có hiệu lực.
+    -->
+    <select id="countDuplicate" parameterType="com.ait.pa.salaryCanShu.dto.PaHaoFengAddRequest" resultType="int">
+        SELECT COUNT(1)
+          FROM PA_GRADE_HAOFENG B
+         WHERE B.CPNY_ID       = #{cpnyId, jdbcType=VARCHAR}
+           AND B.POST_GRADE_NO = #{postGradeNo, jdbcType=VARCHAR}
+           AND B.PAY_STEP      = #{payStep, jdbcType=VARCHAR}
+           AND B.START_MONTH   = #{startMonth, jdbcType=VARCHAR}
+           AND B.ACTIVITY      = 1
+    </select>
+
+    <!-- Port từ insert "addHaoFengGuanLiInfo" (sqlSalaryCs.xml) dự án cũ. -->
+    <insert id="insertHaoFeng" parameterType="com.ait.pa.salaryCanShu.dto.PaHaoFengAddRequest">
+        INSERT INTO PA_GRADE_HAOFENG
+            (SEQ, CPNY_ID, POST_GRADE_NO, PAY_STEP, BASE_PAY, START_MONTH, END_MONTH,
+             ACTIVITY, CREATE_DATE, CREATED_IP, CREATED_BY)
+        VALUES
+            (PA_GRADE_HAOFENG_SEQ.NEXTVAL,
+             #{cpnyId,      jdbcType=VARCHAR},
+             #{postGradeNo, jdbcType=VARCHAR},
+             #{payStep,     jdbcType=VARCHAR},
+             #{basePay,     jdbcType=NUMERIC},
+             #{startMonth,  jdbcType=VARCHAR},
+             #{endMonth,    jdbcType=VARCHAR},
+             #{activity,    jdbcType=VARCHAR},
+             SYSDATE,
+             #{adminIP,     jdbcType=VARCHAR},
+             #{adminID,     jdbcType=VARCHAR})
+    </insert>
+
+    <!--
+      Port từ update "updateHaoFengSheZhiInfo" (sqlSalaryCs.xml) dự án cũ. Bản cũ ghi lại cả
+      BASE_ALLOWANCE / GRADE_ALLOWANCE / OPERATING_ALLOWANCE từ các cột ẩn (không sửa được) nên ở đây giữ nguyên các cột đó.
+    -->
+    <update id="updateHaoFeng" parameterType="com.ait.pa.salaryCanShu.dto.PaHaoFengSaveRequest$Item">
+        UPDATE PA_GRADE_HAOFENG B
+           SET B.START_MONTH = #{startMonth, jdbcType=VARCHAR},
+               B.END_MONTH   = #{endMonth,   jdbcType=VARCHAR},
+               B.BASE_PAY    = #{basePay,    jdbcType=NUMERIC},
+               B.UPDATE_DATE = SYSDATE,
+               B.UPDATED_IP  = #{adminIP,    jdbcType=VARCHAR},
+               B.UPDATED_BY  = #{adminID,    jdbcType=VARCHAR}
+         WHERE B.SEQ     = #{seq,    jdbcType=NUMERIC}
+           AND B.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ delete "deleteHaoFengSheZhiInfo" (sqlSalaryCs.xml) dự án cũ: "Không sử dụng" = ACTIVITY 0. -->
+    <update id="disableHaoFeng">
+        UPDATE PA_GRADE_HAOFENG B
+           SET B.ACTIVITY    = 0,
+               B.UPDATE_DATE = SYSDATE,
+               B.UPDATED_IP  = #{adminIP, jdbcType=VARCHAR},
+               B.UPDATED_BY  = #{adminID, jdbcType=VARCHAR}
+         WHERE B.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND B.SEQ IN
+        <foreach collection="seqs" item="s" open="(" separator="," close=")">
+            #{s, jdbcType=NUMERIC}
+        </foreach>
+    </update>
+</mapper>

@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -47,6 +48,39 @@ public class EssCoordApplyOtInfoServiceImpl implements EssCoordApplyOtInfoServic
             return mapper.selectOtItemList(new EssCoordApplyOtInfoDto());
         } catch (Exception e) {
             log.error("[EssCoordApplyOtInfoService] getOtItemList error", e);
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EssCoordApplyOtInfoDto> getFullList(EssCoordApplyOtInfoDto dto) {
+        try {
+            if (dto == null) {
+                dto = new EssCoordApplyOtInfoDto();
+            }
+            // Bản cũ mặc định FROM_DATE = TO_DATE = hôm nay.
+            String today = LocalDate.now().format(DATE_FORMAT);
+            if (dto.getStartDate() == null || dto.getStartDate().trim().isEmpty()) {
+                dto.setStartDate(today);
+            }
+            if (dto.getEndDate() == null || dto.getEndDate().trim().isEmpty()) {
+                dto.setEndDate(today);
+            }
+            return mapper.selectFullList(dto);
+        } catch (Exception e) {
+            log.error("[EssCoordApplyOtInfoService] getFullList error", e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> getShiftNameList() {
+        try {
+            return mapper.selectShiftNameList(new EssCoordApplyOtInfoDto());
+        } catch (Exception e) {
+            log.error("[EssCoordApplyOtInfoService] getShiftNameList error", e);
             return Collections.emptyList();
         }
     }

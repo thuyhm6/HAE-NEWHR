@@ -57,6 +57,14 @@
         <result column="CAR_ADDRESS_NAME" property="carAddressName" />
         <result column="CAR_ADDRESS_DETAIL" property="carAddressDetail" />
         <result column="CAR_ADDRESS_DETAIL_NAME" property="carAddressDetailName" />
+        <result column="SHIFT_NAME" property="shiftName" />
+        <result column="SHIFT_TIME" property="shiftTime" />
+        <result column="POST_FAMILY" property="postFamily" />
+        <result column="APPLY_DATE" property="applyDate" />
+        <result column="WEEKDAY_OT_TOTAIL" property="weekdayOtTotal" />
+        <result column="SATURDAY_OT_TOTAIL" property="saturdayOtTotal" />
+        <result column="WEEKEND_OT_TOTAIL" property="weekendOtTotal" />
+        <result column="HOILDAY_OT_TOTAIL" property="holidayOtTotal" />
     </resultMap>
 
     <resultMap id="ArOvertimeDefaultResultMap" type="com.ait.ar.attendanceMintenance.dto.ArOvertimeManagentDto">
@@ -143,6 +151,7 @@
         <result property="affirmLevel" column="AFFIRM_LEVEL" />
     </resultMap>
 
+    <!-- Màn viewApplyOtManagentByAnyApproverList: port điều kiện/cột từ select "getNullBatchOTTSTOAffirmInfoList" (sqlInfoApplyLeave.xml) dự án cũ. -->
     <select id="selectList" resultMap="ArOvertimeManagentResultMap"
             parameterType="com.ait.ar.attendanceMintenance.dto.ArOvertimeManagentDto">
         WITH FILTERED_OT AS (
@@ -154,15 +163,57 @@
                 A.CONFIRM_DATE, A.CONFIRM_BY, A.CONFIRM_IP, A.CPNY_ID, A.BATCH_YN,
                 A.BATCH_NO, A.DEDUCT_YN, A.SPECIAL_YN, A.OFFSET_YN, A.ADJUST_YN,
                 A.USECAR_YN, A.CAR_ADDRESS, A.CAR_ADDRESS_DETAIL,
-                E.EMPID, E.LOCAL_NAME, E.DEPTNO AS DEPT_NO, E.POST_GRADE_NO
+                E.EMPID, E.LOCAL_NAME, E.DEPTNO AS DEPT_NO, E.POST_GRADE_NO, E.POST_FAMILY
             FROM ESS_APPLY_OT A
             INNER JOIN HR_EMPLOYEE E ON E.PERSON_ID = A.PERSON_ID
             WHERE A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+              AND A.ACTIVITY = '1'
+              AND A.BATCH_YN &lt;&gt; 2
+              AND A.PERSON_ID NOT LIKE '111111%'
+              <!-- Phân quyền: phòng ban mình quản lý (kể cả con) hoặc phụ trách chấm công (giống bản cũ). -->
+              AND EXISTS (
+                  SELECT B1.DEPTID
+                    FROM HR_DEPARTMENT B1
+                   WHERE B1.DEPTNO = E.DEPTNO
+                   START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                              FROM HR_DEPARTMENT HRD
+                                             WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
+                  CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO
+                  UNION
+                  SELECT ASI.DEPTNO
+                    FROM AR_SUPERVISOR_INFO ASI
+                   WHERE ASI.DEPTNO = E.DEPTNO
+                     AND ASI.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+              )
             <if test="empId != null and empId != ''">
                 AND UPPER(E.EMPID) LIKE '%' || UPPER(#{empId, jdbcType=VARCHAR}) || '%'
             </if>
             <if test="localName != null and localName != ''">
                 AND CONVERTTOUNSIGN(UPPER(E.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{localName, jdbcType=VARCHAR})) || '%'
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    UPPER(E.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                    OR CONVERTTOUNSIGN(UPPER(E.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+                    OR CONVERTTOUNSIGN(UPPER(E.CHINESE_PINYIN)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+                )
+            </if>
+            <if test="deptNo != null and deptNo != ''">
+                AND EXISTS (
+                    SELECT 1
+                      FROM HR_DEPARTMENT D
+                     WHERE D.DEPTNO = E.DEPTNO
+                       AND D.ACTIVITY = 1
+                     START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                    CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
+                )
+            </if>
+            <!-- Bản cũ so tên ca với mã SY_CODE 400223 (không bao giờ khớp) - ở đây lọc theo mã ca của nhân viên. -->
+            <if test="shiftNo != null and shiftNo != ''">
+                AND E.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+            </if>
+            <if test="otTypeCode != null and otTypeCode != ''">
+                AND A.OT_TYPE_CODE = #{otTypeCode, jdbcType=VARCHAR}
             </if>
             <if test="fromDate != null and fromDate != ''">
                 AND A.APPLY_OT_DATE &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
@@ -172,6 +223,9 @@
             </if>
             <if test="affirmFlag != null and affirmFlag != ''">
                 AND TO_CHAR(A.AFFIRM_FLAG) = #{affirmFlag, jdbcType=VARCHAR}
+            </if>
+            <if test="cancelFlag != null and cancelFlag != ''">
+                AND TO_CHAR(A.AFFIRM_FLAG) &lt;&gt; '14014310'
             </if>
             <if test="confirmFlag != null and confirmFlag != ''">
                 AND TO_CHAR(A.CONFIRM_FLAG) = #{confirmFlag, jdbcType=VARCHAR}
@@ -237,11 +291,29 @@
             GET_GLOBAL_NAME(B.CAR_ADDRESS, #{lang, jdbcType=VARCHAR}) AS CAR_ADDRESS_NAME,
             B.CAR_ADDRESS_DETAIL,
             GET_GLOBAL_NAME(B.CAR_ADDRESS_DETAIL, #{lang, jdbcType=VARCHAR}) AS CAR_ADDRESS_DETAIL_NAME,
-            AGG.AFFIRM_STR
+            AGG.AFFIRM_STR,
+            B.POST_FAMILY,
+            TO_CHAR(B.APPLY_TIME, 'DD/MM/YYYY') AS APPLY_DATE,
+            GET_GLOBAL_NAME(GET_AR_SHIFTNO(B.PERSON_ID, TO_CHAR(B.APPLY_OT_DATE, 'YYYY/MM/DD'), B.CPNY_ID), #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
+            GET_AR_SHIFTNO_WORKTIME(GET_AR_SHIFTNO(B.PERSON_ID, TO_CHAR(B.APPLY_OT_DATE, 'YYYY/MM/DD'), B.CPNY_ID)) AS SHIFT_TIME,
+            GET_AR_OT_TOTAIL(TO_CHAR(B.APPLY_OT_DATE, 'YYYY/MM/DD'), B.CPNY_ID, B.PERSON_ID, '141444') AS WEEKDAY_OT_TOTAIL,
+            GET_AR_OT_TOTAIL(TO_CHAR(B.APPLY_OT_DATE, 'YYYY/MM/DD'), B.CPNY_ID, B.PERSON_ID, '141447') AS SATURDAY_OT_TOTAIL,
+            GET_AR_OT_TOTAIL(TO_CHAR(B.APPLY_OT_DATE, 'YYYY/MM/DD'), B.CPNY_ID, B.PERSON_ID, '141445') AS WEEKEND_OT_TOTAIL,
+            GET_AR_OT_TOTAIL(TO_CHAR(B.APPLY_OT_DATE, 'YYYY/MM/DD'), B.CPNY_ID, B.PERSON_ID, '141446') AS HOILDAY_OT_TOTAIL
         FROM FILTERED_OT B
         LEFT JOIN AFFIRM_AGG_DATA AGG ON B.APPLY_NO = AGG.APPLY_NO
-        ORDER BY B.CREATE_DATE DESC, B.EMPID
+        ORDER BY B.APPLY_TIME DESC, B.EMPID
     </select>
+
+    <!-- Port từ delete "delOtApplyAffirmForBatch" (sqlInfoApply.xml) dự án cũ: xóa mềm ACTIVITY = 0. -->
+    <update id="softDeleteOvertimeApply">
+        UPDATE ESS_APPLY_OT
+           SET ACTIVITY = 0,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE
+         WHERE APPLY_NO = #{applyNo, jdbcType=VARCHAR}
+    </update>
 
     <select id="selectListOver" resultMap="ArOvertimeManagentResultMap"
             parameterType="com.ait.ar.attendanceMintenance.dto.ArOvertimeManagentDto">
@@ -390,7 +462,7 @@
             '' AS AFFIRM_STR
         FROM ESS_APPLY_OT A
         INNER JOIN HR_EMPLOYEE E ON E.PERSON_ID = A.PERSON_ID
-        WHERE TO_CHAR(A.APPLY_NO) = #{applyNo, jdbcType=VARCHAR}
+        WHERE A.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
     </select>
 
     <select id="selectApprovalInfo" resultMap="ApprovalInfoResultMap">
@@ -469,7 +541,7 @@
                 '' AS APPLY_PERSON_INFO,
                 '' AS ACTIVITY,
                 '' AS AFFIRM_FLAG_NAME,
-                GET_LOCAL_NAME_BY_PERSONID(B.CONFIRM_BY, #{lang, jdbcType=VARCHAR}) AS AFFIRM_NAME,
+                GET_LOCAL_NAME_BY_PERSONID(B.CONFIRM_BY, #{cpnyId, jdbcType=VARCHAR}) AS AFFIRM_NAME,
                 'HR' AS DEPTNAME,
                 '' AS APPLY_AFFIRM_FLAG_NO,
                 '' AS APPLY_AFFIRM_FLAG,
@@ -528,7 +600,7 @@
             '' AS AFFIRM_STR
         FROM ESS_APPLY_OT_OVER A
         INNER JOIN HR_EMPLOYEE E ON E.PERSON_ID = A.PERSON_ID
-        WHERE TO_CHAR(A.APPLY_NO) = #{applyNo, jdbcType=VARCHAR}
+        WHERE A.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
     </select>
 
     <select id="selectApprovalInfoOver" resultMap="ApprovalInfoResultMap">
@@ -607,7 +679,7 @@
                 '' AS APPLY_PERSON_INFO,
                 '' AS ACTIVITY,
                 '' AS AFFIRM_FLAG_NAME,
-                GET_LOCAL_NAME_BY_PERSONID(B.CONFIRM_BY, #{lang, jdbcType=VARCHAR}) AS AFFIRM_NAME,
+                GET_LOCAL_NAME_BY_PERSONID(B.CONFIRM_BY, #{cpnyId, jdbcType=VARCHAR}) AS AFFIRM_NAME,
                 'HR' AS DEPTNAME,
                 '' AS APPLY_AFFIRM_FLAG_NO,
                 '' AS APPLY_AFFIRM_FLAG,

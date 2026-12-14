@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.ait.evs.manage.mapper.EvsCommonMapper">
+
+    <resultMap id="EvsCodeOptionResultMap" type="com.ait.evs.manage.dto.EvsCodeOptionDto">
+        <result column="CODE"  property="code" jdbcType="VARCHAR" />
+        <result column="NAME"  property="name" jdbcType="VARCHAR" />
+    </resultMap>
+
+    <!-- Port từ select "getEvsParamByResume" (sqlHrm.xml) + OCC_GROUP_SQL/GROUP_SQL/LIST_TYPE_SQL
+         (EvsManageCtroller) dự án cũ. Trả CODE_NO gốc (bản cũ bọc nháy đơn để ghép IN (...)). -->
+    <select id="selectParamCodes" resultMap="EvsCodeOptionResultMap">
+        SELECT EVS.CODE_NO   CODE,
+               EVS.CODE_NAME NAME
+          FROM EVS_PARAM EVS
+         WHERE EVS.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+           AND EVS.PARAM_TYPE = #{paramType, jdbcType=VARCHAR}
+           AND EVS.ACTIVITY = 1
+         ORDER BY TO_NUMBER(EVS.SEQ)
+    </select>
+
+    <!-- Port từ select "getEvsDeptnoByResume" (sqlHrm.xml) dự án cũ - limit EVS_DEPT1..4. -->
+    <select id="selectAffirmDepts" resultMap="EvsCodeOptionResultMap">
+        SELECT DISTINCT OBJ.DEPTNO   CODE,
+               OBJ.DEPTNAME NAME
+          FROM EVS_OBJECT OBJ
+         WHERE OBJ.SEQ IN (SELECT EVS.EVS_OBJECT_SEQ
+                             FROM EVS_AFFIRM EVS
+                            WHERE EVS.RESUME_SEQ   = #{resumeSeq, jdbcType=VARCHAR}
+                              AND EVS.AFFIRM_LEVEL = #{affirmLevel, jdbcType=VARCHAR}
+                              AND EVS.AFFIRMOR_ID  = #{adminID, jdbcType=VARCHAR})
+         ORDER BY 2
+    </select>
+</mapper>

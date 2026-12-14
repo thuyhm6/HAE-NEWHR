@@ -3,16 +3,23 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 export interface AttendancePersonalRow {
-  pkNo?: string;
   empId?: string;
   localName?: string;
   deptName?: string;
-  itemNo?: string;
   itemName?: string;
+  /** DD/MM/YYYY */
   arDateStr?: string;
+  shiftName?: string;
+  shiftTime?: string;
+  /** DD/MM/YYYY HH24:MI */
   indoorTime?: string;
   outdoorTime?: string;
+  /** QUANTITY */
   workHour?: string;
+  /** DAY | HOUR | MINUTES | TIME */
+  unit?: string;
+  nightWorkHours?: string;
+  lockYn?: string;
 }
 
 export interface AttendancePersonalFilter {
@@ -29,32 +36,20 @@ export interface AttendanceItemOption {
 const LIST_URL = '/ess/infoApplyAttendance/api/attendancePersonal/list';
 const ITEMS_URL = '/ess/infoApplyAttendance/api/attendancePersonal/items';
 
-/**
- * NV tự tra cứu lịch sử chấm công cá nhân (đi trễ/về sớm/quên quẹt thẻ...) -
- * port lại từ ess/infoApplyAttendance/viewAttendancePersonalInfoList.html
- * (Thymeleaf, đã xoá) sang Angular + NG-ZORRO. Gọi lại nguyên vẹn API JSON
- * sẵn có.
- */
+/** NV tự tra cứu chấm công cá nhân - port viewAttendancePersonalInfoList.jsp (Hanwha_HAE). */
 @Injectable({ providedIn: 'root' })
 export class AttendancePersonalInfoListService {
   private readonly http = inject(HttpClient);
 
   getList(filter: AttendancePersonalFilter): Promise<AttendancePersonalRow[]> {
-    return firstValueFrom(this.http.get<AttendancePersonalRow[]>(LIST_URL, { params: this.toHttpParams({ ...filter }) }));
+    const params: Record<string, string> = {};
+    Object.entries(filter).forEach(([k, v]) => {
+      if (v) params[k] = v;
+    });
+    return firstValueFrom(this.http.get<AttendancePersonalRow[]>(LIST_URL, { params }));
   }
 
   getItemOptions(): Promise<AttendanceItemOption[]> {
     return firstValueFrom(this.http.get<AttendanceItemOption[]>(ITEMS_URL));
-  }
-
-  private toHttpParams(filter: Record<string, string | undefined>): Record<string, string> {
-    const params: Record<string, string> = {};
-    Object.keys(filter).forEach((key) => {
-      const value = filter[key];
-      if (value !== undefined && value !== null && value !== '') {
-        params[key] = value;
-      }
-    });
-    return params;
   }
 }

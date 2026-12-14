@@ -91,6 +91,42 @@ export const routes: Routes = [
           ),
       },
       {
+        // /ess/viewDept/monthCountInfoList - xem EssViewDeptController#viewMonthCountInfoList().
+        // Thống kê vào làm / nghỉ việc theo tháng (gộp monthCountInfoList + monthResignCountInfoList cũ).
+        path: 'ess/viewDept/monthCountInfoList',
+        loadComponent: () =>
+          import('./pages/ess/month-count-info-list/month-count-info-list.component').then(
+            (m) => m.MonthCountInfoListComponent,
+          ),
+      },
+      {
+        // /hrm/empinfo/employeeSearch - xem HrEmployeeSearchController#viewEmployeeSearch().
+        // Giống ManageCountInfoList nhưng HR xem toàn công ty.
+        path: 'hrm/empinfo/employeeSearch',
+        loadComponent: () =>
+          import('./pages/hrm/empinfo/employee-search/employee-search.component').then(
+            (m) => m.EmployeeSearchComponent,
+          ),
+      },
+      {
+        // /hrm/approve/hrCountInfoList - xem HrCountInfoController#viewHrCountInfoList().
+        // Giống ess/viewDept/monthCountInfoList nhưng HR xem toàn công ty.
+        path: 'hrm/approve/hrCountInfoList',
+        loadComponent: () =>
+          import('./pages/hrm/approve/hr-count-info-list/hr-count-info-list.component').then(
+            (m) => m.HrCountInfoListComponent,
+          ),
+      },
+      {
+        // /hrm/approve/ManageCountInfoList - xem HrManageCountInfoController#viewManageCountInfoList().
+        // Quản lý thống kê nhân sự toàn công ty: cột mặc định + chọn thêm cột hiển thị + xuất Excel.
+        path: 'hrm/approve/ManageCountInfoList',
+        loadComponent: () =>
+          import('./pages/hrm/approve/hr-manage-count-info-list/hr-manage-count-info-list.component').then(
+            (m) => m.HrManageCountInfoListComponent,
+          ),
+      },
+      {
         // /ess/viewDept/viewDeptPersonalInfoManageList - xem EssViewDeptController#viewDeptPersonalInfoManageList.
         path: 'ess/viewDept/viewDeptPersonalInfoManageList',
         loadComponent: () =>
@@ -104,6 +140,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/ess/emp-calendar/emp-calendar.component').then(
             (m) => m.EmpCalendarComponent,
+          ),
+      },
+      {
+        // /ess/viewDept/viewUseOfAnnualLeaveList - xem EssUseOfAnnualLeaveController#viewUseOfAnnualLeaveList.
+        path: 'ess/viewDept/viewUseOfAnnualLeaveList',
+        loadComponent: () =>
+          import('./pages/ess/use-of-annual-leave-list/use-of-annual-leave-list.component').then(
+            (m) => m.UseOfAnnualLeaveListComponent,
           ),
       },
       {
@@ -187,6 +231,14 @@ export const routes: Routes = [
           ),
       },
       {
+        // /ess/arConfirm/viewSickLeaveProofConfirmList - xem EssLeaveConfirmController#viewSickLeaveProofConfirmList().
+        path: 'ess/arConfirm/viewSickLeaveProofConfirmList',
+        loadComponent: () =>
+          import('./pages/ess/sick-leave-proof-confirm/sick-leave-proof-confirm.component').then(
+            (m) => m.SickLeaveProofConfirmComponent,
+          ),
+      },
+      {
         // /ess/arConfirm/viewPOtApplyInfoConfirmList - xem EssOtConfirmController#viewPOtApplyInfoConfirmList.
         path: 'ess/arConfirm/viewPOtApplyInfoConfirmList',
         loadComponent: () =>
@@ -259,9 +311,8 @@ export const routes: Routes = [
       },
       {
         // /ess/infoApply/viewApplyOTBatchInfoHAEList - xem
-        // EssInfoApplyController#viewApplyOTBatchInfoHAEList. Dùng chung
-        // OtAttendanceReportListComponent với viewCoordApplyOtInfoList (2
-        // trang trùng lặp 100% cấu trúc backend) - chọn API qua route data.
+        // EssInfoApplyController#viewApplyOTBatchInfoHAEList. Dùng
+        // OtAttendanceReportListComponent - chọn API qua route data.
         path: 'ess/infoApply/viewApplyOTBatchInfoHAEList',
         loadComponent: () =>
           import('./pages/ess/ot-attendance-report-list/ot-attendance-report-list.component').then(
@@ -274,13 +325,13 @@ export const routes: Routes = [
       },
       {
         // /ess/infoApply/viewCoordApplyOtInfoList - xem
-        // EssInfoApplyController#viewCoordApplyOtInfoList.
+        // EssInfoApplyController#viewCoordApplyOtInfoList. Port lại theo JSP cũ
+        // (bố cục cột/bộ lọc khác viewApplyOTBatchInfoHAEList nên tách component riêng).
         path: 'ess/infoApply/viewCoordApplyOtInfoList',
         loadComponent: () =>
-          import('./pages/ess/ot-attendance-report-list/ot-attendance-report-list.component').then(
-            (m) => m.OtAttendanceReportListComponent,
+          import('./pages/ess/coord-apply-ot-info-list/coord-apply-ot-info-list.component').then(
+            (m) => m.CoordApplyOtInfoListComponent,
           ),
-        data: { apiBase: '/ess/infoApply/api/coordOt', exportFileName: 'coord_apply_ot_export' },
       },
       {
         // /ess/infoApply/viewPersonOtApplyInfoList - xem
@@ -330,6 +381,17 @@ export const routes: Routes = [
           ),
       },
       {
+        // /ess/infoApplyAttendance/viewSSTApplyBussiness - xem
+        // EssInfoApplyAttendanceController#viewSSTApplyBussiness. Dùng chung form xin nghỉ ở chế độ
+        // "Đi công tác" (loại 124851 cố định) giống viewSSTApplyBussiness.jsp.
+        path: 'ess/infoApplyAttendance/viewSSTApplyBussiness',
+        data: { sstMode: 'business' },
+        loadComponent: () =>
+          import('./pages/ess/sst-leave-apply/sst-leave-apply.component').then(
+            (m) => m.SstLeaveApplyComponent,
+          ),
+      },
+      {
         // /ess/infoApplyAttendance/viewSSTApplyAttendance - xem
         // EssInfoApplyAttendanceController#viewSSTApplyAttendance.
         path: 'ess/infoApplyAttendance/viewSSTApplyAttendance',
@@ -341,9 +403,8 @@ export const routes: Routes = [
       {
         // /ess/infoApply/viewPOtApplyInfoList - xem
         // EssInfoApplyController#viewPOtApplyInfoList. Dùng chung
-        // MyOtApplyListComponent với viewPiciOtAffirmPBatchList (2 trang
-        // trùng lặp 100% cấu trúc backend) - chọn API/route/variant qua route
-        // data.
+        // MyOtApplyListComponent với viewSSTOtApplyInfoList (2 JSP trùng lặp,
+        // khác bảng ESS_APPLY_OT / ESS_APPLY_OT_OVER) - chọn API/route/variant qua route data.
         path: 'ess/infoApply/viewPOtApplyInfoList',
         loadComponent: () =>
           import('./pages/ess/my-ot-apply-list/my-ot-apply-list.component').then(
@@ -353,12 +414,24 @@ export const routes: Routes = [
           apiBase: '/ess/infoApply/api/myOtApply',
           detailVariant: 'ot',
           applyRoute: '/ess/infoApply/viewSSTOtApplyInfo',
+          applyLabelKey: 'ess.infoApply.title.overtimeApply',
         },
       },
       {
         // /ess/infoApply/viewPiciOtAffirmPBatchList - xem
-        // EssInfoApplyController#viewPiciOtAffirmPBatchList.
+        // EssInfoApplyController#viewPiciOtAffirmPBatchList. JSP cũ là danh sách tăng ca
+        // (AR_DETAIL_HAE_OT) giống viewPersonOtApplyInfoList -> dùng chung PersonOtApplyInfoListComponent.
         path: 'ess/infoApply/viewPiciOtAffirmPBatchList',
+        loadComponent: () =>
+          import('./pages/ess/person-ot-apply-info-list/person-ot-apply-info-list.component').then(
+            (m) => m.PersonOtApplyInfoListComponent,
+          ),
+        data: { otSource: 'over' },
+      },
+      {
+        // /ess/infoApply/viewSSTOtApplyInfoList - xem
+        // EssInfoApplyController#viewSSTOtApplyInfoList. Danh sách đơn tăng ca vượt (ESS_APPLY_OT_OVER).
+        path: 'ess/infoApply/viewSSTOtApplyInfoList',
         loadComponent: () =>
           import('./pages/ess/my-ot-apply-list/my-ot-apply-list.component').then(
             (m) => m.MyOtApplyListComponent,
@@ -367,6 +440,7 @@ export const routes: Routes = [
           apiBase: '/ess/infoApply/api/myOtApplyOver',
           detailVariant: 'otOver',
           applyRoute: '/ess/infoApply/viewSSTOtApplyInfoTx',
+          applyLabelKey: 'ess.infoApply.overtime_over',
         },
       },
       {
@@ -563,12 +637,22 @@ export const routes: Routes = [
       },
       {
         // /ar/attendanceMintenance/addEmpShiftView - xem
-        // ArScheduleHaeController#addEmpShiftView(). CRUD xếp ca làm việc cho
-        // nhân viên theo tháng, import Excel hàng loạt.
+        // ArEmpShiftController#addEmpShiftView(). Xếp ca theo nhân viên / phòng ban /
+        // nhóm động / tổ (port addEmpShiftView.jsp), import / xuất Excel.
         path: 'ar/attendanceMintenance/addEmpShiftView',
         loadComponent: () =>
           import('./pages/ar/add-emp-shift/add-emp-shift.component').then(
             (m) => m.AddEmpShiftComponent,
+          ),
+      },
+      {
+        // /ar/attendanceMintenance/viewEmpCalendar - xem
+        // ArEmpShiftController#viewEmpCalendar(). Lịch cá nhân có thể sửa ca / loại ngày
+        // (port viewEmpCalendar.jsp), hỗ trợ sửa cho nhiều nhân viên.
+        path: 'ar/attendanceMintenance/viewEmpCalendar',
+        loadComponent: () =>
+          import('./pages/ar/emp-calendar-maint/emp-calendar-maint.component').then(
+            (m) => m.EmpCalendarMaintComponent,
           ),
       },
       // ===== Module `ar` (attendance/chấm công) - Batch Q =====
@@ -626,11 +710,26 @@ export const routes: Routes = [
       },
       // ===== Module `ar` (attendance/chấm công) - Batch R =====
       {
-        // /ar/attendanceSettings/viewArItem - xem ArItemController#viewArItem().
-        // CRUD phẳng danh mục Hạng mục chấm công.
+        // /ar/attendanceSettings/viewItem - xem ArItemController#viewItem().
+        // Hạng mục chấm công (port viewItem.jsp).
+        path: 'ar/attendanceSettings/viewItem',
+        loadComponent: () =>
+          import('./pages/ar/ar-item/ar-item.component').then((m) => m.ArItemComponent),
+      },
+      {
+        // Alias cũ /ar/attendanceSettings/viewArItem - xem ArItemController#viewItem().
         path: 'ar/attendanceSettings/viewArItem',
         loadComponent: () =>
           import('./pages/ar/ar-item/ar-item.component').then((m) => m.ArItemComponent),
+      },
+      {
+        // /ar/attendanceSettings/viewItemParamList - xem ArItemParamController#viewItemParamList().
+        // Tham số hạng mục chấm công (port viewItemParamList.jsp).
+        path: 'ar/attendanceSettings/viewItemParamList',
+        loadComponent: () =>
+          import('./pages/ar/ar-item-param-list/ar-item-param-list.component').then(
+            (m) => m.ArItemParamListComponent,
+          ),
       },
       {
         // /ar/attendanceSettings/viewCycle - xem
@@ -669,6 +768,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/ar/vac-emp-list/vac-emp-list.component').then(
             (m) => m.VacEmpListComponent,
+          ),
+      },
+      {
+        // /ar/attendanceSettings/viewAttendanceEmpSpecial - xem ArAttendanceEmpSpecialController#viewAttendanceEmpSpecial().
+        path: 'ar/attendanceSettings/viewAttendanceEmpSpecial',
+        loadComponent: () =>
+          import('./pages/ar/attendance-emp-special/attendance-emp-special.component').then(
+            (m) => m.AttendanceEmpSpecialComponent,
           ),
       },
       {
@@ -822,8 +929,8 @@ export const routes: Routes = [
       // ===== Module `hrm` - Batch 2 (contract) =====
       {
         // /hrm/contractInfo/viewNOContractInfo - xem
-        // HrContractController#viewNOContractInfo(). CRUD đầy đủ
-        // (Thêm/Sửa/Xóa/Xem) danh sách hợp đồng lao động.
+        // HrContractController#viewNOContractInfo() (API: HrContractInfoController).
+        // Ký kết hợp đồng cho nhân viên chưa có hợp đồng (sửa trên lưới).
         path: 'hrm/contractInfo/viewNOContractInfo',
         loadComponent: () =>
           import('./pages/hrm/contract/no-contract-info/no-contract-info.component').then(
@@ -832,8 +939,8 @@ export const routes: Routes = [
       },
       {
         // /hrm/contractInfo/viewExpiredContract - xem
-        // HrContractController#viewExpiredContract(). Danh sách hợp đồng sắp
-        // hết hạn (mặc định lọc 7 ngày tới) + chức năng Gia hạn.
+        // HrContractController#viewExpiredContract() (API: HrContractInfoController).
+        // Gia hạn hợp đồng sắp hết hạn (sửa trên lưới + Ký kết).
         path: 'hrm/contractInfo/viewExpiredContract',
         loadComponent: () =>
           import('./pages/hrm/contract/expired-contract/expired-contract.component').then(
@@ -842,12 +949,22 @@ export const routes: Routes = [
       },
       {
         // /hrm/contractInfo/viewContractInfoForSearch - xem
-        // HrContractController#viewContractInfoForSearch(). Tra cứu hợp đồng
-        // (chỉ xem, không CRUD).
+        // HrContractController#viewContractInfoForSearch() (API: HrContractInfoController).
+        // Tra cứu hợp đồng (chỉ xem).
         path: 'hrm/contractInfo/viewContractInfoForSearch',
         loadComponent: () =>
           import('./pages/hrm/contract/contract-search/contract-search.component').then(
             (m) => m.ContractSearchComponent,
+          ),
+      },
+      {
+        // /hrm/contractInfo/viewContractChangeList - xem
+        // HrContractInfoController#viewContractChangeList(). Thay đổi hợp đồng
+        // đang hiệu lực (sửa trên lưới + Ký kết).
+        path: 'hrm/contractInfo/viewContractChangeList',
+        loadComponent: () =>
+          import('./pages/hrm/contract/contract-change-list/contract-change-list.component').then(
+            (m) => m.ContractChangeListComponent,
           ),
       },
       // ===== Module `hrm` - Batch 3 (empinfo, phần 1/nhiều) =====
@@ -969,15 +1086,39 @@ export const routes: Routes = [
       },
       {
         // /hrm/empinfo/viewHAECardInfoList - xem
-        // HrEmpinfoController#viewHAECardInfoList(). Thẻ nhân sự (in). Tái sử
-        // dụng ManageEmpPositionInfoService (module ess) cho danh sách tìm
-        // kiếm. Bug thật đã sửa: field-name-mismatch khiến gần hết phần
-        // "Thông tin cá nhân" trên thẻ in luôn trống - xem ghi chú trong
-        // hae-card-info-list.service.ts.
+        // HrEmpinfoController#viewHAECardInfoList(). Thẻ nhân sự HAE (port
+        // viewHAECardInfoList.jsp) - API: HaeCardController#getCards().
         path: 'hrm/empinfo/viewHAECardInfoList',
         loadComponent: () =>
           import('./pages/hrm/empinfo/hae-card-info-list/hae-card-info-list.component').then(
             (m) => m.HaeCardInfoListComponent,
+          ),
+      },
+      {
+        // /hrm/recruitManage/viewRecruitIndex - xem
+        // HrRecruitResumeController#viewRecruitIndex(). Sơ đồ quy trình tuyển dụng.
+        path: 'hrm/recruitManage/viewRecruitIndex',
+        loadComponent: () =>
+          import('./pages/hrm/recruit-manage/recruit-index/recruit-index.component').then(
+            (m) => m.RecruitIndexComponent,
+          ),
+      },
+      {
+        // /hrm/recruitManage/viewResumeList - xem
+        // HrRecruitResumeController#viewResumeList(). Tổng hợp quyết định.
+        path: 'hrm/recruitManage/viewResumeList',
+        loadComponent: () =>
+          import('./pages/hrm/recruit-manage/resume-list/resume-list.component').then(
+            (m) => m.ResumeListComponent,
+          ),
+      },
+      {
+        // /hrm/recruitManage/viewExperienceList - xem
+        // HrRecruitResumeController#viewExperienceList(). Tra cứu quyết định.
+        path: 'hrm/recruitManage/viewExperienceList',
+        loadComponent: () =>
+          import('./pages/hrm/recruit-manage/experience-list/experience-list.component').then(
+            (m) => m.ExperienceListComponent,
           ),
       },
       {
@@ -1016,6 +1157,59 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/hrm/recruit-manage/recruit-batch-list/recruit-batch-list.component').then(
             (m) => m.RecruitBatchListComponent,
+          ),
+      },
+      {
+        // /hrm/recruit/addRecPageHub - xem HrRecruitController#addRecPageHub().
+        // Đăng ký hồ sơ ứng viên (danh sách + form, import Excel, upload CV).
+        path: 'hrm/recruit/addRecPageHub',
+        loadComponent: () =>
+          import('./pages/hrm/recruit/add-rec-page-hub/add-rec-page-hub.component').then(
+            (m) => m.AddRecPageHubComponent,
+          ),
+      },
+      {
+        // /hrm/recruit/resumeSelection - xem HrRecruitController#resumeSelection().
+        // Sàng lọc hồ sơ: chuyển sang "Sắp xếp phỏng vấn" hoặc "Lưu trữ".
+        path: 'hrm/recruit/resumeSelection',
+        loadComponent: () =>
+          import('./pages/hrm/recruit/resume-selection/resume-selection.component').then(
+            (m) => m.ResumeSelectionComponent,
+          ),
+      },
+      {
+        // /hrm/recruit/resumeSearch - xem HrRecruitController#resumeSearch().
+        path: 'hrm/recruit/resumeSearch',
+        loadComponent: () =>
+          import('./pages/hrm/recruit/resume-search/resume-search.component').then(
+            (m) => m.ResumeSearchComponent,
+          ),
+      },
+      {
+        // /hrm/recruit/interviewSchedule - xem HrRecruitController#interviewSchedule().
+        // Sắp xếp lịch phỏng vấn + chọn tối đa 5 người phỏng vấn.
+        path: 'hrm/recruit/interviewSchedule',
+        loadComponent: () =>
+          import('./pages/hrm/recruit/interview-schedule/interview-schedule.component').then(
+            (m) => m.InterviewScheduleComponent,
+          ),
+      },
+      {
+        // /hrm/recruit/interviewProcess - xem HrRecruitController#interviewProcess().
+        // Người phỏng vấn chấm điểm / duyệt / từ chối.
+        path: 'hrm/recruit/interviewProcess',
+        loadComponent: () =>
+          import('./pages/hrm/recruit/interview-process/interview-process.component').then(
+            (m) => m.InterviewProcessComponent,
+          ),
+      },
+      {
+        // /hrm/recruit/recHrConfirm - xem HrRecruitController#recHrConfirm().
+        // Nhân sự xác nhận: thông qua -> sinh mã NV + tạo hồ sơ nhân viên tuyển dụng.
+        path: 'hrm/recruit/recHrConfirm',
+        loadComponent: () =>
+          import('./pages/hrm/recruit/rec-hr-confirm/rec-hr-confirm.component').then(
+            (m) => m.RecHrConfirmComponent,
           ),
       },
       {
@@ -1068,6 +1262,24 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/evs/evs-affirmor-setup/evs-affirmor-setup.component').then(
             (m) => m.EvsAffirmorSetupComponent,
+          ),
+      },
+      {
+        // /evs/manage/viewEvsConfirmSetupList - xem EvsManageController#viewEvsConfirmSetupList().
+        // Thiết lập người xác nhận (EVS_OBJECT_CONFIRM) - port viewEvsConfirmSetupList.jsp.
+        path: 'evs/manage/viewEvsConfirmSetupList',
+        loadComponent: () =>
+          import('./pages/evs/evs-confirm-setup-list/evs-confirm-setup-list.component').then(
+            (m) => m.EvsConfirmSetupListComponent,
+          ),
+      },
+      {
+        // /evs/manage/viewEvsTargetInfoList - xem EvsManageController#viewEvsTargetInfoList().
+        // Tình trạng đăng ký mục tiêu - port viewEvsTargetInfoList.jsp.
+        path: 'evs/manage/viewEvsTargetInfoList',
+        loadComponent: () =>
+          import('./pages/evs/evs-target-info-list/evs-target-info-list.component').then(
+            (m) => m.EvsTargetInfoListComponent,
           ),
       },
       {
@@ -1230,8 +1442,7 @@ export const routes: Routes = [
       },
       {
         // /evs/manage/viewEvsSchedulePanel - xem EvsManageController#viewEvsSchedulePanel().
-        // Lịch đánh giá - 3 tab CPNY/DEPT/EMP. Đổi UX inline-edit-trong-bảng
-        // + nút Lưu hàng loạt sang modal Thêm/Sửa lưu ngay từng dòng.
+        // Lịch đánh giá - 3 tab CPNY/DEPT/EMP, sửa trực tiếp trên lưới + nút Lưu như JSP cũ.
         path: 'evs/manage/viewEvsSchedulePanel',
         loadComponent: () =>
           import('./pages/evs/evs-schedule-panel/evs-schedule-panel.component').then(
@@ -1494,6 +1705,21 @@ export const routes: Routes = [
           ),
       },
       {
+        // /pa/workManagement/viewPaParamDownloud - xem
+        // PaParamUploadController#viewPaParamDownloud(). Import dữ liệu lương (nhiều hạng mục).
+        path: 'pa/workManagement/viewPaParamDownloud',
+        loadComponent: () =>
+          import('./pages/pa/pa-param-download/pa-param-download.component').then(
+            (m) => m.PaParamDownloadComponent,
+          ),
+      },
+      {
+        // /pa/salaryCanShu/viewHaoFengSetList - xem PaHaoFengController#viewHaoFengSetList(). Bậc lương.
+        path: 'pa/salaryCanShu/viewHaoFengSetList',
+        loadComponent: () =>
+          import('./pages/pa/pa-hao-feng-set/pa-hao-feng-set.component').then((m) => m.PaHaoFengSetComponent),
+      },
+      {
         // /sys/basicMaintenance/viewCodeManage - xem
         // SyCodeController#viewCodeManage(). Quản lý danh mục Code.
         path: 'sys/basicMaintenance/viewCodeManage',
@@ -1573,6 +1799,40 @@ export const routes: Routes = [
           ),
       },
       {
+        // /sys/notice/viewNoticeInfo - xem SyNoticeController#viewNoticeInfo().
+        // Thông báo (menuNo=2505 từ trang chủ ESS: chỉ xem thông báo hiệu lực).
+        path: 'sys/notice/viewNoticeInfo',
+        loadComponent: () =>
+          import('./pages/sys/notice-info/notice-info.component').then((m) => m.NoticeInfoComponent),
+      },
+      {
+        // /sys/notice/viewFeedbackComplaints - xem SyNoticeController#viewFeedbackComplaints().
+        // Trung tâm Góp ý / Khiếu nại (giới thiệu, hướng dẫn, gửi góp ý).
+        path: 'sys/notice/viewFeedbackComplaints',
+        loadComponent: () =>
+          import('./pages/sys/feedback-complaints/feedback-complaints.component').then(
+            (m) => m.FeedbackComplaintsComponent,
+          ),
+      },
+      {
+        // /sys/notice/viewFeedbackComplaintsList - xem SyNoticeController#viewFeedbackComplaintsList().
+        // Danh sách Góp ý / Khiếu nại.
+        path: 'sys/notice/viewFeedbackComplaintsList',
+        loadComponent: () =>
+          import('./pages/sys/feedback-complaints-list/feedback-complaints-list.component').then(
+            (m) => m.FeedbackComplaintsListComponent,
+          ),
+      },
+      {
+        // /sys/notice/viewPersonalDataConfirmList - xem SyNoticeController#viewPersonalDataConfirmList().
+        // Danh sách xác nhận đồng ý xử lý dữ liệu cá nhân (xem / in phiếu).
+        path: 'sys/notice/viewPersonalDataConfirmList',
+        loadComponent: () =>
+          import('./pages/sys/personal-data-confirm-list/personal-data-confirm-list.component').then(
+            (m) => m.PersonalDataConfirmListComponent,
+          ),
+      },
+      {
         // /org/orgManage/viewComposeOrg - xem OrgComposeController#viewComposeOrg().
         // Quản lý cơ cấu tổ chức theo phiên bản thay đổi.
         path: 'org/orgManage/viewComposeOrg',
@@ -1649,6 +1909,51 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/org/org-resume-process/org-resume-process.component').then(
             (m) => m.OrgResumeProcessComponent,
+          ),
+      },
+      {
+        // /org/orgManage/viewOrgExperirnceInsideList - xem OrgChangeProcessController#viewPage().
+        // Kiểm tra quyết định của phiên bản thay đổi.
+        path: 'org/orgManage/viewOrgExperirnceInsideList',
+        loadComponent: () =>
+          import('./pages/org/org-experience-inside-list/org-experience-inside-list.component').then(
+            (m) => m.OrgExperienceInsideListComponent,
+          ),
+      },
+      {
+        // /org/orgManage/viewOrgPreExperirnceInsideList - xem OrgChangeProcessController#viewPage().
+        // Kiểm tra quyết định dự kiến.
+        path: 'org/orgManage/viewOrgPreExperirnceInsideList',
+        loadComponent: () =>
+          import('./pages/org/org-pre-experience-inside-list/org-pre-experience-inside-list.component').then(
+            (m) => m.OrgPreExperienceInsideListComponent,
+          ),
+      },
+      {
+        // /org/orgManage/viewEmpChangeInfoList - xem OrgChangeProcessController#viewPage().
+        // Lịch sử thay đổi - cá nhân.
+        path: 'org/orgManage/viewEmpChangeInfoList',
+        loadComponent: () =>
+          import('./pages/org/org-emp-change-info-list/org-emp-change-info-list.component').then(
+            (m) => m.OrgEmpChangeInfoListComponent,
+          ),
+      },
+      {
+        // /org/orgManage/viewOrgChangeInfoList - xem OrgChangeProcessController#viewPage().
+        // Lịch sử thay đổi - phòng ban.
+        path: 'org/orgManage/viewOrgChangeInfoList',
+        loadComponent: () =>
+          import('./pages/org/org-change-info-list/org-change-info-list.component').then(
+            (m) => m.OrgChangeInfoListComponent,
+          ),
+      },
+      {
+        // /org/orgManage/viewCommonOrgTreeInfo?targetRel=viewChangeInfoList|viewOrgChangePanel - xem
+        // OrgChangeProcessController#viewPage(). Kiểm tra thay đổi / Lý lịch tổ chức (cây phòng ban dùng chung).
+        path: 'org/orgManage/viewCommonOrgTreeInfo',
+        loadComponent: () =>
+          import('./pages/org/org-common-tree-info/org-common-tree-info.component').then(
+            (m) => m.OrgCommonTreeInfoComponent,
           ),
       },
       {

@@ -72,17 +72,28 @@
            AND EC.ACTIVITY = '1'
            AND HR.PERSON_ID NOT LIKE '111111%'
            AND EC.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        <choose>
-            <when test="searchConfirmFlag != null and searchConfirmFlag != ''">
-                AND EC.CONFIRM_FLAG = #{searchConfirmFlag, jdbcType=VARCHAR}
-            </when>
-            <otherwise>
-                AND EC.CONFIRM_FLAG = '0'
-            </otherwise>
-        </choose>
+        <!-- Port từ select "viewAttendanceExList" (sqlAttendanceExConfirm.xml) dự án cũ: trạng thái rỗng = tất cả. -->
+        <if test="searchConfirmFlag != null and searchConfirmFlag != ''">
+            AND NVL(EC.CONFIRM_FLAG, '0') = #{searchConfirmFlag, jdbcType=VARCHAR}
+        </if>
+        <if test="searchDeptNo != null and searchDeptNo != ''">
+            AND EXISTS (SELECT 1
+                          FROM HR_DEPARTMENT D
+                         WHERE D.DEPTNO = HR.DEPTNO
+                           AND D.ACTIVITY = 1
+                         START WITH D.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
+                       CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+        </if>
         <if test="searchEmpId != null and searchEmpId != ''">
-            AND (UPPER(HR.EMPID) LIKE '%' || UPPER(#{searchEmpId, jdbcType=VARCHAR}) || '%'
-              OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%')
+            AND (CONVERTTOUNSIGN(UPPER(HR.EMPID)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%'
+              OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%'
+              OR CONVERTTOUNSIGN(UPPER(HR.ENGLISH_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="searchPostFamily != null and searchPostFamily != ''">
+            AND HR.POST_FAMILY = #{searchPostFamily, jdbcType=VARCHAR}
+        </if>
+        <if test="searchEmpTypeCode != null and searchEmpTypeCode != ''">
+            AND HR.EMP_TYPE_CODE = #{searchEmpTypeCode, jdbcType=VARCHAR}
         </if>
         <if test="fromDate != null and fromDate != ''">
             AND EC.AR_DATE_STR &gt;= TO_CHAR(TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'), 'YYYY/MM/DD')

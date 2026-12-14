@@ -1,0 +1,132 @@
+<div class="rsl-page">
+  <!-- ════ Thanh tìm kiếm ════ -->
+  <div class="rsl-search">
+    <div class="rsl-search-item">
+      <label for="rsl-start-date">{{ i18n.t('hrm.empinfo.REGISTRATION_DATE', 'Ngày đăng ký') }}</label>
+      <nz-date-picker id="rsl-start-date" nzSize="small" nzFormat="dd/MM/yyyy"
+        [ngModel]="filterStartDate()" (ngModelChange)="filterStartDate.set($event)"></nz-date-picker>
+      <span>~</span>
+      <nz-date-picker id="rsl-end-date" nzSize="small" nzFormat="dd/MM/yyyy"
+        [ngModel]="filterEndDate()" (ngModelChange)="filterEndDate.set($event)"></nz-date-picker>
+    </div>
+    <div class="rsl-search-item">
+      <label for="rsl-register-type">{{ i18n.t('hr.assignment.type', 'Quyết định') }}</label>
+      <nz-select id="rsl-register-type" nzSize="small" nzAllowClear class="rsl-select"
+        [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+        [ngModel]="filterRegisterType()" (ngModelChange)="filterRegisterType.set($event)">
+        @for (opt of registerTypeOptions(); track opt.codeNo) {
+          <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+        }
+      </nz-select>
+    </div>
+    <div class="rsl-search-item">
+      <label for="rsl-activity">{{ i18n.t('ar.viewcycle.title.zhuangtai', 'Trạng thái') }}</label>
+      <nz-select id="rsl-activity" nzSize="small" nzAllowClear class="rsl-select-sm"
+        [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+        [ngModel]="filterActivity()" (ngModelChange)="filterActivity.set($event)">
+        <nz-option nzValue="0" [nzLabel]="i18n.t('rsl.status.inProgress', 'In Progress')"></nz-option>
+        <nz-option nzValue="1" [nzLabel]="i18n.t('rsl.status.completed', 'Action Completed')"></nz-option>
+      </nz-select>
+    </div>
+  </div>
+
+  <!-- ════ Thanh nút ════ -->
+  <div class="rsl-toolbar">
+    <button id="rsl-search-btn" nz-button nzType="primary" nzSize="small" (click)="search()">
+      <span nz-icon nzType="search"></span> {{ i18n.t('common.search', 'Tìm kiếm') }}
+    </button>
+    <button id="rsl-add-btn" nz-button nzSize="small" (click)="newRecord()">
+      <span nz-icon nzType="plus"></span> {{ i18n.t('common.add', 'Thêm') }}
+    </button>
+    <button id="rsl-delete-btn" nz-button nzDanger nzSize="small" (click)="delete()">
+      <span nz-icon nzType="delete"></span> {{ i18n.t('common.delete', 'Xóa') }}
+    </button>
+    <button id="rsl-save-btn" nz-button nzType="primary" nzSize="small" [nzLoading]="saving()" (click)="save()">
+      <span nz-icon nzType="save"></span> {{ i18n.t('common.save', 'Lưu') }}
+    </button>
+    <button id="rsl-export-btn" nz-button nzSize="small" (click)="exportExcel()">
+      <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+    </button>
+  </div>
+
+  <div class="rsl-body">
+    <!-- ════ Bảng bên trái ════ -->
+    <div class="rsl-left">
+      <div class="rsl-total">Total: {{ rows().length }}</div>
+      <nz-table id="rsl-table" #rslTable nzSize="small" nzBordered
+        [nzData]="rows()" [nzLoading]="loading()"
+        [nzPageSize]="defaultPageSize" [nzPageSizeOptions]="pageSizeOptions" [nzShowSizeChanger]="true"
+        [nzNoResult]="i18n.t('common.noData', 'Không có dữ liệu')"
+        [nzScroll]="{ x: '760px', y: 'calc(100vh - 330px)' }">
+        <thead>
+          <tr>
+            <th nzWidth="50px" class="rsl-center">No.</th>
+            <th nzWidth="120px">{{ i18n.t('hrm.empinfo.AUTOMATIC_PROCESSINF_CODE.Z', 'Mã tự động xử lý') }}</th>
+            <th nzWidth="100px">{{ i18n.t('hrm.empinfo.REGISTRATION_DATE', 'Ngày đăng ký') }}</th>
+            <th nzWidth="140px">{{ i18n.t('hr.assignment.type', 'Quyết định') }}</th>
+            <th nzWidth="100px">{{ i18n.t('display.emp.ben.effectivedate', 'Ngày hiệu lực') }}</th>
+            <th nzWidth="120px">{{ i18n.t('ar.viewcycle.title.zhuangtai', 'Trạng thái') }}</th>
+            <th>{{ i18n.t('hrm.empinfo.ORDER_OUTLINE.Z', 'Tổng hợp quyết định') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rslTable.data; track row.seq; let i = $index) {
+            <tr class="rsl-row" [class.rsl-row-selected]="row.seq === selectedSeq()" (click)="selectRow(row)">
+              <td class="rsl-center">{{ (rslTable.nzPageIndex - 1) * rslTable.nzPageSize + i + 1 }}</td>
+              <td>{{ row.registerCode }}</td>
+              <td>{{ row.registerInfo }}</td>
+              <td>{{ row.registerTypeName }}</td>
+              <td>{{ row.registerDate }}</td>
+              <td>{{ row.activityName }}</td>
+              <td>{{ row.remark }}</td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+
+    <!-- ════ Form chi tiết bên phải (viewAddResumeInfo.jsp) ════ -->
+    <div class="rsl-right">
+      <table class="rsl-form">
+        <tr>
+          <th>{{ i18n.t('hrm.empinfo.AUTOMATIC_PROCESSINF_CODE.Z', 'Mã tự động xử lý') }}</th>
+          <td><input id="rsl-form-code" nz-input nzSize="small" readonly [value]="formRegisterCode()" /></td>
+          <th>{{ i18n.t('hrm.empinfo.REGISTRATION_DATE', 'Ngày đăng ký') }}</th>
+          <td><input id="rsl-form-info" nz-input nzSize="small" readonly [value]="formRegisterInfo()" /></td>
+        </tr>
+        <tr>
+          <th>{{ i18n.t('hr.assignment.type', 'Quyết định') }}</th>
+          <td>
+            <nz-select id="rsl-form-type" nzSize="small" nzAllowClear class="rsl-full"
+              [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+              [ngModel]="formRegisterType()" (ngModelChange)="formRegisterType.set($event)">
+              @for (opt of registerTypeOptions(); track opt.codeNo) {
+                <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+              }
+            </nz-select>
+          </td>
+          <th class="rsl-required">{{ i18n.t('display.emp.ben.effectivedate', 'Ngày hiệu lực') }}</th>
+          <td>
+            <nz-date-picker id="rsl-form-date" nzSize="small" nzFormat="dd/MM/yyyy" class="rsl-full"
+              [ngModel]="formRegisterDate()" (ngModelChange)="formRegisterDate.set($event)"></nz-date-picker>
+          </td>
+        </tr>
+        <tr>
+          <th>{{ i18n.t('ar.viewcycle.title.zhuangtai', 'Trạng thái') }}</th>
+          <td colspan="3">
+            <span id="rsl-form-status" [class.rsl-status-done]="isCompleted()">
+              {{ formActivityName() || i18n.t('rsl.status.inProgress', 'In Progress') }}
+            </span>
+          </td>
+        </tr>
+        <tr>
+          <th>{{ i18n.t('hrm.empinfo.ORDER_OUTLINE.Z', 'Tổng hợp quyết định') }}</th>
+          <td colspan="3">
+            <textarea id="rsl-form-remark" nz-input rows="4" maxlength="1000"
+              [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)"></textarea>
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+</div>

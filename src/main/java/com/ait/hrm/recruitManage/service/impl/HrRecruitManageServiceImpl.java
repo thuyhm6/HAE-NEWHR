@@ -1,5 +1,6 @@
 package com.ait.hrm.recruitManage.service.impl;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.util.CollectionUtil;
 
 import com.ait.hrm.recruitManage.dto.HrEmployeeRecruitDto;
@@ -358,7 +359,7 @@ public class HrRecruitManageServiceImpl implements HrRecruitManageService {
         int successCount = 0;
         int errorCount = 0;
         StringBuilder errors = new StringBuilder();
-        try (Workbook wb = new XSSFWorkbook(file.getInputStream())) {
+        try (Workbook wb = ExcelUploadUtil.open(file)) {
             Sheet sheet = wb.getSheetAt(0);
             // Bỏ qua 1 dòng đầu (header)
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {
@@ -557,7 +558,7 @@ public class HrRecruitManageServiceImpl implements HrRecruitManageService {
         int successCount = 0;
         int errorCount = 0;
         StringBuilder errors = new StringBuilder();
-        try (Workbook wb = new XSSFWorkbook(file.getInputStream())) {
+        try (Workbook wb = ExcelUploadUtil.open(file)) {
             Sheet sheet = wb.getSheetAt(0);
             // Bỏ qua dòng đầu (header)
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {

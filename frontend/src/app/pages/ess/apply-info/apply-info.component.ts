@@ -100,7 +100,6 @@ export class ApplyInfoComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.search();
   }
 
   private toApiDate(value: Date | null): string | undefined {

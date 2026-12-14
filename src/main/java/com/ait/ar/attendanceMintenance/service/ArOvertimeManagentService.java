@@ -38,6 +38,9 @@ public interface ArOvertimeManagentService {
 
     Map<String, Object> cancelBatchOvertimeApply(List<String> applyNos);
 
+    /** Nút "Xóa" màn viewApplyOtManagentByAnyApproverList - port delOtApplyAffirmForBatch dự án cũ. */
+    void deleteBatchOvertimeApply(List<String> applyNos);
+
     Map<String, Object> cancelBatchOvertimeApplyOver(List<String> applyNos);
 
     void resubmitOvertimeApply(ArOvertimeManagentDto dto);

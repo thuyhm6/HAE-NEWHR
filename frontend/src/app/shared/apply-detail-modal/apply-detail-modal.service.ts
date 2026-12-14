@@ -28,6 +28,11 @@ export interface ApplyDetailInfo {
 
 export interface ApprovalRow {
   affirmLevel?: string | number;
+  /** 1 = Duyệt, 2 = Hiệp nghị, 3 = Thông báo, 4 = Đề xuất; rỗng = dòng HR xác nhận (affirmLevel = 100). */
+  affirmType?: string;
+  /** TITLE / APPLY_PERSON_INFO của SY_AFFIRM_EMAIL - dùng cho phần Tiêu đề / Người xin phép. */
+  title?: string;
+  applyPersonInfo?: string;
   affirmTypeName?: string;
   affirmFlagName?: string;
   affirmName?: string;

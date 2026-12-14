@@ -1,0 +1,115 @@
+<nz-modal [nzVisible]="visible()" [nzTitle]="title()" nzWidth="1000px" (nzOnCancel)="close()">
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="loading()">
+      <!-- viewPersonalInfoHead_evs.jsp -->
+      <div class="etim-title">{{ i18n.t('hr.viewPersonalInfo.title.PERSONAL_INFORMATION', 'Thông tin cá nhân') }}</div>
+      <table class="etim-table">
+        <tr>
+          <th colspan="2">{{ i18n.t('evs.viewPersonalInfoHead_evsProbation.ZHIYUANJIBENXINXI.a', 'Thông tin cơ bản') }}</th>
+          <th colspan="2">{{ i18n.t('hrm.empinfo.Evaluation_items', 'Hạng mục đánh giá') }}</th>
+        </tr>
+        <tr>
+          <td class="etim-label">{{ i18n.t('alert.pa.pasalarycanshu.xingming', 'Họ tên') }}</td>
+          <td>{{ info()?.localName }}</td>
+          <td class="etim-label">{{ i18n.t('hrm.empinfo.Evaluation_year', 'Năm đánh giá') }}</td>
+          <td>{{ info()?.evsYear }}</td>
+        </tr>
+        <tr>
+          <td class="etim-label">{{ i18n.t('hr.viewCompetence.title.LANGUAGE_LEVEL_NAME', 'Cấp bậc') }}</td>
+          <td>{{ info()?.postGradeName }}</td>
+          <td class="etim-label">{{ i18n.t('hr.viewEvaluate.title.EV_PERIOD', 'Thời gian') }}</td>
+          <td>{{ period() }}</td>
+        </tr>
+        <tr>
+          <td class="etim-label">{{ i18n.t('ess.infoApply.DEPT', 'Phòng ban') }}</td>
+          <td>{{ info()?.deptname }}</td>
+          <td class="etim-label">{{ i18n.t('evs.viewEvsAffirmorSetup.YICIPINGJIAREN.a', 'Người đánh giá lần 1') }}</td>
+          <td>{{ info()?.localName1 }}</td>
+        </tr>
+        <tr>
+          <td class="etim-label">{{ i18n.t('hrm.empinfo.ATTEND_DATE', 'Ngày vào làm') }}</td>
+          <td>{{ info()?.dateStarted }}</td>
+          <td class="etim-label">{{ i18n.t('evs.viewEvsAffirmorSetup.LAINGCIPINGJIAREN.a', 'Người đánh giá lần 2') }}</td>
+          <td>{{ info()?.localName2 }}</td>
+        </tr>
+        <tr>
+          <td class="etim-label">{{ i18n.t('hrm.empinfo.MAIN_BUSINESS_NAME', 'Công việc') }}</td>
+          <td>{{ info()?.mainBusinessName }}</td>
+          <td></td>
+          <td></td>
+        </tr>
+      </table>
+
+      @for (group of [
+        { title: i18n.t('evs.strategicObjective.a', 'Mục tiêu chiến lược'), rows: strategicItems(), total: strategicTotal() },
+        { title: i18n.t('evs.operationalObjective.a', 'Mục tiêu vận hành'), rows: operationItems(), total: operationTotal() }
+      ]; track $index) {
+        <div class="etim-title">{{ group.title }}</div>
+        <table class="etim-table">
+          <tr>
+            <th style="width: 5%">No.</th>
+            <th style="width: 20%">{{ i18n.t('inct.salesman.evaluationItemType', 'Hạng mục đánh giá') }}</th>
+            <th>{{ i18n.t('inct.salesman.eval.personal.target', 'Mục tiêu') }}</th>
+            <th style="width: 10%">{{ i18n.t('inct.salesman.ratio', 'Tỷ lệ') }}(%)</th>
+          </tr>
+          @for (item of group.rows; track $index) {
+            <tr>
+              <td class="etim-center">{{ $index + 1 }}</td>
+              <td>{{ item.itemName }}</td>
+              <td class="etim-content" [innerHTML]="item.itemContent ?? ''"></td>
+              <td class="etim-right">{{ item.itemScore }}</td>
+            </tr>
+          }
+          <tr class="etim-total">
+            <td colspan="3" class="etim-right">{{ i18n.t('common.total', 'Tổng') }}</td>
+            <td class="etim-right">{{ group.total }}</td>
+          </tr>
+        </table>
+      }
+
+      <div class="etim-title">{{ i18n.t('evs.viewProbationEvsResult.BUFEN.a', 'Phần') }} 2</div>
+      <table class="etim-table">
+        <tr>
+          <th colspan="2">{{ i18n.t('ess.infoApply.comment', 'Ý kiến') }}</th>
+        </tr>
+        <tr>
+          <td class="etim-label" style="width: 12%">{{ i18n.t('evs.viewEvsAffirmorSetup.YIJIPINGJIAZHE.a', 'Người đánh giá cấp 1') }}</td>
+          <td>
+            <textarea
+              id="etim-comment1"
+              nz-input
+              rows="4"
+              [readOnly]="!canConfirm() || confirmLevel() === '2'"
+              [ngModel]="comment1()"
+              (ngModelChange)="comment1.set($event)"
+            ></textarea>
+          </td>
+        </tr>
+        <tr>
+          <td class="etim-label">{{ i18n.t('evs.viewEvsAffirmorSetup.ERJIPINGJIAZHE.a', 'Người đánh giá cấp 2') }}</td>
+          <td>
+            <textarea
+              id="etim-comment2"
+              nz-input
+              rows="4"
+              [readOnly]="!canConfirm() || confirmLevel() === '1'"
+              [ngModel]="comment2()"
+              (ngModelChange)="comment2.set($event)"
+            ></textarea>
+          </td>
+        </tr>
+      </table>
+    </nz-spin>
+  </ng-container>
+  <ng-container *nzModalFooter>
+    @if (canConfirm()) {
+      <button id="etim-confirm-btn" nz-button nzType="primary" [nzLoading]="saving()" (click)="submit('1')">
+        {{ i18n.t('evs.viewConfirmTargetInfoSST.CHENGREN.a', 'Xác nhận') }}
+      </button>
+      <button id="etim-return-btn" nz-button nzDanger [nzLoading]="saving()" (click)="submit('0')">
+        {{ i18n.t('hrm.approve.RETURN', 'Từ chối') }}
+      </button>
+    }
+    <button id="etim-close-btn" nz-button (click)="close()">{{ i18n.t('ess.infoApply.close', 'Đóng') }}</button>
+  </ng-container>
+</nz-modal>

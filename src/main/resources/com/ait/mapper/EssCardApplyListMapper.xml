@@ -16,13 +16,18 @@
         <result property="toTime"        column="TO_TIME" />
         <result property="shiftName"     column="SHIFT_NAME" />
         <result property="workTime"      column="WORK_TIME" />
+        <result property="shiftStartTime" column="SHIFT_START_TIME" />
+        <result property="shiftEndTime"  column="SHIFT_END_TIME" />
         <result property="applyReason"   column="APPLY_REASON" />
         <result property="affirmFlag"    column="AFFIRM_FLAG" />
         <result property="affirmFlagName" column="AFFIRM_FLAG_NAME" />
+        <result property="confirmFlag"   column="CONFIRM_FLAG" />
         <result property="hrComment"     column="HR_COMMENT" />
         <result property="workHour"      column="WORK_HOUR" />
     </resultMap>
 
+    <!-- Port từ select "getPersonalAttInfoDetailList1" (sqlInfoApplyLeave.xml) dự án cũ:
+         không giới hạn loại bất thường, giờ quẹt thẻ theo GET_AR_TIME_BY_CPNYID, ca theo người đăng nhập. -->
     <select id="selectMyCardApplyList" resultMap="EssCardApplyListResultMap">
         SELECT
             TO_CHAR(EC.APPLY_NO) AS APPLY_NO,
@@ -30,26 +35,26 @@
             TO_CHAR(TO_DATE(EC.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS AR_DATE_STR,
             EC.ITEM_NO,
             GET_GLOBAL_NAME(EC.ITEM_NO, #{lang, jdbcType=VARCHAR}) AS ITEM_NAME,
-            GET_AR_MAC_TIME(EC.PERSON_ID, EC.AR_DATE_STR, 'IN')  AS INDOOR_TIME,
-            GET_AR_MAC_TIME(EC.PERSON_ID, EC.AR_DATE_STR, 'OUT') AS OUTDOOR_TIME,
-            TO_CHAR(EC.FROM_TIME, 'DD/MM/YYYY HH24:MI') AS FROM_TIME,
-            TO_CHAR(EC.TO_TIME,   'DD/MM/YYYY HH24:MI') AS TO_TIME,
+            GET_AR_TIME_BY_CPNYID(EC.PERSON_ID, EC.AR_DATE_STR, 'IN', #{cpnyId, jdbcType=VARCHAR})  AS INDOOR_TIME,
+            GET_AR_TIME_BY_CPNYID(EC.PERSON_ID, EC.AR_DATE_STR, 'OUT', #{cpnyId, jdbcType=VARCHAR}) AS OUTDOOR_TIME,
+            TO_CHAR(NVL(EC.IN_TIME, EC.FROM_TIME), 'DD/MM/YYYY HH24:MI') AS FROM_TIME,
+            TO_CHAR(NVL(EC.OUT_TIME, EC.TO_TIME), 'DD/MM/YYYY HH24:MI') AS TO_TIME,
             GET_GLOBAL_NAME(
                 GET_AR_SHIFTNO(EC.PERSON_ID, EC.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}),
                 #{lang, jdbcType=VARCHAR}
             ) AS SHIFT_NAME,
-            NVL(TO_CHAR(TO_DATE(GET_AR_SHIFT_START_TIME(EC.PERSON_ID, EC.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY/MM/DD HH24:MI'), 'DD/MM/YYYY HH24:MI'), '')
-            || '~' ||
-            NVL(TO_CHAR(TO_DATE(GET_AR_SHIFT_END_TIME(EC.PERSON_ID, EC.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY/MM/DD HH24:MI'), 'DD/MM/YYYY HH24:MI'), '')
-            AS WORK_TIME,
+            TO_CHAR(TO_DATE(GET_AR_SHIFT_START_TIME(#{adminID, jdbcType=VARCHAR}, EC.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'DD/MM/YYYY HH24:MI') AS SHIFT_START_TIME,
+            TO_CHAR(TO_DATE(GET_AR_SHIFT_END_TIME(#{adminID, jdbcType=VARCHAR}, EC.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'DD/MM/YYYY HH24:MI') AS SHIFT_END_TIME,
+            NULL AS WORK_TIME,
             EC.APPLY_REASON,
             EC.AFFIRM_FLAG,
             GET_GLOBAL_NAME(EC.AFFIRM_FLAG, #{lang, jdbcType=VARCHAR}) AS AFFIRM_FLAG_NAME,
+            EC.CONFIRM_FLAG,
             EC.HR_COMMENT,
             TO_CHAR(EC.WORK_HOUR) AS WORK_HOUR
         FROM ESS_CARD_APPLY_TB EC
         WHERE EC.PERSON_ID = #{adminID, jdbcType=VARCHAR}
-          AND EC.ITEM_NO IN ('141443', '141441', '141442', '14015448')
+          AND EC.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
           AND EC.ACTIVITY = 1
         <if test="affirmFlagSearch != null and affirmFlagSearch != ''">
             AND EC.AFFIRM_FLAG = #{affirmFlagSearch, jdbcType=VARCHAR}
@@ -60,18 +65,32 @@
         <if test="endDate != null and endDate != ''">
             AND EC.AR_DATE_STR &lt;= TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
         </if>
-        ORDER BY EC.AR_DATE_STR DESC, EC.CREATE_DATE DESC, EC.APPLY_NO DESC
+        ORDER BY EC.AR_DATE_STR DESC
     </select>
 
+    <!-- Kiểm tra trước khi hủy: đơn của chính NV + trạng thái 14014306/07/08 (JSP cũ chỉ hiện checkbox với 3 trạng thái này). -->
+    <select id="countCancelableMyCardApply" resultType="int">
+        SELECT COUNT(1)
+          FROM ESS_CARD_APPLY_TB
+         WHERE PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           AND ACTIVITY = 1
+           AND AFFIRM_FLAG IN ('14014306', '14014307', '14014308')
+           AND TO_CHAR(APPLY_NO) IN
+        <foreach collection="applyNos" item="no" open="(" separator="," close=")">
+            #{no, jdbcType=VARCHAR}
+        </foreach>
+    </select>
+
+    <!-- Chặn hủy khi ngày công đã chốt (bảo vệ bổ sung so với bản cũ). -->
     <select id="countLockedByArDetail" resultType="int">
         SELECT COUNT(1)
         FROM AR_DETAIL_HAE D
         JOIN ESS_CARD_APPLY_TB ESS ON ESS.PERSON_ID = D.PERSON_ID
-        WHERE ESS.APPLY_NO IN
+        WHERE TO_CHAR(ESS.APPLY_NO) IN
         <foreach collection="applyNos" item="no" open="(" separator="," close=")">
             #{no, jdbcType=VARCHAR}
         </foreach>
-        AND TO_CHAR(ESS.APPLY_TIME, 'YYYY/MM/DD') = D.AR_DATE_STR
+        AND ESS.AR_DATE_STR = D.AR_DATE_STR
         AND D.LOCK_YN = 'Y'
     </select>
 
@@ -80,26 +99,46 @@
         FROM AR_DEPARTMENT_MANAGE AD
         JOIN HR_EMPLOYEE HE ON HE.DEPTNO = AD.DEPT_NO
         JOIN ESS_CARD_APPLY_TB ESS ON ESS.PERSON_ID = HE.PERSON_ID
-        WHERE ESS.APPLY_NO IN
+        WHERE TO_CHAR(ESS.APPLY_NO) IN
         <foreach collection="applyNos" item="no" open="(" separator="," close=")">
             #{no, jdbcType=VARCHAR}
         </foreach>
-        AND TO_CHAR(ESS.APPLY_TIME, 'YYYY-MM-DD') = AD.LOCK_DATE
+        AND REPLACE(ESS.AR_DATE_STR, '/', '-') = AD.LOCK_DATE
         AND (AD.LOCK_ATTEN_EX_FLAG = '1' OR AD.LOCK_ATTEN_EX_NIGHT_FLAG = '1')
     </select>
 
-    <update id="cancelMyCardApplyList">
+    <!-- Port từ procedure "PR_DELETE_ATTENDANCEEX_CONFIRM" (sqlInfoApplyLeave.xml) dự án cũ. -->
+    <update id="callDeleteAttendanceExConfirm" statementType="CALLABLE">
+        {CALL PKG_AFFIRM_EMAIL.PR_DELETE_ATTENDANCEEX_CONFIRM(
+            #{applyNo, jdbcType=VARCHAR, mode=IN},
+            #{message, jdbcType=VARCHAR, mode=OUT}
+        )}
+    </update>
+
+    <!-- Port từ update "updateEssCardApplyTable" (sqlInfoApplyLeave.xml) dự án cũ: chuyển trạng thái "Hủy" (14014310). -->
+    <update id="updateCancelCardApply">
         UPDATE ESS_CARD_APPLY_TB
-        SET ACTIVITY    = 0,
-            UPDATE_DATE = SYSDATE,
-            UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
-            UPDATED_IP  = #{adminIP, jdbcType=VARCHAR}
-        WHERE PERSON_ID  = #{adminID, jdbcType=VARCHAR}
-          AND AFFIRM_FLAG = '14014306'
-          AND TO_CHAR(APPLY_NO) IN
-        <foreach collection="applyNos" item="no" open="(" separator="," close=")">
-            #{no, jdbcType=VARCHAR}
-        </foreach>
+           SET ACTIVITY = 1,
+               AFFIRM_FLAG = 14014310,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR},
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}
+         WHERE TO_CHAR(APPLY_NO) = #{applyNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ delete "updateSyAffrimEmailTable" (sqlInfoApplyLeave.xml) dự án cũ: xóa chuỗi phê duyệt. -->
+    <delete id="deleteSyAffirmEmailByApplyNo">
+        DELETE SY_AFFIRM_EMAIL
+         WHERE TO_CHAR(APPLY_NO) = #{applyNo, jdbcType=VARCHAR}
+    </delete>
+
+    <!-- Port từ update "updateArDetailTable" (sqlInfoApplyLeave.xml) dự án cũ (AR_DETAIL_$interCpnyID$ = AR_DETAIL_HAE). -->
+    <update id="updateArDetailActivityByPkNo">
+        UPDATE AR_DETAIL_HAE
+           SET ACTIVITY = 1,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}
+         WHERE TO_CHAR(PK_NO) = #{applyNo, jdbcType=VARCHAR}
     </update>
 
 </mapper>

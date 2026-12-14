@@ -37,8 +37,9 @@ const BASE_URL = '/sys/api/menu';
 export class SyMenuListService {
   private readonly http = inject(HttpClient);
 
-  getList(keyword: string): Promise<SyMenuRow[]> {
-    return firstValueFrom(this.http.get<SyMenuRow[]>(`${BASE_URL}/list`, { params: { keyword } }));
+  /** keyword: LIKE theo Mã/Tên/URL; parentNo: lọc mọi menu con/cháu của Menu cha. */
+  getList(keyword: string, parentNo = ''): Promise<SyMenuRow[]> {
+    return firstValueFrom(this.http.get<SyMenuRow[]>(`${BASE_URL}/list`, { params: { keyword, parentNo } }));
   }
 
   save(dto: SyMenuRow): Promise<ActionResponse> {

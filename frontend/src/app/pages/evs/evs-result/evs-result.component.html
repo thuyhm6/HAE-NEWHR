@@ -2,7 +2,7 @@
   <div class="ver-search-card">
     <div class="ver-search-field">
       <span class="ver-inline-label">{{ i18n.t('evs.result.label.evaluationName', 'Tên đánh giá') }}</span>
-      <nz-select style="min-width: 220px" [ngModel]="searchResumeSeq()" (ngModelChange)="searchResumeSeq.set($event)">
+      <nz-select id="ver-resume" style="min-width: 220px" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
         <nz-option *ngFor="let opt of resumeOptions()" [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
       </nz-select>
     </div>
@@ -32,6 +32,19 @@
         nzShowSearch
         [nzPlaceHolder]="i18n.t('evs.result.placeholder.selectDept', 'Chọn phòng ban')"
       ></nz-tree-select>
+    </div>
+    <div class="ver-search-field">
+      <span class="ver-inline-label">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</span>
+      <nz-select
+        id="ver-evs-group"
+        style="min-width: 200px"
+        nzMode="multiple"
+        nzAllowClear
+        [ngModel]="searchEvsGroups()"
+        (ngModelChange)="searchEvsGroups.set($event)"
+      >
+        <nz-option *ngFor="let g of evsGroupOptions()" [nzValue]="g.code" [nzLabel]="g.name"></nz-option>
+      </nz-select>
     </div>
   </div>
 
@@ -99,7 +112,7 @@
       <div class="ver-progress-header">
         <span class="ver-card-title">{{ i18n.t('evs.result.panel.statusProgress', 'Trạng thái tiến hành') }}</span>
         <div class="ver-btn-group">
-          <button nz-button nzSize="small" (click)="featureInProgress()">{{ i18n.t('evs.result.btn.email', 'Email') }}</button>
+          <button nz-button nzSize="small" [nzLoading]="sendingEmail()" (click)="sendEmail()">{{ i18n.t('evs.result.btn.email', 'Email') }}</button>
           <button nz-button nzDanger nzSize="small" [nzLoading]="evaluatingEnd()" (click)="evaluateEnd()">
             {{ i18n.t('evs.result.btn.evaluateEnd', 'Đánh giá kết thúc') }}
           </button>
@@ -112,6 +125,9 @@
         </nz-select>
         <button nz-button nzType="default" nzSize="small" [nzLoading]="changingStatus()" (click)="changeStatus()">
           {{ i18n.t('evs.result.btn.changeStatus', 'Thay đổi trạng thái') }}
+        </button>
+        <button id="ver-print-btn" nz-button nzSize="small" [nzLoading]="printLoading()" (click)="openPrint()">
+          <span nz-icon nzType="printer"></span>{{ i18n.t('evs.viewEvsResult.PINGJIABIAOCHAXUNJIDAYIN.a', 'Tra cứu và in') }}
         </button>
       </div>
       <div class="ver-card-title">{{ i18n.t('evs.result.panel.progress', 'Tình trạng đánh giá giai đoạn') }}</div>
@@ -154,8 +170,9 @@
       />
     </div>
     <button nz-button nzType="primary" nzSize="small" (click)="search()"><span nz-icon nzType="search"></span>{{ i18n.t('evs.result.btn.search', 'Tra cứu') }}</button>
-    <button nz-button nzSize="small" (click)="featureInProgress()"><span nz-icon nzType="file-text"></span>{{ i18n.t('evs.result.btn.template', 'Bản mẫu') }}</button>
-    <button nz-button nzSize="small" (click)="featureInProgress()"><span nz-icon nzType="paper-clip"></span>{{ i18n.t('evs.result.btn.insertFile', 'Chèn file') }}</button>
+    <button nz-button nzSize="small" (click)="downloadTemplate()"><span nz-icon nzType="file-text"></span>{{ i18n.t('evs.result.btn.template', 'Bản mẫu') }}</button>
+    <input #verImportFile id="ver-import-file" type="file" accept=".xlsx,.xls" hidden (change)="onImportFile($event)" />
+    <button nz-button nzSize="small" [nzLoading]="importing()" (click)="verImportFile.click()"><span nz-icon nzType="paper-clip"></span>{{ i18n.t('evs.result.btn.insertFile', 'Chèn file') }}</button>
     <button nz-button nzSize="small" [nzLoading]="copyingGrade()" (click)="copyGrade()"><span nz-icon nzType="copy"></span>{{ i18n.t('evs.result.btn.copyGrade', 'Sao chép cấp đánh giá') }}</button>
     <button nz-button nzType="primary" nzSize="small" [nzLoading]="saving()" (click)="save()"><span nz-icon nzType="save"></span>{{ i18n.t('evs.result.btn.save', 'Lưu') }}</button>
     <button nz-button nzSize="small" (click)="exportExcel()"><span nz-icon nzType="file-excel"></span>{{ i18n.t('evs.result.btn.exportExcel', 'Xuất Excel') }}</button>
@@ -403,4 +420,32 @@
   <ng-container *nzModalFooter>
     <button nz-button (click)="closeDetail()">{{ i18n.t('common.close', 'Đóng') }}</button>
   </ng-container>
+</nz-modal>
+
+<!-- Tra cứu và in phiếu đánh giá (viewConfirmTargetInfoPrint bản cũ) -->
+<nz-modal
+  [nzVisible]="printVisible()"
+  (nzVisibleChange)="printVisible.set($event)"
+  (nzOnCancel)="printVisible.set(false)"
+  [nzTitle]="i18n.t('evs.viewEvsResult.PINGJIABIAOCHAXUNJIDAYIN.a', 'Tra cứu và in')"
+  nzWidth="960px"
+  [nzBodyStyle]="{ maxHeight: '75vh', overflow: 'auto' }"
+  [nzFooter]="verPrintFooter"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="printLoading()">
+      <div id="ver-print-area">
+        <app-evs-result-print [sheets]="printSheets()" [activity]="printActivity()"></app-evs-result-print>
+      </div>
+      @if (!printLoading() && !printSheets().length) {
+        <div class="ver-print-empty">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+      }
+    </nz-spin>
+  </ng-container>
+  <ng-template #verPrintFooter>
+    <button nz-button (click)="printVisible.set(false)">{{ i18n.t('common.close', 'Đóng') }}</button>
+    <button id="ver-print-do" nz-button nzType="primary" [disabled]="!printSheets().length" (click)="printSheetsNow()">
+      <span nz-icon nzType="printer"></span>{{ i18n.t('hrm.approve.PRINTING', 'In') }}
+    </button>
+  </ng-template>
 </nz-modal>

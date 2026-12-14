@@ -72,7 +72,6 @@ export class ArShiftGroupListComponent implements OnInit {
     } catch {
       this.shiftOptions.set([]);
     }
-    await this.search();
   }
 
   async search(): Promise<void> {

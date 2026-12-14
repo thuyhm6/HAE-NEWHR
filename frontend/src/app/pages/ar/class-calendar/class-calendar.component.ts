@@ -129,7 +129,6 @@ export class ClassCalendarComponent implements OnInit {
       this.groupOptions.set([]);
       this.typeOptions.set([]);
     }
-    await this.load();
   }
 
   groupLabel(g: SyCodeOption): string {

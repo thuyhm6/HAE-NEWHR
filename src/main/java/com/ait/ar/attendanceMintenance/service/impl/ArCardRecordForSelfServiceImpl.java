@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
+import com.ait.config.CardDeviceConnectionFactory;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
@@ -31,10 +31,9 @@ public class ArCardRecordForSelfServiceImpl implements ArCardRecordForSelfServic
     private static final DateTimeFormatter SWIPE_FMT   = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm");
     private static final DateTimeFormatter AR_DATE_FMT  = DateTimeFormatter.ofPattern("yyyy/MM/dd");
 
-    private static final String DEVICE_DRIVER = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
-    private static final String DEVICE_URL    = "jdbc:sqlserver://10.44.7.241\\WISENETACS:1433;databaseName=WACS;encrypt=false";
-    private static final String DEVICE_USER   = "sa";
-    private static final String DEVICE_PASS   = "Hae@2018";
+    /** Kết nối máy chủ quẹt thẻ – cấu hình card.device.* trong application.properties. */
+    @Autowired
+    private CardDeviceConnectionFactory cardDeviceConnectionFactory;
 
     @Autowired
     private ArCardRecordForSelfMapper mapper;
@@ -97,8 +96,7 @@ public class ArCardRecordForSelfServiceImpl implements ArCardRecordForSelfServic
                    + "   AND DATEADD(mi, DATEDIFF(mi, GETUTCDATE(), GETDATE()), E.OccuredDateTime) <= ?";
 
         try {
-            Class.forName(DEVICE_DRIVER);
-            try (Connection conn = DriverManager.getConnection(DEVICE_URL, DEVICE_USER, DEVICE_PASS);
+            try (Connection conn = cardDeviceConnectionFactory.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql)) {
 
                 ps.setString(1, fromDatetime);
@@ -117,15 +115,8 @@ public class ArCardRecordForSelfServiceImpl implements ArCardRecordForSelfServic
                             continue;
                         }
 
-                        String upperReader = readerName != null ? readerName.toUpperCase() : "";
-                        String doorType;
-                        if (upperReader.contains("IN")) {
-                            doorType = "IN";
-                        } else if (upperReader.contains("OUT")) {
-                            doorType = "OUT";
-                        } else {
-                            doorType = "  ";
-                        }
+                        // Xác định DOOR_TYPE từ ReaderName – giống ArReadCardSerImp dự án cũ
+                        String doorType = ArCardRecordServiceImpl.resolveDoorType(readerName);
 
                         LocalDateTime ldt = tsLocal.toLocalDateTime();
                         String swipeDatetime = ldt.format(SWIPE_FMT);

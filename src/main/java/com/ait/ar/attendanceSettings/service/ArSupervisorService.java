@@ -1,24 +1,22 @@
 package com.ait.ar.attendanceSettings.service;
 
-import com.ait.ar.attendanceSettings.dto.ArSupervisorDto;
-import com.ait.ar.attendanceSettings.model.ArSupervisor;
 import java.util.List;
 import java.util.Map;
 
+import com.ait.ar.attendanceSettings.dto.ArSupervisorDeptDto;
+import com.ait.ar.attendanceSettings.dto.ArSupervisorDto;
+import com.ait.ar.attendanceSettings.dto.ArSupervisorSaveRequest;
+import com.ait.exception.BusinessException;
+
 public interface ArSupervisorService {
-    List<ArSupervisorDto> getAllSupervisors();
 
-    ArSupervisor getSupervisorByPersonId(String personId);
+    List<ArSupervisorDto> getKeeperList(String keyword, String deptNo, String empOffice);
 
-    void saveSupervisor(ArSupervisor model);
+    List<ArSupervisorDeptDto> getDeptTree(String personId);
 
-    void deleteSupervisor(String personId);
+    void saveKeeper(ArSupervisorSaveRequest request) throws BusinessException;
 
-    List<Map<String, Object>> getDepartmentTree();
-
-    List<String> getDeptListByPersonId(String personId);
-
-    void saveSupervisorInfo(String personId, List<String> deptNoList);
+    void deleteKeeper(String personId);
 
     List<Map<String, Object>> getAuthorizedDepartments();
 }

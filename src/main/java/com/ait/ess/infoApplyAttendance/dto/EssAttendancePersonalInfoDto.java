@@ -21,6 +21,13 @@ public class EssAttendancePersonalInfoDto {
     private String indoorTime;
     private String outdoorTime;
     private String workHour;
+    /** Đơn vị thời lượng: DAY | HOUR | MINUTES | TIME */
+    private String unit;
+    /** Khung giờ của ca (GET_AR_SHIFTNO_WORKTIME) */
+    private String shiftTime;
+    /** Số giờ làm đêm */
+    private String nightWorkHours;
+    private String lockYn;
 
     // search params
     private String startDate;

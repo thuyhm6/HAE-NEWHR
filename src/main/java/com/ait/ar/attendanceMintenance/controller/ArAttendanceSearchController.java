@@ -103,7 +103,9 @@ public class ArAttendanceSearchController {
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false) String postFamily,
             @RequestParam(required = false) String shiftNo,
-            @RequestParam(required = false) String itemNo) {
+            @RequestParam(required = false) String itemNo,
+            @RequestParam(required = false) String itemNos,
+            @RequestParam(required = false) String otLength) {
         ArAttendanceSearchDto params = new ArAttendanceSearchDto();
         params.setKeyword(keyword);
         params.setDeptNos(deptNos);
@@ -112,6 +114,8 @@ public class ArAttendanceSearchController {
         params.setPostFamily(postFamily);
         params.setShiftNo(shiftNo);
         params.setItemNo(itemNo);
+        params.setItemNos(itemNos);
+        params.setOtLength(otLength);
         return ResponseEntity.ok(service.getAttendanceSearchList(params));
     }
 
@@ -124,7 +128,9 @@ public class ArAttendanceSearchController {
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false) String postFamily,
             @RequestParam(required = false) String shiftNo,
-            @RequestParam(required = false) String itemNo) {
+            @RequestParam(required = false) String itemNo,
+            @RequestParam(required = false) String itemNos,
+            @RequestParam(required = false) String otLength) {
         ArAttendanceSearchDto params = new ArAttendanceSearchDto();
         params.setKeyword(keyword);
         params.setDeptNos(deptNos);
@@ -133,6 +139,8 @@ public class ArAttendanceSearchController {
         params.setPostFamily(postFamily);
         params.setShiftNo(shiftNo);
         params.setItemNo(itemNo);
+        params.setItemNos(itemNos);
+        params.setOtLength(otLength);
         return ResponseEntity.ok(service.getAttendanceOtSearchList(params));
     }
 
@@ -388,6 +396,10 @@ public class ArAttendanceSearchController {
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false) String shiftNoFilter,
             @RequestParam(required = false) String missingCard,
+            @RequestParam(required = false) String cardFlag,
+            @RequestParam(required = false) String groupNo,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String postGradeNo,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
             @RequestParam(defaultValue = "50") int length) {
@@ -398,10 +410,38 @@ public class ArAttendanceSearchController {
         dto.setToDate(toDate);
         dto.setShiftNoFilter(shiftNoFilter);
         dto.setMissingCard(missingCard);
+        dto.setCardFlag(cardFlag);
+        dto.setGroupNo(groupNo);
+        dto.setDeptNo(deptNo);
+        dto.setPostGradeNo(postGradeNo);
         dto.setDraw(draw);
         dto.setStart(start);
         dto.setLength(length);
         return ResponseEntity.ok(arCardRecordDayService.getPageList(dto));
+    }
+
+    /** Toàn bộ dữ liệu theo bộ lọc để xuất Excel (thay cho autoExcel SQL_SEQMEAN=152 của JSP cũ). */
+    @GetMapping("/api/cardRecordDay/exportList")
+    @ResponseBody
+    public ResponseEntity<List<ArCardRecordDayDto>> getCardRecordDayExportList(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate,
+            @RequestParam(required = false) String shiftNoFilter,
+            @RequestParam(required = false) String cardFlag,
+            @RequestParam(required = false) String groupNo,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String postGradeNo) {
+        ArCardRecordDayDto dto = new ArCardRecordDayDto();
+        dto.setKeyword(keyword);
+        dto.setFromDate(fromDate);
+        dto.setToDate(toDate);
+        dto.setShiftNoFilter(shiftNoFilter);
+        dto.setCardFlag(cardFlag);
+        dto.setGroupNo(groupNo);
+        dto.setDeptNo(deptNo);
+        dto.setPostGradeNo(postGradeNo);
+        return ResponseEntity.ok(arCardRecordDayService.getExportList(dto));
     }
 
     @GetMapping("/viewArCardRecordMeal")
@@ -429,23 +469,37 @@ public class ArAttendanceSearchController {
     @ResponseBody
     public ResponseEntity<DataTablesResponse<ArMacRecordEatDto>> getMacRecordEatList(
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String deptNos,
+            @RequestParam(required = false) String deptNo,
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate,
-            @RequestParam(required = false) String eatDate,
             @RequestParam(defaultValue = "1") int draw,
             @RequestParam(defaultValue = "0") int start,
-            @RequestParam(defaultValue = "25") int length) {
+            @RequestParam(defaultValue = "50") int length) {
         ArMacRecordEatDto dto = new ArMacRecordEatDto();
         dto.setKeyword(keyword);
-        dto.setDeptNos(deptNos);
+        dto.setDeptNo(deptNo);
         dto.setFromDate(fromDate);
         dto.setToDate(toDate);
-        dto.setEatDate(eatDate);
         dto.setDraw(draw);
         dto.setStart(start);
         dto.setLength(length);
         return ResponseEntity.ok(arMacRecordEatService.getPageList(dto));
+    }
+
+    /** Toàn bộ dữ liệu theo bộ lọc để frontend xuất .xlsx (thay downloadExcel SQL_SEQMEAN=348 của JSP cũ). */
+    @GetMapping("/api/macRecordEat/exportList")
+    @ResponseBody
+    public ResponseEntity<List<ArMacRecordEatDto>> getMacRecordEatExportList(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate) {
+        ArMacRecordEatDto dto = new ArMacRecordEatDto();
+        dto.setKeyword(keyword);
+        dto.setDeptNo(deptNo);
+        dto.setFromDate(fromDate);
+        dto.setToDate(toDate);
+        return ResponseEntity.ok(arMacRecordEatService.getExportList(dto));
     }
 
     /**
@@ -513,73 +567,5 @@ public class ArAttendanceSearchController {
         return ResponseEntity.ok(result);
     }
 
-    @GetMapping("/api/macRecordEat/exportExcel")
-    public void exportMacRecordEatExcel(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String deptNos,
-            @RequestParam(required = false) String fromDate,
-            @RequestParam(required = false) String toDate,
-            @RequestParam(required = false) String eatDate,
-            HttpServletResponse response) throws IOException {
-        ArMacRecordEatDto dto = new ArMacRecordEatDto();
-        dto.setKeyword(keyword);
-        dto.setDeptNos(deptNos);
-        dto.setFromDate(fromDate);
-        dto.setToDate(toDate);
-        dto.setEatDate(eatDate);
-
-        List<ArMacRecordEatDto> list = arMacRecordEatService.getExportList(dto);
-
-        try (XSSFWorkbook wb = new XSSFWorkbook()) {
-            Sheet sheet = wb.createSheet("Tra_cuu_suat_an");
-
-            CellStyle headerStyle = wb.createCellStyle();
-            headerStyle.setFillForegroundColor(IndexedColors.LIGHT_BLUE.getIndex());
-            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            XSSFFont headerFont = wb.createFont();
-            headerFont.setBold(true);
-            headerStyle.setFont(headerFont);
-
-            String[] headers = {"STT", "Mã nhân viên", "Họ tên", "Phòng ban", "Chức vụ",
-                                "Ngày công", "Ngày quẹt thẻ", "Giờ quẹt thẻ",
-                                "Dish Name", "Phân loại", "Amount", "Thời gian ra", "Ghi chú"};
-            Row headerRow = sheet.createRow(0);
-            for (int i = 0; i < headers.length; i++) {
-                Cell cell = headerRow.createCell(i);
-                cell.setCellValue(headers[i]);
-                cell.setCellStyle(headerStyle);
-            }
-
-            int rowIdx = 1;
-            for (ArMacRecordEatDto item : list) {
-                Row row = sheet.createRow(rowIdx++);
-                row.createCell(0).setCellValue(rowIdx - 1);
-                row.createCell(1).setCellValue(item.getEmpId()         != null ? item.getEmpId()         : "");
-                row.createCell(2).setCellValue(item.getLocalName()     != null ? item.getLocalName()     : "");
-                row.createCell(3).setCellValue(item.getDeptName()      != null ? item.getDeptName()      : "");
-                row.createCell(4).setCellValue(item.getPostGradeName() != null ? item.getPostGradeName() : "");
-                row.createCell(5).setCellValue(item.getAttendanceDate()!= null ? item.getAttendanceDate(): "");
-                row.createCell(6).setCellValue(item.getRDate()         != null ? item.getRDate()         : "");
-                row.createCell(7).setCellValue(item.getRTime()         != null ? item.getRTime()         : "");
-                row.createCell(8).setCellValue(item.getEatName()       != null ? item.getEatName()       : "");
-                row.createCell(9).setCellValue(item.getEatDate()       != null ? item.getEatDate()       : "");
-                row.createCell(10).setCellValue(item.getAmount()       != null ? item.getAmount()        : 0);
-                row.createCell(11).setCellValue(item.getOutdoorTime()  != null ? item.getOutdoorTime()   : "");
-                row.createCell(12).setCellValue(item.getRemark()       != null ? item.getRemark()        : "");
-            }
-
-            for (int i = 0; i < headers.length; i++) {
-                sheet.autoSizeColumn(i);
-            }
-
-            String fileName = URLEncoder.encode("tra_cuu_suat_an.xlsx", StandardCharsets.UTF_8.name());
-            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + fileName);
-            wb.write(response.getOutputStream());
-        } catch (Exception e) {
-            log.error("[macRecordEat] exportExcel error", e);
-            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-        }
-    }
 
 }

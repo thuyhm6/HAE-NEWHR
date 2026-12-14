@@ -24,9 +24,19 @@
         <result property="postGradeName"  column="POST_GRADE_NAME"/>
         <result property="shiftNo"        column="SHIFT_NO"/>
         <result property="shiftName"      column="SHIFT_NAME"/>
+        <result property="shiftTime"      column="SHIFT_TIME"/>
     </resultMap>
 
+    <!--
+        Port từ select "getArCardRecordList" (sqlArCardRecord.xml) dự án cũ:
+        - Không bắt buộc ACTIVITY = 1 (bản cũ không lọc; nhiều bản ghi ACTIVITY NULL) – chỉ loại bản ghi đã xóa mềm (= 0).
+        - Lọc ngày theo R_TIME (AR_DATE_STR có thể chưa được cập nhật / NULL).
+        - Ca làm việc lấy bằng GET_AR_SHIFTNO() + GET_AR_SHIFTNO_WORKTIME() như bản cũ
+          (không join AR_SCHEDULE_HAE). Inner query tính SHIFT_NO 1 lần, outer query lọc theo ca.
+    -->
     <sql id="baseQuery">
+        SELECT Q.*
+          FROM (
         SELECT AR.RECORD_NO,
                AR.CARD_NO,
                AR.PERSON_ID,
@@ -39,6 +49,7 @@
                END AS DATA_SOURCE_NAME,
                AR.REMARK,
                AR.AR_DATE_STR,
+               AR.R_TIME,
                TO_CHAR(AR.R_TIME, 'YYYY/MM/DD')       AS SWIPE_DATE,
                TO_CHAR(AR.R_TIME, 'YYYY/MM/DD HH24:MI') AS SWIPE_TIME,
                AR.ACTIVITY,
@@ -47,15 +58,11 @@
                HE.DEPTNO,
                GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR})           AS DEPT_NAME,
                HE.POST_GRADE_NO,
-               GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR})  AS POST_GRADE_NAME,
-               SH.SHIFT_NO,
-               GET_GLOBAL_NAME(SH.SHIFT_NO, #{lang, jdbcType=VARCHAR})       AS SHIFT_NAME
+               GET_CODE_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR})    AS POST_GRADE_NAME,
+               GET_AR_SHIFTNO(AR.PERSON_ID, NVL(AR.AR_DATE_STR, TO_CHAR(AR.R_TIME, 'YYYY/MM/DD')), HE.CPNY_ID) AS SHIFT_NO
           FROM AR_MAC_RECORDS_HAE AR
          INNER JOIN HR_EMPLOYEE HE ON AR.PERSON_ID = HE.PERSON_ID
-          LEFT JOIN AR_SCHEDULE_HAE SH
-                 ON SH.PERSON_ID   = AR.PERSON_ID
-                AND SH.AR_DATE_STR = AR.AR_DATE_STR
-         WHERE AR.ACTIVITY = 1
+         WHERE NVL(AR.ACTIVITY, 1) &lt;&gt; 0
         <if test="keyword != null and keyword != ''">
            AND (
                UPPER(HE.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
@@ -66,13 +73,10 @@
            AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HE.DEPTNO || ',') &gt; 0
         </if>
         <if test="fromDate != null and fromDate != ''">
-           AND TO_DATE(REPLACE(AR.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
+           AND AR.R_TIME &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
         </if>
         <if test="toDate != null and toDate != ''">
-           AND TO_DATE(REPLACE(AR.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') &lt;= TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-        </if>
-        <if test="shiftNo != null and shiftNo != ''">
-           AND SH.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+           AND AR.R_TIME &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') + 1
         </if>
            AND EXISTS (
                SELECT B1.DEPTID
@@ -90,6 +94,12 @@
                 WHERE AR_SUPERVISOR_INFO.DEPTNO = HE.DEPTNO
                   AND AR_SUPERVISOR_INFO.PERSON_ID = #{adminID, jdbcType=VARCHAR}
            )
+               ) Q
+        <where>
+            <if test="shiftNo != null and shiftNo != ''">
+                Q.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+            </if>
+        </where>
     </sql>
 
     <select id="countList" resultType="int"
@@ -101,16 +111,21 @@
 
     <select id="selectListPage" resultMap="DtoResultMap"
             parameterType="com.ait.ar.attendanceMintenance.dto.ArCardRecordDto">
-        SELECT * FROM (
+        SELECT P.*,
+               GET_GLOBAL_NAME(P.SHIFT_NO, #{lang, jdbcType=VARCHAR})       AS SHIFT_NAME,
+               SUBSTR(GET_AR_SHIFTNO_WORKTIME(P.SHIFT_NO), 1, 9)          AS SHIFT_TIME
+          FROM (
             SELECT INNER_Q.*, ROWNUM AS RN FROM (
                 <include refid="baseQuery"/>
-                ORDER BY TO_DATE(REPLACE(AR.AR_DATE_STR, '/', '-'), 'YYYY-MM-DD') DESC,
-                         AR.R_TIME DESC,
-                         HE.DEPTNO,
-                         HE.EMPID
+                <!-- Thứ tự như bản cũ: ORDER BY A.R_TIME DESC, B.DEPTNO, B.EMPID, A.DOOR_TYPE -->
+                ORDER BY Q.R_TIME DESC,
+                         Q.DEPTNO,
+                         Q.EMPID,
+                         Q.DOOR_TYPE
             ) INNER_Q
             WHERE ROWNUM &lt;= #{start, jdbcType=INTEGER} + #{length, jdbcType=INTEGER}
-        ) WHERE RN &gt; #{start, jdbcType=INTEGER}
+        ) P
+         WHERE P.RN &gt; #{start, jdbcType=INTEGER}
     </select>
 
     <resultMap id="DetailResultMap" type="com.ait.ar.attendanceMintenance.dto.ArCardRecordDto">
@@ -140,7 +155,7 @@
           FROM AR_MAC_RECORDS_HAE AR
          INNER JOIN HR_EMPLOYEE HE ON AR.PERSON_ID = HE.PERSON_ID
          WHERE AR.RECORD_NO = #{recordNo, jdbcType=NUMERIC}
-           AND AR.ACTIVITY  = 1
+           AND NVL(AR.ACTIVITY, 1) &lt;&gt; 0
     </select>
 
     <insert id="insertRecord" parameterType="com.ait.ar.attendanceMintenance.dto.ArCardRecordDto">
@@ -177,7 +192,7 @@
                AR_DATE_STR= #{arDateStr,     jdbcType=VARCHAR},
                R_TIME     = TO_DATE(#{swipeDatetime, jdbcType=VARCHAR}, 'YYYY/MM/DD HH24:MI')
          WHERE RECORD_NO  = #{recordNo,      jdbcType=NUMERIC}
-           AND ACTIVITY   = 1
+           AND NVL(ACTIVITY, 1) &lt;&gt; 0
     </update>
 
     <update id="deleteByRecordNo">
@@ -186,43 +201,117 @@
          WHERE RECORD_NO = #{recordNo, jdbcType=NUMERIC}
     </update>
 
-    <select id="findPersonIdByEmpId" resultType="String">
-        SELECT PERSON_ID
-          FROM HR_EMPLOYEE
-         WHERE EMPID = #{empId, jdbcType=VARCHAR}
-           AND ROWNUM = 1
-    </select>
 
-    <select id="countDuplicate" resultType="int"
-            parameterType="com.ait.ar.attendanceMintenance.dto.ArCardRecordDto">
-        SELECT COUNT(*)
-          FROM AR_MAC_RECORDS_HAE
-         WHERE CARD_NO   = #{cardNo,        jdbcType=VARCHAR}
-           AND R_TIME    = TO_DATE(#{swipeDatetime, jdbcType=VARCHAR}, 'YYYY/MM/DD HH24:MI')
-           AND DOOR_TYPE = #{doorType,      jdbcType=VARCHAR}
-           AND ACTIVITY  = 1
-    </select>
+    <!-- ===================== Đọc dữ liệu quẹt thẻ từ máy chủ WACS ===================== -->
 
-    <insert id="insertFromDevice" parameterType="com.ait.ar.attendanceMintenance.dto.ArCardRecordDto">
-        INSERT INTO AR_MAC_RECORDS_HAE (
-            RECORD_NO,
-            CARD_NO,
-            PERSON_ID,
-            DOOR_TYPE,
-            INSERT_BY,
-            AR_DATE_STR,
-            R_TIME,
-            ACTIVITY
-        ) VALUES (
-            AR_RECORDS_SEQ.NEXTVAL,
-            #{cardNo,        jdbcType=VARCHAR},
-            #{personId,      jdbcType=VARCHAR},
-            #{doorType,      jdbcType=VARCHAR},
-            'M',
-            #{arDateStr,     jdbcType=VARCHAR},
-            TO_DATE(#{swipeDatetime, jdbcType=VARCHAR}, 'YYYY/MM/DD HH24:MI'),
-            1
-        )
+    <!--
+        Port từ insert "readMacRecordHAEList" (sqlArReadCard.xml) dự án cũ.
+        CARD_NO = EmployeeNo trên máy chủ quẹt thẻ = EMPID. Không set AR_DATE_STR:
+        procedure AR_MAC_UPDATE_DOOR_TYPE (gọi sau khi đọc) xử lý như bản cũ.
+        Trả về 1 nếu chèn mới, 0 nếu không tìm thấy nhân viên hoặc đã tồn tại.
+    -->
+    <insert id="insertFromDeviceByEmpId">
+        INSERT INTO AR_MAC_RECORDS_HAE
+              (RECORD_NO,
+               CARD_NO,
+               DOOR_TYPE,
+               PERSON_ID,
+               R_TIME,
+               INSERT_BY,
+               CREATE_DATE,
+               UPDATE_DATE,
+               ACTIVITY)
+        SELECT AR_RECORDS_SEQ.NEXTVAL,
+               #{cardNo, jdbcType=VARCHAR},
+               #{doorType, jdbcType=VARCHAR},
+               HR.PERSON_ID,
+               TO_DATE(#{cardTime, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI:SS'),
+               'M',
+               SYSDATE,
+               SYSDATE,
+               1
+          FROM HR_EMPLOYEE HR
+         WHERE HR.EMPID = #{cardNo, jdbcType=VARCHAR}
+           AND HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND HR.EMP_OFFICE &lt;&gt; '15120'
+           AND NOT EXISTS (
+               SELECT 1
+                 FROM AR_MAC_RECORDS_HAE A
+                WHERE A.R_TIME = TO_DATE(#{cardTime, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI:SS')
+                  AND A.CARD_NO = #{cardNo, jdbcType=VARCHAR}
+                  AND A.PERSON_ID = HR.PERSON_ID
+           )
     </insert>
+
+    <!--
+        Port từ insert "readMacRecordHAEListFromCarkLink" (sqlArReadCard.xml) dự án cũ:
+        thẻ tạm/thẻ liên kết – tra nhân viên qua AR_MAC_CARDS_LINK (CARD_NO -> EMPID).
+    -->
+    <insert id="insertFromDeviceByCardLink">
+        INSERT INTO AR_MAC_RECORDS_HAE
+              (RECORD_NO,
+               CARD_NO,
+               DOOR_TYPE,
+               PERSON_ID,
+               R_TIME,
+               INSERT_BY,
+               CREATE_DATE,
+               UPDATE_DATE,
+               ACTIVITY)
+        SELECT AR_RECORDS_SEQ.NEXTVAL,
+               #{cardNo, jdbcType=VARCHAR},
+               #{doorType, jdbcType=VARCHAR},
+               HR.PERSON_ID,
+               TO_DATE(#{cardTime, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI:SS'),
+               'M',
+               SYSDATE,
+               SYSDATE,
+               1
+          FROM HR_EMPLOYEE HR, AR_MAC_CARDS_LINK AM
+         WHERE HR.EMPID = AM.EMPID
+           AND AM.CARD_NO = #{cardNo, jdbcType=VARCHAR}
+           AND HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND HR.EMP_OFFICE &lt;&gt; '15120'
+           AND AM.ACTIVITY = 1
+           AND ROWNUM = 1
+           AND NOT EXISTS (
+               SELECT 1
+                 FROM AR_MAC_RECORDS_HAE A
+                WHERE A.R_TIME = TO_DATE(#{cardTime, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI:SS')
+                  AND A.CARD_NO = #{cardNo, jdbcType=VARCHAR}
+                  AND A.PERSON_ID = HR.PERSON_ID
+           )
+    </insert>
+
+    <!-- Có nhân viên ứng với mã thẻ không (theo EMPID hoặc AR_MAC_CARDS_LINK) – chỉ để phân loại kết quả trùng/không tìm thấy. -->
+    <select id="countEmployeeForCard" resultType="int">
+        SELECT COUNT(*)
+          FROM HR_EMPLOYEE HR
+         WHERE HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND HR.EMP_OFFICE &lt;&gt; '15120'
+           AND (HR.EMPID = #{cardNo, jdbcType=VARCHAR}
+                OR HR.EMPID IN (SELECT AM.EMPID
+                                  FROM AR_MAC_CARDS_LINK AM
+                                 WHERE AM.CARD_NO = #{cardNo, jdbcType=VARCHAR}
+                                   AND AM.ACTIVITY = 1))
+    </select>
+
+    <!-- Port từ insert "addSyLogInfo" (sqlArReadCard.xml) dự án cũ: ghi nhật ký đọc thẻ. -->
+    <insert id="insertSyLogInfo">
+        INSERT INTO SY_LOG_INFO
+              (CPNY_ID, TYPE_NAME, YYYYMMDD, START_TIME, REMARK, ERROR_INFO)
+        VALUES
+              (#{cpnyId, jdbcType=VARCHAR},
+               #{typeName, jdbcType=VARCHAR},
+               TO_CHAR(SYSDATE, 'YYYYMMDD'),
+               SYSDATE,
+               #{remark, jdbcType=VARCHAR},
+               SUBSTR(#{errorInfo, jdbcType=VARCHAR}, 1, 1000))
+    </insert>
+
+    <!-- Port từ procedure "updateMacArDateStr" (sqlArReadCard.xml) dự án cũ: cập nhật AR_DATE_STR / DOOR_TYPE sau khi đọc. -->
+    <update id="callUpdateMacDoorType" statementType="CALLABLE">
+        {CALL AR_MAC_UPDATE_DOOR_TYPE()}
+    </update>
 
 </mapper>

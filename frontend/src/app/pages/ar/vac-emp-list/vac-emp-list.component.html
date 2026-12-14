@@ -1,118 +1,204 @@
 <div class="ve-page">
   <nz-card class="ve-search-card">
-    <form nz-form [nzLayout]="'vertical'">
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
       <div nz-row [nzGutter]="12">
         <div nz-col [nzSpan]="5">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.search.empIdOrName', 'Mã nhân viên / Họ tên') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('ess.infoApply.NAME_EMPID', 'Mã nhân viên/Họ tên') }}</nz-form-label>
             <nz-form-control>
-              <input id="ve-keyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" name="veKeyword" [placeholder]="i18n.t('common.placeholder.enterEmpId', 'Nhập mã hoặc họ tên')" (keydown.enter)="search()" />
+              <input id="ve-keyword" name="veKeyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="5">
+        <div nz-col [nzSpan]="3">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.deptName', 'Phòng ban') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('pa.payear.title.payear', 'Năm') }}</nz-form-label>
             <nz-form-control>
-              <nz-tree-select
-                id="ve-dept"
-                [nzNodes]="deptTreeNodes()"
-                [ngModel]="selectedDeptCodes()"
-                (ngModelChange)="selectedDeptCodes.set($event)"
-                name="veDept"
-                nzMultiple
-                nzCheckable
-                nzShowSearch
-                [nzPlaceHolder]="i18n.t('common.select', 'Chọn phòng ban')"
-                style="width: 100%"
-              ></nz-tree-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.workStatus', 'Trạng thái làm việc') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ve-emp-office" [ngModel]="empOffice()" (ngModelChange)="empOffice.set($event)" name="veEmpOffice" [nzAllowClear]="true" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                <nz-option *ngFor="let opt of empOfficeOptions()" [nzValue]="opt.codeNo" [nzLabel]="opt.nameVi || opt.codeName || opt.codeNo"></nz-option>
+              <nz-select id="ve-year" name="veYear" [ngModel]="year()" (ngModelChange)="year.set($event)">
+                @for (y of yearOptions; track y) {
+                  <nz-option [nzValue]="y" [nzLabel]="y"></nz-option>
+                }
               </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
-        <div nz-col [nzSpan]="4">
+        <div nz-col [nzSpan]="6">
           <nz-form-item>
-            <nz-form-label>{{ i18n.t('ar.viewVacEmpList.title.vacYear', 'Năm phép') }}</nz-form-label>
+            <nz-form-label>{{ i18n.t('org.title.dept', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
-              <input id="ve-vac-year" nz-input [ngModel]="vacYear()" name="veVacYear" readonly />
+              <div class="ve-dept">
+                <nz-tree-select
+                  id="ve-dept"
+                  name="veDept"
+                  [nzNodes]="deptTreeNodes()"
+                  [ngModel]="deptNo()"
+                  (ngModelChange)="deptNo.set($event)"
+                  nzShowSearch
+                  nzAllowClear
+                  [nzDropdownStyle]="{ 'max-height': '360px' }"
+                  [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')"
+                ></nz-tree-select>
+                <!-- seach_SON_FLAG: gồm cả phòng ban cấp dưới -->
+                <label id="ve-son-flag" nz-checkbox name="veSonFlag" [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)"></label>
+              </div>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái làm việc') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="ve-emp-office" name="veEmpOffice" [ngModel]="empOffice()" (ngModelChange)="empOffice.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')">
+                @for (opt of empOfficeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('sys.postManage.title.postGrade', 'Chức vụ') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="ve-post-grade" name="vePostGrade" [ngModel]="postGradeNo()" (ngModelChange)="postGradeNo.set($event)" nzAllowClear nzShowSearch [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')">
+                @for (opt of postGradeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                }
+              </nz-select>
             </nz-form-control>
           </nz-form-item>
         </div>
       </div>
-      <div class="ve-toolbar-actions">
-        <button id="ve-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="listLoading()">
-          <span nz-icon nzType="search"></span>
-          {{ i18n.t('common.search', 'Tra cứu') }}
-        </button>
-        <button id="ve-clear-btn" nz-button (click)="clearSearch()">
-          <span nz-icon nzType="close"></span>
-          {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-        </button>
-        <button id="ve-export-btn" nz-button (click)="exportExcel()">
-          <span nz-icon nzType="export"></span>
-          {{ i18n.t('common.exportExcel', 'Xuất excel') }}
-        </button>
-      </div>
+      <!-- Nút submit ẩn để Enter trong ô tìm kiếm thực hiện Tra cứu -->
+      <button type="submit" hidden></button>
     </form>
+    <div class="ve-toolbar">
+      <button id="ve-clear-btn" nz-button (click)="openClear()">
+        <span nz-icon nzType="account-book"></span>{{ i18n.t('ar.viewVacEmpList.NIANJIAQINGSUAN.b', 'Thanh toán phép năm') }}
+      </button>
+      <button id="ve-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
+        <span nz-icon nzType="search"></span>{{ i18n.t('ess.infoApply.SELECT', 'Tra cứu') }}
+      </button>
+      <button id="ve-save-btn" nz-button nzType="primary" (click)="save()" [nzLoading]="saving()" [disabled]="!modifiedCount()">
+        <span nz-icon nzType="save"></span>{{ i18n.t('hrm.contract.save', 'Lưu') }}
+        @if (modifiedCount()) {
+          ({{ modifiedCount() }})
+        }
+      </button>
+      <button id="ve-export-btn" nz-button (click)="exportExcel()">
+        <span nz-icon nzType="file-excel"></span>{{ i18n.t('ess.infoApply.export_to_Excel', 'Xuất Excel') }}
+      </button>
+    </div>
   </nz-card>
 
   <nz-card class="ve-table-card">
-    <nz-table #veTable id="ve-data-table" [nzData]="rows()" [nzLoading]="listLoading()" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content', y: '100%' }" nzSize="small">
+    <nz-table
+      #veTable
+      id="ve-data-table"
+      [nzData]="rows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="veTotalTpl"
+      [nzScroll]="{ x: '2300px' }"
+      nzBordered
+      nzSize="small"
+    >
       <thead>
         <tr>
-          <th nzWidth="50px" class="ve-col-center">No.</th>
-          <th class="ve-col-center">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('common.empName', 'Họ tên') }}</th>
-          <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-          <th>{{ i18n.t('common.position', 'Chức vụ') }}</th>
-          <th class="ve-col-right">{{ i18n.t('ar.viewVacEmpList.col.totVacCnt', 'Tổng phép') }}</th>
-          <th class="ve-col-right">{{ i18n.t('ar.viewVacEmpList.col.lastYearVac', 'Phép năm trước') }}</th>
-          <th class="ve-col-right">{{ i18n.t('ar.viewVacEmpList.col.useVacCnt', 'Đã dùng') }}</th>
-          <th class="ve-col-right">{{ i18n.t('ar.viewVacEmpList.col.affirmUseVac', 'Chờ duyệt') }}</th>
-          @for (m of months; track m) {
-            <th class="ve-col-right">{{ i18n.t('ar.viewVacEmpList.col.month', 'Tháng') }} {{ m }}</th>
+          <th nzWidth="45px" nzLeft class="ve-center">No.</th>
+          <th nzWidth="80px" nzLeft>{{ i18n.t('ess.infoApply.EMP_ID', 'Mã nhân viên') }}</th>
+          <th nzWidth="140px" nzLeft>{{ i18n.t('ess.infoApply.NAME', 'Họ tên') }}</th>
+          <th nzWidth="180px">{{ i18n.t('ess.infoApply.DEPT_NAME', 'Phòng ban') }} (Team)</th>
+          <th nzWidth="180px">{{ i18n.t('ess.infoApply.DEPT_NAME', 'Phòng ban') }}</th>
+          <th nzWidth="110px">{{ i18n.t('sys.postManage.title.postGrade', 'Chức vụ') }}</th>
+          <th nzWidth="95px" class="ve-center">{{ i18n.t('hrm.empinfo.DATE_STARTED', 'Ngày vào công ty') }}</th>
+          <th nzWidth="80px" class="ve-center">{{ i18n.t('ar.viewVacEmpList.SHANGNIANSHENGYUNIANJIA.b', 'Phép năm trước còn lại') }}</th>
+          <th nzWidth="70px" class="ve-center">{{ i18n.t('ar.viewVacEmpList.SHENGCHENGNIANJIA.b', 'Phép sinh ra') }}</th>
+          <th nzWidth="90px" class="ve-center ve-editable-title">{{ i18n.t('ar.viewVacEmpList.TESHUNIANJIA.b', 'Phép đặc biệt') }}</th>
+          <th nzWidth="70px" class="ve-center">{{ i18n.t('liang.ess.infoApply.title.totalAnnualLeave', 'Tổng phép năm') }}</th>
+          <th nzWidth="70px" class="ve-center">{{ i18n.t('ar.viewVacEmpList.YIXIUNIANJIA.b', 'Phép đã nghỉ') }}</th>
+          <th nzWidth="70px" class="ve-center">{{ i18n.t('ar.viewVacEmpList.SHENPIGESHU.b', 'Đang phê duyệt') }}</th>
+          @for (mk of monthKeys; track mk[0]) {
+            <th nzWidth="55px" class="ve-center">{{ i18n.t(mk[0], mk[1]) }}</th>
           }
-          <th class="ve-col-right">{{ i18n.t('ar.viewVacEmpList.col.mentVac', 'Quy đổi') }}</th>
-          <th class="ve-col-right">{{ i18n.t('ar.viewVacEmpList.col.workMonth', 'Tháng công tác') }}</th>
-          <th class="ve-col-center">{{ i18n.t('ar.viewVacEmpList.col.isLocked', 'Khóa') }}</th>
-          <th>{{ i18n.t('common.remark', 'Ghi chú') }}</th>
+          <th nzWidth="70px" class="ve-center">{{ i18n.t('ess.infoApply.Remainder', 'Còn lại') }}</th>
+          <th nzWidth="200px" class="ve-editable-title">{{ i18n.t('org.title.REMARK', 'Ghi chú') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of veTable.data; track $index; let idx = $index) {
-          <tr>
-            <td class="ve-col-center">{{ idx + 1 }}</td>
-            <td class="ve-col-center">{{ row.empId }}</td>
-            <td>{{ row.localName }}</td>
+        @for (row of veTable.data; track row.vacationNo ?? $index; let idx = $index) {
+          <tr [class.ve-modified]="isModified(row)">
+            <td nzLeft class="ve-center">{{ (veTable.nzPageIndex - 1) * veTable.nzPageSize + idx + 1 }}</td>
+            <td nzLeft>{{ row.empId }}</td>
+            <td nzLeft>{{ row.localName }}</td>
+            <td>{{ row.deptTeam }}</td>
             <td>{{ row.deptName }}</td>
             <td>{{ row.postGradeName }}</td>
-            <td class="ve-col-right">{{ row.totVacCnt }}</td>
-            <td class="ve-col-right">{{ row.lastYearVac }}</td>
-            <td class="ve-col-right">{{ row.useVacCnt }}</td>
-            <td class="ve-col-right">{{ row.affirmUseVac }}</td>
+            <td class="ve-center">{{ row.dateStarted }}</td>
+            <td class="ve-center">{{ row.lastYearVac }}</td>
+            <td class="ve-center">{{ row.totVacCnt }}</td>
+            <td class="ve-center">
+              <input
+                nz-input
+                nzSize="small"
+                class="ve-cell-input ve-center"
+                [attr.id]="'ve-add-vac-' + idx"
+                [attr.aria-label]="i18n.t('ar.viewVacEmpList.TESHUNIANJIA.b', 'Phép đặc biệt')"
+                [ngModel]="addVacOf(row)"
+                (ngModelChange)="onEdit(row, 'addVac', $event)"
+              />
+            </td>
+            <td class="ve-center">{{ totalVac(row) }}</td>
+            <td class="ve-center">{{ usedVac(row) }}</td>
+            <td class="ve-center">{{ row.affirmUseVac }}</td>
             @for (m of months; track m) {
-              <td class="ve-col-right">{{ monthValue(row, m) }}</td>
+              <td class="ve-center">{{ monthUse(row, m) }}</td>
             }
-            <td class="ve-col-right">{{ row.mentVac }}</td>
-            <td class="ve-col-right">{{ row.workMonth }}</td>
-            <td class="ve-col-center">{{ row.isLocked }}</td>
-            <td>{{ row.remark }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="18" class="ve-col-center">{{ i18n.t('essCwa.noData', 'Không có dữ liệu') }}</td>
+            <td class="ve-center">{{ remainVac(row) }}</td>
+            <td>
+              <input
+                nz-input
+                nzSize="small"
+                class="ve-cell-input"
+                [attr.id]="'ve-remark-' + idx"
+                [attr.aria-label]="i18n.t('org.title.REMARK', 'Ghi chú')"
+                [ngModel]="remarkOf(row)"
+                (ngModelChange)="onEdit(row, 'remark', $event)"
+              />
+            </td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #veTotalTpl let-total>Total: {{ total }}</ng-template>
   </nz-card>
 </div>
+
+<!-- Thanh toán phép năm (viewVacClearInfo.jsp) -->
+<nz-modal
+  [nzVisible]="clearVisible()"
+  [nzTitle]="i18n.t('ar.viewVacEmpList.NIANJIAQINGSUAN.b', 'Thanh toán phép năm')"
+  (nzOnCancel)="clearVisible.set(false)"
+  [nzWidth]="420"
+>
+  <ng-container *nzModalContent>
+    <nz-form-item>
+      <nz-form-label>{{ i18n.t('ess.empInfo.pay_plan', 'Kế hoạch trả lương') }}</nz-form-label>
+      <nz-form-control>
+        <nz-select id="ve-pay-schedule" class="ve-full" [ngModel]="payScheduleNo()" (ngModelChange)="payScheduleNo.set($event)" nzShowSearch [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')">
+          @for (p of payScheduleOptions(); track p.payScheduleNo) {
+            <nz-option [nzValue]="p.payScheduleNo" [nzLabel]="payScheduleLabel(p)"></nz-option>
+          }
+        </nz-select>
+      </nz-form-control>
+    </nz-form-item>
+  </ng-container>
+  <div *nzModalFooter>
+    <button id="ve-clear-cancel-btn" nz-button (click)="clearVisible.set(false)">{{ i18n.t('public.title.cancle', 'Hủy bỏ') }}</button>
+    <button id="ve-clear-run-btn" nz-button nzType="primary" [nzLoading]="clearing()" (click)="executeClear()">
+      {{ i18n.t('display.mutual.liquidation', 'Thanh toán') }}
+    </button>
+  </div>
+</nz-modal>

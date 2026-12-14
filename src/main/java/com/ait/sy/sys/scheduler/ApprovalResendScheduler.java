@@ -14,10 +14,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Job gửi lại sang Cleverse các đơn còn SEND_EMAIL_FLAG = 0 (lúc người dùng lưu đơn bị mất kết nối Cleverse,
  * hoặc request lưu đơn không lấy được khóa gửi). Tham khảo HVV-VHR CleverseApprovalScheduler#resendPendingApply.
- * Chỉ được tạo khi approval.resend.enabled=true (mặc định tắt – server chưa được Clever whitelist sẽ nhận 401).
+ * Mặc định BẬT (approval.resend.enabled=true, kể cả khi thiếu cấu hình); chỉ tắt khi đặt rõ approval.resend.enabled=false.
  */
 @Component
-@ConditionalOnProperty(name = "approval.resend.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "approval.resend.enabled", havingValue = "true", matchIfMissing = true)
 public class ApprovalResendScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(ApprovalResendScheduler.class);

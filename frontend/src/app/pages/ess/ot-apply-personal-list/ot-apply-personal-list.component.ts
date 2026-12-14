@@ -93,7 +93,6 @@ export class OtApplyPersonalListComponent implements OnInit {
     await this.i18n.load();
     this.setDefaultDateRange();
     await Promise.all([this.loadFilterOptions(), this.loadItems()]);
-    await this.search();
   }
 
   private setDefaultDateRange(): void {

@@ -6,6 +6,7 @@ import com.ait.ess.tempEmp.dto.MonthDetailResultDto;
 import com.ait.ess.tempEmp.mapper.MonthDetailListMapper;
 import com.ait.ess.tempEmp.service.MonthDetailListService;
 import com.ait.util.I18nUtil;
+import com.ait.util.excel.ExcelTemplateEngine;
 import javax.servlet.http.HttpServletResponse;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -30,7 +31,6 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -133,7 +133,7 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo "Công tính lương": điền dữ liệu vào file mẫu templates/314.xls.
+     * Xuất báo cáo "Công tính lương": điền dữ liệu vào file mẫu templates/report/314.xlsx.
      * File mẫu dùng cú pháp {@code <jx:forEach items="${viewMonthDetailList}" var="reports" varStatus="i"> ... </jx:forEach>}
      * bao quanh 1 dòng mẫu chứa các biểu thức {@code ${reports.FIELD}} (có thể kèm phép toán) - dòng này
      * được nhân bản cho từng nhân viên trong kết quả truy vấn.
@@ -142,14 +142,14 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
         try {
             List<Map<String, Object>> rows = mapper.selectSalaryReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/314.xls");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "314.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 Sheet sheet = workbook.getSheetAt(0);
                 fillForEachBlock(sheet, rows);
                 fillSalaryHeaderPlaceholders(sheet, params);
 
-                writeWorkbook(workbook, response, "314_" + params.getMonth() + params.getYear() + ".xls");
+                writeWorkbook(workbook, response, "314_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo công tính lương: {}", e.getMessage(), e);
@@ -158,7 +158,7 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo "Công tính thưởng tháng 13": điền dữ liệu vào file mẫu templates/3294.xls.
+     * Xuất báo cáo "Công tính thưởng tháng 13": điền dữ liệu vào file mẫu templates/report/3294.xlsx.
      * Cùng cơ chế {@code <jx:forEach>} như báo cáo công tính lương, nhưng dữ liệu tổng hợp theo năm
      * (12 cột/tháng cho mỗi chỉ số) và có thêm các ô tổng dạng {@code $[SUM(J8:U8)]}.
      * Báo cáo này tính theo năm nên lấy năm từ dropdown "Năm" (reportYear), không dùng năm trong ô "Tháng".
@@ -170,14 +170,14 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
             }
             List<Map<String, Object>> rows = mapper.selectBonus13thReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/3294.xls");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "3294.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 Sheet sheet = workbook.getSheetAt(0);
                 fillForEachBlock(sheet, rows);
                 fillBonus13thHeaderPlaceholders(sheet, params);
 
-                writeWorkbook(workbook, response, "3294_" + params.getYear() + ".xls");
+                writeWorkbook(workbook, response, "3294_" + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo công tính thưởng tháng 13: {}", e.getMessage(), e);
@@ -186,7 +186,7 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo "Công tính thưởng giới thiệu 01.11.2025": điền dữ liệu vào file mẫu templates/3293.xlsx (2 sheet).
+     * Xuất báo cáo "Công tính thưởng giới thiệu 01.11.2025": điền dữ liệu vào file mẫu templates/report/3293.xlsx (2 sheet).
      * Sheet 0 ("01,11,2025" - nhân viên mới) dùng ngày cố định, không phụ thuộc Tháng/Năm trên giao diện.
      * Sheet 1 ("CHUYÊN CẦN") tham số hoá theo Tháng (giá trị MMYYYY từ ô Tháng, giống báo cáo Công tính lương).
      */
@@ -195,14 +195,13 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
             List<Map<String, Object>> newEmpRows = mapper.selectReferralBonusNewEmpReport(params);
             List<Map<String, Object>> diligenceRows = mapper.selectReferralBonusDiligenceReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/3293.xlsx");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "3293.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 fillForEachBlock(workbook.getSheetAt(0), newEmpRows);
                 fillForEachBlock(workbook.getSheetAt(1), diligenceRows);
 
-                writeWorkbook(workbook, response, "3293_" + params.getMonth() + params.getYear() + ".xlsx",
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                writeWorkbook(workbook, response, "3293_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo công tính thưởng giới thiệu: {}", e.getMessage(), e);
@@ -211,7 +210,7 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo "Công tính chuyên cần 01.03.2026": điền dữ liệu vào file mẫu templates/3296.xlsx (2 sheet).
+     * Xuất báo cáo "Công tính chuyên cần 01.03.2026": điền dữ liệu vào file mẫu templates/report/3296.xlsx (2 sheet).
      * Sheet 0 ("CHUYÊN CẦN") tham số hoá theo Tháng (ô Tháng trên giao diện, giống báo cáo Công tính lương).
      * Sheet 1 ("01.03.2026") dùng ngày cố định theo DATE_STARTED của nhân viên mới, không phụ thuộc Tháng/Năm.
      */
@@ -220,14 +219,13 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
             List<Map<String, Object>> continuingRows = mapper.selectDiligenceContinuingReport(params);
             List<Map<String, Object>> newEmpRows = mapper.selectDiligenceNewEmpReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/3296.xlsx");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "3296.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 fillForEachBlock(workbook.getSheetAt(0), continuingRows);
                 fillForEachBlock(workbook.getSheetAt(1), newEmpRows);
 
-                writeWorkbook(workbook, response, "3296_" + params.getMonth() + params.getYear() + ".xlsx",
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                writeWorkbook(workbook, response, "3296_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo công tính chuyên cần: {}", e.getMessage(), e);
@@ -236,21 +234,21 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo "Công thời lượng đi làm trong tháng": điền dữ liệu vào file mẫu templates/3292.xls.
+     * Xuất báo cáo "Công thời lượng đi làm trong tháng": điền dữ liệu vào file mẫu templates/report/3292.xlsx.
      * Cùng cơ chế {@code <jx:forEach>} như báo cáo công tính lương, tham số hoá theo Tháng (ô Tháng trên giao diện).
      */
     private void exportWorkDurationReport(MonthDetailListDto params, HttpServletResponse response) throws IOException {
         try {
             List<Map<String, Object>> rows = mapper.selectWorkDurationReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/3292.xls");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "3292.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 Sheet sheet = workbook.getSheetAt(0);
                 fillForEachBlock(sheet, rows);
                 fillWorkDurationHeaderPlaceholders(sheet, params);
 
-                writeWorkbook(workbook, response, "3292_" + params.getMonth() + params.getYear() + ".xls");
+                writeWorkbook(workbook, response, "3292_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo công thời lượng đi làm trong tháng: {}", e.getMessage(), e);
@@ -259,7 +257,7 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo "Công + Tăng ca tháng (Print)": điền dữ liệu vào file mẫu templates/3291.xls.
+     * Xuất báo cáo "Công + Tăng ca tháng (Print)": điền dữ liệu vào file mẫu templates/report/3291.xlsx.
      * Mỗi nhân viên ứng với 3 dòng dữ liệu (TYPE = 'Công'/'Tăng ca ngày'/'Tăng ca đêm'), file mẫu có 3 khối
      * {@code <jx:if test="${reports.TYPE == '...'}">} lồng trong {@code <jx:forEach>} - mỗi dòng dữ liệu chỉ
      * dùng đúng 1 khối tương ứng với TYPE của nó (xem {@link #fillForEachWithIfBlocks}).
@@ -268,14 +266,14 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
         try {
             List<Map<String, Object>> rows = mapper.selectWorkOtPrintReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/3291.xls");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "3291.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 Sheet sheet = workbook.getSheetAt(0);
                 fillForEachWithIfBlocks(sheet, rows);
                 fillWorkOtPrintHeaderPlaceholders(sheet, params);
 
-                writeWorkbook(workbook, response, "3291_" + params.getMonth() + params.getYear() + ".xls");
+                writeWorkbook(workbook, response, "3291_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo công + tăng ca tháng (print): {}", e.getMessage(), e);
@@ -284,7 +282,7 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo nhanh "(Print)Total OT": điền dữ liệu vào file mẫu templates/306.xls.
+     * Xuất báo cáo nhanh "(Print)Total OT": điền dữ liệu vào file mẫu templates/report/306.xlsx.
      * Cùng cấu trúc 3 khối {@code <jx:if>} như báo cáo Công + Tăng ca tháng (3291), có thêm các cột
      * ngày công/đi muộn về sớm chi tiết hơn (WORK_SCHEDULE_DAYS, LATE_PRO_ARRIVE_HOURS...).
      */
@@ -292,14 +290,14 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
         try {
             List<Map<String, Object>> rows = mapper.selectPrintTotalOtReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/306.xls");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "306.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 Sheet sheet = workbook.getSheetAt(0);
                 fillForEachWithIfBlocks(sheet, rows);
                 fillWorkOtPrintHeaderPlaceholders(sheet, params);
 
-                writeWorkbook(workbook, response, "306_" + params.getMonth() + params.getYear() + ".xls");
+                writeWorkbook(workbook, response, "306_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo (Print)Total OT: {}", e.getMessage(), e);
@@ -308,7 +306,7 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo nhanh "Month attendance (Print)": điền dữ liệu vào file mẫu templates/3277.xls.
+     * Xuất báo cáo nhanh "Month attendance (Print)": điền dữ liệu vào file mẫu templates/report/3277.xlsx.
      * Cùng cấu trúc 3 khối {@code <jx:if>} như 306/3291, nhánh "Công" có thêm nhiều cột chi tiết loại
      * nghỉ phép (SICK_LEAVE_DAYS, ANNUAL_LEAVE_DAYS, COVID_LEAVE_DAYS...).
      */
@@ -316,14 +314,14 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
         try {
             List<Map<String, Object>> rows = mapper.selectMonthAttPrintReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/3277.xls");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "3277.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 Sheet sheet = workbook.getSheetAt(0);
                 fillForEachWithIfBlocks(sheet, rows);
                 fillWorkOtPrintHeaderPlaceholders(sheet, params);
 
-                writeWorkbook(workbook, response, "3277_" + params.getMonth() + params.getYear() + ".xls");
+                writeWorkbook(workbook, response, "3277_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo Month attendance (Print): {}", e.getMessage(), e);
@@ -332,21 +330,21 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo nhanh "Month OT Over": điền dữ liệu vào file mẫu templates/3286.xls.
+     * Xuất báo cáo nhanh "Month OT Over": điền dữ liệu vào file mẫu templates/report/3286.xlsx.
      * Không có {@code <jx:if>} (1 dòng mẫu/nhân viên), dùng {@link #fillForEachBlock} như báo cáo lương.
      */
     private void exportMonthOtOverReport(MonthDetailListDto params, HttpServletResponse response) throws IOException {
         try {
             List<Map<String, Object>> rows = mapper.selectMonthOtOverReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/3286.xls");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "3286.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 Sheet sheet = workbook.getSheetAt(0);
                 fillForEachBlock(sheet, rows);
                 fillMonthOtOverHeaderPlaceholders(sheet, params);
 
-                writeWorkbook(workbook, response, "3286_" + params.getMonth() + params.getYear() + ".xls");
+                writeWorkbook(workbook, response, "3286_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo Month OT Over: {}", e.getMessage(), e);
@@ -355,21 +353,21 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
     }
 
     /**
-     * Xuất báo cáo nhanh "Month Att Total Day": điền dữ liệu vào file mẫu templates/3289.xls.
+     * Xuất báo cáo nhanh "Month Att Total Day": điền dữ liệu vào file mẫu templates/report/3289.xlsx.
      * Không có {@code <jx:if>} (1 dòng mẫu/nhân viên), dùng {@link #fillForEachBlock}.
      */
     private void exportMonthAttTotalDayReport(MonthDetailListDto params, HttpServletResponse response) throws IOException {
         try {
             List<Map<String, Object>> rows = mapper.selectMonthAttTotalDayReport(params);
 
-            ClassPathResource resource = new ClassPathResource("templates/3289.xls");
+            ClassPathResource resource = new ClassPathResource(ExcelTemplateEngine.TEMPLATE_DIR + "3289.xlsx");
             try (InputStream is = resource.getInputStream();
                  Workbook workbook = WorkbookFactory.create(is)) {
                 Sheet sheet = workbook.getSheetAt(0);
                 fillForEachBlock(sheet, rows);
                 fillMonthAttTotalDayHeaderPlaceholders(sheet, params);
 
-                writeWorkbook(workbook, response, "3289_" + params.getMonth() + params.getYear() + ".xls");
+                writeWorkbook(workbook, response, "3289_" + params.getMonth() + params.getYear() + ".xlsx");
             }
         } catch (Exception e) {
             log.error("Lỗi khi xuất báo cáo Month Att Total Day: {}", e.getMessage(), e);
@@ -377,15 +375,9 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
         }
     }
 
+    /** Ghi file kết quả – luôn là .xlsx (file mẫu đã chuyển từ .xls sang .xlsx). */
     private void writeWorkbook(Workbook workbook, HttpServletResponse response, String fileName) throws IOException {
-        writeWorkbook(workbook, response, fileName, "application/vnd.ms-excel");
-    }
-
-    private void writeWorkbook(Workbook workbook, HttpServletResponse response, String fileName, String contentType) throws IOException {
-        response.setContentType(contentType);
-        response.setHeader("Content-Disposition", "attachment; filename=\"" +
-                URLEncoder.encode(fileName, StandardCharsets.UTF_8.name()) + "\"");
-        workbook.write(response.getOutputStream());
+        ExcelTemplateEngine.writeXlsx(workbook, response, fileName);
     }
 
     /**
@@ -651,7 +643,7 @@ public class MonthDetailListServiceImpl implements MonthDetailListService {
 
     /**
      * Điền các ô placeholder ở phần tiêu đề (không lặp theo dòng). Đối chiếu với báo cáo mẫu đã xuất
-     * thực tế (314_out.xls) cho thấy tên biến trong file mẫu bị đặt ngược: {@code ${year}} thực chất
+     * thực tế (314_out.xls (dự án cũ)) cho thấy tên biến trong file mẫu bị đặt ngược: {@code ${year}} thực chất
      * nhận giá trị tháng, còn {@code ${month}}/{@code ${month-1}} nhận giá trị năm/năm-1.
      */
     private void fillSalaryHeaderPlaceholders(Sheet sheet, MonthDetailListDto params) {

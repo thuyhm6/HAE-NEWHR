@@ -1,27 +1,29 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
-import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzMessageService } from 'ng-zorro-antd/message';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzFormatEmitEvent, NzTreeModule } from 'ng-zorro-antd/tree';
-import { NzTreeNodeKey, NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
+import { NzTabsModule } from 'ng-zorro-antd/tabs';
 
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
-import { buildOrgTree, collectAllTreeKeys } from '../org-tree.util';
-import { OrgComposeService, OrgCostCenterOption, OrgEmployeeRow, OrgInfoRow, OrgResumeOption } from '../org-compose/org-compose.service';
+import { OrgChangeProcessService, OrgDeptInfo, OrgEmpInfo } from '../org-change-process.service';
+import { OrgDeptTreePanelComponent } from '../org-dept-tree-panel/org-dept-tree-panel.component';
+import { exportRowsToXlsx } from '../org-table-export.util';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 /**
- * Lịch sử thay đổi cơ cấu tổ chức (viewHistoryOrgInfo) - bản chỉ xem của org-compose: xem lại cơ cấu tổ
- * chức + danh sách nhân viên của 1 phiên bản thay đổi bất kỳ trong quá khứ, KHÔNG có thao tác thêm/sửa/
- * xóa/điều chuyển (đúng bản gốc: mọi input readonly/disabled, checkbox nhân viên bị disable). Tái sử
- * dụng nguyên OrgComposeService (cùng API resume dropdown/cấu trúc/nhân viên/mã chi phí với trang
- * org-compose) và org-tree.util thay vì viết lại.
+ * Tổ chức lịch sử (/org/orgManage/viewHistoryOrgInfo) - port viewHistoryOrgInfo.jsp + viewHistoryOrgTreeInfo.jsp
+ * + viewHistoryOrgPanel.jsp + viewHistoryDetailInfoList.jsp dự án cũ:
+ * - Chọn ngày (mặc định hôm nay) -> PKG_RESUME_PROCESS.GET_HISTORY_RESUME_NO lấy phiên bản có hiệu lực.
+ * - Cây ORG_INFO của phiên bản (getDeptTreeForResume) + radio Phòng ban hiện tại (SON_FLAG=1) / Gồm phòng ban
+ *   dưới (SON_FLAG=0); đổi radio hoặc bấm cây thì nạp lại tab đang mở.
+ * - 3 tab: Thông tin phòng ban / Nhân viên / Danh sách phòng ban (tab cuối luôn toàn bộ phiên bản như bản cũ).
+ * Excel xuất phía client thay /disc/autoExcel (SQL_SEQMEAN=35/36).
  */
 @Component({
   selector: 'app-org-history-info',
@@ -32,139 +34,163 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
     NzButtonModule,
     NzDatePickerModule,
     NzIconModule,
-    NzInputModule,
-    NzInputNumberModule,
-    NzSelectModule,
+    NzRadioModule,
     NzTableModule,
-    NzTreeModule,
+    NzTabsModule,
+    OrgDeptTreePanelComponent,
   ],
   templateUrl: './org-history-info.component.html',
   styleUrl: './org-history-info.component.scss',
 })
 export class OrgHistoryInfoComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
   protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
-  private readonly service = inject(OrgComposeService);
+  private readonly service = inject(OrgChangeProcessService);
+  private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly resumeOptions = signal<OrgResumeOption[]>([]);
-  protected readonly loadingResume = signal(false);
-  protected readonly selectedResumeNo = signal<string | null>(null);
-
-  protected readonly orgList = signal<OrgInfoRow[]>([]);
-  protected readonly loadingTree = signal(false);
+  protected readonly resumeDate = signal<Date | null>(new Date());
+  protected readonly resumeNo = signal<string | null>(null);
   protected readonly treeNodes = signal<NzTreeNodeOptions[]>([]);
-  protected readonly expandedKeys = signal<NzTreeNodeKey[]>([]);
-  protected readonly searchTreeValue = signal('');
-  protected readonly selectedDeptKey = signal<string | null>(null);
-  protected readonly selectedDept = signal<OrgInfoRow | null>(null);
-  protected readonly selectedDateCreated = signal<Date | null>(null);
+  protected readonly loadingTree = signal(false);
+  protected readonly deptNo = signal<string | null>(null);
+  /** '1' = Phòng ban hiện tại, '0' = Gồm phòng ban dưới. */
+  protected readonly sonFlag = signal<'1' | '0'>('1');
+  protected readonly tabIndex = signal(0);
 
-  protected readonly employees = signal<OrgEmployeeRow[]>([]);
-  protected readonly loadingEmployees = signal(false);
-
-  protected readonly costCenterOptions = signal<OrgCostCenterOption[]>([]);
+  protected readonly deptInfos = signal<OrgDeptInfo[]>([]);
+  protected readonly employees = signal<OrgEmpInfo[]>([]);
+  protected readonly deptList = signal<OrgDeptInfo[]>([]);
+  protected readonly loadingDetail = signal(false);
+  private requestId = 0;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.loadResumeDropdown();
-    this.loadCostCenters();
+    await this.loadResume();
   }
 
-  private async loadCostCenters(): Promise<void> {
-    try {
-      const res = await this.service.getCostCenters();
-      this.costCenterOptions.set(res.data ?? []);
-    } catch {
-      this.costCenterOptions.set([]);
-    }
+  /** Bản cũ: đổi ngày thì submit form -> lấy lại phiên bản và dựng lại cây. */
+  protected async onDateChange(date: Date | null): Promise<void> {
+    this.resumeDate.set(date ?? new Date());
+    await this.loadResume();
   }
 
-  protected resumeLabel(r: OrgResumeOption): string {
-    return r.no ? `${r.no} ${r.resumeName ?? ''}` : (r.resumeName ?? '');
-  }
-
-  private async loadResumeDropdown(): Promise<void> {
-    this.loadingResume.set(true);
-    try {
-      const list = await this.service.getResumeDropdown();
-      this.resumeOptions.set(list ?? []);
-      if (list?.length) {
-        this.selectedResumeNo.set(list[0].no);
-        await this.onResumeChange(list[0].no);
-      }
-    } catch {
-      this.resumeOptions.set([]);
-    } finally {
-      this.loadingResume.set(false);
-    }
-  }
-
-  async onResumeChange(resumeNo: string | null): Promise<void> {
-    this.selectedResumeNo.set(resumeNo);
-    this.selectedDeptKey.set(null);
-    this.selectedDept.set(null);
-    this.employees.set([]);
-    if (resumeNo) await this.loadOrgTree(resumeNo);
-    else this.orgList.set([]);
-  }
-
-  private async loadOrgTree(resumeNo: string): Promise<void> {
+  private async loadResume(): Promise<void> {
     this.loadingTree.set(true);
+    this.deptNo.set(null);
     try {
-      const list = await this.service.getOrgStructure(resumeNo);
-      this.orgList.set(list ?? []);
-      const nodes = buildOrgTree(list ?? []);
-      this.treeNodes.set(nodes);
-      this.expandedKeys.set(collectAllTreeKeys(nodes));
+      const res = await this.service.getHistoryResumeNo(this.formatDate(this.resumeDate()));
+      this.resumeNo.set(res?.resumeNo || null);
+      const no = this.resumeNo();
+      this.treeNodes.set(no ? this.service.buildDeptTree((await this.service.getHistoryTree(no)) ?? []) : []);
     } catch {
-      this.orgList.set([]);
+      this.resumeNo.set(null);
       this.treeNodes.set([]);
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
       this.loadingTree.set(false);
     }
+    await this.loadTab();
   }
 
-  protected expandAllNodes(): void {
-    this.expandedKeys.set(collectAllTreeKeys(this.treeNodes()));
+  protected async onDeptClick(deptNo: string): Promise<void> {
+    this.deptNo.set(deptNo);
+    await this.loadTab();
   }
 
-  protected collapseAllNodes(): void {
-    this.expandedKeys.set([]);
+  protected async onSonFlagChange(flag: '1' | '0'): Promise<void> {
+    this.sonFlag.set(flag);
+    await this.loadTab();
   }
 
-  protected onTreeClick(event: NzFormatEmitEvent): void {
-    const key = event.node?.key;
-    if (!key) return;
-    const item = this.orgList().find((o) => o.deptNo === key);
-    if (!item) return;
-    this.selectedDeptKey.set(key);
-    this.selectedDept.set(item);
-    this.selectedDateCreated.set(this.toDate(item.dateCreated ?? null));
-    this.loadEmployees(item.deptNo);
+  protected async onTabChange(index: number): Promise<void> {
+    this.tabIndex.set(index);
+    await this.loadTab();
   }
 
-  private async loadEmployees(deptNo: string): Promise<void> {
-    const resumeNo = this.selectedResumeNo();
-    if (!resumeNo) {
+  private async loadTab(): Promise<void> {
+    const no = this.resumeNo();
+    const id = ++this.requestId;
+    if (!no) {
+      this.deptInfos.set([]);
       this.employees.set([]);
+      this.deptList.set([]);
       return;
     }
-    this.loadingEmployees.set(true);
+    this.loadingDetail.set(true);
     try {
-      this.employees.set((await this.service.getEmployees(resumeNo, deptNo)) ?? []);
+      const index = this.tabIndex();
+      if (index === 0) {
+        const list = await this.service.getHistoryDeptInfo(no, this.deptNo(), this.sonFlag());
+        if (id === this.requestId) this.deptInfos.set(list ?? []);
+      } else if (index === 1) {
+        const list = await this.service.getHistoryEmployees(no, this.deptNo(), this.sonFlag());
+        if (id === this.requestId) this.employees.set(list ?? []);
+      } else {
+        const list = await this.service.getHistoryDeptList(no);
+        if (id === this.requestId) this.deptList.set(list ?? []);
+      }
     } catch {
-      this.employees.set([]);
+      if (id === this.requestId) this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
-      this.loadingEmployees.set(false);
+      if (id === this.requestId) this.loadingDetail.set(false);
     }
   }
 
-  private toDate(dateStr: string | null): Date | null {
-    if (!dateStr) return null;
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? null : d;
+  protected managerText(d: OrgDeptInfo): string {
+    return `${d.localName ?? ''}/${d.empId ?? ''}/${d.postGradeName ?? ''}`;
+  }
+
+  protected exportEmployees(): void {
+    const t = (k: string, f: string) => this.i18n.t(k, f);
+    exportRowsToXlsx(
+      'nhan_vien_to_chuc_lich_su.xlsx',
+      'NhanVien',
+      [
+        [
+          'No.',
+          t('org.title.dept', 'Phòng ban'),
+          t('org.title.LOCAL_NAME', 'Họ tên'),
+          t('org.title.EMPID', 'Mã nhân viên'),
+          t('ess.trans.title.postGradeName', 'Chức vụ'),
+          t('hrm.empinfo.MAIN_BUSINESS_NAME', 'Công việc'),
+          t('org.title.EMP_OFFICE_NAME', 'Trạng thái'),
+        ],
+      ],
+      this.employees().map((e, i) => [
+        i + 1,
+        e.deptName,
+        e.localName,
+        e.empId,
+        e.postGradeName,
+        e.mainBusinessName,
+        e.empOfficeName,
+      ]),
+    );
+  }
+
+  protected exportDeptList(): void {
+    const t = (k: string, f: string) => this.i18n.t(k, f);
+    exportRowsToXlsx(
+      'danh_sach_phong_ban_lich_su.xlsx',
+      'PhongBan',
+      [
+        [
+          'No.',
+          t('org.title.DEPT_ID', 'ID phòng ban'),
+          t('org.title.dept', 'Phòng ban'),
+          t('org.title.DEPT_TYPE', 'Loại tổ chức'),
+          t('org.title.WORD_AREA_NAME', 'Nơi làm việc'),
+          t('org.title.MINISTER', 'Trưởng phòng'),
+        ],
+      ],
+      this.deptList().map((d, i) => [i + 1, d.deptNo, d.deptName, d.deptTypeName, d.workAreaName, d.localName]),
+    );
+  }
+
+  private formatDate(d: Date | null): string {
+    const v = d ?? new Date();
+    return `${String(v.getDate()).padStart(2, '0')}/${String(v.getMonth() + 1).padStart(2, '0')}/${v.getFullYear()}`;
   }
 }

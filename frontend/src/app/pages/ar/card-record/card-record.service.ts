@@ -11,6 +11,8 @@ export interface CardRecordRow {
   deptName?: string;
   postGradeName?: string;
   shiftName?: string;
+  /** Giờ làm của ca (9 ký tự đầu GET_AR_SHIFTNO_WORKTIME). */
+  shiftTime?: string;
   arDateStr?: string;
   swipeTime?: string;
   doorType?: string;

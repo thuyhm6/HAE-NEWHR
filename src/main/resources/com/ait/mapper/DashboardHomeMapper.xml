@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- Trang chủ ESS (login/main_partner.jsp dự án cũ) - port từ namespace "sys.login" (sqlLogin.xml). -->
+<mapper namespace="com.ait.sy.dashboard.mapper.DashboardHomeMapper">
+
+    <resultMap id="NoticeResultMap" type="com.ait.sy.dashboard.dto.DashboardNoticeDto">
+        <result property="id" column="ID"/>
+        <result property="title" column="TITLE"/>
+        <result property="content" column="CONTENT"/>
+        <result property="orderNo" column="ORDERNO"/>
+        <result property="fromDate" column="FROM_DATE"/>
+        <result property="toDate" column="TO_DATE"/>
+        <result property="colorFlag" column="COLOR_FLAG"/>
+    </resultMap>
+
+    <resultMap id="NoticeFileResultMap" type="com.ait.sy.dashboard.dto.DashboardNoticeFileDto">
+        <result property="fileNo" column="FILE_NO"/>
+        <result property="fileUrl" column="FILE_URL"/>
+        <result property="fileName" column="FILE_NAME"/>
+    </resultMap>
+
+    <resultMap id="BirthdayResultMap" type="com.ait.sy.dashboard.dto.DashboardBirthdayDto">
+        <result property="empId" column="EMPID"/>
+        <result property="personId" column="PERSON_ID"/>
+        <result property="localName" column="LOCAL_NAME"/>
+        <result property="email" column="EMAIL"/>
+        <result property="birth" column="BIRTH"/>
+        <result property="deptName" column="DEPARTMENT_NAME"/>
+        <result property="postGradeName" column="POST_GRADE_NAME"/>
+    </resultMap>
+
+    <resultMap id="AffirmResultMap" type="com.ait.sy.dashboard.dto.DashboardAffirmDto">
+        <result property="seq" column="SEQ"/>
+        <result property="affirmType" column="AFFIRM_TYPE"/>
+        <result property="applyNo" column="APPLY_NO"/>
+        <result property="applyType" column="APPLY_TYPE"/>
+        <result property="applyPersonId" column="APPLY_PERSON_ID"/>
+        <result property="affirmPersonId" column="AFFIRM_PERSON_ID"/>
+        <result property="title" column="TITLE"/>
+        <result property="affirmLevel" column="AFFIRM_LEVEL"/>
+        <result property="affirmFlag" column="AFFIRM_FLAG"/>
+        <result property="affirmUrl" column="AFFIRM_URL"/>
+        <result property="applyFlag" column="APPLY_FLAG"/>
+        <result property="applyTypeCode" column="APPLY_TYPE_CODE"/>
+        <result property="applyPersonInfo" column="APPLY_PERSON_INFO"/>
+        <result property="applyAffirmFlag" column="APPLY_AFFIRM_FLAG"/>
+        <result property="updateDate" column="UPDATE_DATE"/>
+        <result property="activity" column="ACTIVITY"/>
+        <result property="readFlag" column="READ_FLAG"/>
+    </resultMap>
+
+    <resultMap id="MeetingResultMap" type="com.ait.sy.dashboard.dto.DashboardMeetingDto">
+        <result property="roomNo" column="ROOM_NO"/>
+        <result property="roomDate" column="ROOM_DATE"/>
+    </resultMap>
+
+    <resultMap id="AttendanceExResultMap" type="com.ait.sy.dashboard.dto.DashboardAttendanceExDto">
+        <result property="pkNo" column="PK_NO"/>
+        <result property="itemNo" column="ITEM_NO"/>
+        <result property="itemName" column="ITEM_NAME"/>
+        <result property="empNum" column="EMP_NUM"/>
+        <result property="arDateStr" column="AR_DATE_STR"/>
+    </resultMap>
+
+    <!-- Port từ select "getNoticeList" (sqlLogin.xml) dự án cũ. -->
+    <select id="selectNoticeList" parameterType="map" resultMap="NoticeResultMap">
+        SELECT *
+          FROM (SELECT TO_CHAR(T.ID) ID,
+                       T.TITLE,
+                       T.CONTENT,
+                       T.ORDERNO,
+                       TO_CHAR(T.FROM_DATE, 'DD/MM/YYYY') FROM_DATE,
+                       TO_CHAR(T.TO_DATE, 'DD/MM/YYYY') TO_DATE,
+                       T.COLOR_FLAG
+                  FROM NOTICE_INFO T
+                 WHERE TO_CHAR(SYSDATE, 'YYYY/MM/DD') &gt;= TO_CHAR(T.FROM_DATE, 'YYYY/MM/DD')
+                   AND TO_CHAR(SYSDATE, 'YYYY/MM/DD') &lt;= TO_CHAR(T.TO_DATE, 'YYYY/MM/DD')
+                   AND T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                   AND T.ACTIVITY = 1
+                UNION ALL
+                SELECT TO_CHAR(HR.SEQ), HR.NAME, HR.EMAIL_CONTENT, HR.ORDERNO, HR.START_DATE, HR.END_DATE, NULL
+                  FROM HR_ACTIVITY_INFO HR
+                 WHERE HR.START_DATE &gt;= TO_CHAR(SYSDATE, 'YYYY.MM.DD')
+                   AND HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                   AND HR.ACTIVITY = 1)
+         ORDER BY ORDERNO ASC
+    </select>
+
+    <!-- Port từ select "getBirthdayList" (sqlLogin.xml) dự án cũ - ESS_BIRTH luôn bật (sinh nhật tháng này),
+         phạm vi: phòng ban mình làm trưởng (cả cây con) hoặc phụ trách chấm công (AR_SUPERVISOR_INFO). -->
+    <select id="selectBirthdayList" parameterType="map" resultMap="BirthdayResultMap">
+        SELECT DISTINCT H.EMPID,
+               H.PERSON_ID,
+               H.LOCAL_NAME,
+               T.EMAIL,
+               TO_CHAR(T.DOB, 'DD/MM/YYYY') BIRTH,
+               TO_CHAR(T.DOB, 'MM-DD') DOB,
+               GET_DEPT_NAME(H.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPARTMENT_NAME,
+               GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME
+          FROM HR_EMPLOYEE H, HR_PERSONAL_INFO T, HR_DEPARTMENT HD
+         WHERE T.PERSON_ID = H.PERSON_ID
+           AND H.DEPTNO = HD.DEPTNO
+           AND (H.DATE_LEFT IS NULL OR H.DATE_LEFT &gt;= SYSDATE)
+           AND H.PERSON_ID NOT LIKE '1111111%'
+           AND TO_CHAR(T.DOB, 'MM') = TO_CHAR(SYSDATE, 'MM')
+           AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND EXISTS (SELECT B1.DEPTID
+                         FROM HR_DEPARTMENT B1
+                        WHERE B1.DEPTNO = H.DEPTNO
+                        START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                                   FROM HR_DEPARTMENT HRD
+                                                  WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
+                       CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO
+                       UNION
+                       SELECT AR_SUPERVISOR_INFO.DEPTNO
+                         FROM AR_SUPERVISOR_INFO
+                        WHERE AR_SUPERVISOR_INFO.DEPTNO = H.DEPTNO
+                          AND AR_SUPERVISOR_INFO.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+         ORDER BY DOB ASC
+    </select>
+
+    <sql id="affirmColumns">
+               S.SEQ,
+               S.AFFIRM_TYPE,
+               S.APPLY_NO,
+               S.APPLY_TYPE,
+               S.APPLY_PERSON_ID,
+               S.AFFIRM_PERSON_ID,
+               S.TITLE,
+               S.AFFIRM_LEVEL,
+               S.AFFIRM_FLAG,
+               S.AFFIRM_URL,
+               S.APPLY_FLAG,
+               S.APPLY_TYPE_CODE,
+               S.APPLY_PERSON_INFO,
+               GET_CODE_NAME(S.APPLY_AFFIRM_FLAG, #{lang, jdbcType=VARCHAR}) APPLY_AFFIRM_FLAG,
+               TO_CHAR(S.UPDATE_DATE, 'DD/MM/YYYY HH24:MI') UPDATE_DATE,
+               S.ACTIVITY,
+               S.READ_FLAG
+    </sql>
+
+    <!-- Port từ select "viewNotAffirm" (sqlLogin.xml) dự án cũ - đơn của tôi đang chờ duyệt (tối đa 11 dòng). -->
+    <select id="selectNotAffirmList" parameterType="map" resultMap="AffirmResultMap">
+        SELECT *
+          FROM (SELECT <include refid="affirmColumns"/>
+                  FROM SY_AFFIRM_EMAIL S, HR_EMPLOYEE HR
+                 WHERE S.APPLY_PERSON_ID = HR.PERSON_ID
+                   AND S.ACTIVITY = 0
+                   AND S.APPLY_PERSON_ID = #{adminID, jdbcType=VARCHAR}
+                   AND S.APPLY_AFFIRM_FLAG NOT IN ('14014310', '14014309', '14014308')
+                   AND NOT EXISTS (SELECT 1 FROM ESS_LEAVE_APPLY_TB TB WHERE TB.APPLY_NO = S.APPLY_NO AND TB.BATCH_YN = 2)
+                   AND NOT EXISTS (SELECT 1 FROM ESS_APPLY_OT OT WHERE OT.APPLY_NO = S.APPLY_NO AND OT.BATCH_YN = 2)
+                 ORDER BY S.CREATE_DATE DESC)
+         WHERE ROWNUM &lt; 12
+    </select>
+
+    <!-- Port từ select "viewApprovalInfo" (sqlLogin.xml) dự án cũ - đơn đang chờ tôi duyệt. -->
+    <select id="selectApprovalList" parameterType="map" resultMap="AffirmResultMap">
+        SELECT <include refid="affirmColumns"/>
+          FROM SY_AFFIRM_EMAIL S, HR_EMPLOYEE HR
+         WHERE S.APPLY_PERSON_ID = HR.PERSON_ID
+           AND S.ACTIVITY = 0
+           AND S.AFFIRM_PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           AND S.APPLY_AFFIRM_FLAG NOT IN ('14014310', '14014309', '14014308')
+           AND NOT EXISTS (SELECT 1 FROM ESS_LEAVE_APPLY_TB TB WHERE TB.APPLY_NO = S.APPLY_NO AND TB.BATCH_YN = 2)
+           AND NOT EXISTS (SELECT 1 FROM ESS_APPLY_OT OT WHERE OT.APPLY_NO = S.APPLY_NO AND OT.BATCH_YN = 2)
+         ORDER BY S.CREATE_DATE DESC
+    </select>
+
+    <!-- Port từ select "viewNoticeedEmail" (sqlLogin.xml) dự án cũ - đơn thông báo / đề xuất gửi tôi từ đầu tháng trước. -->
+    <select id="selectNoticeedList" parameterType="map" resultMap="AffirmResultMap">
+        SELECT *
+          FROM (SELECT <include refid="affirmColumns"/>
+                  FROM SY_AFFIRM_EMAIL S
+                 WHERE S.ACTIVITY = 1
+                   AND S.AFFIRM_PERSON_ID = #{adminID, jdbcType=VARCHAR}
+                   AND S.AFFIRM_TYPE IN (3, 4)
+                   AND S.CREATE_DATE &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1)
+                 ORDER BY S.CREATE_DATE DESC)
+         WHERE ROWNUM &lt; 12
+    </select>
+
+    <!-- Port từ select "viewNoticeMeeting" (sqlLogin.xml) dự án cũ - chỉ lấy cột trang chủ dùng. -->
+    <select id="selectMeetingList" parameterType="map" resultMap="MeetingResultMap">
+        SELECT TO_CHAR(A.ROOM_NO) ROOM_NO,
+               TO_CHAR(A.ROOM_DATE, 'DD/MM/YYYY') ROOM_DATE
+          FROM HR_MEETINGROOM A, HR_EMPLOYEE B
+         WHERE A.PERSON_ID = B.PERSON_ID
+           AND A.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           AND A.ROOM_END_DATE BETWEEN SYSDATE - 1 AND SYSDATE + 3
+         ORDER BY A.ROOM_DATE DESC
+    </select>
+
+    <!-- Port từ select "viewAttendanceEx" (sqlLogin.xml) dự án cũ - ngày chấm công bất thường của tôi trong tháng
+         (chưa có đơn xin phép đang chờ / đã duyệt). Dự án mới cố định bảng AR_DETAIL_HAE. -->
+    <select id="selectAttendanceExList" parameterType="map" resultMap="AttendanceExResultMap">
+        SELECT TO_CHAR(AD.PK_NO) PK_NO,
+               AD.ITEM_NO,
+               REPLACE(TO_CHAR(TO_DATE(AD.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY'), '/', '-') AR_DATE_STR,
+               GET_GLOBAL_NAME(AD.ITEM_NO, #{lang, jdbcType=VARCHAR}) ITEM_NAME
+          FROM AR_DETAIL_HAE AD
+         WHERE AD.ACTIVITY = 1
+           AND AD.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           AND AD.ITEM_NO IN ('141443', '141441', '141442', '14015448')
+           AND TO_CHAR(TO_DATE(AD.AR_DATE_STR, 'YYYY/MM/DD'), 'YYYY/MM') = TO_CHAR(SYSDATE, 'YYYY/MM')
+           AND AD.AR_DATE_STR NOT IN (SELECT CARD.AR_DATE_STR
+                                        FROM ESS_CARD_APPLY_TB CARD
+                                       WHERE CARD.AFFIRM_FLAG IN ('14014306', '14014307')
+                                         AND AD.PERSON_ID = CARD.PERSON_ID)
+         ORDER BY AD.AR_DATE_STR DESC
+    </select>
+
+    <!-- Port từ select "viewAttendanceExCoor" (sqlLogin.xml) dự án cũ - thống kê bất thường 7 ngày gần nhất theo
+         loại + ngày. mode = COOR (LoginSerImpl#viewAttendanceExCoor: AR_SUPERVISIOR_INFO) |
+         MANAGEMENT (#viewAttendanceExManagement: MANAGEMENT_INFO). -->
+    <select id="selectAttendanceExCoorList" parameterType="map" resultMap="AttendanceExResultMap">
+        SELECT AR.ITEM_NO,
+               TO_CHAR(COUNT(1)) EMP_NUM,
+               GET_GLOBAL_NAME(AR.ITEM_NO, #{lang, jdbcType=VARCHAR}) ITEM_NAME,
+               TO_CHAR(TO_DATE(AR.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AR_DATE_STR
+          FROM AR_DETAIL_HAE AR, HR_EMPLOYEE HR
+         WHERE AR.PERSON_ID = HR.PERSON_ID
+           AND AR.ITEM_NO IN ('141443', '141441', '141442', '14015448')
+           AND HR.PERSON_ID NOT LIKE '111111%'
+           AND AR.AR_DATE_STR BETWEEN TO_CHAR(SYSDATE - 7, 'YYYY/MM/DD') AND TO_CHAR(SYSDATE - 1, 'YYYY/MM/DD')
+           AND AR.AR_DATE_STR NOT IN (SELECT CARD.AR_DATE_STR
+                                        FROM ESS_CARD_APPLY_TB CARD
+                                       WHERE CARD.AFFIRM_FLAG IN ('14014306', '14014307')
+                                         AND AR.PERSON_ID = CARD.PERSON_ID)
+        <choose>
+            <when test="mode == 'MANAGEMENT'">
+           AND EXISTS (SELECT B1.DEPTID
+                         FROM HR_DEPARTMENT B1
+                        WHERE B1.DEPTNO = HR.DEPTNO
+                        START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                                   FROM HR_DEPARTMENT HRD
+                                                  WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
+                       CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO)
+            </when>
+            <otherwise>
+           AND EXISTS (SELECT AR_SUPERVISOR_INFO.DEPTNO
+                         FROM AR_SUPERVISOR_INFO
+                        WHERE AR_SUPERVISOR_INFO.DEPTNO = HR.DEPTNO
+                          AND AR_SUPERVISOR_INFO.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+            </otherwise>
+        </choose>
+         GROUP BY AR.ITEM_NO, AR.AR_DATE_STR
+         ORDER BY AR.AR_DATE_STR, AR.ITEM_NO DESC
+    </select>
+
+    <!-- Port từ select "viewAttendanceManagement" (sqlLogin.xml) dự án cũ - tổng nghỉ phép hôm qua của cây phòng ban mình quản lý. -->
+    <select id="selectAttendanceManageList" parameterType="map" resultMap="AttendanceExResultMap">
+        SELECT TO_CHAR(COUNT(1)) EMP_NUM,
+               GET_GLOBAL_NAME('21', #{lang, jdbcType=VARCHAR}) ITEM_NAME,
+               TO_CHAR(TO_DATE(AR.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AR_DATE_STR
+          FROM AR_DETAIL_HAE AR, HR_EMPLOYEE HR
+         WHERE AR.PERSON_ID = HR.PERSON_ID
+           AND AR.ITEM_NO IN ('141456', '141454', '141464', '90000286', '90000287', '90000288', '90000289',
+                              '90000290', '90000291', '141461', '90000292', '90000293', '90000294', '141460')
+           AND HR.PERSON_ID NOT LIKE '111111%'
+           AND AR.AR_DATE_STR = TO_CHAR(SYSDATE - 1, 'YYYY/MM/DD')
+           AND EXISTS (SELECT B1.DEPTID
+                         FROM HR_DEPARTMENT B1
+                        WHERE B1.DEPTNO = HR.DEPTNO
+                        START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                                   FROM HR_DEPARTMENT HRD
+                                                  WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
+                       CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO)
+         GROUP BY AR.AR_DATE_STR
+    </select>
+
+    <!-- Port từ select "viewOTManagement" (sqlLogin.xml) dự án cũ - tổng tăng ca hôm qua của cây phòng ban mình quản lý. -->
+    <select id="selectOtManageList" parameterType="map" resultMap="AttendanceExResultMap">
+        SELECT TO_CHAR(COUNT(1)) EMP_NUM,
+               GET_GLOBAL_NAME('31', #{lang, jdbcType=VARCHAR}) ITEM_NAME,
+               TO_CHAR(TO_DATE(AR.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AR_DATE_STR
+          FROM AR_DETAIL_HAE AR, HR_EMPLOYEE HR
+         WHERE AR.PERSON_ID = HR.PERSON_ID
+           AND AR.ITEM_NO IN ('90000295', '90000296', '90000297', '90000298', '90000299', '90000300', '90000301')
+           AND HR.PERSON_ID NOT LIKE '111111%'
+           AND AR.AR_DATE_STR = TO_CHAR(SYSDATE - 1, 'YYYY/MM/DD')
+           AND EXISTS (SELECT B1.DEPTID
+                         FROM HR_DEPARTMENT B1
+                        WHERE B1.DEPTNO = HR.DEPTNO
+                        START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                                   FROM HR_DEPARTMENT HRD
+                                                  WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
+                       CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO)
+         GROUP BY AR.AR_DATE_STR
+    </select>
+
+    <!-- Port từ select "getNoticeInfoById" (sqlNoticeInfo.xml) dự án cũ - thêm điều kiện CPNY_ID để chỉ xem thông báo công ty mình. -->
+    <select id="selectNoticeById" resultMap="NoticeResultMap">
+        SELECT TO_CHAR(T.ID) ID,
+               T.TITLE,
+               T.CONTENT,
+               T.ORDERNO,
+               TO_CHAR(T.FROM_DATE, 'DD/MM/YYYY') FROM_DATE,
+               TO_CHAR(T.TO_DATE, 'DD/MM/YYYY') TO_DATE,
+               T.COLOR_FLAG
+          FROM NOTICE_INFO T
+         WHERE T.ACTIVITY = '1'
+           AND TO_CHAR(T.ID) = #{id, jdbcType=VARCHAR}
+           AND T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ select "getEssFileList" (sqlInfoApplyLeave.xml) dự án cũ với APPLY_TYPE = 'notice'. -->
+    <select id="selectNoticeFileList" resultMap="NoticeFileResultMap">
+        SELECT TO_CHAR(FILE_NO) FILE_NO,
+               FILE_URL,
+               FILE_NAME
+          FROM ESS_FILE
+         WHERE APPLY_TYPE = 'notice'
+           AND APPLY_NO = TO_CHAR(#{id, jdbcType=VARCHAR})
+    </select>
+
+    <!-- Port từ update "updateReadStatus" (sqlInfoApply.xml) dự án cũ - chỉ cho đánh dấu dòng của chính mình. -->
+    <update id="updateAffirmReadFlag">
+        UPDATE SY_AFFIRM_EMAIL A
+           SET A.READ_FLAG = 1
+         WHERE A.SEQ = #{seq, jdbcType=VARCHAR}
+           AND (A.AFFIRM_PERSON_ID = #{adminID, jdbcType=VARCHAR} OR A.APPLY_PERSON_ID = #{adminID, jdbcType=VARCHAR})
+    </update>
+</mapper>

@@ -38,44 +38,47 @@
       </div>
     </div>
 
-    <div class="vsp-decision-list">
-      @if (!rows().length) {
-        <div class="vsp-no-data">
-          <span nz-icon nzType="inbox" style="font-size: 28px;"></span>
-          <div>{{ currentPersonId() ? i18n.t('common.noData', 'Không có dữ liệu') : i18n.t('vsp.js.selectFirst', 'Vui lòng tìm kiếm nhân viên trước') }}</div>
-        </div>
-      }
-      @for (row of rows(); track row.seq) {
-        <div class="vsp-decision-item" [class.selected]="selectedSeq() === row.seq" (click)="selectDecision(row.seq!)">
-          <input
-            type="checkbox"
-            class="vsp-item-checkbox"
-            [checked]="isRowSelected(row.seq)"
-            (click)="$event.stopPropagation()"
-            (change)="toggleRowSelected(row.seq!, $any($event.target).checked)"
-          />
-          <div class="vsp-item-body">
-            <div class="vsp-item-title">{{ row.transCodeName || row.transCode }}</div>
-            <div class="vsp-item-date">{{ row.startDate }}</div>
-            @if (row.deptno) {
-              <div class="vsp-item-dept">{{ row.deptName }}</div>
-            }
-          </div>
-        </div>
-      }
+    <!-- Bảng danh sách quyết định - 8 cột như viewStartPoint.jsp cũ -->
+    <div class="vsp-decision-table">
+      <nz-table id="vsp-table" #vspTable nzSize="small" nzBordered
+        [nzData]="rows()" [nzLoading]="listLoading()" [nzFrontPagination]="false"
+        [nzTotal]="total()" [nzPageIndex]="pageIndex()" [nzPageSize]="pageSize()"
+        [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" nzPaginationType="small"
+        [nzNoResult]="currentPersonId() ? i18n.t('common.noData', 'Không có dữ liệu') : i18n.t('vsp.js.selectFirst', 'Vui lòng tìm kiếm nhân viên trước')"
+        [nzScroll]="{ x: '900px', y: 'calc(100vh - 330px)' }"
+        (nzQueryParams)="onQueryParamsChange($event)">
+        <thead>
+          <tr>
+            <th nzWidth="36px" nzLeft></th>
+            <th nzWidth="45px" nzLeft class="vsp-center">No.</th>
+            <th nzWidth="95px">{{ i18n.t('hrm.empinfo.Command_date', 'Thời gian') }}</th>
+            <th nzWidth="130px">{{ i18n.t('org.title.EXPERIENCE_TYPE_NAME', 'Quyết định') }}</th>
+            <th nzWidth="160px">{{ i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban') }}</th>
+            <th nzWidth="130px">{{ i18n.t('hrm.empinfo.MAIN_BUSINESS_NAME', 'Công việc') }}</th>
+            <th nzWidth="100px">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
+            <th nzWidth="100px">{{ i18n.t('hrm.empinfo.Working_status', 'Trạng thái') }}</th>
+            <th>{{ i18n.t('hrm.empinfo.ORDER_STATUS.Z', 'Hiệu lực') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of vspTable.data; track row.seq; let i = $index) {
+            <tr class="vsp-row" [class.vsp-row-selected]="selectedSeq() === row.seq" (click)="selectDecision(row.seq!)">
+              <td nzLeft [nzChecked]="isRowSelected(row.seq)" (click)="$event.stopPropagation()" (nzCheckedChange)="toggleRowSelected(row.seq!, $event)"></td>
+              <td nzLeft class="vsp-center">{{ (pageIndex() - 1) * pageSize() + i + 1 }}</td>
+              <td>{{ row.startDate }}</td>
+              <td>{{ row.transCodeName || row.transCode }}</td>
+              <td>{{ row.deptName }}</td>
+              <td>{{ row.mainBusinessName }}</td>
+              <td>{{ row.postGradeName }}</td>
+              <td>{{ row.empOfficeName }}</td>
+              <td>
+                {{ row.activity === '1' ? i18n.t('vsp.status.active', 'Có hiệu lực') : i18n.t('vsp.status.inactive', 'Chưa hiệu lực') }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
     </div>
-
-    @if (rows().length) {
-      <div class="vsp-paging">
-        <button nz-button nzSize="small" [disabled]="pageIndex() <= 1" (click)="pageChange(-1)">
-          <span nz-icon nzType="left"></span>
-        </button>
-        <span class="vsp-page-info">{{ pageIndex() }}/{{ totalPages }}</span>
-        <button nz-button nzSize="small" [disabled]="pageIndex() >= totalPages" (click)="pageChange(1)">
-          <span nz-icon nzType="right"></span>
-        </button>
-      </div>
-    }
   </div>
 
   <!-- ════ Panel phải: Chi tiết quyết định ════ -->

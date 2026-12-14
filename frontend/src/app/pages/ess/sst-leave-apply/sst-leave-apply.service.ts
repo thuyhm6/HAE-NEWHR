@@ -78,10 +78,11 @@ export class SstLeaveApplyService {
     );
   }
 
-  checkLeaveSex(personId: string, leaveTypeCode: string): Promise<{ valid: boolean; messageKey?: string }> {
-    return firstValueFrom(
-      this.http.get<{ valid: boolean; messageKey?: string }>(CHECK_LEAVE_SEX_URL, { params: { personId, leaveTypeCode } }),
-    );
+  /** getLeaveDateSST: giới tính + quyền phép Nghỉ bổ sung đặc biệt (code 29) tại leaveDate (YYYY-MM-DD). */
+  checkLeaveSex(personId: string, leaveTypeCode: string, leaveDate?: string): Promise<{ valid: boolean; messageKey?: string }> {
+    const params: Record<string, string> = { personId, leaveTypeCode };
+    if (leaveDate) params["leaveDate"] = leaveDate;
+    return firstValueFrom(this.http.get<{ valid: boolean; messageKey?: string }>(CHECK_LEAVE_SEX_URL, { params }));
   }
 
   save(payload: SstLeaveSavePayload): Promise<EssApplyResponse> {

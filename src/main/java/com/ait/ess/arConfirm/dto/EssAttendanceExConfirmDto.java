@@ -45,6 +45,12 @@ public class EssAttendanceExConfirmDto {
     private String fromDate;
     private String toDate;
     private String searchConfirmFlag;
+    /** Phòng ban - lọc cả phòng ban con (CONNECT BY) giống JSP cũ. */
+    private String searchDeptNo;
+    /** Nhóm nhân viên (SY_CODE 14015812). */
+    private String searchPostFamily;
+    /** Loại nhân viên (SY_CODE 13864). */
+    private String searchEmpTypeCode;
 
     // Phân trang DataTables
     private int draw;

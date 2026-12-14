@@ -47,6 +47,8 @@ public interface EssLeaveApplyMapper {
 
     int cancelMyLeaveApplyList(@Param("applyNos") List<String> applyNos);
 
+    Map<String, Object> selectMyLeaveCancelCheck(@Param("applyNo") String applyNo);
+
     Map<String, Object> selectEmpDefaultInfo(@Param("personId") String personId);
 
     Map<String, Object> selectLeaveLengthForPerson(@Param("personId") String personId,
@@ -76,6 +78,12 @@ public interface EssLeaveApplyMapper {
     void callAffirmCancel(Map<String, Object> params);
 
     void deleteLeaveApplyByApplyNo(@Param("applyNo") String applyNo);
+
+    /** Port insertArShiftChange - đánh dấu tính lại công khi xóa đơn. */
+    void insertArShiftChangeForLeave(@Param("applyNo") String applyNo);
+
+    /** Xóa mềm đơn (ACTIVITY = 0) - port delAttendanceApplyInfoForBatch. */
+    void softDeleteLeaveApply(@Param("applyNo") String applyNo);
 
     int countLockedByArDetailHae(@Param("applyNos") List<String> applyNos);
 

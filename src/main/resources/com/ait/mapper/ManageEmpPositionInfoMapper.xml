@@ -4,32 +4,29 @@
 
     <resultMap id="ManageEmpPositionInfoResultMap" type="com.ait.ess.viewDept.dto.ManageEmpPositionInfoDto">
         <id column="PERSON_ID" property="personId" jdbcType="VARCHAR" />
-        <result column="EMPID" property="empId" jdbcType="VARCHAR" />
+        <result column="EMPID_ID" property="empId" jdbcType="VARCHAR" />
         <result column="LOCAL_NAME" property="localName" jdbcType="VARCHAR" />
-        <result column="PERSON_SUPPLIER_COMPANY" property="personSupplierCompany" jdbcType="VARCHAR" />
-        <result column="NATIONALITY_CODE" property="nationalityCode" jdbcType="VARCHAR" />
-        <result column="NATIONALITY_NAME" property="nationalityName" jdbcType="VARCHAR" />
-        <result column="POST_FAMILY" property="postFamily" jdbcType="VARCHAR" />
-        <result column="POST_FAMILY_NAME" property="postFamilyName" jdbcType="VARCHAR" />
-        <result column="EMP_TYPE_CODE" property="empTypeCode" jdbcType="VARCHAR" />
-        <result column="EMP_TYPE_NAME" property="empTypeName" jdbcType="VARCHAR" />
-        <result column="DUTY_NO" property="dutyNo" jdbcType="VARCHAR" />
-        <result column="DUTY_NAME" property="dutyName" jdbcType="VARCHAR" />
-        <result column="POSITION" property="position" jdbcType="VARCHAR" />
-        <result column="POSITION_NAME" property="positionName" jdbcType="VARCHAR" />
-        <result column="POSITION_NO_NAME" property="positionNoName" jdbcType="VARCHAR" />
-        <result column="EMPLOYEE_OWNED" property="employeeOwned" jdbcType="VARCHAR" />
-        <result column="DEPTNAME" property="deptName" jdbcType="VARCHAR" />
-        <result column="DEPTNO" property="deptNo" jdbcType="VARCHAR" />
-        <result column="ORG_NAME_LOCAL" property="orgNameLocal" jdbcType="VARCHAR" />
-        <result column="MANAGER_EMP_NAME" property="managerEmpName" jdbcType="VARCHAR" />
-        <result column="POST_GRADE_NO" property="postGradeNo" jdbcType="VARCHAR" />
+        <result column="TEAM" property="team" jdbcType="VARCHAR" />
+        <result column="PART" property="part" jdbcType="VARCHAR" />
+        <result column="DEPT" property="cell" jdbcType="VARCHAR" />
+        <result column="WORK_SHIFT_NAME" property="workShiftName" jdbcType="VARCHAR" />
+        <result column="WORK_AS_NAME" property="workAsName" jdbcType="VARCHAR" />
         <result column="MAIN_BUSINESS" property="mainBusiness" jdbcType="VARCHAR" />
+        <result column="POSITION_NAME" property="positionName" jdbcType="VARCHAR" />
+        <result column="RANK" property="rank" jdbcType="VARCHAR" />
+        <result column="POST_FAMILY" property="postFamily" jdbcType="VARCHAR" />
+        <result column="DEGREE_NAME" property="degreeName" jdbcType="VARCHAR" />
+        <result column="GENDER" property="gender" jdbcType="VARCHAR" />
+        <result column="DOB" property="dob" jdbcType="VARCHAR" />
         <result column="DATE_STARTED" property="dateStarted" jdbcType="VARCHAR" />
-        <result column="MANAGER_NAME" property="managerName" jdbcType="VARCHAR" />
-        <result column="EMP_OFFICE" property="empOffice" jdbcType="VARCHAR" />
-        <result column="EMP_OFFICE_NAME" property="empOfficeName" jdbcType="VARCHAR" />
-        <result column="PHOTO_PATH" property="photoPath" jdbcType="VARCHAR" />
+        <result column="START_TIME_MAX" property="startTimeMax" jdbcType="VARCHAR" />
+        <result column="DATE_LEFT" property="dateLeft" jdbcType="VARCHAR" />
+        <result column="CELLPHONE" property="cellphone" jdbcType="VARCHAR" />
+        <result column="EMAIL" property="email" jdbcType="VARCHAR" />
+        <result column="ADDRESS" property="address" jdbcType="VARCHAR" />
+        <result column="MANAGER_EMP_NAME" property="managerEmpName" jdbcType="VARCHAR" />
+        <result column="START_DATE_LEFT" property="startDateLeft" jdbcType="VARCHAR" />
+        <result column="END_DATE_LEFT" property="endDateLeft" jdbcType="VARCHAR" />
     </resultMap>
 
     <resultMap id="ManageEmpPositionInsideResultMap" type="com.ait.ess.viewDept.dto.ManageEmpPositionInsideDto">
@@ -41,107 +38,236 @@
         <result column="TRANS_CODE" property="transCode" jdbcType="VARCHAR" />
     </resultMap>
 
+    <resultMap id="ManageEmpPositionEmpInfoResultMap" type="com.ait.ess.viewDept.dto.ManageEmpPositionEmpInfoDto">
+        <result column="LOCAL_NAME" property="localName" jdbcType="VARCHAR" />
+        <result column="EMPID" property="empId" jdbcType="VARCHAR" />
+        <result column="DEPT_NAME" property="deptName" jdbcType="VARCHAR" />
+        <result column="POST_GRADE_NO" property="postGradeNo" jdbcType="VARCHAR" />
+    </resultMap>
+
+    <!--
+        Port từ select "ManageEmpPositionInfoList" (sqlDeptPer.xml) dự án cũ - chỉ lấy các cột màn hình hiển thị
+        (Excel xuất qua SQL Master 143/357/285/362 như bản cũ). Ngày lọc gửi dạng 'YYYY/MM/DD' giống WdatePicker cũ.
+        Khác bản cũ: lọc thêm theo Loại nhân viên (bản cũ có ô chọn nhưng SQL không dùng tham số EMP_TYPE_CODE),
+        2 cột ngày nghỉ tạm thời dùng MAX(...) để tránh lỗi ORA-01427 khi có nhiều đơn.
+    -->
     <select id="selectManageEmpPositionInfoList"
             parameterType="com.ait.ess.viewDept.dto.ManageEmpPositionInfoDto"
             resultMap="ManageEmpPositionInfoResultMap">
-        SELECT
-            H.EMPID AS EMPID,
-            H.LOCAL_NAME AS LOCAL_NAME,
-            H.PERSON_ID AS PERSON_ID,
-            H.PERSON_SUPPLIER_COMPANY AS PERSON_SUPPLIER_COMPANY,
-            GET_GLOBAL_NAME(HP.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME,
-            HP.NATIONALITY_CODE AS NATIONALITY_CODE,
-            HP.PHOTO_PATH AS PHOTO_PATH,
-            GET_GLOBAL_NAME(H.POST_FAMILY, #{lang, jdbcType=VARCHAR}) AS POST_FAMILY_NAME,
-            H.POST_FAMILY AS POST_FAMILY,
-            H.EMP_TYPE_CODE AS EMP_TYPE_CODE,
-            GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS EMP_TYPE_NAME,
-            H.DUTY_NO AS DUTY_NO,
-            GET_GLOBAL_NAME(H.DUTY_NO, #{lang, jdbcType=VARCHAR}) AS DUTY_NAME,
-            GET_GLOBAL_NAME(H.POSITION, #{lang, jdbcType=VARCHAR}) AS POSITION_NAME,
-            H.POSITION AS POSITION,
-            GET_GLOBAL_NAME(H.EMPLOYEE_OWNED, #{lang, jdbcType=VARCHAR}) AS EMPLOYEE_OWNED,
-            GET_DEPT_NAME(H.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPTNAME,
-            H.DEPTNO AS DEPTNO,
-            D.ORG_NAME_LOCAL AS ORG_NAME_LOCAL,
-            GET_UPDATED_INFO(D.MANAGER_EMP_ID) AS MANAGER_EMP_NAME,
-            GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NO,
-            GET_GLOBAL_NAME(H.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) AS MAIN_BUSINESS,
-            TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') AS DATE_STARTED,
-            GET_LOCAL_NAME_PERSONID(
-                CASE
-                    WHEN D.MANAGER_EMP_ID = H.PERSON_ID
-                        THEN (
-                            SELECT HRD.MANAGER_EMP_ID
-                            FROM HR_DEPARTMENT HRD
-                            WHERE HRD.DEPTNO = D.PARENT_DEPT_NO
-                        )
-                    ELSE D.MANAGER_EMP_ID
-                END,
-                #{cpnyId, jdbcType=VARCHAR}
-            ) AS MANAGER_NAME,
-            GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) AS POSITION_NO_NAME,
-            H.EMP_OFFICE AS EMP_OFFICE,
-            GET_GLOBAL_NAME(H.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) AS EMP_OFFICE_NAME
-        FROM HR_EMPLOYEE H, HR_DEPARTMENT D, SY_CODE SC, HR_PERSONAL_INFO HP
-        WHERE H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-          AND H.DEPTNO = D.DEPTNO(+)
-          AND HP.PERSON_ID = H.PERSON_ID
-          AND H.POST_GRADE_NO = SC.CODE_NO(+)
-          AND H.EMPID NOT LIKE '111111%'
-          AND EXISTS (
-              SELECT B1.DEPTID
-              FROM HR_DEPARTMENT B1
-              WHERE B1.DEPTNO = D.DEPTNO
-              START WITH B1.DEPTNO IN (
-                  SELECT HRD.DEPTID
-                  FROM HR_DEPARTMENT HRD
-                  WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR}
-              )
-              CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO
-              UNION
-              SELECT AR_SUPERVISOR_INFO.DEPTNO
-              FROM AR_SUPERVISOR_INFO
-              WHERE AR_SUPERVISOR_INFO.DEPTNO = D.DEPTNO
-                AND AR_SUPERVISOR_INFO.PERSON_ID = #{adminID, jdbcType=VARCHAR}
-          )
+        SELECT H.EMPID EMPID_ID,
+               H.LOCAL_NAME,
+               H.PERSON_ID,
+               (CASE WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3') = 'D11BV501' THEN GET_GLOBAL_NAME('125241', #{lang, jdbcType=VARCHAR})
+                     WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3') = 'D11BV900' THEN GET_GLOBAL_NAME('125242', #{lang, jdbcType=VARCHAR})
+                     WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4') = 'D11BV611' THEN GET_GLOBAL_NAME('219957', #{lang, jdbcType=VARCHAR})
+                     WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4') = 'D11BV612' THEN GET_GLOBAL_NAME('90000800', #{lang, jdbcType=VARCHAR})
+                     ELSE GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '2'), #{lang, jdbcType=VARCHAR}) END) TEAM,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3'), #{lang, jdbcType=VARCHAR}) PART,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4'), #{lang, jdbcType=VARCHAR}) DEPT,
+               GET_GLOBAL_NAME(H.WORK_SHIFT, #{lang, jdbcType=VARCHAR}) WORK_SHIFT_NAME,
+               GET_GLOBAL_NAME(H.WORK_AS, #{lang, jdbcType=VARCHAR}) WORK_AS_NAME,
+               GET_GLOBAL_NAME(H.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS,
+               GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NAME,
+               (CASE WHEN H.PAY_STEP_NO IS NULL THEN GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR})
+                     ELSE SUBSTR(GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}), 0,
+                                 LENGTH(GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR})) - 1)
+                          || GET_GLOBAL_NAME(H.PAY_STEP_NO, #{lang, jdbcType=VARCHAR}) END) RANK,
+               GET_GLOBAL_NAME(H.POST_FAMILY, #{lang, jdbcType=VARCHAR}) POST_FAMILY,
+               (SELECT GET_GLOBAL_NAME(MAX(HE.DEGREE_CODE), #{lang, jdbcType=VARCHAR})
+                  FROM HR_EDUCATION HE
+                 WHERE HE.PERSON_ID = H.PERSON_ID) DEGREE_NAME,
+               GET_GLOBAL_NAME(HP.SEXCODE, #{lang, jdbcType=VARCHAR}) GENDER,
+               TO_CHAR(HP.DOB, 'DD/MM/YYYY') DOB,
+               TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               GET_GRADE_STEP_OTHER('2099/12/31', 'h', H.PERSON_ID, 'START_TIME_MAX') START_TIME_MAX,
+               TO_CHAR(H.DATE_LEFT, 'DD/MM/YYYY') DATE_LEFT,
+               HP.CELLPHONE CELLPHONE,
+               HP.EMAIL,
+               NVL((SELECT ADDRESS_CONTENT
+                      FROM HR_ADDRESS_MATTERS
+                     WHERE ADDRESS_NO IN (SELECT MAX(ADDRESS_NO)
+                                            FROM HR_ADDRESS_MATTERS
+                                           WHERE PERSON_ID = H.PERSON_ID
+                                             AND ADDRESS_TYPE = '14013841')),
+                   HP.ORIGIN) ADDRESS,
+               GET_UPDATED_INFO(D.MANAGER_EMP_ID) MANAGER_EMP_NAME,
+               (SELECT MAX(TO_CHAR(ESS.LEAVE_FROM_TIME, 'DD/MM/YYYY'))
+                  FROM ESS_LEAVE_APPLY_TB ESS
+                 WHERE ESS.PERSON_ID = H.PERSON_ID
+                   AND ESS.CONFIRM_FLAG = '1'
+                   AND ESS.ACTIVITY = '1'
+                   AND ESS.LEAVE_TYPE_CODE = '80000226') START_DATE_LEFT,
+               (SELECT MAX(TO_CHAR(ESS.LEAVE_TO_TIME, 'DD/MM/YYYY'))
+                  FROM ESS_LEAVE_APPLY_TB ESS
+                 WHERE ESS.PERSON_ID = H.PERSON_ID
+                   AND ESS.CONFIRM_FLAG = '1'
+                   AND ESS.ACTIVITY = '1'
+                   AND ESS.LEAVE_TYPE_CODE = '80000226') END_DATE_LEFT
+          FROM HR_EMPLOYEE H, HR_DEPARTMENT D, SY_CODE SC, HR_PERSONAL_INFO HP, PA_EMP_ACCOUNT PEA
+         WHERE H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND H.DEPTNO = D.DEPTNO(+)
+           AND HP.PERSON_ID = H.PERSON_ID
+           AND PEA.PERSON_ID(+) = H.PERSON_ID
+           AND H.POST_GRADE_NO = SC.CODE_NO(+)
+           AND H.EMPID NOT LIKE '111111%'
+        <include refid="managerDeptScope" />
         <if test="keyword != null and keyword != ''">
-            AND (
-                UPPER(H.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
-                OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
-            )
-        </if>
-        <if test="deptNos != null and deptNos != ''">
-            AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || H.DEPTNO || ',') &gt; 0
-        </if>
-        <if test="fromDate != null and fromDate != ''">
-            AND TRUNC(H.DATE_STARTED) &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-        </if>
-        <if test="toDate != null and toDate != ''">
-            AND TRUNC(H.DATE_STARTED) &lt;= TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-        </if>
-        <if test="postFamily != null and postFamily != ''">
-            AND H.POST_FAMILY = #{postFamily, jdbcType=VARCHAR}
+           AND (H.EMPID LIKE #{keyword, jdbcType=VARCHAR} || '%'
+                OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
         </if>
         <if test="empTypeCode != null and empTypeCode != ''">
-            AND H.EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR}
+           AND H.EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR}
         </if>
-        <!-- Khi asOfDate có giá trị + empOffice='15119': bỏ qua filter EMP_OFFICE hiện tại,
-             thay bằng filter theo ngày (nhân viên có thể đã bị cập nhật thành 15120 rồi) -->
-        <if test="empOffice != null and empOffice != '' and not ('15119'.equals(empOffice) and asOfDate != null and asOfDate != '')">
-            AND H.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+        <!-- Trạng thái làm việc + Ngày vào làm (chỉ áp dụng khi không chọn "Tại thời điểm") - giữ nguyên logic bản cũ -->
+        <if test="(atTheDate == null or atTheDate == '') and empOffice != null and empOffice != ''">
+            <if test="(dateFromStarted == null or dateFromStarted == '') and (dateToStarted == null or dateToStarted == '')">
+           AND H.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+            </if>
+            <if test="'15120'.equals(empOffice)">
+           AND H.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+                <if test="dateFromStarted != null and dateFromStarted != ''">
+           AND TO_CHAR(H.DATE_LEFT, 'YYYY/MM/DD') &gt;= NVL(#{dateFromStarted, jdbcType=VARCHAR}, '1990/01/01')
+                </if>
+                <if test="dateToStarted != null and dateToStarted != ''">
+           AND TO_CHAR(H.DATE_LEFT, 'YYYY/MM/DD') &lt;= NVL(#{dateToStarted, jdbcType=VARCHAR}, '2990/01/01')
+                </if>
+            </if>
+            <if test="'123450'.equals(empOffice)">
+           AND (SELECT MAX(TO_CHAR(EL.LEAVE_FROM_TIME, 'YYYY/MM/DD'))
+                  FROM ESS_LEAVE_APPLY_TB EL
+                 WHERE EL.PERSON_ID = H.PERSON_ID
+                   AND EL.ACTIVITY = '1'
+                   AND EL.CONFIRM_FLAG = '1'
+                   AND EL.LEAVE_TYPE_CODE = '80000226') &lt; NVL(#{dateToStarted, jdbcType=VARCHAR}, '2990/01/01')
+            </if>
+            <if test="'123451'.equals(empOffice)">
+           AND (SELECT MAX(TO_CHAR(EL.LEAVE_FROM_TIME, 'YYYY/MM/DD'))
+                  FROM ESS_LEAVE_APPLY_TB EL
+                 WHERE EL.PERSON_ID = H.PERSON_ID
+                   AND EL.ACTIVITY = '1'
+                   AND EL.CONFIRM_FLAG = '1'
+                   AND EL.LEAVE_TYPE_CODE = '90000830') &lt; NVL(#{dateToStarted, jdbcType=VARCHAR}, '2990/01/01')
+            </if>
+            <if test="'15119'.equals(empOffice)">
+                <if test="dateToStarted != null and dateToStarted != ''">
+           AND TO_CHAR(H.DATE_STARTED, 'YYYY/MM/DD') &lt;= NVL(#{dateToStarted, jdbcType=VARCHAR}, '3000/01/01')
+           AND (H.DATE_LEFT IS NULL OR TO_CHAR(H.DATE_LEFT, 'YYYY/MM/DD') &gt; NVL(#{dateFromStarted, jdbcType=VARCHAR}, '1900/01/01'))
+           AND H.EMP_OFFICE NOT IN ('123451', '123450')
+                </if>
+                <if test="dateFromStarted != null and dateFromStarted != '' and (dateToStarted == null or dateToStarted == '')">
+           AND (H.DATE_LEFT IS NULL OR TO_CHAR(H.DATE_LEFT, 'YYYY/MM/DD') &lt;= NVL(#{dateFromStarted, jdbcType=VARCHAR}, '1990/01/01'))
+           AND H.EMP_OFFICE NOT IN ('123451', '123450')
+                </if>
+            </if>
         </if>
-        <if test="asOfDate != null and asOfDate != '' and '15119'.equals(empOffice)">
-            AND TRUNC(H.DATE_STARTED) &lt;= TO_DATE(#{asOfDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-            AND (H.DATE_LEFT IS NULL
-                 OR TRUNC(H.DATE_LEFT) &gt;= TO_DATE(#{asOfDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'))
+        <!-- Tại thời điểm: đang làm việc tại ngày đó và không trong thời gian nghỉ tạm thời -->
+        <if test="atTheDate != null and atTheDate != ''">
+           AND (H.DATE_STARTED &lt;= TO_DATE(#{atTheDate, jdbcType=VARCHAR}, 'YYYY/MM/DD')
+                AND (H.DATE_LEFT IS NULL OR H.DATE_LEFT &gt; TO_DATE(#{atTheDate, jdbcType=VARCHAR}, 'YYYY/MM/DD'))
+                AND NOT (H.TEMPORARY_LEAVE_START IS NOT NULL
+                         AND H.TEMPORARY_LEAVE_END IS NOT NULL
+                         AND TO_DATE(#{atTheDate, jdbcType=VARCHAR}, 'YYYY/MM/DD') BETWEEN H.TEMPORARY_LEAVE_START AND H.TEMPORARY_LEAVE_END))
         </if>
         <if test="nationalityCode != null and nationalityCode != ''">
-            AND HP.NATIONALITY_CODE = #{nationalityCode, jdbcType=VARCHAR}
+           AND HP.NATIONALITY_CODE = #{nationalityCode, jdbcType=VARCHAR}
         </if>
-        ORDER BY H.EMPID ASC
+         ORDER BY HP.NATIONALITY_CODE, H.EMPID ASC
     </select>
 
+    <!--
+        Phạm vi phòng ban (dùng chung cho các trang /ess/viewDept quyền trưởng bộ phận) - port từ bản cũ:
+        chọn phòng ban -> phòng ban đó + cấp dưới; không chọn -> các phòng do người đăng nhập làm trưởng
+        (+ cấp dưới) và các phòng được phân quyền trong AR_SUPERVISOR_INFO.
+    -->
+    <sql id="managerDeptScope">
+        <choose>
+            <when test="deptNo != null and deptNo != ''">
+           AND EXISTS (SELECT 1
+                         FROM HR_DEPARTMENT B1
+                        WHERE B1.DEPTNO = H.DEPTNO
+                        START WITH B1.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                      CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO)
+            </when>
+            <otherwise>
+           AND EXISTS (SELECT B1.DEPTID
+                         FROM HR_DEPARTMENT B1
+                        WHERE B1.DEPTNO = H.DEPTNO
+                        START WITH B1.DEPTNO IN (SELECT HRD.DEPTID
+                                                   FROM HR_DEPARTMENT HRD
+                                                  WHERE HRD.MANAGER_EMP_ID = #{adminID, jdbcType=VARCHAR})
+                      CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO
+                       UNION
+                       SELECT AR_SUPERVISOR_INFO.DEPTNO
+                         FROM AR_SUPERVISOR_INFO
+                        WHERE AR_SUPERVISOR_INFO.DEPTNO = H.DEPTNO
+                          AND AR_SUPERVISOR_INFO.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+            </otherwise>
+        </choose>
+    </sql>
+
+    <!--
+        Port từ select "getOtPersonManageList" (sqlDeptPer.xml) dự án cũ - trang viewDeptPersonalInfoManageList
+        (mỗi nhân viên 1 thẻ). Ngày lọc dạng 'YYYY.MM.DD' như bản cũ.
+    -->
+    <select id="selectDeptPersonalInfoManageList"
+            parameterType="com.ait.ess.viewDept.dto.ManageEmpPositionInfoDto"
+            resultMap="DeptPersonalInfoManageResultMap">
+        SELECT H.EMPID EMPID_ID,
+               H.LOCAL_NAME,
+               H.PERSON_ID PERSON_ID_ID,
+               GET_GLOBAL_NAME(H.COST_CENTER, #{lang, jdbcType=VARCHAR}) COST_CENTER,
+               GET_DEPT_MANAGER_INFO(H.DEPTNO) HEAD_DEPARTMENT,
+               GET_GLOBAL_NAME(H.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS,
+               GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NO,
+               GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_CODE,
+               TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               TRUNC(MONTHS_BETWEEN(SYSDATE, H.DATE_STARTED) / 12) WORK_AGE,
+               TRUNC(MOD(MONTHS_BETWEEN(SYSDATE, H.DATE_STARTED), 12)) WORK_AGE_MONTH,
+               GET_GLOBAL_NAME((SELECT MAX(HE.DEGREE_CODE)
+                                  FROM HR_EDUCATION HE
+                                 WHERE HE.PERSON_ID = H.PERSON_ID), #{lang, jdbcType=VARCHAR}) DEGREE_CODE,
+               HR.PHOTO_PATH
+          FROM HR_EMPLOYEE H, HR_PERSONAL_INFO HR, HR_DEPARTMENT D, SY_CODE SC
+         WHERE H.DEPTNO = D.DEPTNO(+)
+           AND HR.PERSON_ID(+) = H.PERSON_ID
+           AND H.POST_GRADE_NO = SC.CODE_NO(+)
+           AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND H.ACTIVITY = 1
+           AND H.EMPID NOT LIKE '111111%'
+        <include refid="managerDeptScope" />
+        <if test="keyword != null and keyword != ''">
+           AND (H.EMPID LIKE #{keyword, jdbcType=VARCHAR} || '%'
+                OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="empTypeCode != null and empTypeCode != ''">
+           AND H.EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="empOffice != null and empOffice != ''">
+           AND H.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
+        </if>
+        <if test="nationalityCode != null and nationalityCode != ''">
+           AND HR.NATIONALITY_CODE = #{nationalityCode, jdbcType=VARCHAR}
+        </if>
+         ORDER BY HR.NATIONALITY_CODE, H.EMPID ASC
+    </select>
+
+    <resultMap id="DeptPersonalInfoManageResultMap" type="com.ait.ess.viewDept.dto.DeptPersonalInfoManageDto">
+        <id column="PERSON_ID_ID" property="personId" jdbcType="VARCHAR" />
+        <result column="EMPID_ID" property="empId" jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME" property="localName" jdbcType="VARCHAR" />
+        <result column="COST_CENTER" property="costCenter" jdbcType="VARCHAR" />
+        <result column="HEAD_DEPARTMENT" property="headDepartment" jdbcType="VARCHAR" />
+        <result column="MAIN_BUSINESS" property="mainBusiness" jdbcType="VARCHAR" />
+        <result column="POSITION_NO" property="positionNo" jdbcType="VARCHAR" />
+        <result column="EMP_TYPE_CODE" property="empTypeName" jdbcType="VARCHAR" />
+        <result column="DATE_STARTED" property="dateStarted" jdbcType="VARCHAR" />
+        <result column="WORK_AGE" property="workAge" jdbcType="VARCHAR" />
+        <result column="WORK_AGE_MONTH" property="workAgeMonth" jdbcType="VARCHAR" />
+        <result column="DEGREE_CODE" property="degreeName" jdbcType="VARCHAR" />
+        <result column="PHOTO_PATH" property="photoPath" jdbcType="VARCHAR" />
+    </resultMap>
+
+    <!-- Port từ select "ManageEmpPositionSinglList" (sqlDeptPer.xml) dự án cũ - popup quá trình điều động. -->
     <select id="selectInsideExperienceList" resultMap="ManageEmpPositionInsideResultMap">
         SELECT
             HEI.PERSON_ID AS PERSON_ID,
@@ -154,6 +280,53 @@
         WHERE HEI.PERSON_ID = #{personId, jdbcType=VARCHAR}
           AND HEI.ACTIVITY = 1
         ORDER BY HEI.START_DATE DESC
+    </select>
+
+    <!-- Port từ select "getEmpInfoById" (sqlDeptPer.xml) dự án cũ - phần đầu popup quá trình điều động. -->
+    <select id="selectEmpInfoById" resultMap="ManageEmpPositionEmpInfoResultMap">
+        SELECT HE.LOCAL_NAME,
+               HE.EMPID,
+               GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME,
+               GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NO
+          FROM HR_EMPLOYEE HE
+         WHERE HE.PERSON_ID = #{personId, jdbcType=VARCHAR}
+    </select>
+
+    <resultMap id="DeptPersonInfoResultMap" type="com.ait.ess.viewDept.dto.DeptPersonInfoDto">
+        <result column="EMPID" property="empId" jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME" property="localName" jdbcType="VARCHAR" />
+        <result column="DEPT_NAME" property="deptName" jdbcType="VARCHAR" />
+        <result column="DEPTNO" property="deptNo" jdbcType="VARCHAR" />
+        <result column="POST_GRADE_NO" property="postGradeNo" jdbcType="VARCHAR" />
+        <result column="MAIN_BUSINESS" property="mainBusiness" jdbcType="VARCHAR" />
+        <result column="POSITION_NAME" property="positionName" jdbcType="VARCHAR" />
+        <result column="COST_CENTER_NAME" property="costCenterName" jdbcType="VARCHAR" />
+        <result column="SHIFT_NO_NAME" property="shiftNoName" jdbcType="VARCHAR" />
+        <result column="EMP_TYPE_CODE" property="empTypeName" jdbcType="VARCHAR" />
+        <result column="MANAGER_NAME" property="managerName" jdbcType="VARCHAR" />
+        <result column="DATE_STARTED" property="dateStarted" jdbcType="VARCHAR" />
+        <result column="EMP_OFFICE" property="empOfficeName" jdbcType="VARCHAR" />
+    </resultMap>
+
+    <!-- Port từ select "getPersonInfoByid" (sqlDeptPer.xml) dự án cũ - popup viewDeptPersonalInfo (theo EMPID). -->
+    <select id="selectDeptPersonInfoByEmpId" resultMap="DeptPersonInfoResultMap">
+        SELECT HE.EMPID,
+               HE.LOCAL_NAME,
+               GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME,
+               HE.DEPTNO,
+               GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NO,
+               GET_GLOBAL_NAME(HE.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS,
+               GET_GLOBAL_NAME(HE.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NAME,
+               GET_GLOBAL_NAME(HE.COST_CENTER, #{lang, jdbcType=VARCHAR}) COST_CENTER_NAME,
+               GET_GLOBAL_NAME(HE.SHIFT_NO, #{lang, jdbcType=VARCHAR}) SHIFT_NO_NAME,
+               GET_GLOBAL_NAME(HE.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_CODE,
+               GET_UPDATED_INFO(D.MANAGER_EMP_ID) MANAGER_NAME,
+               TO_CHAR(HE.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               GET_GLOBAL_NAME(HE.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE
+          FROM HR_EMPLOYEE HE, HR_DEPARTMENT D, HR_PERSONAL_INFO HPI
+         WHERE HE.EMPID = #{empId, jdbcType=VARCHAR}
+           AND D.DEPTID = HE.DEPTNO
+           AND HE.PERSON_ID = HPI.PERSON_ID
     </select>
 
 </mapper>

@@ -1,96 +1,82 @@
-import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { NzSwitchModule } from 'ng-zorro-antd/switch';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTagModule } from 'ng-zorro-antd/tag';
 
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
+import { SyLanguageNamesComponent } from '../../../shared/sy-language-names/sy-language-names.component';
+import { SyLanguageName, SyLanguageNamesService } from '../../../shared/sy-language-names/sy-language-names.service';
 import { AttendanceExForBatchService, SyCodeOption } from '../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
-import { ArItemRow, ArItemSavePayload, ArItemService } from './ar-item.service';
-
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
-const ITEM_GROUP_PARENT_CODE = '1429';
+import { AR_ITEM_GROUP_PARENT_CODE, ArItemRow, ArItemService } from './ar-item.service';
 
 /**
- * CRUD phẳng danh mục "Hạng mục chấm công" - port lại từ
- * ar/attendanceSettings/viewArItem.html (đã xoá). Danh sách nhỏ (cấu hình hệ
- * thống) nên dùng nz-table phân trang phía client. Khác bản gốc (input số
- * 0/1 cho Trạng thái): dùng `nz-switch` cho gọn hơn, cùng ý nghĩa nghiệp vụ
- * (1 = Hoạt động, 0 = Ngừng). Tái sử dụng danh sách mã nhóm
- * (AttendanceExForBatchService.getCodeList, parent code 1429).
+ * Hạng mục chấm công - port từ ar/attendanceSettings/viewItem.jsp, addItemView.jsp,
+ * updateItemView.jsp (dự án Hanwha_HAE cũ).
+ * - Tra cứu theo tên hạng mục; toolbar Thêm/Sửa/Xóa theo dòng chọn.
+ * - Form: ID hạng mục (không trùng), tên đa ngôn ngữ, tên gọi tắt, nhóm hạng mục
+ *   (SY_CODE 1429), trạng thái, chính sách nhân sự, miêu tả.
+ * - Xóa bị chặn khi hạng mục đã có tham số (AR_ITEM_PARAM).
  */
 @Component({
   selector: 'app-ar-item',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     NzButtonModule,
     NzCardModule,
     NzFormModule,
-    NzGridModule,
     NzIconModule,
     NzInputModule,
-    NzInputNumberModule,
     NzModalModule,
+    NzRadioModule,
     NzSelectModule,
-    NzSwitchModule,
     NzTableModule,
-    NzTagModule,
+    SyLanguageNamesComponent,
   ],
   templateUrl: './ar-item.component.html',
   styleUrl: './ar-item.component.scss',
 })
 export class ArItemComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
   protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
   private readonly service = inject(ArItemService);
   private readonly codeService = inject(AttendanceExForBatchService);
+  private readonly languageService = inject(SyLanguageNamesService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly keyword = signal('');
+  protected readonly itemName = signal('');
+  protected readonly loading = signal(false);
+  protected readonly rows = signal<ArItemRow[]>([]);
+  protected readonly selectedNo = signal<string | null>(null);
   protected readonly groupOptions = signal<SyCodeOption[]>([]);
 
-  protected readonly listLoading = signal(false);
-  protected readonly rows = signal<ArItemRow[]>([]);
-
-  protected readonly modalVisible = signal(false);
-  protected readonly modalIsEdit = signal(false);
-  protected readonly savingRecord = signal(false);
+  protected readonly editVisible = signal(false);
+  protected readonly saving = signal(false);
   protected readonly formItemNo = signal<string | null>(null);
-  protected readonly formNameVi = signal('');
-  protected readonly formNameEn = signal('');
-  protected readonly formNameZh = signal('');
-  protected readonly formNameKo = signal('');
   protected readonly formItemId = signal('');
+  protected readonly formNames = signal<SyLanguageName[]>([]);
   protected readonly formShortName = signal('');
+  protected readonly formGroupCode = signal<string | null>(null);
+  protected readonly formActivity = signal(1);
+  protected readonly formHrPolicy = signal('');
   protected readonly formDescription = signal('');
-  protected readonly formUnit = signal('');
-  protected readonly formItemGroupCode = signal<string | null>(null);
-  protected readonly formItemIdMapping = signal('');
-  protected readonly formOrderno = signal<number | null>(null);
-  protected readonly formOrdernoSst = signal<number | null>(null);
-  protected readonly formActive = signal(true);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     try {
-      this.groupOptions.set(await this.codeService.getCodeList(ITEM_GROUP_PARENT_CODE));
+      this.groupOptions.set(await this.codeService.getCodeList(AR_ITEM_GROUP_PARENT_CODE));
     } catch {
       this.groupOptions.set([]);
     }
@@ -98,123 +84,119 @@ export class ArItemComponent implements OnInit {
   }
 
   async search(): Promise<void> {
-    this.listLoading.set(true);
+    this.loading.set(true);
     try {
-      this.rows.set(await this.service.getList(this.keyword() || undefined));
+      this.rows.set(await this.service.getList(this.itemName().trim() || undefined));
+      this.selectedNo.set(null);
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
-      this.listLoading.set(false);
+      this.loading.set(false);
     }
   }
 
-  clearSearch(): void {
-    this.keyword.set('');
-    this.search();
-  }
-
-  openAddModal(): void {
-    this.modalIsEdit.set(false);
+  async openAdd(): Promise<void> {
+    try {
+      this.formNames.set(await this.languageService.getLanguageNames());
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+      return;
+    }
     this.formItemNo.set(null);
-    this.formNameVi.set('');
-    this.formNameEn.set('');
-    this.formNameZh.set('');
-    this.formNameKo.set('');
     this.formItemId.set('');
     this.formShortName.set('');
+    this.formGroupCode.set(this.groupOptions()[0]?.codeNo ?? null);
+    this.formActivity.set(1);
+    this.formHrPolicy.set('');
     this.formDescription.set('');
-    this.formUnit.set('');
-    this.formItemGroupCode.set(null);
-    this.formItemIdMapping.set('');
-    this.formOrderno.set(null);
-    this.formOrdernoSst.set(null);
-    this.formActive.set(true);
-    this.modalVisible.set(true);
+    this.editVisible.set(true);
   }
 
-  async openEditModal(itemNo: string | undefined): Promise<void> {
-    if (!itemNo) return;
+  async openEdit(itemNo: string | null = this.selectedNo()): Promise<void> {
+    if (!itemNo) {
+      this.message.warning(this.i18n.t('common.selectRowRequired', 'Vui lòng chọn một bản ghi!'));
+      return;
+    }
     try {
-      const d = await this.service.getById(itemNo);
-      this.modalIsEdit.set(true);
-      this.formItemNo.set(d.itemNo ?? itemNo);
-      this.formNameVi.set(d.nameVi ?? '');
-      this.formNameEn.set(d.nameEn ?? '');
-      this.formNameZh.set(d.nameZh ?? '');
-      this.formNameKo.set(d.nameKo ?? '');
+      const d = await this.service.getDetail(itemNo);
+      this.formItemNo.set(d.itemNo);
       this.formItemId.set(d.itemId ?? '');
+      this.formNames.set(d.names ?? []);
       this.formShortName.set(d.shortName ?? '');
+      this.formGroupCode.set(d.itemGroupCode ?? null);
+      this.formActivity.set(d.activity === 0 ? 0 : 1);
+      this.formHrPolicy.set(d.hrPolicy ?? '');
       this.formDescription.set(d.description ?? '');
-      this.formUnit.set(d.unit ?? '');
-      this.formItemGroupCode.set(d.itemGroupCode ?? null);
-      this.formItemIdMapping.set(d.itemIdMapping ?? '');
-      this.formOrderno.set(d.orderno ?? null);
-      this.formOrdernoSst.set(d.ordernoSst ?? null);
-      this.formActive.set((d.activity ?? 1) === 1);
-      this.modalVisible.set(true);
+      this.editVisible.set(true);
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     }
   }
 
-  closeModal(): void {
-    this.modalVisible.set(false);
+  closeEdit(): void {
+    this.editVisible.set(false);
   }
 
-  async saveRecord(): Promise<void> {
-    if (!this.formNameVi().trim()) {
-      this.message.warning(this.i18n.t('common.msg.enterNameVi', 'Vui lòng nhập Tên tiếng Việt'));
+  protected codeLabel(opt: SyCodeOption): string {
+    return opt.codeName || opt.nameVi || opt.codeNo;
+  }
+
+  async save(): Promise<void> {
+    if (!this.formItemId().trim() || !SyLanguageNamesService.isComplete(this.formNames())) {
+      this.message.warning(this.i18n.t('common.requiredFields', 'Vui lòng nhập đầy đủ thông tin bắt buộc'));
       return;
     }
-    const payload: ArItemSavePayload = {
-      itemNo: this.formItemNo(),
-      nameVi: this.formNameVi().trim(),
-      nameEn: this.formNameEn().trim(),
-      nameZh: this.formNameZh().trim(),
-      nameKo: this.formNameKo().trim(),
-      itemId: this.formItemId().trim(),
-      shortName: this.formShortName().trim(),
-      description: this.formDescription().trim(),
-      unit: this.formUnit().trim(),
-      itemGroupCode: this.formItemGroupCode(),
-      itemIdMapping: this.formItemIdMapping().trim(),
-      orderno: this.formOrderno(),
-      ordernoSst: this.formOrdernoSst(),
-      activity: this.formActive() ? 1 : 0,
-    };
-    this.savingRecord.set(true);
+    const isNew = !this.formItemNo();
+    this.saving.set(true);
     try {
-      const res = await this.service.save(payload);
+      const res = await this.service.save({
+        itemNo: this.formItemNo(),
+        itemId: this.formItemId().trim(),
+        shortName: this.formShortName(),
+        itemGroupCode: this.formGroupCode(),
+        activity: this.formActivity(),
+        hrPolicy: this.formHrPolicy(),
+        description: this.formDescription(),
+        names: this.formNames(),
+      });
+      const fallback = res.success ? (isNew ? 'Thêm thành công!' : 'Sửa thành công!') : isNew ? 'Lưu thất bại!' : 'Sửa thất bại!';
+      const text = this.i18n.t(res.messageKey ?? '', fallback);
       if (res.success) {
-        this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-        this.modalVisible.set(false);
+        this.message.success(text);
+        this.editVisible.set(false);
         await this.search();
       } else {
-        this.message.error(res.error || this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+        this.message.error(res.message ? `${text} ${res.message}` : text);
       }
     } catch {
-      this.message.error(this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+      this.message.error(this.i18n.t(isNew ? 'alert.message.add_fail' : 'alert.message.update_fail', 'Lưu thất bại!'));
     } finally {
-      this.savingRecord.set(false);
+      this.saving.set(false);
     }
   }
 
-  deleteOne(itemNo: string | undefined): void {
-    if (!itemNo) return;
+  deleteSelected(): void {
+    const itemNo = this.selectedNo();
+    if (!itemNo) {
+      this.message.warning(this.i18n.t('common.selectRowRequired', 'Vui lòng chọn một bản ghi!'));
+      return;
+    }
     this.modal.confirm({
-      nzTitle: this.i18n.t('ar.viewArItem.confirm.delete', 'Bạn có chắc chắn muốn xóa hạng mục này? Tất cả thông tin đa ngôn ngữ cũng sẽ bị xóa.'),
+      nzTitle: this.i18n.t('common.confirmDelete', 'Bạn có chắc muốn xóa không?'),
       nzOkDanger: true,
       nzOnOk: async () => {
         try {
           const res = await this.service.delete(itemNo);
+          const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Xóa thành công!' : 'Xóa thất bại!');
           if (res.success) {
+            this.message.success(text);
             await this.search();
           } else {
-            this.message.error(res.error || this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+            this.message.error(text);
           }
         } catch {
-          this.message.error(this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+          this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
         }
       },
     });

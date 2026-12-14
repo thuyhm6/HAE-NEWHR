@@ -18,6 +18,9 @@ public interface EvsAffirmTarget2Service {
 
     void executeActivity(EvsAffirmTarget2Dto dto);
 
+    /** Sao chép cấp đánh giá lần 1 sang lần 2 (PKG_EVS_PROCESS.PR_COPY_EVS_GRADE). */
+    void copyEvsGrade(String resumeSeq);
+
     EvsPersonalTargetDto getObjectInfoBySeq(String evsObjectSeq);
 
     List<EvsItemSstDto> getItemList(String evsObjectSeq);

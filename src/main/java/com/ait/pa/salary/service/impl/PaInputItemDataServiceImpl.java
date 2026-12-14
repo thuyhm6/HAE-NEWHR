@@ -1,5 +1,6 @@
 package com.ait.pa.salary.service.impl;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.exception.BusinessException;
 import com.ait.pa.salary.dto.PaInputItemDataDto;
 import com.ait.pa.salary.dto.PaParamDataTempDto;
@@ -14,7 +15,6 @@ import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -325,7 +325,7 @@ public class PaInputItemDataServiceImpl implements PaInputItemDataService {
             mapper.deleteParamDataTemp(delParams);
             log.info("Đã xóa dữ liệu temp cũ trước khi import, paramNo={}", paramNo);
 
-            try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+            try (Workbook wb = ExcelUploadUtil.open(file)) {
                 Sheet sheet = wb.getSheet("Template");
                 if (sheet == null) {
                     sheet = wb.getSheetAt(0);

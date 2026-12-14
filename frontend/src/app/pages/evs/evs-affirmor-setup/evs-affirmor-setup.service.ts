@@ -2,17 +2,6 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface EvsResumeOption {
-  seq?: string;
-  resumeName?: string;
-}
-
-export interface AuthorizedDeptNode {
-  id: string;
-  text: string;
-  parent: string;
-}
-
 export interface EvsAffirmorRow {
   seq?: string;
   resumeSeq?: string;
@@ -21,8 +10,8 @@ export interface EvsAffirmorRow {
   localName?: string;
   deptno?: string;
   deptname?: string;
-  postGradeNo?: string;
   postGradeName?: string;
+  positionName?: string;
   dateStarted?: string;
   listTypeName?: string;
   evsGroupName?: string;
@@ -37,48 +26,61 @@ export interface EvsAffirmorRow {
   personId2?: string;
 }
 
-export interface EmployeeOption {
-  personId?: string;
-  empid?: string;
-  localName?: string;
-  deptname?: string;
-  postGradeName?: string;
+export interface EvsAffirmorFilter {
+  resumeSeq: string;
+  evsType: string;
+  searchDeptNo: string;
+  sonFlag: string;
+  /** 0 = tra cứu đối tượng chưa đăng ký (EVS_OBJECT_BAK), 1 = bình thường */
+  searchType: string;
 }
 
-interface ActionResponse {
+/** Dòng gửi lưu - saveEvsObjectInfo bản cũ: người đánh giá cấp 1, 2 + loại bảng / nhóm ĐG / nhóm nghề. */
+export interface EvsAffirmorSaveItem {
+  seq: string;
+  resumeSeq: string;
+  personId1: string;
+  personId2: string;
+  listTypeName: string;
+  evsGroupName: string;
+  evsOccGroupName: string;
+}
+
+export interface EvsActionResponse {
   success?: boolean;
   message?: string;
+  messageKey?: string;
+  errors?: string[];
 }
 
 const BASE_URL = '/evs/manage/api/affirmorSetup';
 const AUTHORIZED_DEPTS_URL = '/ar/attendanceSettings/api/arSupervisor/authorized-departments';
 
-/**
- * Thiết lập người đánh giá (viewEvsAffirmorSetup) - port lại từ
- * evs/manage/viewEvsAffirmorSetup.html (đã xoá). Bản gốc dùng
- * jQuery EmployeeSearchModal popup dùng chung cho nhiều vị trí (từng dòng
- * trong bảng, áp dụng hàng loạt, modal thêm mới) - bản Angular giữ đúng ý
- * tưởng "1 popup tìm nhân viên dùng chung" nhưng viết lại bằng 1 modal
- * NG-ZORRO tái sử dụng (xem employeePickerTarget trong component), thay vì
- * nz-select tìm kiếm server-side lặp lại trên MỖI dòng bảng (tốn kém hơn
- * khi bảng có nhiều dòng).
- */
+/** Phòng ban được phân quyền (dạng phẳng) - giữ lại vì các trang PA / evs-result đang dùng chung. */
+export interface AuthorizedDeptNode {
+  id: string;
+  text: string;
+  parent: string;
+}
+
+/** Thiết lập đối tượng & người đánh giá - port evs/manage/viewEvsAffirmorSetup.jsp dự án cũ. */
 @Injectable({ providedIn: 'root' })
 export class EvsAffirmorSetupService {
   private readonly http = inject(HttpClient);
 
-  getResumeOptions(evsType: string): Promise<EvsResumeOption[]> {
-    return firstValueFrom(this.http.get<EvsResumeOption[]>('/evs/manage/api/resume/evsResumeList', { params: { evsType } }));
-  }
+  // ── Cây phòng ban: giữ nguyên API cũ vì nhiều trang PA + evs-result inject service này để dùng lại ──
 
   getAuthorizedDepartments(): Promise<AuthorizedDeptNode[]> {
     return firstValueFrom(this.http.get<AuthorizedDeptNode[]>(AUTHORIZED_DEPTS_URL));
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   buildDeptTree(flatList: AuthorizedDeptNode[]): { key: string; title: string; isLeaf?: boolean; children?: any[] }[] {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const nodeMap = new Map<string, any>();
     const childKeys = new Map<string, string[]>();
     flatList.forEach((item) => nodeMap.set(item.id, { key: item.id, title: item.text, isLeaf: true }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const roots: any[] = [];
     flatList.forEach((item) => {
       if (item.parent && item.parent !== '0' && nodeMap.has(item.parent)) {
@@ -100,46 +102,37 @@ export class EvsAffirmorSetupService {
     return roots;
   }
 
-  getList(resumeSeq: string, deptNos: string, affirmorKeyword: string, evsType: string): Promise<EvsAffirmorRow[]> {
-    return firstValueFrom(this.http.get<EvsAffirmorRow[]>(`${BASE_URL}/list`, { params: { resumeSeq, deptNos, affirmorKeyword, evsType } }));
+  getList(filter: EvsAffirmorFilter): Promise<EvsAffirmorRow[]> {
+    return firstValueFrom(this.http.get<EvsAffirmorRow[]>(`${BASE_URL}/list`, { params: { ...filter } }));
   }
 
-  searchEmployee(keyword: string, resumeSeq: string): Promise<EmployeeOption[]> {
-    return firstValueFrom(this.http.get<EmployeeOption[]>(`${BASE_URL}/searchEmployee`, { params: { keyword, resumeSeq } }));
+  saveAll(list: EvsAffirmorSaveItem[]): Promise<EvsActionResponse> {
+    return firstValueFrom(this.http.post<EvsActionResponse>(`${BASE_URL}/save`, list));
   }
 
-  saveAll(
-    list: { seq: string; personId1?: string | null; personId2?: string | null; personId3?: string | null; personId4?: string | null }[],
-  ): Promise<ActionResponse> {
-    return firstValueFrom(this.http.post<ActionResponse>(`${BASE_URL}/save`, list));
+  addObject(payload: { resumeSeq: string; personId: string; personId1?: string | null; personId2?: string | null }): Promise<EvsActionResponse> {
+    return firstValueFrom(this.http.post<EvsActionResponse>(`${BASE_URL}/addObject`, payload));
   }
 
-  addObject(payload: {
-    resumeSeq: string;
-    personId: string;
-    personId1?: string | null;
-    personId2?: string | null;
-    personId3?: string | null;
-    personId4?: string | null;
-  }): Promise<ActionResponse> {
-    return firstValueFrom(this.http.post<ActionResponse>(`${BASE_URL}/addObject`, payload));
+  createTarget(resumeSeq: string): Promise<EvsActionResponse> {
+    return firstValueFrom(this.http.post<EvsActionResponse>(`${BASE_URL}/createTarget`, { resumeSeq }));
   }
 
-  createTarget(resumeSeq: string): Promise<ActionResponse> {
-    return firstValueFrom(this.http.post<ActionResponse>(`${BASE_URL}/createTarget`, { resumeSeq }));
+  evsStart(resumeSeq: string): Promise<EvsActionResponse> {
+    return firstValueFrom(this.http.post<EvsActionResponse>(`${BASE_URL}/evsStart`, { resumeSeq }));
   }
 
-  evsStart(resumeSeq: string): Promise<ActionResponse> {
-    return firstValueFrom(this.http.post<ActionResponse>(`${BASE_URL}/evsStart`, { resumeSeq }));
+  sendEmail(resumeSeq: string): Promise<EvsActionResponse> {
+    return firstValueFrom(this.http.post<EvsActionResponse>(`${BASE_URL}/sendEmail`, { resumeSeq }));
   }
 
-  deleteObjects(seqList: string[]): Promise<ActionResponse> {
-    return firstValueFrom(this.http.post<ActionResponse>(`${BASE_URL}/delete`, seqList));
+  deleteObjects(seqList: string[]): Promise<EvsActionResponse> {
+    return firstValueFrom(this.http.post<EvsActionResponse>(`${BASE_URL}/delete`, seqList));
   }
 
-  importExcel(file: File, resumeSeq: string): Promise<ActionResponse & { errors?: string[] }> {
+  importExcel(file: File, resumeSeq: string): Promise<EvsActionResponse> {
     const formData = new FormData();
     formData.append('file', file);
-    return firstValueFrom(this.http.post<ActionResponse & { errors?: string[] }>(`${BASE_URL}/importExcel`, formData, { params: { resumeSeq } }));
+    return firstValueFrom(this.http.post<EvsActionResponse>(`${BASE_URL}/importExcel`, formData, { params: { resumeSeq } }));
   }
 }

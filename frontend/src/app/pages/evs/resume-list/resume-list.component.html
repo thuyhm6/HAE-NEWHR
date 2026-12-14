@@ -1,10 +1,11 @@
 <div class="erl-page">
+  <!-- Thanh công cụ: Tra cứu / Thêm / Xóa / Lưu / Xuất Excel như viewResumeList.jsp bản cũ -->
   <div class="erl-search-card">
     <div class="erl-search-row">
-      <label class="erl-inline-label">{{ i18n.t('evs.manage.viewResumeList.label.evsYear', 'Năm đánh giá') }}</label>
+      <label class="erl-inline-label" for="erl-search-year">{{ i18n.t('evs.manage.viewResumeList.label.evsYear', 'Năm đánh giá') }}</label>
       <nz-input-number id="erl-search-year" [ngModel]="searchYear()" (ngModelChange)="searchYear.set($event)" [nzMin]="2000" [nzMax]="2099" style="width:110px"></nz-input-number>
 
-      <label class="erl-inline-label">{{ i18n.t('evs.manage.viewResumeList.label.evsCycle', 'Chu kỳ') }}</label>
+      <label class="erl-inline-label" for="erl-search-cycle">{{ i18n.t('evs.manage.viewResumeList.label.evsCycle', 'Chu kỳ') }}</label>
       <nz-select id="erl-search-cycle" [ngModel]="searchCycle()" (ngModelChange)="searchCycle.set($event)" style="width:180px" nzAllowClear [nzPlaceHolder]="i18n.t('evs.manage.viewResumeList.label.allOption', '-- Tất cả --')">
         @for (opt of cycleOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
       </nz-select>
@@ -15,152 +16,189 @@
       <button id="erl-clear-btn" nz-button nzSize="small" (click)="clearSearch()">
         <span nz-icon nzType="close-circle"></span> {{ i18n.t('evs.manage.viewResumeList.btn.clearFilter', 'Xóa lọc') }}
       </button>
-      <button id="erl-add-btn" nz-button nzType="primary" nzSize="small" (click)="openAddModal()">
-        <span nz-icon nzType="plus-circle"></span> {{ i18n.t('evs.manage.viewResumeList.btn.addNew', 'Thêm mới') }}
+
+      <span class="erl-toolbar-spacer"></span>
+
+      <button id="erl-add-btn" nz-button nzSize="small" (click)="newForm()">
+        <span nz-icon nzType="plus-circle"></span> {{ i18n.t('button.add', 'Thêm') }}
       </button>
+      <button id="erl-delete-btn" nz-button nzSize="small" nzDanger [disabled]="isNew()" (click)="deleteCurrent()">
+        <span nz-icon nzType="delete"></span> {{ i18n.t('button.delete', 'Xóa') }}
+      </button>
+      <button id="erl-save-btn" nz-button nzType="primary" nzSize="small" [nzLoading]="saving()" (click)="save()">
+        <span nz-icon nzType="save"></span> {{ i18n.t('button.sys.affirm.save', 'Lưu') }}
+      </button>
+      <!-- Xuất Excel: autoExcel SQL_SEQMEAN=60 của bản cũ -->
+      <a id="erl-export-btn" nz-button nzSize="small" [href]="exportUrl()">
+        <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+      </a>
     </div>
   </div>
 
-  <div class="erl-table-card">
-  <nz-table id="erl-table" [nzData]="rows()" [nzLoading]="listLoading()" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" nzSize="small" [nzScroll]="{ x: 'max-content', y: '100%' }">
-    <thead>
-      <tr>
-        <th nzWidth="50px" class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.no', 'NO') }}</th>
-        <th>{{ i18n.t('evs.manage.viewResumeList.col.resumeName', 'Tên đánh giá') }}</th>
-        <th class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.evsCycle', 'Chu kỳ') }}</th>
-        <th class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.evsYear', 'Năm đánh giá') }}</th>
-        <th class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.evsMonth', 'Tháng đánh giá') }}</th>
-        <th class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.standardDate', 'Ngày tiêu chuẩn') }}</th>
-        <th class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.startDate', 'Thời gian bắt đầu') }}</th>
-        <th class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.endDate', 'Thời gian kết thúc') }}</th>
-        <th class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.status', 'Trạng thái') }}</th>
-        <th nzWidth="70px" class="erl-col-center">{{ i18n.t('evs.manage.viewResumeList.col.action', 'Thao tác') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (row of rows(); track row.seq; let idx = $index) {
-        <tr class="erl-data-row" (click)="openEditModal(row)">
-          <td class="erl-col-center">{{ idx + 1 }}</td>
-          <td>{{ row.resumeName }}</td>
-          <td class="erl-col-center">{{ row.evsCycleName || row.evsCycle }}</td>
-          <td class="erl-col-center">{{ row.evsYear }}</td>
-          <td class="erl-col-center">{{ row.evsMonthName || row.evsMonth }}</td>
-          <td class="erl-col-center">{{ row.standardDate }}</td>
-          <td class="erl-col-center">{{ row.evsStartDate }}</td>
-          <td class="erl-col-center">{{ row.evsEndDate }}</td>
-          <td class="erl-col-center">
-            <nz-tag [nzColor]="activityColor(row.activity)">{{ row.activityName || row.activity }}</nz-tag>
-          </td>
-          <td class="erl-col-center">
-            <button nz-button nzSize="small" nzDanger (click)="$event.stopPropagation(); openDeleteModal(row)">
-              <span nz-icon nzType="delete"></span>
-            </button>
-          </td>
-        </tr>
-      } @empty {
-        <tr><td colspan="10" class="erl-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+  <div class="erl-body">
+    <!-- Khung trái: danh sách đợt đánh giá (430px như bản cũ) -->
+    <div class="erl-list-panel" [class.erl-collapsed]="listCollapsed()">
+      <div class="erl-panel-head">
+        @if (!listCollapsed()) {
+          <span>{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</span>
+        }
+        <button id="erl-collapse-btn" nz-button nzType="text" nzSize="small" (click)="listCollapsed.set(!listCollapsed())">
+          <span nz-icon [nzType]="listCollapsed() ? 'double-right' : 'double-left'"></span>
+        </button>
+      </div>
+      @if (!listCollapsed()) {
+        <nz-table id="erl-table" #erlTable [nzData]="rows()" [nzLoading]="listLoading()" [nzPageSize]="defaultPageSize"
+          [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" nzSize="small" [nzScroll]="{ x: 'max-content' }">
+          <thead>
+            <tr>
+              <th nzWidth="44px" class="erl-col-center">No.</th>
+              <th>{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</th>
+              <th class="erl-col-center">{{ i18n.t('evs.viewResumeList.PINGJIANIAN.a', 'Năm đánh giá') }}</th>
+              <th class="erl-col-center">{{ i18n.t('evs.viewResumeList.PINGJIAYUE.a', 'Tháng đánh giá') }}</th>
+              <th class="erl-col-center">{{ i18n.t('evs.viewResumeList.GONGZUOJINGXINGZHUANGTAI.a', 'Trạng thái thực hiện') }}</th>
+              <th>{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+              <th class="erl-col-center">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of erlTable.data; track row.seq; let idx = $index) {
+              <tr class="erl-data-row" [class.erl-selected]="row.seq === formSeq()" (click)="selectRow(row)">
+                <td class="erl-col-center">{{ (erlTable.nzPageIndex - 1) * erlTable.nzPageSize + idx + 1 }}</td>
+                <td>{{ row.resumeName }}</td>
+                <td class="erl-col-center">{{ row.evsYear }}</td>
+                <td class="erl-col-center">{{ row.evsMonthName || row.evsMonth }}</td>
+                <td class="erl-col-center">{{ activityLabel(row.activity) }}</td>
+                <td>{{ row.updatedBy }}</td>
+                <td class="erl-col-center">{{ row.updateDate }}</td>
+              </tr>
+            }
+          </tbody>
+        </nz-table>
       }
-    </tbody>
-  </nz-table>
+    </div>
+
+    <!-- Khung phải: viewAddResumeInfo - form chi tiết + file đính kèm -->
+    <div class="erl-detail-panel">
+      <nz-spin [nzSpinning]="detailLoading()">
+        <table class="erl-form-table">
+          <tbody>
+            <tr>
+              <th><label class="erl-required" for="erl-resume-name">{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</label></th>
+              <td colspan="3">
+                <input id="erl-resume-name" nz-input [ngModel]="formResumeName()" (ngModelChange)="formResumeName.set($event)" maxlength="200" />
+              </td>
+            </tr>
+            <tr>
+              <th><label for="erl-remark">{{ i18n.t('ar.viewItem.title.shuoming', 'Mô tả') }}</label></th>
+              <td colspan="3">
+                <textarea id="erl-remark" nz-input rows="2" [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)" maxlength="500"></textarea>
+              </td>
+            </tr>
+            <tr>
+              <th><label for="erl-cycle">{{ i18n.t('evs.viewAddResumeInfo.ZHOUQI.a', 'Chu kỳ') }}</label></th>
+              <td>
+                <nz-select id="erl-cycle" class="erl-full" [ngModel]="formEvsCycle()" (ngModelChange)="onCycleChange($event)" nzAllowClear
+                  [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Vui lòng chọn')">
+                  @for (opt of cycleOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <th><label for="erl-year">{{ i18n.t('hrm.empinfo.Evaluation_year', 'Năm đánh giá') }}</label></th>
+              <td>
+                <nz-input-number id="erl-year" class="erl-full" [ngModel]="formEvsYear()" (ngModelChange)="formEvsYear.set($event)" [nzMin]="2000" [nzMax]="2099"></nz-input-number>
+              </td>
+            </tr>
+            <tr>
+              <th><label for="erl-month">{{ i18n.t('evs.viewResumeList.PINGJIAYUE.a', 'Tháng đánh giá') }}</label></th>
+              <td>
+                <nz-select id="erl-month" class="erl-full" [ngModel]="formEvsMonth()" (ngModelChange)="formEvsMonth.set($event)" nzAllowClear
+                  [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Vui lòng chọn')">
+                  @for (opt of monthOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+              <th><label class="erl-required" for="erl-standard-date">{{ i18n.t('evs.viewAddResumeInfo.BIAOZHUNRIQI.a', 'Ngày tiêu chuẩn') }}</label></th>
+              <td>
+                <nz-date-picker id="erl-standard-date" class="erl-full" nzFormat="dd/MM/yyyy" [ngModel]="formStandardDate()" (ngModelChange)="formStandardDate.set($event)"></nz-date-picker>
+              </td>
+            </tr>
+            <tr>
+              <th><label for="erl-start-date">{{ i18n.t('hr.viewEvaluate.title.EV_PERIOD', 'Thời gian đánh giá') }}</label></th>
+              <td colspan="3">
+                <div class="erl-duration-cell">
+                  <nz-date-picker id="erl-start-date" nzFormat="dd/MM/yyyy" [ngModel]="formEvsStartDate()" (ngModelChange)="formEvsStartDate.set($event)"></nz-date-picker>
+                  <span>~</span>
+                  <nz-date-picker id="erl-end-date" nzFormat="dd/MM/yyyy" [ngModel]="formEvsEndDate()" (ngModelChange)="formEvsEndDate.set($event)"></nz-date-picker>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <th>{{ i18n.t('evs.viewResumeList.GONGZUOJINGXINGZHUANGTAI.a', 'Trạng thái thực hiện') }}</th>
+              <td><span id="erl-activity" class="erl-activity-display">{{ activityLabel(formActivity()) }}</span></td>
+              <th><label for="erl-evs-level">{{ i18n.t('evs.viewAddResumeInfo.PINGJIRENJIEDUANSHU.a', 'Số lần đánh giá') }}</label></th>
+              <td>
+                <nz-select id="erl-evs-level" class="erl-full" [ngModel]="formEvsLevel()" (ngModelChange)="formEvsLevel.set($event)">
+                  @for (opt of evsLevelOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+                </nz-select>
+              </td>
+            </tr>
+            <tr>
+              <th><label for="erl-copy-object">{{ i18n.t('evs.viewAddResumeInfo.FUZHIDUIXIANG.a', 'Sao chép đối tượng') }}</label></th>
+              <td colspan="3">
+                <nz-select id="erl-copy-object" class="erl-full" [ngModel]="formCopyObject()" (ngModelChange)="formCopyObject.set($event)" nzAllowClear nzShowSearch
+                  [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Vui lòng chọn')">
+                  @for (opt of copyOptions(); track opt.seq) {
+                    @if (opt.seq !== formSeq()) { <nz-option [nzValue]="opt.seq" [nzLabel]="opt.resumeName || opt.seq || ''"></nz-option> }
+                  }
+                </nz-select>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- File đính kèm (bảng attachment bản cũ) -->
+        <div class="erl-attach">
+          <div class="erl-attach-toolbar">
+            <input #erlFileInput id="erl-file-input" type="file" multiple hidden (change)="onFilesSelected($event)" />
+            <button id="erl-attach-btn" nz-button nzSize="small" [nzLoading]="uploading()" (click)="erlFileInput.click()">
+              <span nz-icon nzType="paper-clip"></span> {{ i18n.t('hrm.recruitManage.ATTACHED_FILE', 'Đính kèm file') }}
+            </button>
+            <button id="erl-attach-delete-btn" nz-button nzSize="small" nzDanger (click)="deleteFiles()">
+              <span nz-icon nzType="delete"></span> {{ i18n.t('button.delete', 'Xóa') }}
+            </button>
+          </div>
+          <table id="erl-attach-table" class="erl-attach-table">
+            <thead>
+              <tr>
+                <th class="erl-col-center" style="width:40px">V</th>
+                <th>{{ i18n.t('org.title.enclosure', 'File đính kèm') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of files(); track f.fileNo) {
+                <tr>
+                  <td class="erl-col-center">
+                    <label nz-checkbox [ngModel]="isFileChecked(f.fileNo)" (ngModelChange)="setFileChecked(f.fileNo, $event)"></label>
+                  </td>
+                  <td><a [href]="downloadUrl + f.fileNo" target="_blank" rel="noopener">{{ f.fileName }}</a></td>
+                </tr>
+              }
+              @for (p of pendingFiles(); track p.key) {
+                <tr class="erl-pending">
+                  <td class="erl-col-center">
+                    <label nz-checkbox [ngModel]="isFileChecked('p' + p.key)" (ngModelChange)="setFileChecked('p' + p.key, $event)"></label>
+                  </td>
+                  <td>{{ p.file.name }}</td>
+                </tr>
+              }
+              @if (!files().length && !pendingFiles().length) {
+                <tr><td colspan="2" class="erl-col-center erl-empty">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td></tr>
+              }
+            </tbody>
+          </table>
+          @if (pendingFiles().length) {
+            <div class="erl-hint">{{ i18n.t('evs.manage.viewResumeList.msg.pendingUpload', 'File sẽ được tải lên khi bấm Lưu.') }}</div>
+          }
+        </div>
+      </nz-spin>
+    </div>
   </div>
 </div>
-
-<!-- Modal Thêm/Sửa -->
-<nz-modal
-  [nzVisible]="detailModalVisible()"
-  [nzTitle]="isEditMode() ? i18n.t('evs.manage.viewResumeList.modal.titleEdit', 'Chỉnh sửa đánh giá') : i18n.t('evs.manage.viewResumeList.modal.titleAdd', 'Thêm mới đánh giá')"
-  (nzOnCancel)="detailModalVisible.set(false)"
-  (nzVisibleChange)="detailModalVisible.set($event)"
-  nzWidth="700px"
-  [nzOkLoading]="saving()"
-  (nzOnOk)="save()"
-  [nzOkText]="i18n.t('evs.manage.viewResumeList.btn.save', 'Lưu')"
-  [nzCancelText]="i18n.t('evs.manage.viewResumeList.btn.close', 'Đóng')"
->
-  <ng-container *nzModalContent>
-    <table class="erl-modal-table">
-      <tbody>
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.resumeName', 'Tên đánh giá') }} <span class="erl-required"></span></th>
-          <td><input id="erl-resume-name" nz-input nzSize="small" maxlength="200" [ngModel]="formResumeName()" (ngModelChange)="formResumeName.set($event)" /></td>
-        </tr>
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.remark', 'Giải thích') }}</th>
-          <td><textarea nz-input rows="3" maxlength="2000" [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)"></textarea></td>
-        </tr>
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.evsCycle', 'Chu kỳ') }}</th>
-          <td>
-            <nz-select id="erl-evs-cycle" nzSize="small" style="width:200px" [ngModel]="formEvsCycle()" (ngModelChange)="onCycleChange($event)" nzAllowClear [nzPlaceHolder]="i18n.t('evs.manage.viewResumeList.option.selectDefault', '-- Chọn --')">
-              @for (opt of cycleOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
-            </nz-select>
-          </td>
-        </tr>
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.evsYear', 'Năm đánh giá') }}</th>
-          <td><nz-input-number nzSize="small" [ngModel]="formEvsYear()" (ngModelChange)="formEvsYear.set($event)" [nzMin]="2000" [nzMax]="2099" style="width:120px"></nz-input-number></td>
-        </tr>
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.evsMonth', 'Tháng đánh giá') }}</th>
-          <td>
-            <nz-select nzSize="small" style="width:200px" [ngModel]="formEvsMonth()" (ngModelChange)="formEvsMonth.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('evs.manage.viewResumeList.option.selectDefault', '-- Chọn --')">
-              @for (opt of monthOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
-            </nz-select>
-          </td>
-        </tr>
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.standardDate', 'Ngày tiêu chuẩn') }} <span class="erl-required"></span></th>
-          <td><nz-date-picker id="erl-standard-date" nzSize="small" [ngModel]="formStandardDate()" (ngModelChange)="formStandardDate.set($event)" nzFormat="dd/MM/yyyy" style="width:140px"></nz-date-picker></td>
-        </tr>
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.duration', 'Thời gian') }}</th>
-          <td class="erl-duration-cell">
-            <nz-date-picker nzSize="small" [ngModel]="formEvsStartDate()" (ngModelChange)="formEvsStartDate.set($event)" nzFormat="dd/MM/yyyy" style="width:140px"></nz-date-picker>
-            <span>~</span>
-            <nz-date-picker nzSize="small" [ngModel]="formEvsEndDate()" (ngModelChange)="formEvsEndDate.set($event)" nzFormat="dd/MM/yyyy" style="width:140px"></nz-date-picker>
-          </td>
-        </tr>
-        @if (formActivityName()) {
-          <tr>
-            <th>{{ i18n.t('evs.manage.viewResumeList.field.activityStatus', 'Trạng thái thực hiện') }}</th>
-            <td class="erl-activity-display">{{ formActivityName() }}</td>
-          </tr>
-        }
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.evsLevel', 'Số lần đánh giá') }}</th>
-          <td>
-            <nz-select nzSize="small" style="width:200px" [ngModel]="formEvsLevel()" (ngModelChange)="formEvsLevel.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('evs.manage.viewResumeList.option.selectDefault', '-- Chọn --')">
-              @for (opt of evsLevelOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
-            </nz-select>
-          </td>
-        </tr>
-        <tr>
-          <th>{{ i18n.t('evs.manage.viewResumeList.field.copyObject', 'Sao chép đối tượng') }}</th>
-          <td>
-            <nz-select nzSize="small" style="width:300px" [ngModel]="formCopyObject()" (ngModelChange)="formCopyObject.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('evs.manage.viewResumeList.option.noCopy', '-- Không sao chép --')">
-              @for (opt of copyOptions(); track opt.seq) { <nz-option [nzValue]="opt.seq" [nzLabel]="opt.resumeName + (opt.evsYear ? ' (' + opt.evsYear + ')' : '')"></nz-option> }
-            </nz-select>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </ng-container>
-</nz-modal>
-
-<!-- Modal Xác nhận xóa -->
-<nz-modal
-  [nzVisible]="deleteModalVisible()"
-  [nzTitle]="i18n.t('evs.manage.viewResumeList.modal.deleteTitle', 'Xác nhận xóa')"
-  (nzOnCancel)="deleteModalVisible.set(false)"
-  (nzVisibleChange)="deleteModalVisible.set($event)"
-  nzWidth="420px"
-  (nzOnOk)="confirmDelete()"
-  [nzOkText]="i18n.t('evs.manage.viewResumeList.btn.delete', 'Xóa')"
-  [nzCancelText]="i18n.t('evs.manage.viewResumeList.btn.cancel', 'Hủy')"
-  nzOkType="primary"
-  [nzOkDanger]="true"
->
-  <ng-container *nzModalContent>
-    <p>{{ deleteConfirmMsg() }}</p>
-  </ng-container>
-</nz-modal>

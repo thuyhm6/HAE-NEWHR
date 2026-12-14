@@ -89,7 +89,6 @@ export class EduCourseSubjectsComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     this.businessOptions.set(await this.common.getCodeListSafe(ECS_MAIN_BUSINESS_PARENT_CODE));
-    await this.search();
   }
 
   protected codeLabel(opt: SyCodeOption): string {

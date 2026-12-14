@@ -1,13 +1,13 @@
 package com.ait.ar.attendanceSettings.service.impl;
 
 import com.ait.ar.attendanceSettings.dto.ArStatisticDateDto;
+import com.ait.ar.attendanceSettings.dto.ArStatisticDateSaveRequest;
 import com.ait.ar.attendanceSettings.mapper.ArStatisticDateMapper;
-import com.ait.ar.attendanceSettings.model.ArStatisticDate;
 import com.ait.ar.attendanceSettings.service.ArStatisticDateService;
-import com.ait.sy.sys.mapper.SyGlobalNameMapper;
-import com.ait.sy.sys.model.SyGlobalName;
-
-import org.springframework.beans.BeanUtils;
+import com.ait.exception.ValidationException;
+import com.ait.sy.sys.service.SyLanguageNameService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,99 +15,82 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
-@Transactional
 public class ArStatisticDateServiceImpl implements ArStatisticDateService {
 
-    @Autowired
-    private ArStatisticDateMapper arStatisticDateMapper;
+    private static final Logger log = LoggerFactory.getLogger(ArStatisticDateServiceImpl.class);
 
     @Autowired
-    private SyGlobalNameMapper syGlobalNameMapper;
+    private ArStatisticDateMapper mapper;
+
+    @Autowired
+    private SyLanguageNameService languageNameService;
 
     @Override
-    public List<ArStatisticDateDto> getCycleList(String statNo) {
-        return arStatisticDateMapper.findAll(statNo);
+    @Transactional(readOnly = true)
+    public List<ArStatisticDateDto> getCycleList(String statName) {
+        try {
+            return mapper.selectCycleList(trim(statName));
+        } catch (Exception e) {
+            log.error("Failed to load cycle list statName={}", statName, e);
+            throw e;
+        }
     }
 
     @Override
-    public ArStatisticDateDto getCycleById(String statNo) {
-        ArStatisticDate entity = arStatisticDateMapper.selectByStatNo(statNo);
-        if (entity == null) {
-            return null;
-        }
-
-        ArStatisticDateDto dto = new ArStatisticDateDto();
-        BeanUtils.copyProperties(entity, dto);
-
-        // Lấy tên đa ngôn ngữ
-        dto.setNameVi(syGlobalNameMapper.getContentByNoAndLanguage(statNo, "vi"));
-        dto.setNameEn(syGlobalNameMapper.getContentByNoAndLanguage(statNo, "en"));
-        dto.setNameZh(syGlobalNameMapper.getContentByNoAndLanguage(statNo, "zh"));
-        dto.setNameKo(syGlobalNameMapper.getContentByNoAndLanguage(statNo, "ko"));
-
-        return dto;
-    }
-
-    @Override
-    public void saveCycle(ArStatisticDateDto dto) {
-        String statNo = dto.getStatNo();
-        boolean isNew = (statNo == null || statNo.trim().isEmpty());
-
-        if (isNew) {
-            statNo = syGlobalNameMapper.getNextNoSeq();
-            dto.setStatNo(statNo);
-        }
-
-        ArStatisticDate entity = new ArStatisticDate();
-        BeanUtils.copyProperties(dto, entity);
-
-        if (isNew) {
-            arStatisticDateMapper.insert(entity);
-        } else {
-            arStatisticDateMapper.update(entity);
-        }
-
-        // Lưu thông tin đa ngôn ngữ
-        if (statNo != null) {
-            saveGlobalName(statNo, "vi", dto.getNameVi());
-            saveGlobalName(statNo, "en", dto.getNameEn());
-            saveGlobalName(statNo, "zh", dto.getNameZh());
-            saveGlobalName(statNo, "ko", dto.getNameKo());
-        }
-    }
-
-    private void saveGlobalName(String no, String lang, String content) {
-        if (content == null) {
-            content = "";
-        }
-        SyGlobalName existing = syGlobalNameMapper.findByNoAndLanguage(no, lang);
-        if (existing != null) {
-            existing.setContent(content);
-            if (!"1".equals(existing.getActivity())) {
-                existing.setActivity("1");
+    @Transactional(readOnly = true)
+    public ArStatisticDateDto getCycle(String statNo) {
+        try {
+            ArStatisticDateDto dto = mapper.selectCycleByNo(statNo);
+            if (dto != null) {
+                dto.setNames(languageNameService.getLanguageNames(statNo));
             }
-            // existing.setUpdatedBy(user); // syGlobalName object does not use updatedBy
-            // setter directly here, update mapper uses parameter maps or entity.
-            // SyGlobalNameMapper handles this, usually with param map or we can set it.
-            syGlobalNameMapper.update(existing); // Usually update statement in SyGlobalNameMapper uses adminID
-                                                 // property, need to verify
-        } else {
-            SyGlobalName gn = new SyGlobalName();
-            gn.setNo(no);
-            gn.setLanguage(lang);
-            gn.setContent(content);
-            gn.setActivity("1");
-            gn.setOrderNo(0);
-            syGlobalNameMapper.insert(gn); // Same here, usually insert uses adminID
+            return dto;
+        } catch (Exception e) {
+            log.error("Failed to load cycle statNo={}", statNo, e);
+            throw e;
         }
     }
 
     @Override
-    public void deleteCycle(String statNo) {
-        // Xóa thông tin đa ngôn ngữ
-        syGlobalNameMapper.deleteByNo(statNo);
+    @Transactional(rollbackFor = Exception.class)
+    public void saveCycle(ArStatisticDateSaveRequest request) throws ValidationException {
+        if (!languageNameService.isComplete(request.getNames())) {
+            throw new ValidationException("names", "Tên đa ngôn ngữ là bắt buộc");
+        }
+        try {
+            String statNo = trim(request.getStatNo());
+            if (statNo == null) {
+                // Bản cũ: SyLanguageDao.saveSyGlobalName sinh NO từ SY_GLOBAL_NO_SEQ rồi dùng làm STAT_NO.
+                statNo = languageNameService.nextNo();
+                languageNameService.saveLanguageNames(statNo, request.getNames());
+                mapper.insertCycle(statNo, request.getStartDay(), request.getEndDay(), request.getActivity());
+            } else {
+                languageNameService.saveLanguageNames(statNo, request.getNames());
+                mapper.updateCycle(statNo, request.getStartDay(), request.getEndDay(), request.getActivity());
+            }
+        } catch (Exception e) {
+            log.error("Failed to save cycle statNo={}", request.getStatNo(), e);
+            throw e;
+        }
+    }
 
-        // Xóa thông tin chính
-        arStatisticDateMapper.delete(statNo);
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteCycle(String statNo) {
+        try {
+            if (mapper.countParamByStatNo(statNo) > 0) {
+                return false;
+            }
+            languageNameService.deleteLanguageNames(statNo);
+            mapper.deleteCycle(statNo);
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to delete cycle statNo={}", statNo, e);
+            throw e;
+        }
+    }
+
+    private static String trim(String value) {
+        return value == null || value.trim().isEmpty() ? null : value.trim();
     }
 }

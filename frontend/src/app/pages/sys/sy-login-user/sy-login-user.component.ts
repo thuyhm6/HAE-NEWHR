@@ -59,7 +59,6 @@ export class SyLoginUserComponent implements OnInit {
     } catch {
       this.allRoleGroups.set([]);
     }
-    await this.search();
   }
 
   async search(): Promise<void> {

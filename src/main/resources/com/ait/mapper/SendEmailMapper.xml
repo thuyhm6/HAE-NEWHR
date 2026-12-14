@@ -364,7 +364,6 @@
                AND ATT.CPNY_ID = 'HAE'
                AND ATT.ACTIVITY = 1
                AND ATT.SEND_EMAIL_FLAG = 1
-               AND ATT.LEAVE_FROM_TIME >= TO_DATE(TO_CHAR(ADD_MONTHS(SYSDATE,-1),'YYYY/MM/DD'),'YYYY/MM/DD')
                AND ATT.MISDOCID IS NOT NULL
             UNION ALL
             SELECT OT.APPLY_NO,
@@ -380,7 +379,6 @@
                AND OT.CPNY_ID = 'HAE'
                AND OT.ACTIVITY = 1
                AND OT.SEND_EMAIL_FLAG = 1
-               AND OT.APPLY_OT_DATE >= TO_DATE(TO_CHAR(ADD_MONTHS(SYSDATE,-1),'YYYY/MM/DD'),'YYYY/MM/DD')
                AND OT.MISDOCID IS NOT NULL
             UNION ALL
             SELECT OTO.APPLY_NO,
@@ -396,7 +394,6 @@
                AND OTO.CPNY_ID = 'HAE'
                AND OTO.ACTIVITY = 1
                AND OTO.SEND_EMAIL_FLAG = 1
-               AND OTO.APPLY_OT_DATE >= TO_DATE(TO_CHAR(ADD_MONTHS(SYSDATE,-1),'YYYY/MM/DD'),'YYYY/MM/DD')
                AND OTO.MISDOCID IS NOT NULL
             UNION ALL
             SELECT CARD.APPLY_NO,
@@ -412,7 +409,6 @@
                AND CARD.CPNY_ID = 'HAE'
                AND CARD.ACTIVITY = '1'
                AND CARD.SEND_EMAIL_FLAG = 1
-               AND CARD.CREATE_DATE >= TO_DATE(TO_CHAR(ADD_MONTHS(SYSDATE,-1),'YYYY/MM/DD'),'YYYY/MM/DD')
                AND CARD.MISDOCID IS NOT NULL
           ) A
          ORDER BY A.APPLY_NO
@@ -474,39 +470,45 @@
          WHERE A.SEQ = #{SEQ, jdbcType=NUMERIC}
     </update>
 
-    <select id="getNeedCancelApprovaledInfo">
+    <!-- Port từ select "getNeedCancelApprovaledList" (sqlSendEmail.xml) dự án cũ.
+         Lấy các đơn đã kết thúc phê duyệt trên HR để hủy văn bản tương ứng trên Clever (dùng MISDOCID_OLD).
+         #interCpnyID# (iBatis) -> #{cpnyId} do LanguageParameterInterceptor inject; không có session thì mặc định 'HAE'.
+         Bên gọi (SendEmailServiceImpl#getNeedCancelApprovaledInfo) đã chặn applyNos rỗng để tránh sinh "IN ()". -->
+    <select id="getNeedCancelApprovaledInfo" resultType="java.util.HashMap">
         SELECT A.APPLY_NO,
-			  	     A.MISDOCID_OLD MISDOCID,
-			  	     A.REMARK
-				  FROM (SELECT TB.APPLY_NO, TB.MISDOCID, TB.MISDOCID_OLD, TB.LEAVE_REASON REMARK
-				          FROM ESS_LEAVE_APPLY_TB TB
-				         WHERE TB.AFFIRM_FLAG IN ('14014307','14014308','14014309')
-				           AND TB.CPNY_ID = #interCpnyID:VARCHAR#
-				           AND TB.SEND_EMAIL_FLAG IN ('0','1')
-				           AND TB.APPLY_NO IN 
-                           <foreach collection="applyNos" item="no" open="(" separator="," close=")">
-                                #{no, jdbcType=VARCHAR}
-                            </foreach>
-				        UNION ALL
-				        SELECT OT.APPLY_NO, OT.MISDOCID, OT.MISDOCID_OLD, OT.APPLY_OT_REMARK REMARK
-				          FROM ESS_APPLY_OT OT
-				         WHERE OT.AFFIRM_FLAG IN ('14014307','14014308','14014309')
-				           AND OT.CPNY_ID = #interCpnyID:VARCHAR#
-				           AND OT.SEND_EMAIL_FLAG IN ('0','1')
-				           AND OT.APPLY_NO IN 
-                           <foreach collection="applyNos" item="no" open="(" separator="," close=")">
-                                #{no, jdbcType=VARCHAR}
-                            </foreach>
-				        UNION ALL
-				        SELECT CARD.APPLY_NO, CARD.MISDOCID, CARD.MISDOCID_OLD, CARD.APPLY_REASON REMARK
-				          FROM ESS_CARD_APPLY_TB CARD
-				         WHERE CARD.AFFIRM_FLAG IN ('14014307','14014308','14014309')
-				           AND CARD.CPNY_ID = #interCpnyID:VARCHAR#
-				           AND CARD.SEND_EMAIL_FLAG IN ('0','1')
-				           AND CARD.APPLY_NO IN 
-                           <foreach collection="applyNos" item="no" open="(" separator="," close=")">
-                                #{no, jdbcType=VARCHAR}
-                            </foreach>) A
+               A.MISDOCID_OLD MISDOCID,
+               A.REMARK
+          FROM (
+            SELECT TB.APPLY_NO, TB.MISDOCID, TB.MISDOCID_OLD, TB.LEAVE_REASON REMARK
+              FROM ESS_LEAVE_APPLY_TB TB
+             WHERE TB.AFFIRM_FLAG IN ('14014307', '14014308', '14014309')
+               AND TB.CPNY_ID = NVL(#{cpnyId, jdbcType=VARCHAR}, 'HAE')
+               AND TB.SEND_EMAIL_FLAG IN ('0', '1')
+               AND TB.APPLY_NO IN
+               <foreach collection="applyNos" item="no" open="(" separator="," close=")">
+                   #{no, jdbcType=VARCHAR}
+               </foreach>
+            UNION ALL
+            SELECT OT.APPLY_NO, OT.MISDOCID, OT.MISDOCID_OLD, OT.APPLY_OT_REMARK REMARK
+              FROM ESS_APPLY_OT OT
+             WHERE OT.AFFIRM_FLAG IN ('14014307', '14014308', '14014309')
+               AND OT.CPNY_ID = NVL(#{cpnyId, jdbcType=VARCHAR}, 'HAE')
+               AND OT.SEND_EMAIL_FLAG IN ('0', '1')
+               AND OT.APPLY_NO IN
+               <foreach collection="applyNos" item="no" open="(" separator="," close=")">
+                   #{no, jdbcType=VARCHAR}
+               </foreach>
+            UNION ALL
+            SELECT CARD.APPLY_NO, CARD.MISDOCID, CARD.MISDOCID_OLD, CARD.APPLY_REASON REMARK
+              FROM ESS_CARD_APPLY_TB CARD
+             WHERE CARD.AFFIRM_FLAG IN ('14014307', '14014308', '14014309')
+               AND CARD.CPNY_ID = NVL(#{cpnyId, jdbcType=VARCHAR}, 'HAE')
+               AND CARD.SEND_EMAIL_FLAG IN ('0', '1')
+               AND CARD.APPLY_NO IN
+               <foreach collection="applyNos" item="no" open="(" separator="," close=")">
+                   #{no, jdbcType=VARCHAR}
+               </foreach>
+          ) A
     </select>
 
 </mapper>

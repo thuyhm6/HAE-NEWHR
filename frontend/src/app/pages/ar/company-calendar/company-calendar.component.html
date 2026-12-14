@@ -1,225 +1,187 @@
-<div class="ccal-page">
-  <!-- Toolbar -->
-  <div class="ccal-toolbar">
-    <div class="ccal-nav">
-      <button class="ccal-nav-btn" id="ccal-prev-month" (click)="prevMonth()" [title]="i18n.t('ar.viewCompanyCalendar.prevMonth', 'Tháng trước')">
-        <span nz-icon nzType="left"></span>
-      </button>
-      <select id="ccal-month-sel" class="ccal-combo" [ngModel]="selectedMonth()" (ngModelChange)="selectedMonth.set($event); load()">
-        @for (m of months; track m) {
-          <option [ngValue]="m">{{ i18n.t('ar.viewCompanyCalendar.monthPrefix', 'Tháng') }} {{ m < 10 ? '0' + m : m }}</option>
-        }
-      </select>
-      <select id="ccal-year-sel" class="ccal-combo ccal-year" [ngModel]="selectedYear()" (ngModelChange)="selectedYear.set($event); load()">
-        @for (y of years; track y) {
-          <option [ngValue]="y">{{ y }}</option>
-        }
-      </select>
-      <button class="ccal-nav-btn" id="ccal-next-month" (click)="nextMonth()" [title]="i18n.t('ar.viewCompanyCalendar.nextMonth', 'Tháng sau')">
-        <span nz-icon nzType="right"></span>
-      </button>
+<div class="cc-page">
+  <nz-card>
+    <div class="cc-nav">
+      <div class="cc-nav-left">
+        <button id="cc-prev-btn" nz-button nzType="text" [title]="i18n.t('ar.viewCompanyCalendar.prevMonth', 'Tháng trước')" (click)="prevMonth()">
+          <span nz-icon nzType="left"></span>
+        </button>
+        <nz-select id="cc-year" class="cc-year" [ngModel]="year()" (ngModelChange)="year.set($event); search()">
+          @for (y of years; track y) {
+            <nz-option [nzValue]="y" [nzLabel]="'' + y" />
+          }
+        </nz-select>
+        <nz-select id="cc-month" class="cc-month" [ngModel]="month()" (ngModelChange)="month.set($event); search()">
+          @for (m of months; track m) {
+            <nz-option [nzValue]="m" [nzLabel]="(m < 10 ? '0' : '') + m" />
+          }
+        </nz-select>
+        <button id="cc-next-btn" nz-button nzType="text" [title]="i18n.t('ar.viewCompanyCalendar.nextMonth', 'Tháng sau')" (click)="nextMonth()">
+          <span nz-icon nzType="right"></span>
+        </button>
+      </div>
+      <div class="cc-nav-right">
+        <button id="cc-search-btn" nz-button (click)="search()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('button.search', 'Tra cứu') }}
+        </button>
+        <button id="cc-add-btn" nz-button nzType="primary" (click)="openAdd()">
+          <span nz-icon nzType="plus"></span>{{ i18n.t('common.add', 'Thêm') }}
+        </button>
+        <button id="cc-edit-btn" nz-button [nzType]="editMode() ? 'dashed' : 'default'" (click)="toggleEdit()">
+          <span nz-icon [nzType]="editMode() ? 'close' : 'edit'"></span>
+          {{ editMode() ? i18n.t('common.cancel', 'Hủy') : i18n.t('common.edit', 'Sửa') }}
+        </button>
+      </div>
     </div>
 
-    <div class="ccal-actions">
-      <button nz-button (click)="load()">
-        <span nz-icon nzType="reload"></span>
-        {{ i18n.t('ar.viewCompanyCalendar.reload', 'Tra cứu') }}
-      </button>
-      <button id="ccal-add-btn" nz-button nzType="primary" (click)="openAddModal()">
-        <span nz-icon nzType="plus"></span>
-        {{ i18n.t('common.addNew', 'Thêm mới') }}
-      </button>
-    </div>
-  </div>
+    @if (editMode()) {
+      <div class="cc-edit-bar">
+        <span>{{ i18n.t('ar.viewCompanyCalendar.title.riqixingzhi', 'Tính chất ngày') }}:</span>
+        <nz-select id="cc-edit-type" class="cc-edit-select" [ngModel]="editType()" (ngModelChange)="editType.set($event)">
+          @for (t of dateTypes; track t.value) {
+            <nz-option [nzValue]="t.value" [nzLabel]="i18n.t(t.key, t.fallback)" />
+          }
+        </nz-select>
+        <span>{{ i18n.t('ar.viewCompanyCalendar.title.banci', 'Ca làm') }}:</span>
+        <nz-select id="cc-edit-shift" class="cc-edit-select" nzShowSearch [ngModel]="editShift()" (ngModelChange)="editShift.set($event)">
+          @for (s of shifts(); track s.shiftNo) {
+            <nz-option [nzValue]="s.shiftNo" [nzLabel]="s.shiftName || s.shiftId || s.shiftNo" />
+          }
+        </nz-select>
+        <span class="cc-edit-count">({{ checked().size }})</span>
+        <button id="cc-edit-save-btn" nz-button nzType="primary" [nzLoading]="updating()" (click)="saveEdit()">
+          <span nz-icon nzType="save"></span>{{ i18n.t('ar.viewempcalender.title.save', 'Lưu') }}
+        </button>
+      </div>
+    }
 
-  <!-- Calendar Grid -->
-  <div class="ccal-grid-wrap">
-    <div class="ccal-hrow">
-      <div class="ccal-hcell ccal-col-sun">{{ i18n.t('ar.viewCompanyCalendar.sun', 'CN') }}</div>
-      <div class="ccal-hcell">{{ i18n.t('ar.viewCompanyCalendar.mon', 'T2') }}</div>
-      <div class="ccal-hcell">{{ i18n.t('ar.viewCompanyCalendar.tue', 'T3') }}</div>
-      <div class="ccal-hcell">{{ i18n.t('ar.viewCompanyCalendar.wed', 'T4') }}</div>
-      <div class="ccal-hcell">{{ i18n.t('ar.viewCompanyCalendar.thu', 'T5') }}</div>
-      <div class="ccal-hcell">{{ i18n.t('ar.viewCompanyCalendar.fri', 'T6') }}</div>
-      <div class="ccal-hcell ccal-col-sat">{{ i18n.t('ar.viewCompanyCalendar.sat', 'T7') }}</div>
-    </div>
-    <div id="ccal-body">
-      @if (loading()) {
-        <div class="ccal-loading"><span nz-icon nzType="loading" nzSpin></span></div>
-      } @else if (weeks().length === 0) {
-        <div class="ccal-empty">{{ i18n.t('ar.viewCompanyCalendar.noData', 'Không có dữ liệu lịch công ty trong khoảng thời gian này.') }}</div>
-      } @else {
-        @for (week of weeks(); track $index) {
-          <div class="ccal-week">
-            @for (cell of week; track $index) {
-              @if (cell.isEmpty) {
-                <div class="ccal-day is-empty"></div>
-              } @else {
-                <div
-                  class="ccal-day"
-                  [class.is-today]="cell.isToday"
-                  [class.is-rest]="cell.isRest && !cell.isToday"
-                  [class.is-work]="cell.isWork && !cell.isToday"
-                  [class.ccal-selected]="selectedDdateStr() === cell.ddateStr"
-                  (click)="onDayClick(cell)"
-                >
-                  <div class="ccal-day-top">
-                    <span class="ccal-day-num" [class.is-sun]="cell.isSun" [class.is-sat]="cell.isSat">{{ cell.day }}</span>
-                    @if (cell.isStat) {
-                      <span class="ccal-status s-holiday">{{ i18n.t('ar.viewCompanyCalendar.title.holiday', 'Ngày lễ') }}</span>
-                    } @else if (cell.isRest) {
-                      <span class="ccal-status s-rest">{{ i18n.t('ar.viewCompanyCalendar.title.rest', 'Nghỉ') }}</span>
-                    } @else {
-                      <span class="ccal-status s-work">{{ i18n.t('ar.viewCompanyCalendar.title.work', 'Làm việc') }}</span>
-                    }
-                  </div>
-                  <div class="ccal-tags">
-                    @if (cell.isSun || cell.isSat) {
-                      <span class="ccal-tag t-we">{{ i18n.t('ar.viewCompanyCalendar.weekend', 'Cuối tuần') }}</span>
-                    } @else {
-                      <span class="ccal-tag t-wd">{{ i18n.t('ar.viewCompanyCalendar.weekday', 'Ngày thường') }}</span>
-                      @if (cell.shiftLabel) {
-                        <span class="ccal-tag t-sh">{{ cell.shiftLabel }}</span>
-                      }
-                    }
-                    @if (cell.isStat) {
-                      <span class="ccal-tag t-hol">★ {{ i18n.t('ar.viewCompanyCalendar.tagHoliday', 'Lễ') }}</span>
-                    }
-                    @if (cell.typeidName) {
-                      <span class="ccal-tag t-wd">{{ cell.typeidName }}</span>
-                    }
-                  </div>
-                  @if (cell.remark) {
-                    <div class="ccal-remark" [title]="cell.remark">— {{ cell.remark }}</div>
-                  }
-                </div>
+    <nz-spin [nzSpinning]="loading()">
+      @if (weeks().length) {
+        <table id="cc-calendar" class="cc-calendar">
+          <thead>
+            <tr>
+              @for (w of weekDays; track w.key) {
+                <th [class.cc-weekend]="w.weekend">{{ i18n.t(w.key, w.fallback) }}</th>
               }
+            </tr>
+          </thead>
+          <tbody>
+            @for (week of weeks(); track $index) {
+              <tr>
+                @for (cell of week; track $index) {
+                  @if (cell) {
+                    <td
+                      class="cc-day"
+                      [class.cc-today]="cell.dateKey === todayKey"
+                      [class.cc-editable]="editMode()"
+                      [class.cc-checked]="checked().has(cell.dateKey)"
+                      (click)="toggleDay(cell)"
+                    >
+                      <div class="cc-day-head">
+                        @if (editMode()) {
+                          <label nz-checkbox [ngModel]="checked().has(cell.dateKey)" (click)="$event.stopPropagation()" (ngModelChange)="toggleDay(cell)"></label>
+                        }
+                        <b [class.cc-off]="!isWorkType(cell)">{{ cell.iday }}-{{ cell.imonth }}</b>
+                        @if (cell.workdayflag === 1) {
+                          <span class="cc-onwork">{{ i18n.t('ar.viewCompanyCalendar.title.work', 'Làm việc') }}</span>
+                        } @else {
+                          <span class="cc-nowork">{{ i18n.t('ar.viewCompanyCalendar.title.rest', 'Nghỉ ngơi') }}</span>
+                        }
+                      </div>
+                      <div class="cc-day-type">{{ cell.typeName }}</div>
+                      <div class="cc-day-shift">{{ cell.shiftName }}</div>
+                    </td>
+                  } @else {
+                    <td class="cc-empty"></td>
+                  }
+                }
+              </tr>
             }
-          </div>
-        }
+          </tbody>
+        </table>
+      } @else {
+        <nz-empty [nzNotFoundContent]="i18n.t('ar.viewCompanyCalendar.noData', 'Không có dữ liệu lịch công ty trong khoảng thời gian này.')" />
       }
-    </div>
-  </div>
+    </nz-spin>
+  </nz-card>
 
-  <!-- Legend -->
-  <div class="ccal-legend">
-    <span class="ccal-legend-item"><span class="ccal-legend-dot ccal-lg-work"></span> {{ i18n.t('ar.viewCompanyCalendar.option.work', 'Ngày làm việc') }}</span>
-    <span class="ccal-legend-item"><span class="ccal-legend-dot ccal-lg-rest"></span> {{ i18n.t('ar.viewCompanyCalendar.option.rest', 'Ngày nghỉ') }}</span>
-    <span class="ccal-legend-item"><span class="ccal-legend-dot ccal-lg-holiday"></span> {{ i18n.t('ar.viewCompanyCalendar.title.holiday', 'Ngày lễ') }}</span>
-    <span class="ccal-legend-item"><span class="ccal-legend-dot ccal-lg-today"></span> {{ i18n.t('ar.viewCompanyCalendar.legendToday', 'Hôm nay') }}</span>
-  </div>
+  <nz-card [nzTitle]="i18n.t('ess.empInfo.enclosure', 'File')">
+    <div class="cc-file-toolbar">
+      <button id="cc-file-upload-btn" nz-button [nzLoading]="uploading()" (click)="ccFileInput.click()">
+        <span nz-icon nzType="upload"></span>{{ i18n.t('org.title.Attached_File', 'Chèn file') }}
+      </button>
+      <input #ccFileInput id="cc-file-input" type="file" hidden (change)="onFileSelected($event)" />
+      <button id="cc-file-delete-btn" nz-button nzDanger (click)="deleteFiles()">
+        <span nz-icon nzType="delete"></span>{{ i18n.t('org.title.DELETE', 'Xóa') }}
+      </button>
+    </div>
+    <nz-table #ccFileTable id="cc-file-table" nzSize="small" nzBordered [nzData]="files()" [nzFrontPagination]="false" [nzShowPagination]="false">
+      <thead>
+        <tr>
+          <th nzWidth="60px" class="cc-center">V</th>
+          <th>{{ i18n.t('ess.empInfo.enclosure', 'File') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (f of ccFileTable.data; track f.fileNo) {
+          <tr>
+            <td class="cc-center">
+              <label nz-checkbox [ngModel]="checkedFiles().has(f.fileNo)" (ngModelChange)="toggleFile(f.fileNo, $event)"></label>
+            </td>
+            <td>
+              <a [href]="downloadUrl + f.fileNo" target="_blank" rel="noopener">{{ f.fileName }}</a>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </nz-card>
 </div>
 
-<!-- Modal -->
-<nz-modal [nzVisible]="modalVisible()" [nzTitle]="modalTitle()" (nzOnCancel)="closeModal()" (nzVisibleChange)="modalVisible.set($event)" nzWidth="700px">
+<nz-modal
+  [nzVisible]="addVisible()"
+  [nzTitle]="i18n.t('common.add', 'Thêm')"
+  nzWidth="560px"
+  [nzMaskClosable]="false"
+  (nzOnCancel)="addVisible.set(false)"
+>
   <ng-container *nzModalContent>
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('ar.viewCompanyCalendar.title.workdayflag', 'Ngày làm việc') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ccal-f-workdayflag" [ngModel]="formWorkdayflag()" (ngModelChange)="formWorkdayflag.set($event)" name="ccalFWorkdayflag">
-                <nz-option [nzValue]="0" [nzLabel]="'0 — ' + i18n.t('ar.viewCompanyCalendar.option.rest', 'Ngày nghỉ')"></nz-option>
-                <nz-option [nzValue]="1" [nzLabel]="'1 — ' + i18n.t('ar.viewCompanyCalendar.option.work', 'Ngày làm việc')"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('ar.viewStatutoryHolidays.title.shift', 'Ca làm việc (Shift No)') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ccal-f-shift" [ngModel]="formShiftNo()" (ngModelChange)="formShiftNo.set($event)" name="ccalFShift" nzAllowClear>
-                <nz-option *ngFor="let s of shiftOptions()" [nzValue]="s.shiftNo" [nzLabel]="s.nameVi || s.shiftNo || ''"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="8">
-          <nz-form-item>
-            <nz-form-label>TypeID</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ccal-f-typeid" [ngModel]="formTypeid()" (ngModelChange)="formTypeid.set($event)" name="ccalFTypeid" nzAllowClear>
-                <nz-option *ngFor="let t of typeOptions()" [nzValue]="t.codeNo" [nzLabel]="typeLabel(t)"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="8">
-          <nz-form-item>
-            <nz-form-label>OvertypeID</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ccal-f-overtypeid" [ngModel]="formOvertypeid()" (ngModelChange)="formOvertypeid.set($event)" name="ccalFOvertypeid" nzAllowClear>
-                <nz-option *ngFor="let t of typeOptions()" [nzValue]="t.codeNo" [nzLabel]="typeLabel(t)"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="8">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('ar.viewCompanyCalendar.title.typeidDefault', 'TypeID mặc định') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ccal-f-typeid-default" [ngModel]="formTypeidDefault()" (ngModelChange)="formTypeidDefault.set($event)" name="ccalFTypeidDefault" nzAllowClear>
-                <nz-option *ngFor="let t of typeOptions()" [nzValue]="t.codeNo" [nzLabel]="typeLabel(t)"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="8">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('ar.viewCompanyCalendar.title.holiday', 'Ngày lễ') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ccal-f-statutory" [ngModel]="formStatutoryFlag()" (ngModelChange)="formStatutoryFlag.set($event)" name="ccalFStatutory">
-                <nz-option [nzValue]="0" [nzLabel]="'0 — ' + i18n.t('common.no', 'Không')"></nz-option>
-                <nz-option [nzValue]="1" [nzLabel]="'1 — ' + i18n.t('ar.viewCompanyCalendar.title.holiday', 'Ngày lễ')"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="8">
-          <nz-form-item>
-            <nz-form-label>Operation ID</nz-form-label>
-            <nz-form-control>
-              <input id="ccal-f-operation-id" nz-input [ngModel]="formOperationId()" (ngModelChange)="formOperationId.set($event)" name="ccalFOperationId" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="8">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.sortOrder', 'Sắp xếp') }}</nz-form-label>
-            <nz-form-control>
-              <nz-input-number id="ccal-f-orderno" [ngModel]="formOrderno()" (ngModelChange)="formOrderno.set($event)" name="ccalFOrderno" style="width: 100%"></nz-input-number>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="16">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.remark', 'Ghi chú (Remark)') }}</nz-form-label>
-            <nz-form-control>
-              <input id="ccal-f-remark" nz-input [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)" name="ccalFRemark" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="8">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.status', 'Trạng thái') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="ccal-f-activity" [ngModel]="formActivity()" (ngModelChange)="formActivity.set($event)" name="ccalFActivity">
-                <nz-option [nzValue]="1" [nzLabel]="i18n.t('common.active', 'Hoạt động')"></nz-option>
-                <nz-option [nzValue]="0" [nzLabel]="i18n.t('common.inactive', 'Ngừng')"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-      </div>
+    <form nz-form class="cc-add-form" (submit)="$event.preventDefault()">
+      <nz-form-item>
+        <nz-form-label [nzSpan]="9" nzRequired nzFor="cc-add-from">{{ i18n.t('public.title.startDate', 'Ngày bắt đầu') }}</nz-form-label>
+        <nz-form-control [nzSpan]="14">
+          <nz-date-picker id="cc-add-from" name="ccAddFrom" class="cc-full" nzFormat="dd/MM/yyyy" [ngModel]="addFrom()" (ngModelChange)="addFrom.set($event)" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label [nzSpan]="9" nzRequired nzFor="cc-add-to">{{ i18n.t('ar.viewcycleparameter.title.jieshuriqi', 'Ngày kết thúc') }}</nz-form-label>
+        <nz-form-control [nzSpan]="14">
+          <nz-date-picker id="cc-add-to" name="ccAddTo" class="cc-full" nzFormat="dd/MM/yyyy" [ngModel]="addTo()" (ngModelChange)="addTo.set($event)" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label [nzSpan]="9" nzRequired nzFor="cc-add-work">{{ i18n.t('ar.viewCompanyCalendar.title.gongzuozhuangtaibanci', 'Ca trong giờ làm việc') }}</nz-form-label>
+        <nz-form-control [nzSpan]="14">
+          <nz-select id="cc-add-work" name="ccAddWork" nzShowSearch [ngModel]="addWorkShift()" (ngModelChange)="addWorkShift.set($event)">
+            @for (s of shifts(); track s.shiftNo) {
+              <nz-option [nzValue]="s.shiftNo" [nzLabel]="s.shiftName || s.shiftId || s.shiftNo" />
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label [nzSpan]="9" nzRequired nzFor="cc-add-rest">{{ i18n.t('ar.viewCompanyCalendar.title.feigongzuozhuangtaibanci', 'Ca ngoài giờ làm việc') }}</nz-form-label>
+        <nz-form-control [nzSpan]="14">
+          <nz-select id="cc-add-rest" name="ccAddRest" nzShowSearch [ngModel]="addRestShift()" (ngModelChange)="addRestShift.set($event)">
+            @for (s of shifts(); track s.shiftNo) {
+              <nz-option [nzValue]="s.shiftNo" [nzLabel]="s.shiftName || s.shiftId || s.shiftNo" />
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
     </form>
   </ng-container>
   <div *nzModalFooter>
-    <button nz-button (click)="closeModal()">{{ i18n.t('common.close', 'Đóng') }}</button>
-    <button id="ccal-save-btn" nz-button nzType="primary" [nzLoading]="savingRecord()" (click)="saveRecord()">
-      <span nz-icon nzType="save"></span>
-      {{ i18n.t('common.save', 'Lưu') }}
-    </button>
+    <button id="cc-add-cancel-btn" nz-button (click)="addVisible.set(false)">{{ i18n.t('public.title.cancle', 'Hủy bỏ') }}</button>
+    <button id="cc-add-save-btn" nz-button nzType="primary" [nzLoading]="adding()" (click)="submitAdd()">{{ i18n.t('public.title.submit', 'Lưu') }}</button>
   </div>
 </nz-modal>

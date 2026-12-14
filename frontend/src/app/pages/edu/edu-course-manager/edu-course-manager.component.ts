@@ -92,7 +92,6 @@ export class EduCourseManagerComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     this.diffOptions.set(await this.common.getCodeListSafe(EDU_CODE_TRAIN_DIFF));
-    await this.search();
   }
 
   protected codeLabel(opt: SyCodeOption): string {

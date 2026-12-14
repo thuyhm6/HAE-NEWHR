@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- Quản lý phép thêm cho nhân viên (Nghỉ bổ sung đặc biệt - APPLY_TYPE_CODE = 29) - bảng AR_ATTENDANCE_EMP_SPECIAL.
+     Port từ sqlArAttendanceEmpSpecial.xml (namespace ar.attendanceEmpSpecial) dự án cũ. -->
+<mapper namespace="com.ait.ar.attendanceSettings.mapper.ArAttendanceEmpSpecialMapper">
+
+    <resultMap id="EmpSpecialResultMap" type="com.ait.ar.attendanceSettings.dto.ArAttendanceEmpSpecialDto">
+        <result property="id"            column="ID"/>
+        <result property="empId"         column="EMPID"/>
+        <result property="personId"      column="PERSON_ID"/>
+        <result property="localName"     column="LOCAL_NAME"/>
+        <result property="postGradeNo"   column="POST_GRADE_NO"/>
+        <result property="postGradeName" column="POST_GRADE_NAME"/>
+        <result property="teamName"      column="TEAM_NAME"/>
+        <result property="partName"      column="PART_NAME"/>
+        <result property="cellName"      column="CELL_NAME"/>
+        <result property="startDate"     column="START_DATE"/>
+        <result property="endDate"       column="END_DATE"/>
+        <result property="allowDays"     column="ALLOW_DAYS"/>
+        <result property="usedDays"      column="USED_DAYS"/>
+    </resultMap>
+
+    <!-- Port từ sql "whereEmpSpecial" (sqlArAttendanceEmpSpecial.xml) dự án cũ. -->
+    <sql id="whereEmpSpecial">
+        <if test="searchEmpId != null and searchEmpId != ''">
+            AND UPPER(S.EMPID) LIKE '%' || UPPER(#{searchEmpId, jdbcType=VARCHAR}) || '%'
+        </if>
+        <if test="searchLocalName != null and searchLocalName != ''">
+            AND CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchLocalName, jdbcType=VARCHAR})) || '%'
+        </if>
+        <if test="searchPostGradeNo != null and searchPostGradeNo != ''">
+            AND H.POST_GRADE_NO = #{searchPostGradeNo, jdbcType=VARCHAR}
+        </if>
+    </sql>
+
+    <!-- Port từ sql "usedDaysSub": số ngày phép code 29 đã dùng trong khoảng START_DATE ~ END_DATE của bản ghi S
+         (giờ / số giờ làm việc trong ngày, bỏ đơn bị từ chối / huỷ). -->
+    <sql id="usedDaysSub">
+        (SELECT NVL(SUM(E.APPLY_LENGTH / NVL(NULLIF(AR_GET_DAY_HOURS(E.PERSON_ID, TO_CHAR(E.LEAVE_FROM_TIME, 'YYYY/MM/DD')), 0), 8)), 0)
+           FROM ESS_LEAVE_APPLY_TB E, HR_EMPLOYEE HE
+          WHERE HE.EMPID = S.EMPID
+            AND E.PERSON_ID = HE.PERSON_ID
+            AND E.LEAVE_TYPE_CODE = '29'
+            AND E.ACTIVITY = '1'
+            AND NVL(E.AFFIRM_FLAG, '0') NOT IN ('14014310', '14014309')
+            AND E.LEAVE_FROM_TIME &gt;= S.START_DATE
+            AND E.LEAVE_FROM_TIME &lt; NVL(S.END_DATE + 1, DATE '9999-12-31'))
+    </sql>
+
+    <sql id="selectColumns">
+        SELECT S.ID,
+               S.EMPID,
+               H.PERSON_ID,
+               H.LOCAL_NAME,
+               H.POST_GRADE_NO,
+               GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '2'), #{lang, jdbcType=VARCHAR}) AS TEAM_NAME,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3'), #{lang, jdbcType=VARCHAR}) AS PART_NAME,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4'), #{lang, jdbcType=VARCHAR}) AS CELL_NAME,
+               TO_CHAR(S.START_DATE, 'DD/MM/YYYY') AS START_DATE,
+               TO_CHAR(S.END_DATE, 'DD/MM/YYYY') AS END_DATE,
+               RTRIM(TO_CHAR(NVL(S.ALLOW_DAYS, 0), 'FM9999990.99'), '.') AS ALLOW_DAYS,
+               RTRIM(TO_CHAR(ROUND(<include refid="usedDaysSub"/>, 2), 'FM9999990.99'), '.') AS USED_DAYS
+          FROM AR_ATTENDANCE_EMP_SPECIAL S, HR_EMPLOYEE H
+         WHERE S.EMPID = H.EMPID(+)
+    </sql>
+
+    <!-- Port từ select "getEmpSpecialList" dự án cũ (thêm phân trang ROWNUM). -->
+    <select id="selectListPage" resultMap="EmpSpecialResultMap">
+        SELECT * FROM (
+            SELECT Q.*, ROWNUM AS RN FROM (
+                <include refid="selectColumns"/>
+                <include refid="whereEmpSpecial"/>
+                ORDER BY S.EMPID, S.START_DATE DESC
+            ) Q
+            WHERE ROWNUM &lt;= #{start, jdbcType=INTEGER} + #{length, jdbcType=INTEGER}
+        ) WHERE RN &gt; #{start, jdbcType=INTEGER}
+    </select>
+
+    <!-- Port từ select "getEmpSpecialListCn" dự án cũ. -->
+    <select id="countList" resultType="int">
+        SELECT COUNT(1)
+          FROM AR_ATTENDANCE_EMP_SPECIAL S, HR_EMPLOYEE H
+         WHERE S.EMPID = H.EMPID(+)
+        <include refid="whereEmpSpecial"/>
+    </select>
+
+    <!-- Port từ select "getEmpSpecialInfo" dự án cũ. -->
+    <select id="selectById" resultMap="EmpSpecialResultMap">
+        <include refid="selectColumns"/>
+           AND S.ID = #{id, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ select "getEmpCnt" dự án cũ. -->
+    <select id="countEmp" resultType="int">
+        SELECT COUNT(1) FROM HR_EMPLOYEE H WHERE H.EMPID = #{empId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ select "getEmpSpecialOverlapCnt" dự án cũ. -->
+    <select id="countOverlap" resultType="int">
+        SELECT COUNT(1)
+          FROM AR_ATTENDANCE_EMP_SPECIAL S
+         WHERE S.EMPID = #{empId, jdbcType=VARCHAR}
+           AND S.START_DATE &lt;= NVL(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), DATE '9999-12-31')
+           AND NVL(S.END_DATE, DATE '9999-12-31') &gt;= TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        <if test="id != null and id != ''">
+           AND S.ID &lt;&gt; #{id, jdbcType=VARCHAR}
+        </if>
+    </select>
+
+    <!-- Port từ insert "insertEmpSpecial" dự án cũ. -->
+    <insert id="insert">
+        INSERT INTO AR_ATTENDANCE_EMP_SPECIAL
+            (ID, EMPID, START_DATE, END_DATE, ALLOW_DAYS, CREATE_BY, CREATE_DATE)
+        VALUES
+            (TO_CHAR(AR_ATTENDANCE_EMP_SPECIAL_SEQ.NEXTVAL),
+             #{empId, jdbcType=VARCHAR},
+             TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             TO_NUMBER(#{allowDays, jdbcType=VARCHAR}, '9999990.99', 'NLS_NUMERIC_CHARACTERS=''.,'''),
+             #{adminID, jdbcType=VARCHAR},
+             SYSDATE)
+    </insert>
+
+    <!-- Port từ update "updateEmpSpecial" dự án cũ. -->
+    <update id="update">
+        UPDATE AR_ATTENDANCE_EMP_SPECIAL
+           SET EMPID       = #{empId, jdbcType=VARCHAR},
+               START_DATE  = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               END_DATE    = TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               ALLOW_DAYS  = TO_NUMBER(#{allowDays, jdbcType=VARCHAR}, '9999990.99', 'NLS_NUMERIC_CHARACTERS=''.,'''),
+               UPDATE_BY   = #{adminID, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE
+         WHERE ID = #{id, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ delete "deleteEmpSpecial" dự án cũ. -->
+    <delete id="deleteById">
+        DELETE FROM AR_ATTENDANCE_EMP_SPECIAL WHERE ID = #{id, jdbcType=VARCHAR}
+    </delete>
+
+    <!-- ===== Kiểm tra khi xin phép Nghỉ bổ sung đặc biệt (code 29) - dùng ở ESS xin nghỉ ===== -->
+
+    <!-- Port từ select "getEmpSpecialValidCnt" dự án cũ. leaveDate: YYYY-MM-DD (rỗng = hôm nay). -->
+    <select id="countValidByPerson" resultType="int">
+        SELECT COUNT(1)
+          FROM AR_ATTENDANCE_EMP_SPECIAL S, HR_EMPLOYEE H
+         WHERE S.EMPID = H.EMPID
+           AND H.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND NVL(TO_DATE(#{leaveDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'), TRUNC(SYSDATE))
+               BETWEEN S.START_DATE AND NVL(S.END_DATE, DATE '9999-12-31')
+    </select>
+
+    <!-- Port từ select "getEmpSpecialQuota" (+ sql "usedDaysSub") dự án cũ: hạn mức còn hiệu lực tại ngày bắt đầu nghỉ. -->
+    <select id="selectQuotaByPerson" resultType="java.util.HashMap">
+        SELECT ID, ALLOW_DAYS, USED_DAYS FROM (
+            SELECT S.ID,
+                   TO_CHAR(NVL(S.ALLOW_DAYS, 0), 'FM9999990.0000', 'NLS_NUMERIC_CHARACTERS=''.,''') AS ALLOW_DAYS,
+                   TO_CHAR((SELECT NVL(SUM(E.APPLY_LENGTH / NVL(NULLIF(AR_GET_DAY_HOURS(E.PERSON_ID, TO_CHAR(E.LEAVE_FROM_TIME, 'YYYY/MM/DD')), 0), 8)), 0)
+                              FROM ESS_LEAVE_APPLY_TB E, HR_EMPLOYEE HE
+                             WHERE HE.EMPID = S.EMPID
+                               AND E.PERSON_ID = HE.PERSON_ID
+                               AND E.LEAVE_TYPE_CODE = '29'
+                               AND E.ACTIVITY = '1'
+                               AND NVL(E.AFFIRM_FLAG, '0') NOT IN ('14014310', '14014309')
+                               AND E.LEAVE_FROM_TIME &gt;= S.START_DATE
+                               AND E.LEAVE_FROM_TIME &lt; NVL(S.END_DATE + 1, DATE '9999-12-31')
+                            <if test="excludeApplyNo != null and excludeApplyNo != ''">
+                               AND E.APPLY_NO &lt;&gt; #{excludeApplyNo, jdbcType=VARCHAR}
+                            </if>
+                           ), 'FM9999990.0000', 'NLS_NUMERIC_CHARACTERS=''.,''') AS USED_DAYS
+              FROM AR_ATTENDANCE_EMP_SPECIAL S, HR_EMPLOYEE H
+             WHERE S.EMPID = H.EMPID
+               AND H.PERSON_ID = #{personId, jdbcType=VARCHAR}
+               AND NVL(TO_DATE(#{leaveDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'), TRUNC(SYSDATE))
+                   BETWEEN S.START_DATE AND NVL(S.END_DATE, DATE '9999-12-31')
+             ORDER BY S.START_DATE DESC
+        ) WHERE ROWNUM = 1
+    </select>
+
+    <!-- Port từ select "getSpecialLeaveDays" dự án cũ: số ngày của 1 lần xin phép code 29. leaveFrom/leaveTo: YYYY-MM-DD HH24:MI -->
+    <select id="selectSpecialLeaveDays" resultType="String">
+        SELECT TO_CHAR(NVL(GET_AR_LEAVE_LENGTH(#{personId, jdbcType=VARCHAR}, #{cpnyId, jdbcType=VARCHAR},
+                               TO_DATE(#{leaveFrom, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI'),
+                               TO_DATE(#{leaveTo, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI'), '29'), 0)
+                       / NVL(NULLIF(AR_GET_DAY_HOURS(#{personId, jdbcType=VARCHAR},
+                               TO_CHAR(TO_DATE(#{leaveFrom, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI'), 'YYYY/MM/DD')), 0), 8),
+                       'FM9999990.0000', 'NLS_NUMERIC_CHARACTERS=''.,''')
+          FROM DUAL
+    </select>
+
+</mapper>

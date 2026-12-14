@@ -2,80 +2,61 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export type LockFlagKey =
-  | 'lockAttenAnnualFlag'
-  | 'lockAttenAnnualNightFlag'
-  | 'lockAttenFlag'
-  | 'lockAttenNightFlag'
-  | 'lockOtFlag'
-  | 'lockOtNightFlag'
-  | 'lockAttenExFlag'
-  | 'lockAttenExNightFlag';
-
-export interface DepartmentManageRow {
-  manageNo?: number;
-  cpnyId?: string;
+export interface DeptManageRow {
+  manageNo: string;
   deptNo: string;
   deptName?: string;
   parentDeptNo?: string;
   lockDate?: string;
-  lockAttenFlag?: string;
-  lockAttenNightFlag?: string;
-  lockOtFlag?: string;
-  lockOtLimitFlag?: string;
-  lockOtNightFlag?: string;
-  lockAttenExFlag?: string;
-  lockAttenExNightFlag?: string;
-  lockAttenAnnualFlag?: string;
-  lockAttenAnnualNightFlag?: string;
+  lockAttenFlag?: number;
+  lockAttenExFlag?: number;
+  lockOtFlag?: number;
   updatedBy?: string;
   updateDate?: string;
-  dispDeptName?: string;
-  deptLevel?: number;
+  treeLevel?: number;
 }
 
-export interface DepartmentManageSavePayload {
+export interface DeptManageSaveItem {
+  manageNo: string;
+  lockAttenFlag: number;
+  lockAttenExFlag: number;
+  lockOtFlag: number;
+}
+
+export interface DeptManageUnifyRequest {
   deptNo: string;
-  lockDate: string;
-  lockAttenAnnualFlag: string;
-  lockAttenAnnualNightFlag: string;
-  lockAttenFlag: string;
-  lockAttenNightFlag: string;
-  lockOtFlag: string;
-  lockOtNightFlag: string;
-  lockAttenExFlag: string;
-  lockAttenExNightFlag: string;
+  startDate: string;
+  endDate: string;
+  flag: 0 | 1;
+  sonFlag: boolean;
 }
 
-export interface SaveResponse {
+export interface DeptManageResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
-  error?: string;
 }
 
 const LIST_URL = '/ar/attendanceSettings/api/departmentManage/list';
 const SAVE_URL = '/ar/attendanceSettings/api/departmentManage/save';
+const UNIFY_URL = '/ar/attendanceSettings/api/departmentManage/unify';
 
-/**
- * Quản lý chốt công phòng ban theo ngày (cây phòng ban với 8 cột khóa/mở
- * xin phép: Nghỉ phép năm/Nghỉ phép/Tăng ca/Bất thường x Ca ngày/Ca đêm) -
- * port lại từ ar/attendanceSettings/viewDepartManagerList.html (đã xoá).
- * `lockDate` giữ nguyên định dạng 'yyyy-MM-dd' (comment trong
- * ArDepartmentManageServiceImpl xác nhận "Keep YYYY-MM-DD format as
- * requested"). Chỉ gửi lên các dòng đã thay đổi (isModified) để tiết kiệm
- * băng thông, khớp hành vi bản gốc.
- */
+/** Khóa chấm công theo phòng ban - xem ArDepartmentManageController. */
 @Injectable({ providedIn: 'root' })
 export class DepartManagerListService {
   private readonly http = inject(HttpClient);
 
-  getList(lockDate: string, deptNo?: string): Promise<DepartmentManageRow[]> {
-    const params: Record<string, string> = { lockDate };
+  getList(lockDate: string, deptNo: string | null, sonFlag: boolean): Promise<DeptManageRow[]> {
+    const params: Record<string, string> = { lockDate, sonFlag: String(sonFlag) };
     if (deptNo) params['deptNo'] = deptNo;
-    return firstValueFrom(this.http.get<DepartmentManageRow[]>(LIST_URL, { params }));
+    return firstValueFrom(this.http.get<DeptManageRow[]>(LIST_URL, { params }));
   }
 
-  save(payloads: DepartmentManageSavePayload[]): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(SAVE_URL, payloads));
+  save(items: DeptManageSaveItem[]): Promise<DeptManageResponse> {
+    return firstValueFrom(this.http.post<DeptManageResponse>(SAVE_URL, items));
+  }
+
+  unify(request: DeptManageUnifyRequest): Promise<DeptManageResponse> {
+    return firstValueFrom(this.http.post<DeptManageResponse>(UNIFY_URL, request));
   }
 }

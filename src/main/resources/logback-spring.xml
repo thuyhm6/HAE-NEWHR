@@ -10,6 +10,19 @@
         </encoder>
     </appender>
 
+    <!--
+        Bọc CONSOLE bằng AsyncAppender: thread request chỉ đẩy log vào hàng đợi rồi đi tiếp.
+        Trên Windows, nếu ai đó click/bôi đen vào cửa sổ console Tomcat (QuickEdit) thì stdout bị treo;
+        trước đây mọi thread ghi log bị block theo => toàn bộ ứng dụng "quay mãi".
+        neverBlock=true: hàng đợi đầy thì bỏ bớt log console, KHÔNG block request (log file vẫn đủ).
+    -->
+    <appender name="ASYNC_CONSOLE" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>2048</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="CONSOLE"/>
+    </appender>
+
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>logs/hr-application.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
@@ -24,7 +37,7 @@
     <!-- Dev profile: DEBUG cho com.ait -->
     <springProfile name="dev">
         <logger name="com.ait" level="DEBUG" additivity="false">
-            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ASYNC_CONSOLE"/>
             <appender-ref ref="FILE"/>
         </logger>
     </springProfile>
@@ -32,7 +45,7 @@
     <!-- Mặc định (prod/không có profile): WARN -->
     <springProfile name="!dev">
         <logger name="com.ait" level="WARN" additivity="false">
-            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ASYNC_CONSOLE"/>
             <appender-ref ref="FILE"/>
         </logger>
     </springProfile>
@@ -44,7 +57,7 @@
     <logger name="oracle.jdbc" level="WARN"/>
 
     <root level="WARN">
-        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_CONSOLE"/>
         <appender-ref ref="FILE"/>
     </root>
 

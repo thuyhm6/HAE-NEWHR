@@ -12,6 +12,10 @@
         <result property="applyOtDate"    column="APPLY_OT_DATE" />
         <result property="otFromTime"     column="OT_FROM_TIME" />
         <result property="otToTime"       column="OT_TO_TIME" />
+        <result property="otFromDate"     column="OT_FROM_DATE" />
+        <result property="otToDate"       column="OT_TO_DATE" />
+        <!-- AR_GET_OT_CLASH: -1/-2 = đã khóa (Locked) -->
+        <result property="arFlag"         column="AR_FLAG" />
         <result property="otApplyHour"    column="OT_APPLY_HOUR" />
         <result property="deductYn"       column="DEDUCT_YN" />
         <result property="applyOtRemark"  column="APPLY_OT_REMARK" />
@@ -35,8 +39,12 @@
             A.OT_TYPE_CODE,
             GET_GLOBAL_NAME(A.OT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS OT_TYPE_NAME,
             TO_CHAR(A.APPLY_OT_DATE, 'DD/MM/YYYY') AS APPLY_OT_DATE,
-            A.OT_FROM_TIME,
-            A.OT_TO_TIME,
+            TO_CHAR(A.OT_FROM_TIME, 'DD/MM/YYYY') AS OT_FROM_DATE,
+            TO_CHAR(A.OT_TO_TIME, 'DD/MM/YYYY') AS OT_TO_DATE,
+            TO_CHAR(A.OT_FROM_TIME, 'HH24:MI') AS OT_FROM_TIME,
+            TO_CHAR(A.OT_TO_TIME, 'HH24:MI') AS OT_TO_TIME,
+            TO_CHAR(AR_GET_OT_CLASH(A.APPLY_NO, A.PERSON_ID, TO_CHAR(A.OT_FROM_TIME, 'YYYY.MM.DD HH24:MI'),
+                    TO_CHAR(A.OT_TO_TIME, 'YYYY.MM.DD HH24:MI'), A.OFFSET_YN)) AS AR_FLAG,
             A.OT_APPLY_HOUR,
             A.DEDUCT_YN,
             A.APPLY_OT_REMARK,
@@ -95,6 +103,19 @@
         FROM DUAL
     </select>
 
+    <!-- Kiểm tra trước khi hủy (delPOtApplyCallback / delOtOverApplyCallback JSP cũ):
+         đơn của chính NV, trạng thái 14014306/07/08, AR_GET_OT_CLASH không phải -1/-2 (đã khóa). -->
+    <select id="selectCancelCheck" resultType="java.util.HashMap">
+        SELECT A.APPLY_NO,
+               A.PERSON_ID,
+               A.AFFIRM_FLAG,
+               TO_CHAR(AR_GET_OT_CLASH(A.APPLY_NO, A.PERSON_ID, TO_CHAR(A.OT_FROM_TIME, 'YYYY.MM.DD HH24:MI'),
+                       TO_CHAR(A.OT_TO_TIME, 'YYYY.MM.DD HH24:MI'), A.OFFSET_YN)) AS AR_FLAG
+          FROM <choose><when test="over">ESS_APPLY_OT_OVER</when><otherwise>ESS_APPLY_OT</otherwise></choose> A
+         WHERE A.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
+           AND A.ACTIVITY = 1
+    </select>
+
     <update id="cancelMyOtApplyList">
         UPDATE ESS_APPLY_OT
         SET ACTIVITY    = 0,
@@ -116,8 +137,12 @@
             A.OT_TYPE_CODE,
             GET_GLOBAL_NAME(A.OT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS OT_TYPE_NAME,
             TO_CHAR(A.APPLY_OT_DATE, 'DD/MM/YYYY') AS APPLY_OT_DATE,
-            A.OT_FROM_TIME,
-            A.OT_TO_TIME,
+            TO_CHAR(A.OT_FROM_TIME, 'DD/MM/YYYY') AS OT_FROM_DATE,
+            TO_CHAR(A.OT_TO_TIME, 'DD/MM/YYYY') AS OT_TO_DATE,
+            TO_CHAR(A.OT_FROM_TIME, 'HH24:MI') AS OT_FROM_TIME,
+            TO_CHAR(A.OT_TO_TIME, 'HH24:MI') AS OT_TO_TIME,
+            TO_CHAR(AR_GET_OT_CLASH(A.APPLY_NO, A.PERSON_ID, TO_CHAR(A.OT_FROM_TIME, 'YYYY.MM.DD HH24:MI'),
+                    TO_CHAR(A.OT_TO_TIME, 'YYYY.MM.DD HH24:MI'), A.OFFSET_YN)) AS AR_FLAG,
             A.OT_APPLY_HOUR,
             A.DEDUCT_YN,
             A.APPLY_OT_REMARK,

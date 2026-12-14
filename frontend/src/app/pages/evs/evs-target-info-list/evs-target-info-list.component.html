@@ -1,0 +1,118 @@
+<div class="etl-page">
+  <div class="etl-search-card">
+    <div class="etl-row">
+      <span class="etl-label">{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</span>
+      <nz-select id="etl-resume" nzSize="small" class="etl-resume" [ngModel]="resumeSeq()" (ngModelChange)="onResumeChange($event)">
+        @for (opt of resumeOptions(); track opt.seq) {
+          <nz-option [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
+        }
+      </nz-select>
+    </div>
+    <div class="etl-row">
+      <span class="etl-label">{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</span>
+      <input
+        id="etl-keyword"
+        nz-input
+        nzSize="small"
+        class="etl-keyword"
+        [ngModel]="keyword()"
+        (ngModelChange)="keyword.set($event)"
+        (keydown.enter)="search()"
+      />
+    </div>
+    <div class="etl-row">
+      <span class="etl-label">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</span>
+      <nz-tree-select
+        id="etl-dept"
+        nzSize="small"
+        class="etl-dept"
+        nzShowSearch
+        nzAllowClear
+        [nzNodes]="deptTree()"
+        [nzDropdownMatchSelectWidth]="false"
+        [ngModel]="deptNo()"
+        (ngModelChange)="deptNo.set($event)"
+      ></nz-tree-select>
+      <!-- seach_SON_FLAG: gồm cả phòng ban cấp dưới -->
+      <label id="etl-son-flag" nz-checkbox [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)"></label>
+
+      <span class="etl-label">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</span>
+      <nz-select
+        id="etl-group"
+        nzSize="small"
+        nzMode="multiple"
+        nzAllowClear
+        class="etl-multi"
+        [nzMaxTagCount]="2"
+        [ngModel]="evsGroups()"
+        (ngModelChange)="evsGroups.set($event)"
+      >
+        @for (opt of groupOptions(); track opt.code) {
+          <nz-option [nzValue]="opt.code" [nzLabel]="opt.name"></nz-option>
+        }
+      </nz-select>
+    </div>
+    <div class="etl-toolbar">
+      <button id="etl-search-btn" nz-button nzType="primary" nzSize="small" (click)="search()">
+        <span nz-icon nzType="search"></span> {{ i18n.t('button.search', 'Tra cứu') }}
+      </button>
+      <a id="etl-export-btn" nz-button nzSize="small" [href]="exportUrl()">
+        <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+      </a>
+    </div>
+  </div>
+
+  <div class="etl-total">Total:{{ rows().length }}</div>
+
+  <nz-table
+    id="etl-table"
+    #table
+    [nzData]="rows()"
+    [nzLoading]="loading()"
+    [nzPageSize]="defaultPageSize"
+    [nzPageSizeOptions]="pageSizeOptions"
+    nzShowSizeChanger
+    nzSize="small"
+    nzBordered
+    [nzScroll]="{ x: '1200px' }"
+  >
+    <thead>
+      <tr>
+        <th nzWidth="40px">No.</th>
+        <th nzWidth="100px">{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
+        <th nzWidth="90px">{{ i18n.t('ess.infoApply.EMP_ID', 'Mã nhân viên') }}</th>
+        <th nzWidth="150px">{{ i18n.t('hr.viewCondSql.title.BUMENMINGCHENG', 'Tên phòng ban') }}</th>
+        <th nzWidth="90px">{{ i18n.t('hr.viewCondSql.title.ZHIJI', 'Chức vụ') }}</th>
+        <th nzWidth="90px">{{ i18n.t('hrm.empinfo.ATTEND_DATE', 'Ngày vào làm') }}</th>
+        <th nzWidth="90px">{{ i18n.t('org.title.status', 'Trạng thái') }}</th>
+        <th nzWidth="80px">{{ i18n.t('evs.viewEvsTargetInfoList.PINGJIAXIANGMUSHU.a', 'Số chỉ tiêu') }}</th>
+        <th nzWidth="70px">{{ i18n.t('evs.viewConfirmTargetInfoHTSVAbility.QUANZHONG.a', 'Tỷ trọng') }}</th>
+        <th nzWidth="150px">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+        <th nzWidth="110px">{{ i18n.t('org.title.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of table.data; track row.seq; let i = $index) {
+        <tr>
+          <td class="etl-center">{{ (table.nzPageIndex - 1) * table.nzPageSize + i + 1 }}</td>
+          <td class="etl-center">{{ row.localName }}</td>
+          <td class="etl-center">{{ row.empid }}</td>
+          <td class="etl-center">{{ row.deptname }}</td>
+          <td class="etl-center">{{ row.postGradeName }}</td>
+          <td class="etl-center">{{ row.dateStarted }}</td>
+          <td class="etl-center">{{ row.activityName }}</td>
+          <td class="etl-center etl-link" (click)="openDetail(row)">{{ row.evsItemCnt }}</td>
+          <td class="etl-center">{{ row.evsScoreSum }}</td>
+          <td class="etl-center">{{ row.updatedBy }}</td>
+          <td class="etl-center">{{ row.updateDate }}</td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+</div>
+
+<app-evs-target-info-modal
+  [(visible)]="detailVisible"
+  [evsObjectSeq]="detailSeq()"
+  [title]="detailTitle()"
+></app-evs-target-info-modal>

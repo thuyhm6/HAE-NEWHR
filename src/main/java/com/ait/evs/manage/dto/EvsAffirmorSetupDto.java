@@ -65,4 +65,18 @@ public class EvsAffirmorSetupDto {
     private String affirmLevel;     // level người đánh giá: 1, 2, 3, 4
     private String personIdAffirm;  // personId của người đánh giá (dùng khi gọi PR_MODIFY_AFFIRM_INFO)
     private String message;         // OUT parameter từ stored procedure
+
+    // ── Bổ sung khi đối chiếu JSP cũ (viewEvsAffirmorSetup / viewEvsConfirmSetupList / viewEvsTargetInfoList) ──
+    private String positionName;    // Chức danh (HR_EMPLOYEE.POSITION_NO)
+    private String email;
+    private String resumeName;
+    private String activity;        // trạng thái đối tượng (EVS_OBJECT.ACTIVITY)
+    private String activityName;
+    private String evsItemCnt;      // số chỉ tiêu đã đăng ký (EVS_ITEM_SST)
+    private String evsScoreSum;     // tổng tỷ trọng chỉ tiêu
+    private String searchDeptNo;    // seach_DEPTNO
+    private String sonFlag;         // seach_SON_FLAG = 1: gồm phòng ban cấp dưới
+    private String searchType;      // 0 = tra cứu đối tượng chưa đăng ký (EVS_OBJECT_BAK)
+    private String keyword;         // seach_KEY - mã NV / họ tên
+    private String evsGroups;       // seach_EVS_GROUP - danh sách mã nhóm ĐG, phân cách dấu phẩy
 }

@@ -15,6 +15,8 @@ public class EvsItemSstDto {
     private String itemName;
     private String itemContent;
     private String itemContentText;
+    /** Comment của nhân viên khi tự đánh giá (EVS_ITEM_SST.ITEM_COMMENT). */
+    private String itemComment;
     private String itemType;
     private String itemScore;
     private String evsScore;

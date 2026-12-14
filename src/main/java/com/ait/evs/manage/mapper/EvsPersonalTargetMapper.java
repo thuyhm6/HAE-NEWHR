@@ -21,5 +21,7 @@ public interface EvsPersonalTargetMapper {
 
     void deleteItem(EvsItemSstDto dto);
 
+    void deleteItemsByObject(EvsItemSstDto dto);
+
     void callModifyObjectActivity(EvsItemSstDto dto);
 }

@@ -161,7 +161,6 @@ export class EduTrainBasicInfoComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     this.loadDeptTree();
-    await this.search();
   }
 
   private async loadDeptTree(): Promise<void> {

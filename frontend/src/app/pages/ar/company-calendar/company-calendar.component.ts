@@ -1,66 +1,54 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzCardModule } from 'ng-zorro-antd/card';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
+import { NzEmptyModule } from 'ng-zorro-antd/empty';
 import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
+import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzSpinModule } from 'ng-zorro-antd/spin';
+import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { ArCalenderRow } from '../statutory-holidays/statutory-holidays.service';
 import {
-  COMPANY_CALENDAR_TYPE_PARENT_CODE,
+  COMPANY_CALENDAR_DATE_TYPES,
+  COMPANY_CALENDAR_FILE_DOWNLOAD_URL,
+  CompanyCalendarDay,
+  CompanyCalendarFile,
   CompanyCalendarService,
-  ShiftOption,
-  SyCodeOption,
+  CompanyCalendarShift,
 } from './company-calendar.service';
 
-interface CalendarCell {
-  isEmpty: boolean;
-  ddateStr?: string;
-  day?: number;
-  isSun?: boolean;
-  isSat?: boolean;
-  isToday?: boolean;
-  isRest?: boolean;
-  isWork?: boolean;
-  isStat?: boolean;
-  shiftLabel?: string;
-  typeidName?: string;
-  remark?: string;
-}
-
-function toDateKey(d: Date): string {
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
-}
+/** 1 ô trên lưới lịch (null = ô trống đầu/cuối tháng). */
+type CalendarCell = CompanyCalendarDay | null;
 
 /**
- * Lịch công ty dạng calendar-grid (không phải bảng) - port lại từ
- * ar/attendanceSettings/viewCompanyCalendar.html (đã xoá). Click 1 ô ngày để
- * xem/sửa; nút "Thêm mới" luôn mở modal cho ngày hôm nay (giữ đúng hành vi
- * `ccalOpenAddModal()` bản gốc). Backend dùng chung endpoint
- * `.../api/calender/holidays/{detail,save}` cho mọi loại ngày (không riêng
- * ngày lễ) - xem ghi chú trong CompanyCalendarService.
+ * Lịch công ty - port từ ar/attendanceSettings/viewCompanyCalendar.jsp + addCompanyCalendarView.jsp (dự án cũ).
+ * - Lưới tháng CN..T7, mỗi ô: ngày-tháng (đỏ nếu không phải ngày thường), Làm việc/Nghỉ ngơi, loại ngày, ca.
+ * - Thêm: tạo lịch theo khoảng ngày + ca làm việc/ca nghỉ (AR_ADD_CALENDER_DATE_P, xóa dữ liệu cũ sau ngày bắt đầu).
+ * - Sửa: bật chế độ chọn ngày (checkbox) rồi gán tính chất ngày + ca cho các ngày được chọn.
+ * - File đính kèm lịch công ty (ESS_FILE, COMPANY_CALENDAR).
  */
 @Component({
   selector: 'app-company-calendar',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     NzButtonModule,
+    NzCardModule,
+    NzCheckboxModule,
+    NzDatePickerModule,
+    NzEmptyModule,
     NzFormModule,
-    NzGridModule,
     NzIconModule,
-    NzInputModule,
-    NzInputNumberModule,
     NzModalModule,
     NzSelectModule,
+    NzSpinModule,
+    NzTableModule,
   ],
   templateUrl: './company-calendar.component.html',
   styleUrl: './company-calendar.component.scss',
@@ -68,244 +56,304 @@ function toDateKey(d: Date): string {
 export class CompanyCalendarComponent implements OnInit {
   private readonly service = inject(CompanyCalendarService);
   private readonly message = inject(NzMessageService);
+  private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly selectedYear = signal(new Date().getFullYear());
-  protected readonly selectedMonth = signal(new Date().getMonth() + 1);
+  protected readonly dateTypes = COMPANY_CALENDAR_DATE_TYPES;
+  protected readonly downloadUrl = COMPANY_CALENDAR_FILE_DOWNLOAD_URL;
   protected readonly years: number[] = (() => {
     const y = new Date().getFullYear();
-    const list: number[] = [];
-    for (let i = y - 5; i <= y + 5; i++) list.push(i);
-    return list;
+    return Array.from({ length: 21 }, (_, i) => y - 10 + i);
   })();
-  protected readonly months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  protected readonly months = Array.from({ length: 12 }, (_, i) => i + 1);
+  protected readonly weekDays = [
+    { key: 'ar.viewCompanyCalendar.sun', fallback: 'CN', weekend: true },
+    { key: 'ar.viewCompanyCalendar.mon', fallback: 'T2', weekend: false },
+    { key: 'ar.viewCompanyCalendar.tue', fallback: 'T3', weekend: false },
+    { key: 'ar.viewCompanyCalendar.wed', fallback: 'T4', weekend: false },
+    { key: 'ar.viewCompanyCalendar.thu', fallback: 'T5', weekend: false },
+    { key: 'ar.viewCompanyCalendar.fri', fallback: 'T6', weekend: false },
+    { key: 'ar.viewCompanyCalendar.sat', fallback: 'T7', weekend: true },
+  ];
 
+  protected readonly year = signal(new Date().getFullYear());
+  protected readonly month = signal(new Date().getMonth() + 1);
   protected readonly loading = signal(false);
-  protected readonly weeks = signal<CalendarCell[][]>([]);
-  protected readonly selectedDdateStr = signal<string | null>(null);
+  protected readonly days = signal<CompanyCalendarDay[]>([]);
+  protected readonly todayKey = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
 
-  protected readonly shiftOptions = signal<ShiftOption[]>([]);
-  protected readonly typeOptions = signal<SyCodeOption[]>([]);
+  /** Chia các ngày thành từng tuần (CN đầu tuần), thêm ô trống đầu/cuối. */
+  protected readonly weeks = computed<CalendarCell[][]>(() => {
+    const list = this.days();
+    if (!list.length) return [];
+    const first = new Date(list[0].iyear, list[0].imonth - 1, list[0].iday).getDay();
+    const cells: CalendarCell[] = [...Array<CalendarCell>(first).fill(null), ...list];
+    while (cells.length % 7) cells.push(null);
+    const rows: CalendarCell[][] = [];
+    for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+    return rows;
+  });
 
-  protected readonly modalVisible = signal(false);
-  protected readonly modalTitle = signal('');
-  protected readonly savingRecord = signal(false);
+  protected readonly shifts = signal<CompanyCalendarShift[]>([]);
 
-  protected readonly editDdateStr = signal<string | null>(null);
-  protected readonly formWorkdayflag = signal(1);
-  protected readonly formShiftNo = signal<string | null>(null);
-  protected readonly formTypeid = signal<string | null>(null);
-  protected readonly formOvertypeid = signal<string | null>(null);
-  protected readonly formTypeidDefault = signal<string | null>(null);
-  protected readonly formStatutoryFlag = signal(0);
-  protected readonly formOperationId = signal('');
-  protected readonly formOrderno = signal<number | null>(0);
-  protected readonly formRemark = signal('');
-  protected readonly formActivity = signal(1);
+  // ===== Chế độ sửa =====
+  protected readonly editMode = signal(false);
+  protected readonly checked = signal<ReadonlySet<string>>(new Set());
+  protected readonly editType = signal('1440');
+  protected readonly editShift = signal<string | null>(null);
+  protected readonly updating = signal(false);
+
+  // ===== Thêm theo khoảng ngày =====
+  protected readonly addVisible = signal(false);
+  protected readonly adding = signal(false);
+  protected readonly addFrom = signal<Date | null>(null);
+  protected readonly addTo = signal<Date | null>(null);
+  protected readonly addWorkShift = signal<string | null>(null);
+  protected readonly addRestShift = signal<string | null>(null);
+
+  // ===== File đính kèm =====
+  protected readonly files = signal<CompanyCalendarFile[]>([]);
+  protected readonly checkedFiles = signal<ReadonlySet<string>>(new Set());
+  protected readonly uploading = signal(false);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    try {
-      const [shifts, types] = await Promise.all([
-        this.service.getShiftList(),
-        this.service.getCodeList(COMPANY_CALENDAR_TYPE_PARENT_CODE),
-      ]);
-      this.shiftOptions.set(shifts);
-      this.typeOptions.set(types);
-    } catch {
-      this.shiftOptions.set([]);
-      this.typeOptions.set([]);
-    }
-    await this.load();
+    await Promise.all([this.search(), this.loadFiles()]);
   }
 
-  typeLabel(t: SyCodeOption): string {
-    return t.nameVi || t.codeName || t.codeNo;
-  }
-
-  async load(): Promise<void> {
+  async search(): Promise<void> {
     this.loading.set(true);
     try {
-      const records = await this.service.getMonth(this.selectedYear(), this.selectedMonth());
-      this.weeks.set(this.buildWeeks(records));
+      this.days.set(await this.service.getMonth(this.year(), this.month()));
+      this.checked.set(new Set());
     } catch {
-      this.weeks.set([]);
+      this.days.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
       this.loading.set(false);
     }
   }
 
-  private buildWeeks(records: ArCalenderRow[]): CalendarCell[][] {
-    if (!records || records.length === 0) return [];
-    const today = new Date();
-    const todayKey = toDateKey(today);
-
-    const firstKey = (records[0].ddateStr || '').replace(/-/g, '/');
-    const firstParts = firstKey.split('/').map((p) => parseInt(p, 10));
-    const firstDow = new Date(firstParts[0], firstParts[1] - 1, firstParts[2]).getDay();
-
-    const weeks: CalendarCell[][] = [];
-    let current: CalendarCell[] = [];
-    for (let i = 0; i < firstDow; i++) {
-      current.push({ isEmpty: true });
-    }
-
-    records.forEach((rec) => {
-      if (current.length === 7) {
-        weeks.push(current);
-        current = [];
-      }
-      const key = (rec.ddateStr || '').replace(/-/g, '/');
-      const p = key.split('/').map((x) => parseInt(x, 10));
-      const day = p[2];
-      const dow = current.length;
-      const isSun = dow === 0;
-      const isSat = dow === 6;
-      const isRest = rec.workdayflag === 0;
-      const isWork = rec.workdayflag === 1;
-      const isStat = rec.statutoryFlag === 1;
-      current.push({
-        isEmpty: false,
-        ddateStr: key,
-        day,
-        isSun,
-        isSat,
-        isToday: key === todayKey,
-        isRest,
-        isWork,
-        isStat,
-        shiftLabel: rec.shiftName || rec.shiftNo || (isSun || isSat ? undefined : this.i18n.t('ar.viewCompanyCalendar.defaultShift', 'Ca hành chính')),
-        typeidName: rec.typeidName,
-        remark: rec.remark,
-      });
-    });
-
-    while (current.length > 0 && current.length < 7) {
-      current.push({ isEmpty: true });
-    }
-    if (current.length > 0) weeks.push(current);
-    return weeks;
-  }
-
-  prevMonth(): void {
-    let m = this.selectedMonth();
-    let y = this.selectedYear();
-    if (--m < 1) {
-      m = 12;
-      y--;
-    }
-    this.selectedMonth.set(m);
-    this.selectedYear.set(y);
-    this.load();
-  }
-
-  nextMonth(): void {
-    let m = this.selectedMonth();
-    let y = this.selectedYear();
-    if (++m > 12) {
-      m = 1;
-      y++;
-    }
-    this.selectedMonth.set(m);
-    this.selectedYear.set(y);
-    this.load();
-  }
-
-  async onDayClick(cell: CalendarCell): Promise<void> {
-    if (cell.isEmpty || !cell.ddateStr) return;
-    this.selectedDdateStr.set(cell.ddateStr);
-    try {
-      const data = await this.service.getByPk(cell.ddateStr);
-      this.fillModal(data, cell.ddateStr, false);
-    } catch {
-      this.fillModal(null, cell.ddateStr, false);
-    }
-  }
-
-  openAddModal(): void {
-    const key = toDateKey(new Date());
-    this.fillModal(null, key, true);
-  }
-
-  private displayDate(ddateStr: string): string {
-    const p = ddateStr.split('/');
-    return `${p[2]}/${p[1]}/${p[0]}`;
-  }
-
-  private fillModal(data: ArCalenderRow | null, ddateStr: string, forceAdd: boolean): void {
-    this.modalTitle.set(
-      `${forceAdd || !data ? this.i18n.t('common.addNew', 'Thêm mới') : this.i18n.t('common.edit', 'Cập nhật')} — ${this.displayDate(ddateStr)}`,
-    );
-    this.editDdateStr.set(ddateStr);
-
-    if (data && !forceAdd) {
-      this.formWorkdayflag.set(data.workdayflag ?? 0);
-      this.formShiftNo.set(data.shiftNo ?? null);
-      this.formTypeid.set(data.typeid ?? null);
-      this.formOvertypeid.set(data.overtypeid ?? null);
-      this.formTypeidDefault.set(data.typeidDefault ?? null);
-      this.formStatutoryFlag.set(data.statutoryFlag ?? 0);
-      this.formOperationId.set(data.operationId ?? '');
-      this.formOrderno.set(data.orderno ?? 0);
-      this.formRemark.set(data.remark ?? '');
-      this.formActivity.set(data.activity ?? 1);
+  async prevMonth(): Promise<void> {
+    if (this.month() === 1) {
+      this.month.set(12);
+      this.year.update((y) => y - 1);
     } else {
-      const p = ddateStr.split('/').map((x) => parseInt(x, 10));
-      const d = new Date(p[0], p[1] - 1, p[2]);
-      const dow = d.getDay();
-      this.formWorkdayflag.set(dow === 0 || dow === 6 ? 0 : 1);
-      this.formShiftNo.set(null);
-      this.formTypeid.set(null);
-      this.formOvertypeid.set(null);
-      this.formTypeidDefault.set(null);
-      this.formStatutoryFlag.set(0);
-      this.formOperationId.set('');
-      this.formOrderno.set(0);
-      this.formRemark.set('');
-      this.formActivity.set(1);
+      this.month.update((m) => m - 1);
     }
-
-    this.modalVisible.set(true);
+    await this.search();
   }
 
-  closeModal(): void {
-    this.modalVisible.set(false);
+  async nextMonth(): Promise<void> {
+    if (this.month() === 12) {
+      this.month.set(1);
+      this.year.update((y) => y + 1);
+    } else {
+      this.month.update((m) => m + 1);
+    }
+    await this.search();
   }
 
-  async saveRecord(): Promise<void> {
-    const ddateStr = this.editDdateStr();
-    if (!ddateStr) {
-      this.message.warning(this.i18n.t('ar.viewCompanyCalendar.msg.invalidData', 'Dữ liệu không hợp lệ!'));
+  protected isWorkType(day: CompanyCalendarDay): boolean {
+    return day.typeId === '1440';
+  }
+
+  private async ensureShifts(): Promise<void> {
+    if (!this.shifts().length) this.shifts.set(await this.service.getShifts());
+  }
+
+  // ===== Sửa =====
+
+  async toggleEdit(): Promise<void> {
+    if (this.editMode()) {
+      this.editMode.set(false);
+      this.checked.set(new Set());
       return;
     }
-    const payload: ArCalenderRow = {
-      ddateStr,
-      workdayflag: this.formWorkdayflag(),
-      shiftNo: this.formShiftNo() || undefined,
-      typeid: this.formTypeid() || undefined,
-      overtypeid: this.formOvertypeid() || undefined,
-      typeidDefault: this.formTypeidDefault() || undefined,
-      statutoryFlag: this.formStatutoryFlag(),
-      operationId: this.formOperationId().trim() || undefined,
-      orderno: this.formOrderno() ?? 0,
-      remark: this.formRemark().trim() || undefined,
-      activity: this.formActivity(),
-    };
-    this.savingRecord.set(true);
     try {
-      const res = await this.service.save(payload);
+      await this.ensureShifts();
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+      return;
+    }
+    if (!this.editShift()) this.editShift.set(this.shifts()[0]?.shiftNo ?? null);
+    this.editMode.set(true);
+  }
+
+  toggleDay(day: CompanyCalendarDay): void {
+    if (!this.editMode()) return;
+    const next = new Set(this.checked());
+    if (next.has(day.dateKey)) next.delete(day.dateKey);
+    else next.add(day.dateKey);
+    this.checked.set(next);
+  }
+
+  async saveEdit(): Promise<void> {
+    const dates = [...this.checked()].sort();
+    if (!dates.length) {
+      this.message.warning(this.i18n.t('ar.alert.message.viewCompanyCalendar.choosedate', 'Xin chọn ngày cần sửa!'));
+      return;
+    }
+    if (!this.editShift()) {
+      this.message.warning(this.i18n.t('common.requiredFields', 'Vui lòng nhập đầy đủ thông tin bắt buộc'));
+      return;
+    }
+    this.updating.set(true);
+    try {
+      const res = await this.service.update({ dates, typeId: this.editType(), shiftNo: this.editShift() as string });
+      const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Sửa thành công!' : 'Sửa thất bại!');
       if (res.success) {
-        this.message.success(res.message || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-        this.modalVisible.set(false);
-        await this.load();
+        this.message.success(text);
+        this.editMode.set(false);
+        await this.search();
       } else {
-        this.message.error(res.error || this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+        this.message.error(text);
       }
     } catch {
-      this.message.error(this.i18n.t('common.saveFailed', 'Lưu thất bại.'));
+      this.message.error(this.i18n.t('alert.message.update_fail', 'Sửa thất bại!'));
     } finally {
-      this.savingRecord.set(false);
+      this.updating.set(false);
     }
+  }
+
+  // ===== Thêm =====
+
+  async openAdd(): Promise<void> {
+    try {
+      await this.ensureShifts();
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+      return;
+    }
+    this.addFrom.set(null);
+    this.addTo.set(null);
+    this.addWorkShift.set(this.shifts()[0]?.shiftNo ?? null);
+    this.addRestShift.set(this.shifts()[0]?.shiftNo ?? null);
+    this.addVisible.set(true);
+  }
+
+  private formatDate(d: Date): string {
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  }
+
+  submitAdd(): void {
+    const from = this.addFrom();
+    const to = this.addTo();
+    if (!from || !to) {
+      this.message.warning(
+        this.i18n.t('ar.alert.message.viewCompanyCalendar.datenull', 'Thời gian bắt đầu hoặc kết thúc không được trống!'),
+      );
+      return;
+    }
+    const fromDay = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+    const toDay = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+    if (fromDay > toDay) {
+      this.message.warning(
+        this.i18n.t('ar.alert.message.viewCompanyCalendar.endafterstart', 'Thời gian kết thúc nên lớn hơn thời gian bắt đầu'),
+      );
+      return;
+    }
+    if (!this.addWorkShift() || !this.addRestShift()) {
+      this.message.warning(this.i18n.t('common.requiredFields', 'Vui lòng nhập đầy đủ thông tin bắt buộc'));
+      return;
+    }
+    this.modal.confirm({
+      nzTitle: this.i18n.t(
+        'ar.alert.message.viewCompanyCalendar.deleteall',
+        'Dữ liệu cũ sau ngày bắt đầu được xóa hết, xác nhận ?',
+      ),
+      nzOnOk: async () => {
+        this.adding.set(true);
+        try {
+          const res = await this.service.add({
+            fromDate: this.formatDate(from),
+            toDate: this.formatDate(to),
+            workShift: this.addWorkShift() as string,
+            restShift: this.addRestShift() as string,
+          });
+          const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Thêm thành công!' : res.message || 'Lưu thất bại!');
+          if (res.success) {
+            this.message.success(text);
+            this.addVisible.set(false);
+            await this.search();
+          } else {
+            this.message.error(text);
+          }
+        } catch {
+          this.message.error(this.i18n.t('alert.message.add_fail', 'Lưu thất bại!'));
+        } finally {
+          this.adding.set(false);
+        }
+      },
+    });
+  }
+
+  // ===== File đính kèm =====
+
+  private async loadFiles(): Promise<void> {
+    try {
+      this.files.set(await this.service.getFiles());
+      this.checkedFiles.set(new Set());
+    } catch {
+      this.files.set([]);
+    }
+  }
+
+  toggleFile(fileNo: string, checked: boolean): void {
+    const next = new Set(this.checkedFiles());
+    if (checked) next.add(fileNo);
+    else next.delete(fileNo);
+    this.checkedFiles.set(next);
+  }
+
+  async onFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.uploading.set(true);
+    try {
+      const res = await this.service.uploadFile(file);
+      const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Thêm thành công!' : res.message || 'Lưu thất bại!');
+      if (res.success) {
+        this.message.success(text);
+        await this.loadFiles();
+      } else {
+        this.message.error(text);
+      }
+    } catch {
+      this.message.error(this.i18n.t('alert.message.add_fail', 'Lưu thất bại!'));
+    } finally {
+      this.uploading.set(false);
+    }
+  }
+
+  deleteFiles(): void {
+    const fileNos = [...this.checkedFiles()];
+    if (!fileNos.length) {
+      this.message.warning(this.i18n.t('js.upload.msg.firstSelectDelete', 'Xin chọn file cần xóa'));
+      return;
+    }
+    this.modal.confirm({
+      nzTitle: this.i18n.t('js.upload.msg.confirmToDelete', 'Đồng ý xóa?'),
+      nzOkDanger: true,
+      nzOnOk: async () => {
+        try {
+          const res = await this.service.deleteFiles(fileNos);
+          const text = this.i18n.t(res.messageKey ?? '', res.success ? 'Xóa thành công!' : 'Xóa thất bại!');
+          if (res.success) {
+            this.message.success(text);
+            await this.loadFiles();
+          } else {
+            this.message.error(text);
+          }
+        } catch {
+          this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
+        }
+      },
+    });
   }
 }

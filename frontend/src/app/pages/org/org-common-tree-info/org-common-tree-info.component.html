@@ -1,0 +1,193 @@
+<div class="octi-page">
+  <!-- Bên trái: phiên bản + cây phòng ban -->
+  <div class="octi-left">
+    <div class="octi-box">
+      <div class="octi-row">
+        <label for="octi-resume">{{ i18n.t('org.title.VERSION_NAME', 'Tên phiên bản') }}</label>
+        <nz-select id="octi-resume" class="octi-grow" [ngModel]="resumeNo()" (ngModelChange)="onResumeChange($event)" nzShowSearch>
+          <nz-option *ngFor="let r of resumes()" [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
+        </nz-select>
+      </div>
+      <div class="octi-row">
+        <label for="octi-dept-name">{{ i18n.t('org.title.dept', 'Phòng ban') }}</label>
+        <input id="octi-dept-name" nz-input class="octi-grow" [(ngModel)]="treeSearchInput" (keyup.enter)="searchTree()" />
+        <button nz-button id="octi-search-org" (click)="searchTree()">
+          <span nz-icon nzType="search"></span>
+        </button>
+      </div>
+      <nz-radio-group class="octi-expand" [ngModel]="expandMode" (ngModelChange)="onExpandModeChange($event)">
+        <label nz-radio nzValue="open">{{ i18n.t('org.title.OPEN_ALL', 'Mở tất cả') }}</label>
+        <label nz-radio nzValue="close">{{ i18n.t('org.title.CLOSE_ALL', 'Đóng tất cả') }}</label>
+      </nz-radio-group>
+    </div>
+    <div class="octi-tree">
+      <nz-tree
+        [nzData]="treeNodes()"
+        [nzExpandedKeys]="expandedKeys()"
+        [nzSearchValue]="treeSearchValue()"
+        [nzSelectedKeys]="deptNo() ? [deptNo()!] : []"
+        nzBlockNode
+        (nzClick)="onNodeClick($event)"
+      ></nz-tree>
+      <div class="octi-empty" *ngIf="!loadingTree() && !treeNodes().length">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+    </div>
+  </div>
+
+  <!-- Bên phải: theo targetRel -->
+  <div class="octi-right">
+    <div class="octi-current" *ngIf="deptLabel()">
+      <span nz-icon nzType="apartment"></span> {{ deptLabel() }}
+      <button nz-button nzType="link" nzSize="small" (click)="clearDept()">
+        <span nz-icon nzType="close"></span>
+      </button>
+    </div>
+
+    <nz-tabs [nzSelectedIndex]="tabIndex()" (nzSelectChange)="onTabChange($event.index!)" nzSize="small" [nzAnimated]="false">
+      <!-- ===== Kiểm tra thay đổi ===== -->
+      <ng-container *ngIf="isChangeCheck">
+        <nz-tab [nzTitle]="i18n.t('org.title.ORG_INFO', 'Thông tin tổ chức')">
+          <div class="octi-table-head">
+            <span class="octi-total">Total: {{ filteredOrgRows().length }}</span>
+            <input nz-input class="octi-filter" [ngModel]="quickFilter" (ngModelChange)="onQuickFilter($event)"
+              [placeholder]="i18n.t('common.search', 'Tìm kiếm')" />
+          </div>
+          <nz-table #orgTable [nzData]="filteredOrgRows()" [nzLoading]="loadingRight()" [nzPageSizeOptions]="pageSizeOptions"
+            [nzPageSize]="defaultPageSize" nzShowSizeChanger nzSize="small" nzBordered
+            [nzScroll]="{ x: '1000px', y: 'calc(100vh - 360px)' }">
+            <thead>
+              <tr>
+                <th nzWidth="50px">No.</th>
+                <th nzWidth="130px">{{ i18n.t('org.title.DEPT_ID', 'ID phòng ban') }}</th>
+                <th nzWidth="200px">{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+                <th nzWidth="130px">{{ i18n.t('org.title.DEPT_TYPE', 'Loại tổ chức') }}</th>
+                <th nzWidth="110px">{{ i18n.t('org.title.COST_CENTER_ID.Z', 'ID mã chi phí') }}</th>
+                <th nzWidth="160px">{{ i18n.t('org.title.COST_CENTER', 'Mã chi phí') }}</th>
+                <th nzWidth="200px">{{ i18n.t('org.title.MINISTER', 'Trưởng phòng') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of orgTable.data; let i = index">
+                <td class="octi-center">{{ (orgTable.nzPageIndex - 1) * orgTable.nzPageSize + i + 1 }}</td>
+                <td>{{ row.deptNo }}</td>
+                <td>{{ row.deptName }}</td>
+                <td>{{ row.deptType }}</td>
+                <td>{{ row.costCenter }}</td>
+                <td>{{ row.costCenterName }}</td>
+                <td>{{ row.headDepartment }}</td>
+              </tr>
+            </tbody>
+          </nz-table>
+        </nz-tab>
+        <nz-tab [nzTitle]="i18n.t('org.title.PERSON_INFO', 'Thông tin cá nhân')">
+          <div class="octi-table-head">
+            <span class="octi-total">Total: {{ filteredEmpRows().length }}</span>
+            <input nz-input class="octi-filter" [ngModel]="quickFilter" (ngModelChange)="onQuickFilter($event)"
+              [placeholder]="i18n.t('common.search', 'Tìm kiếm')" />
+          </div>
+          <nz-table #empTable [nzData]="filteredEmpRows()" [nzLoading]="loadingRight()" [nzPageSizeOptions]="pageSizeOptions"
+            [nzPageSize]="defaultPageSize" nzShowSizeChanger nzSize="small" nzBordered
+            [nzScroll]="{ x: '1250px', y: 'calc(100vh - 360px)' }">
+            <thead>
+              <tr>
+                <th nzWidth="50px">No.</th>
+                <th nzWidth="180px">{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+                <th nzWidth="130px">{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
+                <th nzWidth="100px">{{ i18n.t('org.title.EMP_OFFICE_NAME', 'Trạng thái') }}</th>
+                <th nzWidth="100px">{{ i18n.t('org.title.EMPID', 'Mã nhân viên') }}</th>
+                <th nzWidth="110px">{{ i18n.t('org.title.POST_GRADE_NAME', 'Chức vụ') }}</th>
+                <th nzWidth="160px">{{ i18n.t('hrm.empinfo.HEAD_DEPARTMENT', 'Trưởng phòng') }}</th>
+                <th nzWidth="130px">{{ i18n.t('hrm.empinfo.MAIN_BUSINESS_NAME', 'Công việc') }}</th>
+                <th nzWidth="110px">{{ i18n.t('org.title.COST_CENTER_ID.Z', 'ID mã chi phí') }}</th>
+                <th nzWidth="160px">{{ i18n.t('org.title.COST_CENTER', 'Mã chi phí') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of empTable.data; let i = index">
+                <td class="octi-center">{{ (empTable.nzPageIndex - 1) * empTable.nzPageSize + i + 1 }}</td>
+                <td>{{ row.deptName }}</td>
+                <td>{{ row.localName }}</td>
+                <td>{{ row.empOfficeName }}</td>
+                <td>{{ row.empId }}</td>
+                <td>{{ row.postGradeName }}</td>
+                <td>{{ row.headDepartment }}</td>
+                <td>{{ row.businessName }}</td>
+                <td>{{ row.costCenter }}</td>
+                <td>{{ row.costCenterName }}</td>
+              </tr>
+            </tbody>
+          </nz-table>
+        </nz-tab>
+      </ng-container>
+
+      <!-- ===== Lý lịch tổ chức ===== -->
+      <ng-container *ngIf="!isChangeCheck">
+        <nz-tab [nzTitle]="i18n.t('org.title.dept', 'Phòng ban')">
+          <div class="octi-table-head">
+            <span class="octi-total">Total: {{ historyRows().length }}</span>
+            <button nz-button nzSize="small" (click)="exportHistory()">
+              <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+            </button>
+          </div>
+          <nz-table #historyTable [nzData]="historyRows()" [nzLoading]="loadingRight()" [nzPageSizeOptions]="pageSizeOptions"
+            [nzPageSize]="defaultPageSize" nzShowSizeChanger nzSize="small" nzBordered
+            [nzScroll]="{ y: 'calc(100vh - 360px)' }">
+            <thead>
+              <tr>
+                <th nzWidth="50px">No.</th>
+                <th nzWidth="110px">{{ i18n.t('org.title.DATE', 'Thời gian') }}</th>
+                <th nzWidth="130px">{{ i18n.t('org.title.EXPERIENCE_TYPE', 'Phân loại') }}</th>
+                <th nzWidth="120px">{{ i18n.t('org.title.DEPT_ID', 'ID phòng ban') }}</th>
+                <th>{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+                <th nzWidth="170px">{{ i18n.t('org.title.MINISTER', 'Trưởng phòng') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of historyTable.data; let i = index">
+                <td class="octi-center">{{ (historyTable.nzPageIndex - 1) * historyTable.nzPageSize + i + 1 }}</td>
+                <td>{{ row.changeDate }}</td>
+                <td>{{ row.experienceTypeName }}</td>
+                <td>{{ row.deptNo }}</td>
+                <td>{{ row.deptName }}</td>
+                <td>{{ row.localName }}</td>
+              </tr>
+            </tbody>
+          </nz-table>
+        </nz-tab>
+        <nz-tab [nzTitle]="i18n.t('org.title.DEPT_MANAGEE', 'Trưởng phòng')">
+          <div class="octi-table-head">
+            <span class="octi-total">Total: {{ managerRows().length }}</span>
+            <button nz-button nzSize="small" (click)="exportManager()">
+              <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+            </button>
+          </div>
+          <nz-table #managerTable [nzData]="managerRows()" [nzLoading]="loadingRight()" [nzPageSizeOptions]="pageSizeOptions"
+            [nzPageSize]="defaultPageSize" nzShowSizeChanger nzSize="small" nzBordered
+            [nzScroll]="{ y: 'calc(100vh - 360px)' }">
+            <thead>
+              <tr>
+                <th nzWidth="50px">No.</th>
+                <th nzWidth="110px">{{ i18n.t('org.title.STARTDATE', 'Ngày bắt đầu') }}</th>
+                <th nzWidth="120px">{{ i18n.t('org.title.DEPT_ID', 'ID phòng ban') }}</th>
+                <th>{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+                <th nzWidth="150px">{{ i18n.t('org.title.MINISTER', 'Trưởng phòng') }}</th>
+                <th nzWidth="110px">{{ i18n.t('org.title.EMPID', 'Mã nhân viên') }}</th>
+                <th nzWidth="110px">{{ i18n.t('org.title.OFFICE_NAME', 'Trạng thái') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of managerTable.data; let i = index">
+                <td class="octi-center">{{ (managerTable.nzPageIndex - 1) * managerTable.nzPageSize + i + 1 }}</td>
+                <td class="octi-center">{{ row.changeDate }}</td>
+                <td class="octi-center">{{ row.deptNo }}</td>
+                <td>{{ row.deptName }}</td>
+                <td>{{ row.localName }}</td>
+                <td class="octi-center">{{ row.empId }}</td>
+                <td class="octi-center">{{ row.empOfficeName }}</td>
+              </tr>
+            </tbody>
+          </nz-table>
+        </nz-tab>
+      </ng-container>
+    </nz-tabs>
+  </div>
+</div>

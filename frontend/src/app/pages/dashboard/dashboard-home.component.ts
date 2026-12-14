@@ -1,324 +1,324 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
+import { Component, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NzEmptyModule } from 'ng-zorro-antd/empty';
+import { NzMessageService } from 'ng-zorro-antd/message';
+import { NzModalModule } from 'ng-zorro-antd/modal';
+import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTagModule } from 'ng-zorro-antd/tag';
-import { NzCardModule } from 'ng-zorro-antd/card';
-import {
-  ApexAxisChartSeries,
-  ApexChart,
-  ApexDataLabels,
-  ApexFill,
-  ApexGrid,
-  ApexLegend,
-  ApexMarkers,
-  ApexNoData,
-  ApexPlotOptions,
-  ApexStroke,
-  ApexTooltip,
-  ApexXAxis,
-  ApexYAxis,
-  NgApexchartsModule,
-} from 'ng-apexcharts';
 
 import { AuthService } from '../../auth/auth.service';
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../core/config/table-pagination.config';
 import { I18nService } from '../../i18n/i18n.service';
-import { AttendanceRow, DashboardWidgetsService } from './dashboard-widgets.service';
+import { ApplyDetailModalComponent } from '../../shared/apply-detail-modal/apply-detail-modal.component';
+import { AffirmContext } from '../../shared/apply-detail-modal/apply-detail-modal.service';
+import { ShellNavigationService } from '../../shell/shell-navigation.service';
+import {
+  DashboardAffirm,
+  DashboardHomeResponse,
+  DashboardHomeService,
+  DashboardMeeting,
+  DashboardNotice,
+  DashboardRoleGroup,
+} from './dashboard-home.service';
 
-export interface AttendanceOtChartOptions {
-  series: ApexAxisChartSeries;
-  chart: ApexChart;
-  xaxis: ApexXAxis;
-  yaxis: ApexYAxis;
-  stroke: ApexStroke;
-  fill: ApexFill;
-  markers: ApexMarkers;
-  dataLabels: ApexDataLabels;
-  plotOptions: ApexPlotOptions;
-  tooltip: ApexTooltip;
-  noData: ApexNoData;
-  grid: ApexGrid;
-  legend: ApexLegend;
-  colors: string[];
+/** Link nhanh khối "Chấm công" (index_Record) - url là SY_MENU.MENU_URL cũ, mở tab qua shell. */
+interface QuickLink {
+  url: string;
+  key: string;
+  fallback: string;
 }
 
-interface StatRow {
-  key: 'leave' | 'ot' | 'abnormal';
-  labelKey: string;
-  labelFallback: string;
-  count: number | null;
-  isWarning: boolean;
+/** 1 dòng khối "Tình hình chấm công" (index_news) - đã quy đổi sẵn cho mọi nhóm quyền. */
+interface AttendanceStatusItem {
+  date: string;
+  label: string;
+  url: string;
 }
 
-const ABSENT_ITEMS = ['141443', '14015448'];
+type AffirmTab = 'notAffirm' | 'approval' | 'noticeed';
+
+const ROLE_GROUPS: DashboardRoleGroup[] = ['MyHome', 'Administrator', 'Coordinator', 'Management'];
+/** Bản cũ chỉ hiển thị 13 thông báo (c:forEach begin=0 end=12) và 6 dòng tình hình chấm công (i.count lt 7). */
+const MAX_NOTICE = 13;
+const MAX_ATT_STATUS = 6;
+const MAX_TITLE_LENGTH = 60;
+
+const CHECK_ERROR_TITLE = { key: 'ess.infoApply.check_error_attendance', fallback: 'Xác nhận chấm công' };
 
 /**
- * Nội dung chính của dashboard (bảng thống kê + biểu đồ chấm công/tăng ca +
- * banner) - port lại từ login/dashboard.html (Thymeleaf, đã xoá) sang
- * Angular + NG-ZORRO + ng-apexcharts, gọi lại nguyên vẹn các API JSON sẵn có
- * của module ESS (không đổi backend).
+ * Trang chủ ESS sau đăng nhập - port từ login/main_partner.jsp (dự án cũ, được home_partner.jsp
+ * include). Bố cục giữ nguyên: hàng trên = banner (thay index_bg_sm.jpg bằng BannerPC.png) + khối
+ * tab Thông báo / Sinh nhật / HUB; hàng dưới = Chấm công (link nhanh) | tab TT phê duyệt / Chưa
+ * duyệt / Thông báo | Tình hình chấm công. Dữ liệu lấy từ DashboardHomeController (port
+ * LoginCtroller#loginHomePartner). Chi tiết đơn dùng lại ApplyDetailModalComponent, mở tab dùng
+ * ShellNavigationService (tra MIGRATED_ROUTES như menu sidebar).
  */
 @Component({
   selector: 'app-dashboard-home',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    NzDatePickerModule,
-    NzTableModule,
-    NzTagModule,
-    NzCardModule,
-    NgApexchartsModule,
-  ],
+  imports: [CommonModule, NzEmptyModule, NzModalModule, NzSpinModule, NzTableModule, ApplyDetailModalComponent],
   templateUrl: './dashboard-home.component.html',
   styleUrl: './dashboard-home.component.scss',
 })
 export class DashboardHomeComponent implements OnInit {
-  private readonly widgets = inject(DashboardWidgetsService);
+  private readonly homeService = inject(DashboardHomeService);
   private readonly authService = inject(AuthService);
+  private readonly shellNavigation = inject(ShellNavigationService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
+  @ViewChild('otModal') otModal!: ApplyDetailModalComponent;
+  @ViewChild('leaveModal') leaveModal!: ApplyDetailModalComponent;
+  @ViewChild('attendanceExModal') attendanceExModal!: ApplyDetailModalComponent;
+
+  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
+  protected readonly bannerUrl = '/assets/images/BannerPC.png';
+
   protected readonly user = this.authService.currentUser;
+  protected readonly loading = signal(false);
+  protected readonly data = signal<DashboardHomeResponse | null>(null);
+  protected readonly roleGroup = signal<DashboardRoleGroup>('MyHome');
 
-  protected readonly dateRange = signal<Date[]>(this.defaultMonthRange());
+  /** Tab khối phải hàng trên: 0 = Thông báo, 1 = Sinh nhật. */
+  protected readonly topTab = signal<0 | 1>(0);
+  /** Tab khối giữa hàng dưới. */
+  protected readonly affirmTab = signal<AffirmTab>('notAffirm');
 
-  protected readonly stats = signal<StatRow[]>([
-    {
-      key: 'leave',
-      labelKey: 'dashboard.leave.detail',
-      labelFallback: 'Đơn nghỉ phép tháng này',
-      count: null,
-      isWarning: false,
-    },
-    {
-      key: 'ot',
-      labelKey: 'dashboard.ot.detail',
-      labelFallback: 'Đơn tăng ca tháng này',
-      count: null,
-      isWarning: false,
-    },
-    {
-      key: 'abnormal',
-      labelKey: 'dashboard.abnormal.detail',
-      labelFallback: 'Nghỉ bất thường tháng này',
-      count: null,
-      isWarning: true,
-    },
-  ]);
+  /** Seq các dòng SY_AFFIRM_EMAIL vừa mở trong phiên - hiển thị như đã đọc (changeColor_ess0601 cũ). */
+  private readonly readSeqs = signal<Set<string>>(new Set());
 
-  protected chartOptions: AttendanceOtChartOptions = this.buildEmptyChartOptions();
+  protected readonly noticeVisible = signal(false);
+  protected readonly noticeLoading = signal(false);
+  protected readonly notice = signal<DashboardNotice | null>(null);
+
+  protected readonly isMyHome = computed(() => this.roleGroup() === 'MyHome' || this.roleGroup() === 'Administrator');
+  protected readonly isCoordinator = computed(() => this.roleGroup() === 'Coordinator');
+
+  protected readonly noticeList = computed(() => (this.data()?.noticeList ?? []).slice(0, MAX_NOTICE));
+  protected readonly birthdayList = computed(() => this.data()?.birthdayList ?? []);
+  protected readonly notAffirmList = computed(() => this.data()?.notAffirmList ?? []);
+  protected readonly approvalList = computed(() => this.data()?.approvalList ?? []);
+  protected readonly noticeedList = computed(() => this.data()?.noticeedList ?? []);
+  protected readonly meetingList = computed(() => this.data()?.meetingList ?? []);
+  protected readonly noticeTabCount = computed(() => this.noticeedList().length + this.meetingList().length);
+
+  /** HUB - bản cũ hiện khi LoginUser.specialParam ne 'general'; dự án mới tương đương quyền HRM (sysType 0). */
+  protected readonly showHub = computed(() => !!this.user()?.hasSysTypeZeroMenus);
+
+  /** Link nhanh khối "Chấm công" theo nhóm quyền (giống c:if trong main_partner.jsp). */
+  protected readonly quickLinks = computed<QuickLink[]>(() => {
+    if (this.isMyHome()) {
+      return [
+        { url: '/ess/infoApplyAttendance/viewSSTApplyAttendance', key: 'ess.infoApply.attendance_applicated', fallback: 'Xin nghỉ phép' },
+        { url: '/ess/infoApply/viewSSTOtApplyInfo', key: 'ess.infoApply.title.overtimeApply', fallback: 'Xin tăng ca' },
+        { url: '/ess/infoApplyAttendance/viewAttendancePersonalInfoList', key: 'ar.viewArVacationMonthExcel.KAOQINCHAKAN.b', fallback: 'Tra cứu chấm công' },
+        { url: '/ess/infoApply/viewPersonOtApplyInfoList', key: 'ar.viewEmpInfoListTanchu.JIABANCHAXUN.b', fallback: 'Tra cứu tăng ca' },
+      ];
+    }
+    if (this.isCoordinator()) {
+      const attBatch = { key: 'ess.viewApplyAttenanceBatchInfoList.ApplyAttenanceBatch.b', fallback: 'Xin nghỉ phép' };
+      const otBatch = { key: 'ess.viewPiciOtAffirmLBatchList.ApplyOTBatch.b', fallback: 'Xin tăng ca' };
+      if (this.user()?.cpnyId === 'HTSV') {
+        return [
+          { url: '/ess/infoApplyAttendance/viewApplyAttenanceBatchInfoList?deleteYN=Y', ...attBatch },
+          { url: '/ess/infoApply/viewPiciOtAffirmLBatchList?deleteYN=Y', ...otBatch },
+        ];
+      }
+      if (this.user()?.cpnyId === 'HAE') {
+        return [
+          { url: '/ess/infoApplyAttendance/viewApplyAttBatchByAnyApproverList?deleteYN=Y', ...attBatch },
+          { url: '/ess/infoApply/viewApplyOtLBatchByAnyApproverList?deleteYN=Y', ...otBatch },
+        ];
+      }
+    }
+    return [];
+  });
+
+  /** Link "xem thêm" (dấu chấm cam) ở tiêu đề khối "Tình hình chấm công". */
+  protected readonly attStatusMoreUrl = computed<string | null>(() => {
+    if (this.isMyHome()) return '/ess/infoApply/viewAbnormalApplyByAnyApprover';
+    if (this.isCoordinator()) return '/ess/infoApplyAttendance/viewAttendanceExForBatchInfoList';
+    return null;
+  });
+
+  /** Dòng khối "Tình hình chấm công" - quy đổi 3 nhánh MyHome / Coordinator / Management của bản cũ. */
+  protected readonly attStatusItems = computed<AttendanceStatusItem[]>(() => {
+    const d = this.data();
+    if (!d) return [];
+    const exList = (d.attendanceExList ?? []).slice(0, MAX_ATT_STATUS);
+    const enc = encodeURIComponent;
+    if (this.isMyHome()) {
+      return exList.map((it) => ({
+        date: it.arDateStr ?? '',
+        label: it.itemName ?? '',
+        url: `/ess/infoApply/viewAbnormalApplyByAnyApprover?PK_NO=${enc(it.pkNo ?? '')}`,
+      }));
+    }
+    if (this.isCoordinator()) {
+      return exList.map((it) => ({
+        date: it.arDateStr ?? '',
+        label: `${it.itemName ?? ''}(${it.empNum ?? 0})`,
+        url:
+          `/ess/infoApplyAttendance/viewAttendanceExForBatchInfoList?ITEM_NO=${enc(it.itemNo ?? '')}` +
+          `&seach_START_DATE=${enc(it.arDateStr ?? '')}&seach_END_DATE=${enc(it.arDateStr ?? '')}`,
+      }));
+    }
+    // Management
+    const detailUrl = (date: string, itemType: string, itemNo = '') =>
+      `/ess/infoApply/viewAbnormalDetailInfo?AR_DATE_STR=${enc(date)}&ITEM_NO=${enc(itemNo)}&ITEM_TYPE=${itemType}`;
+    const items: AttendanceStatusItem[] = exList.map((it) => ({
+      date: it.arDateStr ?? '',
+      label: `${it.itemName ?? ''}(${it.empNum ?? 0})`,
+      url: detailUrl(it.arDateStr ?? '', '218197', it.itemNo),
+    }));
+    const att = d.attendanceManageList?.[0];
+    if (att) {
+      items.push({ date: att.arDateStr ?? '', label: `${att.itemName ?? ''}(${att.empNum ?? 0})`, url: detailUrl(att.arDateStr ?? '', '21') });
+    }
+    const ot = d.otManageList?.[0];
+    if (ot) {
+      items.push({ date: ot.arDateStr ?? '', label: `${ot.itemName ?? ''}(${ot.empNum ?? 0})`, url: detailUrl(ot.arDateStr ?? '', '31') });
+    }
+    return items;
+  });
 
   async ngOnInit(): Promise<void> {
-    await this.reload();
+    await this.i18n.load();
+    this.roleGroup.set(this.resolveRoleGroup());
+    await this.loadHome();
   }
 
-  async onDateRangeChange(range: Date[]): Promise<void> {
-    if (!range || range.length !== 2) {
-      return;
+  /** Giống LoginCtroller cũ: defaultRoleGroupName (mặc định MyHome), reqRole=manager → Management. */
+  private resolveRoleGroup(): DashboardRoleGroup {
+    const qp = this.route.snapshot.queryParamMap;
+    if (qp.get('reqRole') === 'manager') return 'Management';
+    const role = qp.get('defaultRoleGroupName') as DashboardRoleGroup | null;
+    return role && ROLE_GROUPS.includes(role) ? role : 'MyHome';
+  }
+
+  protected async loadHome(): Promise<void> {
+    this.loading.set(true);
+    try {
+      this.data.set(await this.homeService.getHome(this.roleGroup()));
+    } catch {
+      this.message.error(this.i18n.t('common.loadError', 'Không tải được dữ liệu.'));
+    } finally {
+      this.loading.set(false);
     }
-    this.dateRange.set(range);
-    await this.reload();
   }
 
-  private defaultMonthRange(): Date[] {
-    const now = new Date();
-    const from = new Date(now.getFullYear(), now.getMonth(), 1);
-    const to = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    return [from, to];
+  // ── Điều hướng ───────────────────────────────────────────────────────
+  protected openUrl(url: string, titleKey: string, fallback: string): void {
+    this.shellNavigation.openUrl(url, this.i18n.t(titleKey, fallback));
   }
 
-  private async reload(): Promise<void> {
-    await Promise.all([this.loadStats(), this.loadChart()]);
+  protected openQuickLink(link: QuickLink): void {
+    this.openUrl(link.url, link.key, link.fallback);
   }
 
-  private async loadStats(): Promise<void> {
-    const [from, to] = this.dateRange();
-    const fromYmd = this.toYmd(from);
-    const toYmd = this.toYmd(to);
-    const fromDmy = this.toDmy(from);
-    const toDmy = this.toDmy(to);
+  protected openAttStatus(url: string): void {
+    this.openUrl(url, CHECK_ERROR_TITLE.key, CHECK_ERROR_TITLE.fallback);
+  }
 
-    const [leave, ot, abnormal] = await Promise.all([
-      this.widgets.getMyLeaveApplyCount(fromYmd, toYmd).catch(() => null),
-      this.widgets.getMyOtApplyCount(fromYmd, toYmd).catch(() => null),
-      this.widgets.getMyCwaAbnormalCount(fromDmy, toDmy).catch(() => null),
-    ]);
+  protected openAttStatusMore(): void {
+    const url = this.attStatusMoreUrl();
+    if (url) this.openAttStatus(url);
+  }
 
-    this.stats.update((rows) =>
-      rows.map((row) => {
-        if (row.key === 'leave') return { ...row, count: leave?.length ?? null };
-        if (row.key === 'ot') return { ...row, count: ot?.length ?? null };
-        return { ...row, count: abnormal?.length ?? null };
-      }),
+  protected openNoticeMore(): void {
+    const cpnyId = this.user()?.cpnyId ?? '';
+    // Giữ menuNo=2505 như link "Xem thêm" của main_partner.jsp cũ -> trang chỉ xem thông báo hiệu lực.
+    this.openUrl(`/sys/notice/viewNoticeInfo?cpnyId=${encodeURIComponent(cpnyId)}&menuNo=2505`, 'ess.infoApply.gonggao', 'Thông báo');
+  }
+
+  protected openBirthdayMore(): void {
+    this.openUrl('/ess/empinfo/viewBrithList', 'hr.viewCondSql.title.SHENGRI', 'Sinh nhật');
+  }
+
+  protected openMeeting(row: DashboardMeeting): void {
+    this.openUrl(
+      `/hrm/empinfo/MeetingRoomSearch?ROOM_NO=${encodeURIComponent(row.roomNo ?? '')}`,
+      'ga.meetingRoom.MEETING_WITH_EMPLOYEE',
+      'Nội dung trao đổi',
     );
   }
 
-  private async loadChart(): Promise<void> {
-    const [from, to] = this.dateRange();
-    const fromDmy = this.toDmy(from);
-    const toDmy = this.toDmy(to);
-    const labels = this.buildLabels(from, to);
-
-    const [attRows, otRows] = await Promise.all([
-      this.widgets.getAttendancePersonal(fromDmy, toDmy).catch(() => [] as AttendanceRow[]),
-      this.widgets.getPersonOt(fromDmy, toDmy).catch(() => [] as AttendanceRow[]),
-    ]);
-
-    const { hours: attData, detail: attDetail } = this.groupAttendanceHours(attRows, labels);
-    const { hours: otData, detail: otDetail } = this.groupHours(otRows, labels);
-
-    this.chartOptions = this.buildChartOptions(labels, attData, otData, attDetail, otDetail);
+  /** HUB - bản cũ mở /login/home.do?sysType='Hub' ở cửa sổ mới; dự án mới là /hrm-dashboard. */
+  protected openHub(): void {
+    const url = this.router.serializeUrl(this.router.createUrlTree(['/hrm-dashboard']));
+    window.open(url, '_blank');
   }
 
-  // ── Format helpers (DD/MM/YYYY theo quy ước dự án) ──────────────────
-  private pad(n: number): string {
-    return String(n).padStart(2, '0');
+  // ── Thông báo ────────────────────────────────────────────────────────
+  protected shortTitle(title?: string): string {
+    const t = title ?? '';
+    return t.length > MAX_TITLE_LENGTH ? `${t.substring(0, MAX_TITLE_LENGTH)}...` : t;
   }
 
-  private toDmy(d: Date): string {
-    return `${this.pad(d.getDate())}/${this.pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-  }
-
-  private toYmd(d: Date): string {
-    return `${d.getFullYear()}-${this.pad(d.getMonth() + 1)}-${this.pad(d.getDate())}`;
-  }
-
-  private buildLabels(from: Date, to: Date): string[] {
-    const labels: string[] = [];
-    for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
-      labels.push(`${d.getFullYear()}/${this.pad(d.getMonth() + 1)}/${this.pad(d.getDate())}`);
-    }
-    return labels;
-  }
-
-  private groupAttendanceHours(
-    rows: AttendanceRow[],
-    labels: string[],
-  ): { hours: number[]; detail: Record<string, { name: string; hours: number; absent: boolean }[]> } {
-    const hoursMap: Record<string, number> = {};
-    const absentMap: Record<string, boolean> = {};
-    const detail: Record<string, { name: string; hours: number; absent: boolean }[]> = {};
-
-    for (const r of rows || []) {
-      const key = (r.arDateStr || '').replace(/-/g, '/');
-      const hours = parseFloat(String(r.workHour)) || 0;
-      if (!detail[key]) detail[key] = [];
-      if (ABSENT_ITEMS.includes(r.itemNo)) {
-        absentMap[key] = true;
-        detail[key].push({ name: r.itemName || r.itemNo, hours, absent: true });
-      } else {
-        hoursMap[key] = (hoursMap[key] || 0) + hours;
-        detail[key].push({ name: r.itemName || r.itemNo, hours, absent: false });
+  protected async openNotice(item: DashboardNotice): Promise<void> {
+    this.notice.set({ ...item, fileList: [] });
+    this.noticeVisible.set(true);
+    this.noticeLoading.set(true);
+    try {
+      this.notice.set(await this.homeService.getNotice(item.id));
+    } catch (err: any) {
+      // Dòng lấy từ HR_ACTIVITY_INFO không có trong NOTICE_INFO - giữ nội dung đã có ở danh sách.
+      if (err?.status !== 404) {
+        this.message.error(this.i18n.t('common.loadError', 'Không tải được dữ liệu.'));
       }
+    } finally {
+      this.noticeLoading.set(false);
     }
-
-    const hoursArr = labels.map((l) => (absentMap[l] ? 0 : parseFloat((hoursMap[l] || 0).toFixed(2))));
-    return { hours: hoursArr, detail };
   }
 
-  private groupHours(
-    rows: AttendanceRow[],
-    labels: string[],
-  ): { hours: number[]; detail: Record<string, { name: string; hours: number }[]> } {
-    const map: Record<string, number> = {};
-    const detail: Record<string, { name: string; hours: number }[]> = {};
+  protected closeNotice(): void {
+    this.noticeVisible.set(false);
+  }
 
-    for (const r of rows || []) {
-      const key = (r.arDateStr || '').replace(/-/g, '/');
-      const hours = parseFloat(String(r.workHour)) || 0;
-      map[key] = (map[key] || 0) + hours;
-      if (!detail[key]) detail[key] = [];
-      detail[key].push({ name: r.itemName || r.itemNo, hours });
+  /** Chỉ nhúng iframe với file cùng origin (đường dẫn tương đối) - file ngoài hiển thị dạng link. */
+  protected isEmbeddable(url?: string): boolean {
+    return !!url && url.startsWith('/') && !url.startsWith('//');
+  }
+
+  protected fileFrameUrl(url: string): SafeResourceUrl {
+    return this.sanitizer.bypassSecurityTrustResourceUrl(`${url}#toolbar=0`);
+  }
+
+  // ── Đơn duyệt (SY_AFFIRM_EMAIL) ─────────────────────────────────────
+  protected isUnread(row: DashboardAffirm): boolean {
+    return String(row.readFlag ?? '') === '0' && !this.readSeqs().has(row.seq ?? '');
+  }
+
+  /** Mở chi tiết đơn theo affirmUrl (giống ApprovalEmailListComponent#openDetail). */
+  protected openAffirm(row: DashboardAffirm, forApproval: boolean): void {
+    if (row.seq && String(row.readFlag ?? '') === '0') {
+      this.readSeqs.update((s) => new Set(s).add(row.seq!));
+      this.homeService.markRead(row.seq).catch(() => undefined);
     }
-
-    const hoursArr = labels.map((l) => parseFloat((map[l] || 0).toFixed(2)));
-    return { hours: hoursArr, detail };
-  }
-
-  private buildEmptyChartOptions(): AttendanceOtChartOptions {
-    return this.buildChartOptions([], [], [], {}, {});
-  }
-
-  private buildChartOptions(
-    labels: string[],
-    attData: number[],
-    otData: number[],
-    attDetail: Record<string, { name: string; hours: number; absent: boolean }[]>,
-    otDetail: Record<string, { name: string; hours: number }[]>,
-  ): AttendanceOtChartOptions {
-    const t = (key: string, fallback: string) => this.i18n.t(key, fallback);
-    const displayLabels = labels.map((l) => {
-      const p = l.split('/');
-      return `${p[2]}/${p[1]}`;
-    });
-    const hoursUnit = t('dashboard.chart.hours', 'giờ');
-
-    return {
-      series: [
-        { name: t('dashboard.chart.attendance', 'Chấm công (giờ)'), data: attData, type: 'bar' },
-        { name: t('dashboard.chart.attendanceTrend', 'Xu hướng chấm công'), data: attData, type: 'line' },
-        { name: t('dashboard.chart.ot', 'Tăng ca (giờ)'), data: otData, type: 'bar' },
-        { name: t('dashboard.chart.otTrend', 'Xu hướng tăng ca'), data: otData, type: 'line' },
-      ],
-      chart: { type: 'line', height: 255, toolbar: { show: false }, animations: { enabled: false } },
-      plotOptions: { bar: { horizontal: false, columnWidth: '55%', borderRadius: 2 } },
-      stroke: { width: [0, 2, 0, 2], curve: 'smooth' },
-      fill: { opacity: [0.65, 1, 0.65, 1] },
-      markers: { size: [0, 3, 0, 3] },
-      dataLabels: { enabled: false },
-      xaxis: {
-        categories: displayLabels,
-        labels: { rotate: -45, rotateAlways: true, style: { fontSize: '10px' } },
-        tickPlacement: 'on',
-      },
-      yaxis: {
-        title: { text: hoursUnit, style: { fontSize: '11px' } },
-        min: 0,
-        tickAmount: 4,
-        labels: { formatter: (v: number) => (v % 1 === 0 ? String(v) : v.toFixed(1)) },
-      },
-      colors: ['#4e73df', '#1a3fa0', '#f6a623', '#b87200'],
-      legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px' },
-      tooltip: {
-        custom: ({ dataPointIndex }: { dataPointIndex: number }) => {
-          const dateKey = labels[dataPointIndex];
-          const dispDate = displayLabels[dataPointIndex];
-          const attList = attDetail[dateKey] || [];
-          const otList = otDetail[dateKey] || [];
-          const attLabel = t('dashboard.chart.attendance', 'Chấm công (giờ)');
-          const otLabel = t('dashboard.chart.ot', 'Tăng ca (giờ)');
-
-          let h = '<div style="padding:8px 12px;min-width:160px;font-size:12px;">';
-          h += `<div style="font-weight:600;margin-bottom:6px;">${dispDate}</div>`;
-          h += `<div style="color:#4e73df;font-weight:500;margin-bottom:2px;">${attLabel}</div>`;
-          if (attList.length) {
-            for (const it of attList) {
-              const style = it.absent ? 'color:#e74a3b;' : '';
-              h += `<div style="${style}padding-left:8px;">${it.name}: <b>${it.hours}</b> ${hoursUnit}</div>`;
-            }
-          } else {
-            h += `<div style="padding-left:8px;color:#aaa;">0 ${hoursUnit}</div>`;
-          }
-          h += `<div style="color:#f6a623;font-weight:500;margin-top:6px;margin-bottom:2px;">${otLabel}</div>`;
-          if (otList.length) {
-            for (const it of otList) {
-              h += `<div style="padding-left:8px;">${it.name}: <b>${it.hours}</b> ${hoursUnit}</div>`;
-            }
-          } else {
-            h += `<div style="padding-left:8px;color:#aaa;">0 ${hoursUnit}</div>`;
-          }
-          h += '</div>';
-          return h;
-        },
-      },
-      noData: {
-        text: t('dashboard.chart.noData', 'Không có dữ liệu'),
-        align: 'center',
-        verticalAlign: 'middle',
-        style: { fontSize: '13px', color: '#aaa' },
-      },
-      grid: { borderColor: '#f1f1f1' },
-    };
+    const ctx: AffirmContext | null = forApproval
+      ? {
+          applyNo: row.applyNo ?? '',
+          applyType: row.applyType,
+          applyFlag: row.applyFlag,
+          affirmLevel: row.affirmLevel,
+          affirmPersonId: row.affirmPersonId,
+          affirmFlag: row.affirmFlag,
+          fromApprovalEmail: true,
+        }
+      : null;
+    const url = row.affirmUrl ?? '';
+    if (url.includes('viewApprovaledOt')) {
+      this.otModal.open(row.applyNo, row.applyType, ctx);
+    } else if (url.includes('viewApprovaledLeave')) {
+      this.leaveModal.open(row.applyNo, row.applyType, ctx);
+    } else if (url.includes('viewAttendanceEx')) {
+      this.attendanceExModal.open(row.applyNo, row.applyType, ctx);
+    }
   }
 }

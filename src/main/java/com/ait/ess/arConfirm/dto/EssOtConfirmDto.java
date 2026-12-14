@@ -47,6 +47,10 @@ public class EssOtConfirmDto {
     private String searchConfirmFlag;
     private String fromDate;
     private String toDate;
+    /** Phòng ban - lọc cả phòng ban con (CONNECT BY) giống JSP cũ. */
+    private String searchDeptNo;
+    /** Trạng thái nhân viên (SY_CODE 1372 - HR.EMP_OFFICE). */
+    private String searchEmpOffice;
 
     // Phân trang DataTables
     private int draw;

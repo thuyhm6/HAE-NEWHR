@@ -1,113 +1,97 @@
 <div class="poai-page">
-  <nz-card class="poai-search-card">
-    <form nz-form [nzLayout]="'inline'">
+  <app-ess-personal-head></app-ess-personal-head>
+
+  <nz-card nzSize="small">
+    <form nz-form nzLayout="inline" class="poai-search-form" (ngSubmit)="search()">
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('poai.field.otCategory', 'Phân loại tăng ca') }}</nz-form-label>
+        <nz-form-label nzFor="poai-start-date">{{ i18n.t('ess.workgroup.title.duration', 'Thời gian') }}</nz-form-label>
         <nz-form-control>
-          <nz-select
-            id="poai-item-select"
-            [ngModel]="itemNo()"
-            (ngModelChange)="itemNo.set($event)"
-            name="poaiItemNo"
-            style="width: 200px"
-            [nzAllowClear]="true"
-            [nzPlaceHolder]="i18n.t('poai.opt.all', '-- Tất cả --')"
-          >
-            <nz-option *ngFor="let opt of itemOptions()" [nzValue]="opt.itemNo" [nzLabel]="opt.itemName || opt.itemNo"></nz-option>
-          </nz-select>
+          <nz-date-picker nzId="poai-start-date" name="poaiStartDate" nzFormat="dd/MM/yyyy" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)"></nz-date-picker>
+          <span class="poai-tilde">~</span>
+          <nz-date-picker nzId="poai-end-date" name="poaiEndDate" nzFormat="dd/MM/yyyy" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)"></nz-date-picker>
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('poai.field.durationGte', 'Thời lượng (>=)') }}</nz-form-label>
+        <nz-form-label nzFor="poai-ot-length">{{ i18n.t('ess.infoApply.overtime_hours', 'Thời lượng') }} (&gt;=)</nz-form-label>
         <nz-form-control>
-          <nz-input-number id="poai-min-quantity" [ngModel]="minQuantity()" (ngModelChange)="minQuantity.set($event)" name="poaiMinQuantity" [nzMin]="0" [nzStep]="0.5"></nz-input-number>
+          <nz-input-number
+            nzId="poai-ot-length"
+            name="poaiOtLength"
+            [nzMin]="0"
+            [nzStep]="0.5"
+            [ngModel]="minQuantity()"
+            (ngModelChange)="minQuantity.set($event)"
+          ></nz-input-number>
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
-        <nz-form-label>{{ i18n.t('poai.field.dateRange', 'Thời gian') }}</nz-form-label>
-        <nz-form-control>
-          <nz-date-picker id="poai-start-date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)" name="poaiStartDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
-        </nz-form-control>
-      </nz-form-item>
-      <span class="poai-tilde">~</span>
-      <nz-form-item>
-        <nz-form-control>
-          <nz-date-picker id="poai-end-date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" name="poaiEndDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
-        </nz-form-control>
-      </nz-form-item>
-
-      <nz-form-item>
-        <nz-form-control>
-          <button id="poai-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
-            <span nz-icon nzType="search"></span>
-            {{ i18n.t('poai.btn.search', 'Tra cứu') }}
-          </button>
-        </nz-form-control>
+        <button id="poai-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>
+          {{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
       </nz-form-item>
     </form>
   </nz-card>
 
-  <nz-card class="poai-table-card">
+  <nz-card nzSize="small">
     <div class="poai-toolbar">
-      <input
-        id="poai-quick-filter"
-        nz-input
-        [ngModel]="quickFilter()"
-        (ngModelChange)="onQuickFilterChange($event)"
-        [placeholder]="i18n.t('poai.label.quickFilter', 'Lọc nhanh')"
-        style="max-width: 240px"
-      />
+      <span class="poai-total">
+        {{ i18n.t('ess.infoApply.titel.messages202', 'Dữ liệu') }}: {{ filteredRows().length }}
+        &nbsp;|&nbsp; {{ i18n.t('ar.viewSearchOtInfo.JIABANSHISHU.b', 'Thời lượng tăng ca') }}: <b>{{ totalHours() }}</b>
+        {{ i18n.t('ar.viewsummaryparameteritem.title.hour', 'Tiếng') }}
+      </span>
+      <input class="poai-quick-filter" id="poai-quick-filter" nz-input [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')" [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" />
     </div>
 
     <nz-table
       id="poai-data-table"
       #poaiTable
+      nzBordered
+      nzSize="small"
       [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzPageSize]="50"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
-      nzSize="small"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
+      [nzShowTotal]="poaiTotalTpl"
+      [nzScroll]="{ x: '1250px', y: 'calc(100vh - 470px)' }"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
     >
       <thead>
         <tr>
-          <th nzWidth="50px" class="poai-col-center">{{ i18n.t('common.no.serial', 'NO') }}</th>
-          <th class="poai-col-center">{{ i18n.t('common.date', 'Ngày') }}</th>
-          <th class="poai-col-center">{{ i18n.t('poai.col.dayOfWeek', 'Thứ') }}</th>
-          <th>{{ i18n.t('poai.col.ot', 'Tăng ca') }}</th>
-          <th>{{ i18n.t('common.shift', 'Ca') }}</th>
-          <th class="poai-col-center">{{ i18n.t('poai.col.workTime', 'Thời gian làm việc') }}</th>
-          <th class="poai-col-center">{{ i18n.t('poai.col.checkIn', 'Vào') }}</th>
-          <th class="poai-col-center">{{ i18n.t('poai.col.checkOut', 'Ra') }}</th>
-          <th class="poai-col-center">{{ i18n.t('poai.col.otStartTime', 'Thời gian bắt đầu tăng ca') }}</th>
-          <th class="poai-col-center">{{ i18n.t('poai.col.otEndTime', 'Thời gian kết thúc') }}</th>
-          <th class="poai-col-center">{{ i18n.t('poai.col.otDuration', 'Thời lượng tăng ca') }}</th>
+          <th nzWidth="55px" nzAlign="center">NO</th>
+          <th nzWidth="105px" nzAlign="center" [nzSortFn]="sortDate('arDateStr')">{{ i18n.t('ess.infoApply.date', 'Ngày') }}</th>
+          <th nzWidth="90px" nzAlign="center" [nzSortFn]="sortNumber('iweek')">{{ i18n.t('ess.infoApply.week', 'Thứ') }}</th>
+          <th nzWidth="150px" nzAlign="center" [nzSortFn]="sortText('itemName')">{{ i18n.t('ess.infoApply.overtime_type', 'Tăng ca') }}</th>
+          <th nzWidth="130px" nzAlign="center" [nzSortFn]="sortText('shiftName')">{{ i18n.t('hr.viewPersonalInfo.title.banzu', 'Ca') }}</th>
+          <th nzWidth="120px" nzAlign="center">{{ i18n.t('ess.infoApply.working_hours', 'Thời gian làm việc') }}</th>
+          <th nzWidth="140px" nzAlign="center" [nzSortFn]="sortDate('indoorTime')">{{ i18n.t('ar.viewarcardrecord.title.jinmen', 'Vào') }}</th>
+          <th nzWidth="140px" nzAlign="center" [nzSortFn]="sortDate('outdoorTime')">{{ i18n.t('ar.viewarcardrecord.title.chumen', 'Ra') }}</th>
+          <th nzWidth="140px" nzAlign="center" [nzSortFn]="sortDate('otStartTime')">{{ i18n.t('ess.infoApply.overtime_start_time', 'Thời gian bắt đầu tăng ca') }}</th>
+          <th nzWidth="140px" nzAlign="center" [nzSortFn]="sortDate('otEndTime')">{{ i18n.t('ess.infoApply.end_time', 'Thời gian kết thúc') }}</th>
+          <th nzWidth="110px" nzAlign="center" [nzSortFn]="sortNumber('workHour')">{{ i18n.t('ar.viewSearchOtInfo.JIABANSHISHU.b', 'Thời lượng tăng ca') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of poaiTable.data; track $index; let idx = $index) {
+        @for (row of poaiTable.data; track $index) {
           <tr>
-            <td class="poai-col-center">{{ idx + 1 }}</td>
-            <td class="poai-col-center">{{ row.arDateStr }}</td>
-            <td class="poai-col-center">{{ dayOfWeek(row.arDateStr) }}</td>
-            <td>{{ row.itemName || row.itemNo }}</td>
-            <td>{{ row.shiftName || row.shiftNo }}</td>
-            <td class="poai-col-center">{{ row.workTime }}</td>
-            <td class="poai-col-center">{{ row.indoorTime }}</td>
-            <td class="poai-col-center">{{ row.outdoorTime }}</td>
-            <td class="poai-col-center">{{ row.otStartTime }}</td>
-            <td class="poai-col-center">{{ row.otEndTime }}</td>
-            <td class="poai-col-center">{{ row.workHour }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="11" class="poai-col-center">{{ i18n.t('poai.msg.noData', 'Không có dữ liệu') }}</td>
+            <td nzAlign="center">{{ (poaiTable.nzPageIndex - 1) * poaiTable.nzPageSize + $index + 1 }}</td>
+            <td nzAlign="center">{{ row.arDateStr }}</td>
+            <td nzAlign="center">{{ weekLabel(row.iweek) }}</td>
+            <td nzAlign="center" class="poai-item">{{ row.itemName }}</td>
+            <td nzAlign="center">{{ row.shiftName }}</td>
+            <td nzAlign="center">{{ row.workTime }}</td>
+            <td nzAlign="center">{{ row.indoorTime }}</td>
+            <td nzAlign="center">{{ row.outdoorTime }}</td>
+            <td nzAlign="center">{{ row.otStartTime }}</td>
+            <td nzAlign="center">{{ row.otEndTime }}</td>
+            <td nzAlign="center">{{ num(row.workHour) }} {{ i18n.t('ar.viewsummaryparameteritem.title.hour', 'Tiếng') }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #poaiTotalTpl let-range="range" let-total>{{ range[0] }} - {{ range[1] }} / {{ total }}</ng-template>
   </nz-card>
 </div>

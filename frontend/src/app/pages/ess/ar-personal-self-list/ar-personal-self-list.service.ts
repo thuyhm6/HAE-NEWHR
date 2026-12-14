@@ -2,20 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface ArPersonalSelfItem {
-  itemNo?: string;
-  itemName?: string;
-}
-
-export interface ArPersonalSelfSummaryRow {
+/** Một dòng tổng hợp (cột cố định như viewArPersonalSelfList.jsp). Giá trị là chuỗi số Oracle. */
+export interface ArPersonalSelfSumRow {
   personId?: string;
   empId?: string;
   localName?: string;
-  deptNo?: string;
   deptName?: string;
-  itemNo?: string;
-  itemName?: string;
-  totalQuantity?: string;
+  heji?: string;
+  [key: string]: string | undefined;
 }
 
 export interface ArPersonalSelfDetailRow {
@@ -23,61 +17,42 @@ export interface ArPersonalSelfDetailRow {
   personId?: string;
   empId?: string;
   localName?: string;
-  shiftNo?: string;
   shiftName?: string;
+  shiftStartTime?: string;
+  shiftEndTime?: string;
   arDateStr?: string;
   itemNo?: string;
   itemName?: string;
+  indoorTime?: string;
+  outdoorTime?: string;
   fromTimeStr?: string;
   toTimeStr?: string;
-  quantity?: string;
+  applyLength?: string;
+  remark?: string;
 }
 
-const ITEMS_URL = '/ess/viewDept/api/arPersonalSelf/items';
-const SUMMARY_URL = '/ess/viewDept/api/arPersonalSelf/summary';
+const SUMMARY_URL = '/ess/viewDept/api/arPersonalSelf/summaryFixed';
 const DETAIL_URL = '/ess/viewDept/api/arPersonalSelf/detail';
 
 /**
- * Gọi lại nguyên vẹn API JSON sẵn có của trang viewArPersonalSelfList (không
- * đổi backend) - port lại từ ess/viewDept/viewArPersonalSelfList.html
- * (Thymeleaf, đã xoá) sang Angular + NG-ZORRO.
+ * Tình hình chấm công cá nhân - port ess/viewDept/viewArPersonalSelfList.jsp + viewArPersonalSingleList.jsp
+ * (viewDeptPerCtroller dự án cũ). Ngày gửi API dạng dd/MM/yyyy; backend luôn lọc theo người đăng nhập.
  */
 @Injectable({ providedIn: 'root' })
 export class ArPersonalSelfListService {
   private readonly http = inject(HttpClient);
 
-  getItems(): Promise<ArPersonalSelfItem[]> {
-    return firstValueFrom(this.http.get<ArPersonalSelfItem[]>(ITEMS_URL));
-  }
-
-  getSummary(startDate?: string, endDate?: string): Promise<ArPersonalSelfSummaryRow[]> {
-    return firstValueFrom(
-      this.http.get<ArPersonalSelfSummaryRow[]>(SUMMARY_URL, { params: this.toHttpParams({ startDate, endDate }) }),
-    );
-  }
-
-  getDetail(
-    personId: string,
-    itemNo: string,
-    startDate?: string,
-    endDate?: string,
-  ): Promise<ArPersonalSelfDetailRow[]> {
-    return firstValueFrom(
-      this.http.get<ArPersonalSelfDetailRow[]>(
-        DETAIL_URL,
-        { params: this.toHttpParams({ personId, itemNo, startDate, endDate }) },
-      ),
-    );
-  }
-
-  private toHttpParams(filter: Record<string, string | undefined>): Record<string, string> {
+  getSummary(startDate?: string, endDate?: string): Promise<ArPersonalSelfSumRow[]> {
     const params: Record<string, string> = {};
-    Object.keys(filter).forEach((key) => {
-      const value = filter[key];
-      if (value !== undefined && value !== null && value !== '') {
-        params[key] = value;
-      }
-    });
-    return params;
+    if (startDate) params['startDate'] = startDate;
+    if (endDate) params['endDate'] = endDate;
+    return firstValueFrom(this.http.get<ArPersonalSelfSumRow[]>(SUMMARY_URL, { params }));
+  }
+
+  getDetail(itemNo: string, startDate?: string, endDate?: string): Promise<ArPersonalSelfDetailRow[]> {
+    const params: Record<string, string> = { itemNo };
+    if (startDate) params['startDate'] = startDate;
+    if (endDate) params['endDate'] = endDate;
+    return firstValueFrom(this.http.get<ArPersonalSelfDetailRow[]>(DETAIL_URL, { params }));
   }
 }

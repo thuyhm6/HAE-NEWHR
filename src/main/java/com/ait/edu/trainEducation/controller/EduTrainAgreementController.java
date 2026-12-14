@@ -1,5 +1,6 @@
 package com.ait.edu.trainEducation.controller;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.edu.trainEducation.model.EduTrainAgreement;
 import com.ait.edu.trainEducation.service.EduTrainAgreementService;
 import com.ait.exception.BusinessException;
@@ -112,6 +113,12 @@ public class EduTrainAgreementController {
     @ResponseBody
     public Map<String, Object> importExcel(@RequestParam("file") MultipartFile file) {
         Map<String, Object> result = new HashMap<>();
+        String fileError = ExcelUploadUtil.validate(file);
+        if (fileError != null) {
+            result.put("success", false);
+            result.put("message", fileError);
+            return result;
+        }
         try (InputStream in = file.getInputStream()) {
             List<String> errors = eduTrainAgreementService.importExcel(in);
             result.put("success", errors.isEmpty());

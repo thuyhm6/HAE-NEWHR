@@ -19,6 +19,11 @@ public class EssCardApplyListDto {
     private String toTime;
     private String shiftName;
     private String workTime;
+    /** DD/MM/YYYY HH24:MI */
+    private String shiftStartTime;
+    private String shiftEndTime;
+    /** 0/1/2: chưa xác nhận / nhân sự duyệt / nhân sự từ chối */
+    private String confirmFlag;
     private String applyReason;
     private String affirmFlag;
     private String affirmFlagName;

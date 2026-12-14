@@ -1,5 +1,8 @@
 package com.ait.example;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.ait.sy.sys.dto.DataTablesRequest;
 import com.ait.util.DataTablesSearchUtil;
 
@@ -8,6 +11,8 @@ import com.ait.util.DataTablesSearchUtil;
  * with generic search parameters
  */
 public class HrSpecialMatterUsageExample {
+
+    private static final Logger log = LoggerFactory.getLogger(HrSpecialMatterUsageExample.class);
 
     /**
      * Example: Using HrSpecialMatter with generic search parameters
@@ -124,34 +129,34 @@ public class HrSpecialMatterUsageExample {
         // Check employee fields
         if (DataTablesSearchUtil.hasSearchParam(request, "empName")) {
             String empName = DataTablesSearchUtil.getSearchParam(request, "empName");
-            System.out.println("Employee Name: " + empName);
+            log.debug("Employee Name: {}", empName);
         }
 
         if (DataTablesSearchUtil.hasSearchParam(request, "department")) {
             String department = DataTablesSearchUtil.getSearchParam(request, "department");
-            System.out.println("Department: " + department);
+            log.debug("Department: {}", department);
         }
 
         // Check special matter fields
         if (DataTablesSearchUtil.hasSearchParam(request, "activity")) {
             String activity = DataTablesSearchUtil.getSearchParam(request, "activity");
-            System.out.println("Activity: " + activity);
+            log.debug("Activity: {}", activity);
         }
 
         if (DataTablesSearchUtil.hasSearchParam(request, "otFlag")) {
             String otFlag = DataTablesSearchUtil.getSearchParam(request, "otFlag");
-            System.out.println("OT Flag: " + otFlag);
+            log.debug("OT Flag: {}", otFlag);
         }
 
         // Check date ranges
         if (DataTablesSearchUtil.hasSearchParam(request, "createDateFrom")) {
             String createDateFrom = DataTablesSearchUtil.getSearchParam(request, "createDateFrom");
-            System.out.println("Create Date From: " + createDateFrom);
+            log.debug("Create Date From: {}", createDateFrom);
         }
 
         if (DataTablesSearchUtil.hasSearchParam(request, "startDateFrom")) {
             String startDateFrom = DataTablesSearchUtil.getSearchParam(request, "startDateFrom");
-            System.out.println("Start Date From: " + startDateFrom);
+            log.debug("Start Date From: {}", startDateFrom);
         }
     }
 

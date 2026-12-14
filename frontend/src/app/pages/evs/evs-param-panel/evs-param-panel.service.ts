@@ -5,6 +5,8 @@ import { firstValueFrom } from 'rxjs';
 export interface EvsResumeOption {
   seq?: string;
   resumeName?: string;
+  /** 4 = đợt đã kết thúc (JSP cũ ẩn Thêm/Xóa/Lưu). */
+  activity?: string;
 }
 
 export interface SyCodeOption {
@@ -75,17 +77,18 @@ export interface EvsAffirmRule {
 
 const BASE_URL = '/evs/manage/api';
 
+export interface ParamActionResponse {
+  success?: boolean;
+  messageKey?: string;
+  message?: string;
+}
+
 /**
- * Tiêu chuẩn đánh giá (viewEvsParamPanel) - port lại từ
- * evs/manage/viewEvsParamPanel.html (đã xoá). 7 tab con dùng chung 1
- * "Tên đánh giá" (resumeSeq): Cấp đánh giá (EVS_GRADE), 4 loại tham số dùng
- * chung bảng EVS_PARAM phân biệt bằng paramType (ITEM/LIST/GROUP/FAMILY),
- * Đối tượng đánh giá (EVS_PARAM_OBJECT), Người đánh giá (EVS_AFFIRM_RULE).
- *
- * Bản gốc dùng UX inline-edit-trong-bảng (click dòng để sửa tại chỗ, thêm
- * dòng mới rồi bấm "Lưu" hàng loạt). Bản Angular đổi sang modal Thêm/Sửa +
- * xóa từng dòng, nhất quán với mọi trang CRUD khác đã migrate trong dự án
- * (xem quyết định tương tự đã ghi trong recruit-list.component.ts).
+ * Tiêu chuẩn đánh giá (viewEvsParamPanel + viewEvsParamInfoList.jsp bản cũ). 7 tab dùng chung 1
+ * "Tên đánh giá" (resumeSeq): Cấp đánh giá (EVS_GRADE), 4 loại tham số EVS_PARAM phân biệt bằng
+ * paramType (ITEM/LIST/GROUP/FAMILY), Đối tượng đánh giá (EVS_PARAM_OBJECT), Người đánh giá
+ * (EVS_AFFIRM_RULE). Như bản cũ: sửa trực tiếp trên lưới rồi "Lưu" các dòng đã sửa, tick chọn rồi
+ * "Xóa" nhiều dòng; "Thêm" mở form riêng (bản cũ openOnRight FLAG=ADD) - ở đây là modal.
  */
 @Injectable({ providedIn: 'root' })
 export class EvsParamPanelService {
@@ -113,43 +116,43 @@ export class EvsParamPanelService {
   getGradeList(resumeSeq: string, evsType: string): Promise<EvsGrade[]> {
     return firstValueFrom(this.http.get<EvsGrade[]>(`${BASE_URL}/evsGrade/list`, { params: { resumeSeq, evsType } }));
   }
-  saveGrade(row: EvsGrade): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/evsGrade/save`, [row]));
+  saveGrade(rows: EvsGrade[]): Promise<ParamActionResponse> {
+    return firstValueFrom(this.http.post<ParamActionResponse>(`${BASE_URL}/evsGrade/save`, rows));
   }
-  deleteGrade(seq: string): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/evsGrade/delete`, { seqs: [seq] }));
+  deleteGrade(seqs: string[]): Promise<ParamActionResponse> {
+    return firstValueFrom(this.http.post<ParamActionResponse>(`${BASE_URL}/evsGrade/delete`, { seqs }));
   }
 
   // ── EVS_PARAM (ITEM/LIST/GROUP/FAMILY) ──
   getParamList(resumeSeq: string, paramType: string, evsType: string): Promise<EvsParamRow[]> {
     return firstValueFrom(this.http.get<EvsParamRow[]>(`${BASE_URL}/evsParam/list`, { params: { resumeSeq, paramType, evsType } }));
   }
-  saveParam(row: EvsParamRow): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/evsParam/save`, [row]));
+  saveParam(rows: EvsParamRow[]): Promise<ParamActionResponse> {
+    return firstValueFrom(this.http.post<ParamActionResponse>(`${BASE_URL}/evsParam/save`, rows));
   }
-  deleteParam(seq: string): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/evsParam/delete`, { seqs: [seq] }));
+  deleteParam(seqs: string[]): Promise<ParamActionResponse> {
+    return firstValueFrom(this.http.post<ParamActionResponse>(`${BASE_URL}/evsParam/delete`, { seqs }));
   }
 
   // ── Đối tượng đánh giá (EVS_PARAM_OBJECT) ──
   getParamObjectList(resumeSeq: string, evsType: string): Promise<EvsParamObject[]> {
     return firstValueFrom(this.http.get<EvsParamObject[]>(`${BASE_URL}/evsParamObject/list`, { params: { resumeSeq, evsType } }));
   }
-  saveParamObject(row: EvsParamObject): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/evsParamObject/save`, [row]));
+  saveParamObject(rows: EvsParamObject[]): Promise<ParamActionResponse> {
+    return firstValueFrom(this.http.post<ParamActionResponse>(`${BASE_URL}/evsParamObject/save`, rows));
   }
-  deleteParamObject(seq: string): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/evsParamObject/delete`, { seqs: [seq] }));
+  deleteParamObject(seqs: string[]): Promise<ParamActionResponse> {
+    return firstValueFrom(this.http.post<ParamActionResponse>(`${BASE_URL}/evsParamObject/delete`, { seqs }));
   }
 
   // ── Người đánh giá (EVS_AFFIRM_RULE) ──
   getAffirmRuleList(resumeSeq: string): Promise<EvsAffirmRule[]> {
     return firstValueFrom(this.http.get<EvsAffirmRule[]>(`${BASE_URL}/evsAffirmRule/list`, { params: { resumeSeq } }));
   }
-  saveAffirmRule(row: EvsAffirmRule): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/evsAffirmRule/save`, [row]));
+  saveAffirmRule(rows: EvsAffirmRule[]): Promise<ParamActionResponse> {
+    return firstValueFrom(this.http.post<ParamActionResponse>(`${BASE_URL}/evsAffirmRule/save`, rows));
   }
-  deleteAffirmRule(seq: string): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${BASE_URL}/evsAffirmRule/delete`, { seqs: [seq] }));
+  deleteAffirmRule(seqs: string[]): Promise<ParamActionResponse> {
+    return firstValueFrom(this.http.post<ParamActionResponse>(`${BASE_URL}/evsAffirmRule/delete`, { seqs }));
   }
 }

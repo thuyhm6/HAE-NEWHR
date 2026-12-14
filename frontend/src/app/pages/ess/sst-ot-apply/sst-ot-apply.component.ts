@@ -271,7 +271,7 @@ export class SstOtApplyComponent implements OnInit {
     if (!this.me.personId) return;
     try {
       this.approvers.set(
-        await this.approverService.getDefaultApprovers(this.applyTypeNo, this.me.personId, this.otTypeCode() ?? '', '0'),
+        await this.approverService.getDefaultApprovers(this.applyTypeNo, this.me.personId, this.otTypeCode() ?? '', '0', true),
       );
     } catch {
       this.approvers.set([]);

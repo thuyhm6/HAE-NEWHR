@@ -44,7 +44,6 @@ export class SyFeedbackComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.loadList();
   }
 
   private async loadList(): Promise<void> {

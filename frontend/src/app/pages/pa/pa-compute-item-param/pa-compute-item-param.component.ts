@@ -79,7 +79,6 @@ export class PaComputeItemParamComponent implements OnInit {
     } catch {
       // im lặng bỏ qua - danh sách tùy chọn trống không chặn chức năng chính
     }
-    await this.search();
   }
 
   async search(): Promise<void> {

@@ -1,390 +1,667 @@
 <div class="pie-page">
+  <!-- Thanh tìm nhân viên + dòng tiêu đề (pageHeader của JSP cũ) -->
+  <div class="pie-header">
+    <label for="pie-keyword" class="pie-header-label">
+      {{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã NV/Họ tên') }}
+    </label>
+    <nz-input-wrapper class="pie-keyword">
+      <input
+        id="pie-keyword"
+        nz-input
+        [ngModel]="keyword()"
+        (ngModelChange)="keyword.set($event)"
+        (keydown.enter)="searchEmployee()"
+      />
+      <span nzInputSuffix>
+        @if (searchLoading()) {
+          <span nz-icon nzType="loading"></span>
+        } @else {
+          <span id="pie-btn-lookup" class="pie-lookup" nz-icon nzType="search" (click)="searchEmployee()"></span>
+        }
+      </span>
+    </nz-input-wrapper>
+    <span id="pie-title" class="pie-title">{{ titleLine() }}</span>
+    <button id="pie-btn-search" nz-button nzType="primary" class="pie-btn-search" (click)="reload()">
+      <span nz-icon nzType="search"></span>{{ i18n.t('button.search', 'Tra cứu') }}
+    </button>
+  </div>
 
-  <nz-card id="pie-search-card" class="pie-search-card">
-    <div class="pie-search-row">
-      <div class="pie-search-input-wrap">
-        <input
-          id="pie-search-keyword"
-          nz-input
-          [ngModel]="searchKeyword()"
-          (ngModelChange)="searchKeyword.set($event)"
-          (keyup.enter)="searchEmp()"
-          name="pieSearchKeyword"
-          [placeholder]="i18n.t('pa.inputItemData.empSearchPlaceholder', 'Nhập mã hoặc họ tên')"
-        />
-        @if (searchTouched() && searchResults().length) {
-          <div id="pie-search-dropdown" class="pie-search-dropdown">
-            @for (emp of searchResults(); track emp.personId) {
-              <div class="pie-search-dropdown-item" (click)="selectEmployee(emp)">
-                <strong>{{ emp.empId }}</strong> - {{ emp.localName }}
-                <span class="pie-search-dropdown-dept">{{ emp.deptName }}</span>
+  <nz-spin [nzSpinning]="loading()">
+    <!-- Thông tin cơ bản nhân viên -->
+    <div class="pie-panel">
+      <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.COMPANYINFORMATIONIN', 'Thông tin cơ bản nhân viên') }}</h3>
+      @let p = info();
+      <table class="pie-info-table">
+        <tbody>
+          <tr>
+            <td class="pie-photo" rowspan="7">
+              <img id="pie-photo" [src]="photoUrl(p?.photoPath)" alt="photo" />
+            </td>
+            <td class="pie-th">{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</td>
+            <td class="pie-td">
+              {{ p?.localName }}
+              @if (p?.englishName) {
+                ({{ p?.englishName }})
+              }
+            </td>
+            <td class="pie-th">{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</td>
+            <td class="pie-td">{{ p?.empId }}</td>
+          </tr>
+          <tr>
+            <td class="pie-th">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</td>
+            <td class="pie-td">{{ p?.deptName }}</td>
+            <td class="pie-th">{{ i18n.t('hrm.contract.Rank', 'Chức danh') }}</td>
+            <td class="pie-td">{{ p?.postGradeName }}</td>
+          </tr>
+          <tr>
+            <td class="pie-th">{{ i18n.t('org.title.MAIN_BUSINESS', 'Công việc chính') }}</td>
+            <td class="pie-td">{{ p?.mainBusinessName }}</td>
+            <td class="pie-th">{{ i18n.t('hrm.contract.POSITION_NO', 'Chức vụ') }}</td>
+            <td class="pie-td">{{ p?.positionName }}</td>
+          </tr>
+          <tr>
+            <td class="pie-th">{{ i18n.t('hrm.empinfo.COST_CENTER_NAME_LOCAL', 'Mã chi phí') }}</td>
+            <td class="pie-td">{{ p?.costCenterName }}</td>
+            <td class="pie-th">{{ i18n.t('hrm.recruitManage.NIANZI_DENGJI.Z', 'Bậc thâm niên') }}</td>
+            <td class="pie-td">{{ p?.payStepName }}</td>
+          </tr>
+          <tr>
+            <td class="pie-th">{{ i18n.t('hr.viewPersonalInfo.title.EMP_TYPE_NAME', 'Loại nhân viên') }}</td>
+            <td class="pie-td">{{ p?.empTypeName }}</td>
+            <td class="pie-th">{{ i18n.t('hrm.empinfo.HEAD_DEPARTMENT', 'Trưởng phòng') }}</td>
+            <td class="pie-td">{{ p?.headDepartment }}</td>
+          </tr>
+          <tr>
+            <td class="pie-th">{{ i18n.t('hrm.empinfo.DATE_STARTED', 'Ngày vào công ty') }}</td>
+            <td class="pie-td">{{ p?.dateStarted }}</td>
+            <td class="pie-th">{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái làm việc') }}</td>
+            <td class="pie-td">{{ p?.empOfficeName }}</td>
+          </tr>
+          <tr>
+            <td class="pie-th">{{ i18n.t('hrm.empinfo.JINGLI_QIJIAN.Z', 'Thời gian kinh nghiệm') }}</td>
+            <td class="pie-td">
+              @if (p) {
+                {{ p.experience }} {{ i18n.t('display.mutual.month', 'Tháng') }}
+              }
+            </td>
+            <td class="pie-th">{{ i18n.t('hrm.empinfo.WORK_DATE_COUNT', 'Thời gian làm việc') }}</td>
+            <td class="pie-td">
+              @if (p) {
+                {{ p.workTime }} {{ i18n.t('inct.salesman.year', 'Năm') }} {{ p.workTimeMonth }}
+                {{ i18n.t('liang.hr.viewWorkInfo.title.MONTH', 'Tháng') }}
+              }
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Các tab (menu cấp 3) -->
+    <nz-tabs id="pie-tabs" nzType="card" [nzSelectedIndex]="selectedTab()" (nzSelectChange)="selectedTab.set($event.index!)">
+      @for (tab of tabs(); track tab.menuNo) {
+        <nz-tab [nzTitle]="tab.menuName || tab.menuNo">
+          @switch (tab.menuNo) {
+            <!-- ===== 2540: Thông tin cá nhân / Liên hệ khẩn cấp / Địa chỉ / Gia đình ===== -->
+            @case ('2540') {
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">
+                  {{ i18n.t('hr.viewPersonalInfo.title.PERSONAL_INFORMATION', 'Thông tin cá nhân') }}
+                </h3>
+                <table class="pie-info-table pie-grid-8">
+                  <tbody>
+                    <tr>
+                      <td class="pie-th">{{ i18n.t('pa.insurance.title.idNumber', 'Số CMND/CCCD') }}</td>
+                      <td class="pie-td">{{ p?.idcardNo }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.award_date', 'Ngày cấp') }}</td>
+                      <td class="pie-td">{{ p?.idcardStartDate }}</td>
+                      <td class="pie-th">{{ i18n.t('hr.viewCredential.title.CREDENTIAL_SOURCE', 'Nơi cấp') }}</td>
+                      <td class="pie-td">{{ p?.issuingAuthority }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.HUJIDIZHI', 'Hộ khẩu thường trú') }}</td>
+                      <td class="pie-td">{{ p?.regPlace }}</td>
+                    </tr>
+                    <tr>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.FAM_BORNDATE', 'Ngày sinh') }}</td>
+                      <td class="pie-td">{{ p?.dob }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.AGE', 'Tuổi') }}</td>
+                      <td class="pie-td">
+                        @if (p) {
+                          {{ p.age }} {{ i18n.t('inct.salesman.year', 'Năm') }} {{ p.ageMonth }}
+                          {{ i18n.t('liang.hr.viewWorkInfo.title.MONTH', 'Tháng') }}
+                        }
+                      </td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.ORIGIN.Z', 'Nơi sinh') }}</td>
+                      <td class="pie-td">{{ p?.origin }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.SEXCODE', 'Giới tính') }}</td>
+                      <td class="pie-td">{{ p?.sexName }}</td>
+                    </tr>
+                    <tr>
+                      <td class="pie-th">{{ i18n.t('hr.viewCondSql.title.ZUIZHONGXUEXIAO', 'Trường tốt nghiệp') }}</td>
+                      <td class="pie-td">{{ p?.institutionName }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.FINALLY_DEGREE_CODE', 'Trình độ cao nhất') }}</td>
+                      <td class="pie-td">{{ p?.degreeName }}</td>
+                      <td class="pie-th">{{ i18n.t('hr.viewPersonalInfo.title.NATIONALITY_NAME', 'Quốc tịch') }}</td>
+                      <td class="pie-td">{{ p?.nationalityName }}</td>
+                      <td class="pie-th">{{ i18n.t('hr.viewPersonalInfo.title.NATION_NAME', 'Dân tộc') }}</td>
+                      <td class="pie-td">{{ p?.nationName }}</td>
+                    </tr>
+                    <tr>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.CELLPHONE', 'Điện thoại di động') }}</td>
+                      <td class="pie-td">{{ p?.cellphone }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.GEREN_EMAIL.Z', 'Email cá nhân') }}</td>
+                      <td class="pie-td">{{ p?.emailSecond }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.MARITAL_STATUS_NAME', 'Tình trạng hôn nhân') }}</td>
+                      <td class="pie-td">{{ p?.maritalStatusName }}</td>
+                      <td class="pie-th">{{ i18n.t('hr.viewCondSql.title.JIEHUNRIQI', 'Ngày kết hôn') }}</td>
+                      <td class="pie-td">{{ p?.weddingDate }}</td>
+                    </tr>
+                    <tr>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.EagLem.Z', 'EagLem') }}</td>
+                      <td class="pie-td">{{ p?.existSingleName }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.EagLem_ID.Z', 'EagLem ID') }}</td>
+                      <td class="pie-td">{{ p?.singId }}</td>
+                      <td class="pie-th">{{ i18n.t('sys.basicMaint.title.companyTelPhoneNo', 'Điện thoại công ty') }}</td>
+                      <td class="pie-td">{{ p?.officePhone }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.GONGSI_EMAIL.Z', 'Email công ty') }}</td>
+                      <td class="pie-td">{{ p?.email }}</td>
+                    </tr>
+                    <tr>
+                      <td class="pie-th">{{ i18n.t('hr.viewHire.title.HOME_PHONE', 'Điện thoại nhà') }}</td>
+                      <td class="pie-td">{{ p?.homePhone }}</td>
+                      <td class="pie-th">{{ i18n.t('ess.empInfo.height', 'Chiều cao') }}</td>
+                      <td class="pie-td">{{ p?.height }}</td>
+                      <td class="pie-th">{{ i18n.t('ess.empInfo.weight', 'Cân nặng') }}</td>
+                      <td class="pie-td">{{ p?.weight }}</td>
+                      <td class="pie-th">{{ i18n.t('hrm.empinfo.ZHUZHAIQUFEN.Z', 'Phân loại nhà ở') }}</td>
+                      <td class="pie-td">{{ p?.residentialDistinctionName }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.JINJILIANLUO_DIZHI.Z', 'Liên hệ khẩn cấp') }}</h3>
+                <nz-table #emerTable nzSize="small" nzBordered [nzData]="detail().emergencyList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_TYPE_CODE_NAME', 'Quan hệ') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_NAME', 'Họ tên') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_PHONE', 'Điện thoại') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.LIANXI_DIANHUA_TWO.Z', 'Điện thoại 2') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.EMAIL', 'Email') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.MAIN_CONTACT_AREA', 'Liên hệ chính') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_ADDRESS', 'Địa chỉ') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (e of emerTable.data; track $index) {
+                      <tr>
+                        <td>{{ e.emerTypeName }}</td>
+                        <td>{{ e.emerName }}</td>
+                        <td>{{ e.emerPhone }}</td>
+                        <td>{{ e.emerPhoneSecond }}</td>
+                        <td>{{ e.emerEmail }}</td>
+                        <td class="pie-center"><label nz-checkbox nzDisabled [ngModel]="e.mainLiaisonOffice === 'Y'"></label></td>
+                        <td>{{ e.emerAddress }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.FAM_ADDRESS_TYPE', 'Địa chỉ') }}</h3>
+                <nz-table #addrTable nzSize="small" nzBordered [nzData]="detail().addressList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th nzWidth="20%">{{ i18n.t('hrm.empinfo.FAM_ADDRESS_TYPE', 'Loại địa chỉ') }}</th>
+                      <th nzWidth="20%">{{ i18n.t('hrm.empinfo.YOUXIAO_START_DATE.Z', 'Ngày bắt đầu hiệu lực') }}</th>
+                      <th>{{ i18n.t('hr.viewRelation.title.FAM_ADDRESS', 'Địa chỉ') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (m of addrTable.data; track $index) {
+                      <tr>
+                        <td>{{ m.addressTypeName }}</td>
+                        <td>{{ m.effectiveStartDate }}</td>
+                        <td>{{ m.addressContent }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.Family_member_information', 'Thông tin gia đình') }}</h3>
+                <nz-table #famTable nzSize="small" nzBordered [nzData]="detail().familyList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_TYPE_CODE_NAME', 'Quan hệ') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_NAME', 'Họ tên') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_BORNDATE', 'Ngày sinh') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_PHONE', 'Điện thoại') }}</th>
+                      <th>{{ i18n.t('liang.hr.viewPersonalInfo.title.EMAIL', 'Email') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_COMPANY_NAME', 'Nơi làm việc') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.DEGREE_CODE', 'Trình độ') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_ADDRESS', 'Địa chỉ') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (f of famTable.data; track $index) {
+                      <tr>
+                        <td>{{ f.famTypeName }}</td>
+                        <td>{{ f.famName }}</td>
+                        <td>{{ f.famBorndate }}</td>
+                        <td>{{ f.famPhone }}</td>
+                        <td>{{ f.famEmail }}</td>
+                        <td>{{ f.famCompanyName }}</td>
+                        <td>{{ f.famEducationName }}</td>
+                        <td>{{ f.famAddress }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
               </div>
             }
-          </div>
-        } @else if (searchTouched() && !searchLoading()) {
-          <div class="pie-search-dropdown">
-            <div class="pie-search-dropdown-empty">{{ i18n.t('vpie.search.noResult', 'Không tìm thấy nhân viên phù hợp.') }}</div>
-          </div>
-        }
-      </div>
-      <button id="pie-search-btn" nz-button nzType="primary" (click)="searchEmp()" [nzLoading]="searchLoading()">
-        <span nz-icon nzType="search"></span>
-        {{ i18n.t('common.search', 'Tìm') }}
-      </button>
-      <button id="pie-reset-btn" nz-button (click)="resetSearch()">
-        <span nz-icon nzType="undo"></span>
-      </button>
-    </div>
-  </nz-card>
 
-  <nz-card id="pie-info-card" class="pie-info-card" [nzLoading]="profileLoading()">
-    @if (profile(); as p) {
-      <div class="pie-info-body">
-        <div class="pie-photo-box">
-          @if (resolvePhotoUrl(p.photoPath); as photoUrl) {
-            <img [src]="photoUrl" alt="Employee photo" class="pie-photo-img" />
-          } @else {
-            <div class="pie-photo-fallback">{{ getInitials(p.localName) }}</div>
+            <!-- ===== 14013949: Quyết định / Hợp đồng / Kinh nghiệm ===== -->
+            @case ('14013949') {
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.The_person', 'Quyết định nhân sự') }}</h3>
+                <nz-table #spTable nzSize="small" nzBordered [nzData]="detail().startPointList" [nzShowPagination]="false" [nzFrontPagination]="false" [nzScroll]="{ x: '1500px' }">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.starter_START_DATE', 'Ngày Quyết định') }}</th>
+                      <th>{{ i18n.t('org.title.EXPERIENCE_TYPE_NAME', 'Loại Quyết định') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.TRANS_REASON', 'Lý do') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban') }}</th>
+                      <th>{{ i18n.t('hrm.contract.Rank', 'Chức danh') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.MAIN_BUSINESS_NAME', 'Công việc chính') }}</th>
+                      <th>{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái làm việc') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.EMP_TYPE_CODE_NAME', 'Loại nhân viên') }}</th>
+                      <th>{{ i18n.t('org.title.MINISTER', 'Trưởng phòng') }}</th>
+                      <th>{{ i18n.t('org.title.POSITION_NO', 'Chức vụ') }}</th>
+                      <th>{{ i18n.t('org.title.COST_CENTER', 'Mã chi phí') }}</th>
+                      <th>{{ i18n.t('org.title.REMARK', 'Ghi chú') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (s of spTable.data; track $index) {
+                      <tr>
+                        <td>{{ s.startDate }}</td>
+                        <td>{{ s.transCodeName }}</td>
+                        <td>{{ s.transResourceName }}</td>
+                        <td>{{ s.deptName }}</td>
+                        <td>{{ s.postGradeName }}</td>
+                        <td>{{ s.mainBusinessName }}</td>
+                        <td>{{ s.empOfficeName }}</td>
+                        <td>{{ s.empTypeName }}</td>
+                        <td>{{ s.headDepartmentName }}</td>
+                        <td>{{ s.positionName }}</td>
+                        <td>{{ s.costCenterName }}</td>
+                        <td>{{ s.remark }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.contract.Contract', 'Hợp đồng') }}</h3>
+                <nz-table #ctTable nzSize="small" nzBordered [nzData]="detail().contractList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.contract.CONTRACT_TYPE', 'Loại hợp đồng') }}</th>
+                      <th>{{ i18n.t('hrm.contract.Contract_TOTAL_PERIOD', 'Lần ký') }}</th>
+                      <th>{{ i18n.t('hrm.contract.START_CONTRACT_DATE', 'Ngày bắt đầu') }}</th>
+                      <th>{{ i18n.t('hrm.contract.END_CONTRACT_DATE', 'Ngày kết thúc') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (c of ctTable.data; track $index) {
+                      <tr>
+                        <td>{{ c.contractTypeName }}</td>
+                        <td>{{ c.totalPeriod }}</td>
+                        <td>{{ c.startContractDate }}</td>
+                        <td>{{ c.endContractDate }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.recruitManage.Experience_issues', 'Kinh nghiệm làm việc') }}</h3>
+                <nz-table #expTable nzSize="small" nzBordered [nzData]="detail().experienceList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.COMPANY_NAME', 'Tên công ty') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.DATE_STARTED', 'Ngày vào') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.LEAVE_DATE', 'Ngày nghỉ') }}</th>
+                      <th>{{ i18n.t('ess.infoApply.DEPT', 'Bộ phận') }}</th>
+                      <th>{{ i18n.t('hr.hrm.empinfo.MONTH_SALARY.Z', 'Lương tháng') }}</th>
+                      <th>{{ i18n.t('ar.viewarcardrecord.title.beizhu', 'Ghi chú') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (e of expTable.data; track $index) {
+                      <tr>
+                        <td>{{ e.cpnyName }}</td>
+                        <td>{{ e.startDate }}</td>
+                        <td>{{ e.endDate }}</td>
+                        <td>{{ e.deptName }}</td>
+                        <td>{{ e.payYear }}</td>
+                        <td>{{ e.remark }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+            }
+
+            <!-- ===== 14014294: Học vấn / Bằng cấp / Ngoại ngữ / Đào tạo ===== -->
+            @case ('14014294') {
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.Education_information', 'Thông tin học vấn') }}</h3>
+                <nz-table #eduTable nzSize="small" nzBordered [nzData]="detail().educationList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.recruitManage.INSTITUTION_NAME', 'Tên trường') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.DEGREE_CODE', 'Trình độ') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.SUBJECT', 'Chuyên ngành') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.START_DATE', 'Ngày bắt đầu') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.END_DATE', 'Ngày kết thúc') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (e of eduTable.data; track $index) {
+                      <tr>
+                        <td>{{ e.institutionName }}</td>
+                        <td>{{ e.degreeName }}</td>
+                        <td>{{ e.subject }}</td>
+                        <td>{{ e.startDate }}</td>
+                        <td>{{ e.endDate }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.Qualification_information', 'Bằng cấp/Chứng chỉ') }}</h3>
+                <nz-table #qualTable nzSize="small" nzBordered [nzData]="detail().qualificationList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hr.viewCondSql.title.ZIGEZHENGSHU', 'Chứng chỉ') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.Qualification_grade', 'Cấp độ') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.award_date', 'Ngày cấp') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.Valid_date', 'Ngày hết hạn') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.Certificate_number', 'Số chứng chỉ') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.Issuing_authority', 'Nơi cấp') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (q of qualTable.data; track $index) {
+                      <tr>
+                        <td>{{ q.qualName }}</td>
+                        <td>{{ q.qualLevel }}</td>
+                        <td>{{ q.dateObtained }}</td>
+                        <td>{{ q.validityDate }}</td>
+                        <td>{{ q.qualCardNo }}</td>
+                        <td>{{ q.qualInstitute }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.Foreign_language_ability', 'Ngoại ngữ') }}</h3>
+                <nz-table #langTable nzSize="small" nzBordered [nzData]="detail().languageList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.LANGUAGE', 'Ngôn ngữ') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.comprehensive', 'Tổng hợp') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.LISTEN.Z', 'Nghe') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.SAY', 'Nói') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.READ', 'Đọc') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.WRITE', 'Viết') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (l of langTable.data; track $index) {
+                      <tr>
+                        <td>{{ l.languageType }}</td>
+                        <td>{{ l.combinedName }}</td>
+                        <td>{{ l.listenName }}</td>
+                        <td>{{ l.sayName }}</td>
+                        <td>{{ l.readName }}</td>
+                        <td>{{ l.writeName }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.Training_information', 'Thông tin đào tạo') }}</h3>
+                <nz-table #trainTable nzSize="small" nzBordered [nzData]="detail().trainList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.TRAIN_ADDRESS', 'Địa điểm đào tạo') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.training_distinction', 'Phân loại đào tạo') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.TRAIN_curriculum', 'Khóa học') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.Training_form', 'Hình thức đào tạo') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.START_DATE', 'Ngày bắt đầu') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.END_DATE', 'Ngày kết thúc') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.TRAINING_RESULT', 'Kết quả') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (t of trainTable.data; track $index) {
+                      <tr>
+                        <td>{{ t.trainAddress }}</td>
+                        <td>{{ t.trainDiffName }}</td>
+                        <td>{{ t.courseName }}</td>
+                        <td>{{ t.trainFormName }}</td>
+                        <td>{{ t.impleStartDate }}</td>
+                        <td>{{ t.impleEndDate }}</td>
+                        <td>{{ t.evaResult }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+            }
+
+            <!-- ===== 14014295: Khen thưởng / Kỷ luật ===== -->
+            @case ('14014295') {
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.Reward_INFORMATION', 'Thông tin khen thưởng') }}</h3>
+                <nz-table #rwTable nzSize="small" nzBordered [nzData]="detail().rewardList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.praise_prize', 'Loại khen thưởng') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.praise_prize_date', 'Ngày khen thưởng') }}</th>
+                      <th>{{ i18n.t('ess.empInfo.awarding_authority', 'Cơ quan khen thưởng') }}</th>
+                      <th>{{ i18n.t('ess.empInfo.bonus', 'Tiền thưởng') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (r of rwTable.data; track $index) {
+                      <tr>
+                        <td>{{ r.rewardTypeName }}</td>
+                        <td>{{ r.rewardDate }}</td>
+                        <td>{{ r.rewardCnpy }}</td>
+                        <td>{{ r.reward }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.Discipline_INFORMATION', 'Thông tin kỷ luật') }}</h3>
+                <nz-table #pnTable nzSize="small" nzBordered [nzData]="detail().punishmentList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.punishment_day', 'Ngày kỷ luật') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.punishment_code', 'Hình thức kỷ luật') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.relieve_day', 'Ngày xóa kỷ luật') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.punishment_organ_name', 'Cơ quan kỷ luật') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.pay_cut_start_date', 'Ngày bắt đầu giảm lương') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.pay_cut_end_date', 'Ngày kết thúc giảm lương') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (x of pnTable.data; track $index) {
+                      <tr>
+                        <td>{{ x.punishDate }}</td>
+                        <td>{{ x.punishCodeName }}</td>
+                        <td>{{ x.releaseDate }}</td>
+                        <td>{{ x.punishDepartment }}</td>
+                        <td>{{ x.paycutStartDate }}</td>
+                        <td>{{ x.paycutEndDate }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+            }
+
+            <!-- ===== 14014296: Đánh giá ===== -->
+            @case ('14014296') {
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.empinfo.Evaluation_items', 'Kết quả đánh giá') }}</h3>
+                <nz-table #evsTable nzSize="small" nzBordered [nzData]="detail().evsList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.empinfo.Evaluation_year', 'Năm đánh giá') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.January', 'Tháng 1') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.February', 'Tháng 2') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.March', 'Tháng 3') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.April', 'Tháng 4') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.May', 'Tháng 5') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.June', 'Tháng 6') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.July', 'Tháng 7') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.August', 'Tháng 8') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.September', 'Tháng 9') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.October', 'Tháng 10') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.November', 'Tháng 11') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.December', 'Tháng 12') }}</th>
+                      <th>{{ i18n.t('hr.viewEvaluate.title.EV_ABIL', 'Năng lực') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of evsTable.data; track $index) {
+                      <tr>
+                        <td class="pie-center">{{ row.evsYear }}</td>
+                        @for (m of evsMonths; track m) {
+                          <td class="pie-center">{{ evsValue(row, m) }}</td>
+                        }
+                        <td class="pie-center">{{ evsValue(row, 13) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+            }
+
+            <!-- ===== 14014297: Sự việc đặc biệt ===== -->
+            @case ('14014297') {
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('ar.viewEmpInfoListTanchu.TEJISHIXIANG.b', 'Sự việc đặc biệt') }}</h3>
+                <nz-table #smTable nzSize="small" nzBordered [nzData]="detail().specialMatterList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('inct.salesman.createTime', 'Ngày đăng ký') }}</th>
+                      <th>{{ i18n.t('hr.hrm.empinfo.INFOR_DIS_CODE.Z', 'Phân loại') }}</th>
+                      <th>{{ i18n.t('hr.hrm.empinfo.GENERATION_TITLE.Z', 'Tiêu đề') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người cập nhật') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Ngày cập nhật') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (s of smTable.data; track $index) {
+                      <tr>
+                        <td>{{ s.registrationDate }}</td>
+                        <td>{{ s.inforDisName }}</td>
+                        <td>{{ s.generationTitle }}</td>
+                        <td>{{ s.updatedBy }} {{ s.updatedIp }}</td>
+                        <td>{{ s.updateDate }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+            }
+
+            <!-- ===== 14014298: Giấy tờ ===== -->
+            @case ('14014298') {
+              <div class="pie-panel">
+                <h3 class="pie-panel-title">{{ i18n.t('hrm.recruitManage.DOCUMENT_information', 'Thông tin giấy tờ') }}</h3>
+                <nz-table #ppTable nzSize="small" nzBordered [nzData]="detail().passportList" [nzShowPagination]="false" [nzFrontPagination]="false">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('hrm.recruitManage.IDCARD_PNAME', 'Họ tên') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.FAM_TYPE_CODE_NAME', 'Quan hệ') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.IDCARD_NAME', 'Loại giấy tờ') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.IDCARD_NO', 'Số giấy tờ') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.IDCARD_ENDTIME', 'Ngày hết hạn') }}</th>
+                      <th>{{ i18n.t('hrm.recruitManage.OFFICE_CODE', 'Nơi cấp') }}</th>
+                      <th>{{ i18n.t('hrm.empinfo.REMARK', 'Ghi chú') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (x of ppTable.data; track $index) {
+                      <tr>
+                        <td>{{ x.relationName }}</td>
+                        <td>{{ x.relation }}</td>
+                        <td>{{ x.certificateTypeName }}</td>
+                        <td>{{ x.certificateNum }}</td>
+                        <td>{{ x.certificateDate }}</td>
+                        <td>{{ x.officeName }}</td>
+                        <td>{{ x.remark }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </div>
+            }
           }
-        </div>
-        <nz-descriptions [nzColumn]="2" nzBordered nzSize="small" class="pie-info-descriptions">
-          <nz-descriptions-item [nzTitle]="i18n.t('common.empName', 'Họ tên')">{{ p.localName }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('common.empId', 'Mã nhân viên')">{{ p.empId }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('common.deptName', 'Phòng ban')">{{ p.deptName }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('common.position', 'Chức vụ')">{{ p.dutyName }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('vdp.detail.jobTitle', 'Chức danh')">{{ p.positionNoName }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('vpie.field.salaryGrade', 'Bậc lương')">{{ p.postGradeName }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('common.empType', 'Loại nhân viên')">{{ p.postFamilyName }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('vdp.card.dept', 'Trưởng phòng')">{{ p.headDepartment }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('vdp.detail.dateStarted', 'Ngày vào làm')">{{ p.dateStarted }}</nz-descriptions-item>
-          <nz-descriptions-item [nzTitle]="i18n.t('vdp.card.workDuration', 'Thời gian làm việc')">{{ calcWorkDuration(p.dateStarted) }}</nz-descriptions-item>
-        </nz-descriptions>
-      </div>
-    }
-  </nz-card>
-
-  <nz-card class="pie-tabs-card">
-    <nz-tabs (nzSelectChange)="onTabChange($event.index)">
-      <nz-tab [nzTitle]="i18n.t('vpie.tab.basicInfo', 'Thông tin cơ bản')">
-        <nz-collapse [nzBordered]="false" class="pie-collapse">
-          <nz-collapse-panel id="pie-panel-personal" [nzHeader]="i18n.t('vpie.section.personalInfo', 'Thông tin cá nhân')" [nzActive]="true">
-            @if (profile(); as p) {
-              <nz-descriptions [nzColumn]="4" nzBordered nzSize="small">
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.idcardNo', 'CMND')">{{ p.idcardNo }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.idcardDate', 'Ngày cấp')">{{ formatDate(p.idcardStartDate) }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.issuingAuthority', 'Nơi cấp')">{{ p.issuingAuthority }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.houseTp', 'Hộ khẩu')">{{ p.houseTp }}</nz-descriptions-item>
-
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.dob', 'Ngày sinh')">{{ formatDate(p.dob) }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.age', 'Độ tuổi')">{{ calcAge(p.dob) }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.birthPlace', 'Nơi sinh')">{{ p.regPlace }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.gender', 'Giới tính')">{{ p.sexName }}</nz-descriptions-item>
-
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.education', 'Trình độ học vấn')">{{ p.finalDegreeName }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.nationality', 'Quốc tịch')">{{ p.nationalityName }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.ethnicity', 'Dân tộc')">{{ p.nationName }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.phone', 'Điện thoại')">{{ p.cellphone }}</nz-descriptions-item>
-
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.email', 'Email')">{{ p.email }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.maritalStatus', 'Tình trạng hôn nhân')">{{ p.maritalStatusName }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.weddingDate', 'Ngày kết hôn')">{{ formatDate(p.weddingDate) }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.existSingle', 'EagleM')">{{ p.existSingle }}</nz-descriptions-item>
-
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.eagleMId', 'EagleM ID')">{{ p.singId }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.companyPhone', 'Điện thoại công ty')">{{ p.companyPhone }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.companyEmail', 'Email công ty')">{{ p.emailSecond }}</nz-descriptions-item>
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.homePhone', 'Điện thoại gia đình')">{{ p.homePhone }}</nz-descriptions-item>
-
-                <nz-descriptions-item [nzTitle]="i18n.t('epi.field.residence', 'Chỗ ở')">{{ p.residentialDistinction }}</nz-descriptions-item>
-              </nz-descriptions>
-            }
-          </nz-collapse-panel>
-
-          <nz-collapse-panel id="pie-panel-emergency" [nzHeader]="i18n.t('epi.section.emergency', 'Liên hệ khẩn cấp')" [nzActive]="true">
-            <nz-table id="pie-emergency-table" [nzData]="emergencyList()" [nzShowPagination]="false" nzSize="small">
-              <thead>
-                <tr>
-                  <th>{{ i18n.t('epi.field.relationship', 'Quan hệ') }}</th>
-                  <th>{{ i18n.t('epi.field.fullName', 'Họ tên') }}</th>
-                  <th>{{ i18n.t('epi.field.phone', 'Điện thoại') }}</th>
-                  <th>{{ i18n.t('vpie.field.phone2', 'Điện thoại 2') }}</th>
-                  <th>{{ i18n.t('epi.field.email', 'Email') }}</th>
-                  <th class="pie-col-center">{{ i18n.t('epi.field.primaryContact', 'Liên hệ chính') }}</th>
-                  <th>{{ i18n.t('epi.field.address', 'Địa chỉ') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of emergencyList(); track $index) {
-                  <tr>
-                    <td>{{ item.emerTypeName || item.emerTypeCode }}</td>
-                    <td>{{ item.emerName }}</td>
-                    <td>{{ item.emerPhone }}</td>
-                    <td>{{ item.emerPhoneSecond }}</td>
-                    <td>{{ item.emerEmail }}</td>
-                    <td class="pie-col-center">
-                      <input type="checkbox" disabled [checked]="item.isEmergencyAddress === '1' || item.mainLiaisonOffice === 'Y'" />
-                    </td>
-                    <td>{{ item.emerAddress }}</td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="7" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-                  </tr>
-                }
-              </tbody>
-            </nz-table>
-          </nz-collapse-panel>
-
-          <nz-collapse-panel id="pie-panel-address" [nzHeader]="i18n.t('epi.section.address', 'Loại địa chỉ')" [nzActive]="true">
-            <nz-table id="pie-address-table" [nzData]="addressList()" [nzShowPagination]="false" nzSize="small">
-              <thead>
-                <tr>
-                  <th>{{ i18n.t('epi.field.addressType', 'Loại địa chỉ') }}</th>
-                  <th>{{ i18n.t('epi.field.effectiveDate', 'Ngày hiệu lực') }}</th>
-                  <th>{{ i18n.t('epi.field.address', 'Địa chỉ') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of addressList(); track $index) {
-                  <tr>
-                    <td>{{ item.addressTypeName || item.addressType }}</td>
-                    <td>{{ formatDate(item.effectiveStartDate) }}</td>
-                    <td>{{ item.addressContent }}</td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="3" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-                  </tr>
-                }
-              </tbody>
-            </nz-table>
-          </nz-collapse-panel>
-
-          <nz-collapse-panel id="pie-panel-family" [nzHeader]="i18n.t('epi.section.family', 'Thông tin gia đình')" [nzActive]="true">
-            <nz-table id="pie-family-table" [nzData]="familyList()" [nzShowPagination]="false" nzSize="small">
-              <thead>
-                <tr>
-                  <th>{{ i18n.t('epi.field.relationship', 'Quan hệ') }}</th>
-                  <th>{{ i18n.t('epi.field.fullName', 'Họ tên') }}</th>
-                  <th>{{ i18n.t('epi.field.dob', 'Ngày sinh') }}</th>
-                  <th>{{ i18n.t('epi.field.gender', 'Giới tính') }}</th>
-                  <th>{{ i18n.t('epi.field.phone', 'Điện thoại') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of familyList(); track $index) {
-                  <tr>
-                    <td>{{ item.famTypeName || item.famTypeCode }}</td>
-                    <td>{{ item.famName }}</td>
-                    <td>{{ formatDate(item.famBorndate) }}</td>
-                    <td>{{ item.genderName }}</td>
-                    <td>{{ item.famPhone }}</td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-                  </tr>
-                }
-              </tbody>
-            </nz-table>
-          </nz-collapse-panel>
-        </nz-collapse>
-      </nz-tab>
-
-      <nz-tab [nzTitle]="i18n.t('vpie.tab.workInfo', 'Thông tin công việc')">
-        <h4 class="pie-section-title">{{ i18n.t('vdp.detail.insideProcess', 'Quá trình nội bộ') }}</h4>
-        <nz-table id="pie-inside-table" [nzData]="insideExperienceList()" [nzLoading]="insideExperienceLoading()" [nzShowPagination]="false" nzSize="small">
-          <thead>
-            <tr>
-              <th nzWidth="60px" class="pie-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-              <th nzWidth="140px" class="pie-col-center">{{ i18n.t('common.startDate', 'Ngày bắt đầu') }}</th>
-              <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
-              <th>{{ i18n.t('vdp.detail.mainBusiness', 'Nghiệp vụ chính') }}</th>
-              <th>{{ i18n.t('vdp.detail.jobTitle', 'Chức danh') }}</th>
-              <th>{{ i18n.t('vdp.detail.transType', 'Loại điều chuyển') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of insideExperienceList(); track $index; let idx = $index) {
-              <tr>
-                <td class="pie-col-center">{{ idx + 1 }}</td>
-                <td class="pie-col-center">{{ item.startDate }}</td>
-                <td>{{ item.deptName }}</td>
-                <td>{{ item.mainBusiness }}</td>
-                <td>{{ item.postGrade }}</td>
-                <td>{{ item.transCode }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-      </nz-tab>
-
-      <nz-tab [nzTitle]="i18n.t('vpie.tab.education', 'Quá trình học tập')">
-        <nz-table id="pie-education-table" [nzData]="educationList()" [nzLoading]="educationLoading()" [nzShowPagination]="false" nzSize="small">
-          <thead>
-            <tr>
-              <th nzWidth="60px" class="pie-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-              <th>{{ i18n.t('epi.field.education', 'Trình độ') }}</th>
-              <th>{{ i18n.t('vpie.field.gradSchool', 'Trường') }}</th>
-              <th>{{ i18n.t('epi.field.birthPlace', 'Chuyên ngành') }}</th>
-              <th nzWidth="130px" class="pie-col-center">{{ i18n.t('common.startDate', 'Ngày bắt đầu') }}</th>
-              <th nzWidth="130px" class="pie-col-center">{{ i18n.t('common.endDate', 'Ngày kết thúc') }}</th>
-              <th>{{ i18n.t('common.remark', 'Ghi chú') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of educationList(); track $index; let idx = $index) {
-              <tr>
-                <td class="pie-col-center">{{ idx + 1 }}</td>
-                <td>{{ item.degreeName || item.degreeCode }}</td>
-                <td>{{ item.institutionName }}</td>
-                <td>{{ item.subject }}</td>
-                <td class="pie-col-center">{{ formatDate(item.startDate) }}</td>
-                <td class="pie-col-center">{{ formatDate(item.endDate) }}</td>
-                <td>{{ item.remark }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-      </nz-tab>
-
-      <nz-tab [nzTitle]="i18n.t('vpie.tab.reward', 'Khen thưởng/Kỷ luật')">
-        <h4 class="pie-section-title">{{ i18n.t('common.reward', 'Khen thưởng') }}</h4>
-        <nz-table id="pie-reward-table" [nzData]="rewardList()" [nzLoading]="rewardPunishmentLoading()" [nzShowPagination]="false" nzSize="small">
-          <thead>
-            <tr>
-              <th nzWidth="60px" class="pie-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-              <th nzWidth="130px" class="pie-col-center">{{ i18n.t('vpie.reward.date', 'Ngày khen thưởng') }}</th>
-              <th>{{ i18n.t('vpie.reward.type', 'Loại hình khen thưởng') }}</th>
-              <th>{{ i18n.t('vpie.reward.content', 'Nội dung khen thưởng') }}</th>
-              <th>{{ i18n.t('vpie.reward.agency', 'Cơ quan khen thưởng') }}</th>
-              <th>{{ i18n.t('common.remark', 'Ghi chú') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of rewardList(); track $index; let idx = $index) {
-              <tr>
-                <td class="pie-col-center">{{ idx + 1 }}</td>
-                <td class="pie-col-center">{{ formatDate(item.rewardDate) }}</td>
-                <td>{{ item.rewardType || item.rewardTypeCode }}</td>
-                <td>{{ item.reward }}</td>
-                <td>{{ item.rewardCnpy }}</td>
-                <td>{{ item.remarks }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-
-        <h4 class="pie-section-title pie-section-title-spaced">{{ i18n.t('common.punishment', 'Kỷ luật') }}</h4>
-        <nz-table id="pie-punishment-table" [nzData]="punishmentList()" [nzLoading]="rewardPunishmentLoading()" [nzShowPagination]="false" nzSize="small">
-          <thead>
-            <tr>
-              <th nzWidth="60px" class="pie-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-              <th nzWidth="130px" class="pie-col-center">{{ i18n.t('vpie.punish.date', 'Ngày kỷ luật') }}</th>
-              <th>{{ i18n.t('vpie.punish.type', 'Loại kỷ luật') }}</th>
-              <th>{{ i18n.t('vpie.punish.reason', 'Lý do') }}</th>
-              <th nzWidth="130px" class="pie-col-center">{{ i18n.t('vpie.punish.releaseDate', 'Ngày hết hạn') }}</th>
-              <th>{{ i18n.t('vpie.punish.department', 'Bộ phận kỷ luật') }}</th>
-              <th>{{ i18n.t('common.remark', 'Ghi chú') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of punishmentList(); track $index; let idx = $index) {
-              <tr>
-                <td class="pie-col-center">{{ idx + 1 }}</td>
-                <td class="pie-col-center">{{ formatDate(item.punishDate) }}</td>
-                <td>{{ item.punishCode }}</td>
-                <td>{{ item.punishReason }}</td>
-                <td class="pie-col-center">{{ formatDate(item.releaseDate) }}</td>
-                <td>{{ item.punishDepartment }}</td>
-                <td>{{ item.remarks }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-      </nz-tab>
-
-      <nz-tab [nzTitle]="i18n.t('vpie.tab.evaluation', 'Thông tin đánh giá')">
-        <nz-table id="pie-evaluation-table" [nzData]="evsObjectList()" [nzLoading]="evsObjectLoading()" [nzShowPagination]="false" nzSize="small">
-          <thead>
-            <tr>
-              <th nzWidth="60px" class="pie-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-              <th class="pie-col-center">{{ i18n.t('vpie.eval.year', 'Năm đánh giá') }}</th>
-              <th>{{ i18n.t('vpie.eval.cycle', 'Kỳ đánh giá') }}</th>
-              <th>{{ i18n.t('vpie.eval.type', 'Loại đánh giá') }}</th>
-              <th>{{ i18n.t('vpie.eval.group', 'Nhóm đánh giá') }}</th>
-              <th class="pie-col-center">{{ i18n.t('vpie.eval.grade', 'Kết quả') }}</th>
-              <th>{{ i18n.t('vpie.eval.affirmContent', 'Nội dung xác nhận') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of evsObjectList(); track $index; let idx = $index) {
-              <tr>
-                <td class="pie-col-center">{{ idx + 1 }}</td>
-                <td class="pie-col-center">{{ item.evsYear }}</td>
-                <td>{{ item.evsCycleName }}</td>
-                <td>{{ item.evsTypeName }}</td>
-                <td>{{ item.evsGroupName }}</td>
-                <td class="pie-col-center">{{ item.finalGrade }}</td>
-                <td>{{ item.finalAffirmContent }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-      </nz-tab>
-
-      <nz-tab [nzTitle]="i18n.t('vpie.tab.special', 'Ghi chép đặc biệt')">
-        <nz-table id="pie-special-table" [nzData]="specialMatterList()" [nzLoading]="specialMatterLoading()" [nzShowPagination]="false" nzSize="small">
-          <thead>
-            <tr>
-              <th nzWidth="60px" class="pie-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-              <th nzWidth="130px" class="pie-col-center">{{ i18n.t('vpie.special.regDate', 'Ngày đăng ký') }}</th>
-              <th>{{ i18n.t('vpie.special.type', 'Loại') }}</th>
-              <th>{{ i18n.t('vpie.special.title', 'Tiêu đề') }}</th>
-              <th>{{ i18n.t('vpie.special.content', 'Nội dung') }}</th>
-              <th nzWidth="130px" class="pie-col-center">{{ i18n.t('common.startDate', 'Ngày bắt đầu') }}</th>
-              <th nzWidth="130px" class="pie-col-center">{{ i18n.t('common.endDate', 'Ngày kết thúc') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of specialMatterList(); track $index; let idx = $index) {
-              <tr>
-                <td class="pie-col-center">{{ idx + 1 }}</td>
-                <td class="pie-col-center">{{ formatDate(item.registrationDate) }}</td>
-                <td>{{ item.inforDisCode }}</td>
-                <td>{{ item.generationTitle }}</td>
-                <td>{{ item.specialContent }}</td>
-                <td class="pie-col-center">{{ formatDate(item.startDate) }}</td>
-                <td class="pie-col-center">{{ formatDate(item.endDate) }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="pie-col-center">{{ i18n.t('vpie.msg.noData', 'Không có dữ liệu') }}</td>
-              </tr>
-            }
-          </tbody>
-        </nz-table>
-      </nz-tab>
+        </nz-tab>
+      }
     </nz-tabs>
-  </nz-card>
+  </nz-spin>
+
+  <!-- Popup chọn nhân viên (thay viewEmpInfoListTanchu) -->
+  <nz-modal
+    [nzVisible]="searchVisible()"
+    (nzOnCancel)="searchVisible.set(false)"
+    [nzTitle]="i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã NV/Họ tên')"
+    [nzFooter]="null"
+    nzWidth="800px"
+  >
+    <ng-container *nzModalContent>
+      <nz-table #empTable id="pie-emp-table" nzSize="small" nzBordered [nzData]="searchResults()" [nzPageSize]="10">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</th>
+            <th>{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
+            <th>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</th>
+            <th>{{ i18n.t('hrm.contract.POSITION_NO', 'Chức vụ') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of empTable.data; track e.personId) {
+            <tr class="pie-emp-row" (click)="pickEmployee(e)">
+              <td>{{ e.empId }}</td>
+              <td>{{ e.localName }}</td>
+              <td>{{ e.deptName }}</td>
+              <td>{{ e.positionName || e.position }}</td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+    </ng-container>
+  </nz-modal>
 </div>

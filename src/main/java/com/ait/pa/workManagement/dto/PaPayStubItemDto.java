@@ -18,4 +18,6 @@ public class PaPayStubItemDto {
     private Integer orderNo;
     private String createBy;
     private String createDate;
+    private String remark;
+    private String itemParam;
 }

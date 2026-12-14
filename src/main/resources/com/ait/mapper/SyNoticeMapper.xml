@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- Thông báo / Góp ý - khiếu nại / Xác nhận dữ liệu cá nhân - port từ namespace "sys.notice" (sqlNoticeInfo.xml) dự án cũ. -->
+<mapper namespace="com.ait.sy.notice.mapper.SyNoticeMapper">
+
+    <resultMap id="NoticeResultMap" type="com.ait.sy.notice.dto.SyNoticeDto">
+        <result property="id" column="ID"/>
+        <result property="title" column="TITLE"/>
+        <result property="content" column="CONTENT" jdbcType="CLOB" javaType="java.lang.String"/>
+        <result property="contentShort" column="CONTENT_SHORT"/>
+        <result property="orderNo" column="ORDERNO"/>
+        <result property="fromDate" column="FROM_DATE"/>
+        <result property="toDate" column="TO_DATE"/>
+        <result property="cpnyId" column="CPNY_ID"/>
+        <result property="legalPerson" column="LEGAL_PERSON"/>
+        <result property="colorFlag" column="COLOR_FLAG"/>
+        <result property="activity" column="ACTIVITY"/>
+    </resultMap>
+
+    <resultMap id="NoticeFileResultMap" type="com.ait.sy.notice.dto.SyNoticeFileDto">
+        <result property="fileNo" column="FILE_NO"/>
+        <result property="fileUrl" column="FILE_URL"/>
+        <result property="fileName" column="FILE_NAME"/>
+    </resultMap>
+
+    <resultMap id="FeedbackResultMap" type="com.ait.sy.notice.dto.SyFeedbackComplaintDto">
+        <result property="feedbackId" column="FEEDBACK_ID"/>
+        <result property="title" column="TITLE"/>
+        <result property="feedbackType" column="FEEDBACK_TYPE"/>
+        <result property="feedbackTypeName" column="FEEDBACK_TYPE_NAME"/>
+        <result property="content" column="CONTENT"/>
+        <result property="createDate" column="CREATE_DATE"/>
+        <result property="createdBy" column="CREATED_BY"/>
+        <result property="createdName" column="CREATED_NAME"/>
+    </resultMap>
+
+    <resultMap id="PersonalDataConfirmResultMap" type="com.ait.sy.notice.dto.SyPersonalDataConfirmDto">
+        <result property="personId" column="PERSON_ID"/>
+        <result property="empId" column="EMPID"/>
+        <result property="localName" column="LOCAL_NAME"/>
+        <result property="positionName" column="POSITION_NAME"/>
+        <result property="team" column="TEAM"/>
+        <result property="part" column="PART"/>
+        <result property="cell" column="CELL"/>
+        <result property="confirmDate" column="CONFIRM_DATE"/>
+        <result property="ip" column="IP"/>
+    </resultMap>
+
+    <!-- ===================== Thông báo ===================== -->
+
+    <!-- Port từ select "getNoticeInfo" (menuNo = 2505, chỉ ACTIVITY = 1) và "getNoticeInfo1" (sqlNoticeInfo.xml) dự án cũ.
+         CONTENT rút gọn 30 ký tự + "...." giống NoticeManageSer#printClob (bỏ thẻ HTML để không vỡ lưới). -->
+    <select id="selectNoticeList" resultMap="NoticeResultMap">
+        SELECT TO_CHAR(T.ID) ID,
+               T.TITLE,
+               SUBSTR(REGEXP_REPLACE(DBMS_LOB.SUBSTR(T.CONTENT, 2000, 1), '&lt;[^&gt;]+&gt;', ''), 1, 30) || '....' CONTENT_SHORT,
+               TO_CHAR(T.ORDERNO) ORDERNO,
+               TO_CHAR(T.FROM_DATE, 'DD/MM/YYYY') FROM_DATE,
+               TO_CHAR(T.TO_DATE, 'DD/MM/YYYY') TO_DATE,
+               T.CPNY_ID,
+               <choose>
+                   <when test="superUser">T.CPNY_ID</when>
+                   <otherwise>#{cpnyId, jdbcType=VARCHAR}</otherwise>
+               </choose> LEGAL_PERSON,
+               T.COLOR_FLAG,
+               TO_CHAR(T.ACTIVITY) ACTIVITY
+          FROM NOTICE_INFO T
+         WHERE 1 = 1
+        <if test="activeOnly">
+           AND T.ACTIVITY = '1'
+        </if>
+        <if test="fromDate != null and fromDate != ''">
+           AND T.FROM_DATE &gt; TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="toDate != null and toDate != ''">
+           AND T.TO_DATE &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="title != null and title != ''">
+           AND UPPER(T.TITLE) LIKE '%' || UPPER(#{title, jdbcType=VARCHAR}) || '%'
+        </if>
+        <if test="content != null and content != ''">
+           AND UPPER(DBMS_LOB.SUBSTR(T.CONTENT, 4000, 1)) LIKE '%' || UPPER(#{content, jdbcType=VARCHAR}) || '%'
+        </if>
+        <!-- Không phải super user: chỉ xem thông báo của công ty mình (NoticeManageSerImpl#getNoticeInfo bản cũ). -->
+        <if test="!superUser">
+           AND T.CPNY_ID LIKE '%' || #{cpnyId, jdbcType=VARCHAR} || '%'
+        </if>
+         ORDER BY T.CREATE_DATE DESC
+    </select>
+
+    <!-- Port từ select "getNoticeInfoById" (sqlNoticeInfo.xml) dự án cũ. -->
+    <select id="selectNoticeById" resultMap="NoticeResultMap">
+        SELECT TO_CHAR(T.ID) ID,
+               T.TITLE,
+               T.CONTENT,
+               TO_CHAR(T.ORDERNO) ORDERNO,
+               TO_CHAR(T.FROM_DATE, 'DD/MM/YYYY') FROM_DATE,
+               TO_CHAR(T.TO_DATE, 'DD/MM/YYYY') TO_DATE,
+               T.CPNY_ID,
+               T.COLOR_FLAG,
+               TO_CHAR(T.ACTIVITY) ACTIVITY
+          FROM NOTICE_INFO T
+         WHERE T.ACTIVITY = '1'
+           AND TO_CHAR(T.ID) = #{id, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ select "getEssFileList" (sqlInfoApplyLeave.xml) dự án cũ với APPLY_TYPE = 'notice'. -->
+    <select id="selectNoticeFiles" resultMap="NoticeFileResultMap">
+        SELECT TO_CHAR(FILE_NO) FILE_NO,
+               FILE_URL,
+               FILE_NAME
+          FROM ESS_FILE
+         WHERE APPLY_TYPE = 'notice'
+           AND APPLY_NO = #{id, jdbcType=VARCHAR}
+           AND NVL(ACTIVITY, 1) = 1
+         ORDER BY FILE_NO
+    </select>
+
+    <!-- Port từ select "getNoticeInfoSeq" (sqlNoticeInfo.xml) dự án cũ. -->
+    <select id="selectNoticeSeq" resultType="String">
+        SELECT TO_CHAR(NOTICE_INFO_SEQ.NEXTVAL) FROM DUAL
+    </select>
+
+    <!-- Port từ insert "insertNoticeInfo" (sqlNoticeInfo.xml) dự án cũ - CPNY_ID = công ty đăng nhập, COLOR_FLAG = 0 như form cũ. -->
+    <insert id="insertNotice">
+        INSERT INTO NOTICE_INFO
+               (ID, TITLE, CONTENT, ORDERNO, CPNY_ID, FROM_DATE, TO_DATE, ACTIVITY,
+                CREATE_DATE, CREATED_BY, COLOR_FLAG)
+        VALUES (#{id, jdbcType=VARCHAR},
+                #{req.title, jdbcType=VARCHAR},
+                #{req.content, jdbcType=CLOB},
+                #{req.orderNo, jdbcType=VARCHAR},
+                #{cpnyId, jdbcType=VARCHAR},
+                TO_DATE(#{req.fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+                TO_DATE(#{req.toDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+                1,
+                SYSDATE,
+                #{adminID, jdbcType=VARCHAR},
+                '0')
+    </insert>
+
+    <!-- Port từ update "updateNoticeInfo" (sqlNoticeInfo.xml) dự án cũ. Bản cũ có ô Thứ tự trên form nhưng SQL
+         không cập nhật ORDERNO - bản mới cập nhật luôn. FILE_NAME/FILE_URL giữ nguyên (bản cũ ghi đè rỗng;
+         file đính kèm quản lý qua ESS_FILE). -->
+    <update id="updateNotice">
+        UPDATE NOTICE_INFO T
+           SET T.TITLE       = #{req.title, jdbcType=VARCHAR},
+               T.CONTENT     = #{req.content, jdbcType=CLOB},
+               T.ORDERNO     = #{req.orderNo, jdbcType=VARCHAR},
+               T.FROM_DATE   = TO_DATE(#{req.fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               T.TO_DATE     = TO_DATE(#{req.toDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               T.CPNY_ID     = #{cpnyId, jdbcType=VARCHAR},
+               T.UPDATE_DATE = SYSDATE,
+               T.UPDATED_BY  = #{adminID, jdbcType=VARCHAR}
+         WHERE TO_CHAR(T.ID) = #{req.id, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ delete "delNoticeInfo" (sqlNoticeInfo.xml) dự án cũ. -->
+    <delete id="deleteNotice">
+        DELETE FROM NOTICE_INFO T WHERE TO_CHAR(T.ID) = #{id, jdbcType=VARCHAR}
+    </delete>
+
+    <!-- Bản cũ xóa file theo APPLY_TYPE '0303' (deleteBadArchivesFilesInfo); file thông báo thực tế lưu APPLY_TYPE 'notice'. -->
+    <update id="deactivateNoticeFilesByNotice">
+        UPDATE ESS_FILE
+           SET ACTIVITY = 0,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}
+         WHERE APPLY_TYPE IN ('notice', '0303')
+           AND APPLY_NO = #{id, jdbcType=VARCHAR}
+    </update>
+
+    <update id="deactivateNoticeFile">
+        UPDATE ESS_FILE
+           SET ACTIVITY = 0,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}
+         WHERE FILE_NO = #{fileNo, jdbcType=VARCHAR}
+           AND APPLY_TYPE = 'notice'
+    </update>
+
+    <!-- Port từ insert "addViewVideoCount" (sqlNoticeInfo.xml) dự án cũ. -->
+    <insert id="insertVideoView">
+        INSERT INTO SY_VIDEO_VIEW (VIDEO_SEQ, PERSON_ID, VIEW_IP, VIEW_DATE)
+        VALUES (SY_VIDEO_VIEW_SEQ.NEXTVAL,
+                #{adminID, jdbcType=VARCHAR},
+                #{adminIP, jdbcType=VARCHAR},
+                SYSDATE)
+    </insert>
+
+    <!-- Tương đương AuthorityUtil#isSuperUser (dự án cũ): người đăng nhập thuộc nhóm quyền super user. -->
+    <select id="countUserRoleGroups" resultType="int">
+        SELECT COUNT(*)
+          FROM SY_USER U, SY_USER_RELATION R, SY_ROLE_GROUP RO
+         WHERE U.USER_NO = R.USER_NO
+           AND R.ROLE_GROUP_NO = RO.ROLE_GROUP_NO
+           AND R.ACTIVITY = 1
+           AND RO.ACTIVITY = 1
+           AND U.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+           AND RO.ROLE_GROUP_ID IN
+        <foreach collection="roleGroupIds" item="rid" open="(" separator="," close=")">
+            #{rid, jdbcType=VARCHAR}
+        </foreach>
+    </select>
+
+    <!-- ===================== Góp ý / khiếu nại ===================== -->
+
+    <!-- Port từ insert "insertFeedback" (sqlNoticeInfo.xml) dự án cũ. -->
+    <insert id="insertFeedback">
+        INSERT INTO SY_FEEDBACK
+               (FEEDBACK_ID, FEEDBACK_TYPE, FEEDBACK_TITLE, FEEDBACK_CONTENT, ACTIVITY,
+                CREATE_DATE, CREATED_IP, CREATED_BY)
+        VALUES (TO_CHAR(SY_FEEDBACK_SEQ.NEXTVAL),
+                #{feedbackType, jdbcType=VARCHAR},
+                #{title, jdbcType=VARCHAR},
+                #{content, jdbcType=VARCHAR},
+                1,
+                SYSDATE,
+                #{adminIP, jdbcType=VARCHAR},
+                #{adminID, jdbcType=VARCHAR})
+    </insert>
+
+    <!-- Port từ select "getFeedbackList" (sqlNoticeInfo.xml) dự án cũ. -->
+    <select id="selectFeedbackList" resultMap="FeedbackResultMap">
+        SELECT T.FEEDBACK_ID,
+               T.FEEDBACK_TITLE TITLE,
+               T.FEEDBACK_TYPE,
+               GET_GLOBAL_NAME(T.FEEDBACK_TYPE, #{lang, jdbcType=VARCHAR}) FEEDBACK_TYPE_NAME,
+               T.FEEDBACK_CONTENT CONTENT,
+               TO_CHAR(T.CREATE_DATE, 'DD/MM/YYYY HH24:MI') CREATE_DATE,
+               T.CREATED_BY,
+               H.LOCAL_NAME CREATED_NAME
+          FROM SY_FEEDBACK T, HR_EMPLOYEE H
+         WHERE T.ACTIVITY = '1'
+           AND T.CREATED_BY = H.PERSON_ID
+        <if test="title != null and title != ''">
+           AND UPPER(T.FEEDBACK_TITLE) LIKE '%' || UPPER(#{title, jdbcType=VARCHAR}) || '%'
+        </if>
+        <if test="feedbackType != null and feedbackType != ''">
+           AND T.FEEDBACK_TYPE = #{feedbackType, jdbcType=VARCHAR}
+        </if>
+        <if test="fromDate != null and fromDate != ''">
+           AND T.CREATE_DATE &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="toDate != null and toDate != ''">
+           AND T.CREATE_DATE &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'DD/MM/YYYY') + 1
+        </if>
+         ORDER BY T.CREATE_DATE DESC
+    </select>
+
+    <!-- Port từ select "getFeedbackById" (sqlNoticeInfo.xml) dự án cũ. -->
+    <select id="selectFeedbackById" resultMap="FeedbackResultMap">
+        SELECT T.FEEDBACK_ID,
+               T.FEEDBACK_TITLE TITLE,
+               T.FEEDBACK_TYPE,
+               GET_GLOBAL_NAME(T.FEEDBACK_TYPE, #{lang, jdbcType=VARCHAR}) FEEDBACK_TYPE_NAME,
+               T.FEEDBACK_CONTENT CONTENT,
+               TO_CHAR(T.CREATE_DATE, 'DD/MM/YYYY HH24:MI') CREATE_DATE,
+               T.CREATED_BY,
+               H.LOCAL_NAME CREATED_NAME
+          FROM SY_FEEDBACK T, HR_EMPLOYEE H
+         WHERE T.CREATED_BY = H.PERSON_ID
+           AND T.FEEDBACK_ID = #{id, jdbcType=VARCHAR}
+    </select>
+
+    <!-- ===================== Xác nhận đồng ý xử lý dữ liệu cá nhân ===================== -->
+
+    <sql id="personalDataConfirmColumns">
+        SELECT H.PERSON_ID,
+               H.EMPID,
+               H.LOCAL_NAME,
+               GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NAME,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '2'), #{lang, jdbcType=VARCHAR}) TEAM,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3'), #{lang, jdbcType=VARCHAR}) PART,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4'), #{lang, jdbcType=VARCHAR}) CELL,
+               TO_CHAR(SY.PERSONAL_DATA_CONFIRM_DATE, 'DD/MM/YYYY HH24:MI') CONFIRM_DATE,
+               SY.PERSONAL_DATA_CONFIRM_IP IP
+          FROM SY_USER SY, HR_EMPLOYEE H
+         WHERE SY.PERSON_ID = H.PERSON_ID
+           AND H.PERSON_ID NOT LIKE '1111111%'
+    </sql>
+
+    <!-- Port từ select "getPersonalDataConfirmList" (sqlNoticeInfo.xml) dự án cũ. -->
+    <select id="selectPersonalDataConfirmList" resultMap="PersonalDataConfirmResultMap">
+        <include refid="personalDataConfirmColumns"/>
+           AND SY.PERSONAL_DATA_CONFIRM_BY IS NOT NULL
+        <if test="key != null and key != ''">
+           AND (H.EMPID LIKE '%' || #{key, jdbcType=VARCHAR} || '%'
+                OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{key, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="fromDate != null and fromDate != ''">
+           AND SY.PERSONAL_DATA_CONFIRM_DATE &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="toDate != null and toDate != ''">
+           AND SY.PERSONAL_DATA_CONFIRM_DATE &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'DD/MM/YYYY') + 1
+        </if>
+         ORDER BY SY.PERSONAL_DATA_CONFIRM_DATE DESC
+    </select>
+
+    <!-- Port từ select "getPersonalDataConfirmDetail" (sqlNoticeInfo.xml) dự án cũ - nhận nhiều PERSON_ID
+         (thay vòng lặp getPersonalDataConfirmDetailList trong NoticeManageSerImpl). -->
+    <select id="selectPersonalDataConfirmDetails" resultMap="PersonalDataConfirmResultMap">
+        <include refid="personalDataConfirmColumns"/>
+           AND H.PERSON_ID IN
+        <foreach collection="personIds" item="pid" open="(" separator="," close=")">
+            #{pid, jdbcType=VARCHAR}
+        </foreach>
+    </select>
+</mapper>

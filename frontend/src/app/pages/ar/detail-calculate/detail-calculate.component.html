@@ -1,86 +1,99 @@
 <div class="adc-page">
-  <nz-card class="adc-card">
-    <h2 class="adc-title">{{ i18n.t('arCalc.title', 'Tính toán chi tiết') }}</h2>
-    <form nz-form [nzLayout]="'vertical'">
-      <nz-form-item>
-        <nz-form-label>{{ i18n.t('arCalc.calType', 'Phân loại tính toán') }}</nz-form-label>
-        <nz-form-control>
-          <nz-radio-group id="adc-caltype" [ngModel]="caltype()" (ngModelChange)="onCaltypeChange($event)" name="adcCaltype">
-            <label nz-radio-button nzValue="EMP">{{ i18n.t('arCalc.byEmployee', 'Nhân viên') }}</label>
-            <label nz-radio-button nzValue="DEPT">{{ i18n.t('arCalc.byDept', 'Phòng ban') }}</label>
-          </nz-radio-group>
-        </nz-form-control>
-      </nz-form-item>
+  <div class="adc-toolbar">
+    <button id="adc-calculate-btn" nz-button nzType="primary" [nzLoading]="calculating()" (click)="runCalculate()">
+      <span nz-icon nzType="calculator"></span>
+      {{ i18n.t('ar.viewardetailcaculate.title.detailcal', 'Chi tiết tính toán') }}
+    </button>
+  </div>
 
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label nzRequired>{{ i18n.t('common.fromDate', 'Từ ngày') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="adc-from-date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" name="adcFromDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label nzRequired>{{ i18n.t('common.toDate', 'Đến ngày') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="adc-to-date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" name="adcToDate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-      </div>
-
-      @if (caltype() === 'EMP') {
-        <nz-form-item>
-          <nz-form-label nzRequired>{{ i18n.t('arCalc.byEmployee', 'Nhân viên') }}</nz-form-label>
-          <nz-form-control>
-            <div class="adc-emp-field">
-              <input id="adc-person-display" nz-input [ngModel]="personDisplay()" name="adcPersonDisplay" readonly [placeholder]="i18n.t('arCalc.selectEmployee', 'Chọn nhân viên...')" />
-              <button nz-button type="button" (click)="openEmpPicker()"><span nz-icon nzType="search"></span></button>
+  <nz-spin [nzSpinning]="calculating()">
+    <table class="adc-form">
+      <tbody>
+        <tr>
+          <th>{{ i18n.t('ar.viewardetailcaculate.title.caltype', 'Phân loại tính toán') }}</th>
+          <td>
+            <nz-radio-group id="adc-caltype" [ngModel]="caltype()" (ngModelChange)="caltype.set($event)" name="adcCaltype">
+              <label nz-radio nzValue="dept">{{ i18n.t('ar.viewardetailcaculate.title.bydept', 'Phòng ban') }}</label>
+              <label nz-radio nzValue="emp">{{ i18n.t('ar.viewardetailcaculate.title.byperson', 'Nhân viên') }}</label>
+              <label nz-radio nzValue="supervisor">{{ i18n.t('ar.viewardetailcaculate.title.bysupervisior', 'NV chấm công') }}</label>
+            </nz-radio-group>
+          </td>
+        </tr>
+        <tr>
+          <th>{{ i18n.t('ar.viewardetailcaculate.title.caltime', 'Thời gian tính toán') }}</th>
+          <td>
+            <div class="adc-inline">
+              <span>{{ i18n.t('ar.viewshift.title.start', 'Bắt đầu') }}:</span>
+              <nz-date-picker id="adc-from-date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" name="adcFromDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
+              <span>{{ i18n.t('ar.viewshift.title.end', 'Kết thúc') }}:</span>
+              <nz-date-picker id="adc-to-date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" name="adcToDate" nzFormat="dd/MM/yyyy"></nz-date-picker>
             </div>
-          </nz-form-control>
-        </nz-form-item>
-      } @else {
-        <nz-form-item>
-          <nz-form-label nzRequired>{{ i18n.t('arCalc.byDept', 'Phòng ban') }}</nz-form-label>
-          <nz-form-control>
-            <nz-tree-select
-              id="adc-dept"
-              [nzNodes]="deptTreeNodes()"
-              [ngModel]="selectedDeptCode()"
-              (ngModelChange)="selectedDeptCode.set($event)"
-              name="adcDept"
-              nzShowSearch
-              [nzPlaceHolder]="i18n.t('arCalc.selectDept', 'Chọn phòng ban')"
-              style="width: 100%"
-            ></nz-tree-select>
-          </nz-form-control>
-        </nz-form-item>
-        <nz-form-item>
-          <nz-form-control>
-            <label nz-checkbox id="adc-son-dept-flag" [ngModel]="sonDeptFlag()" (ngModelChange)="sonDeptFlag.set($event)" name="adcSonDeptFlag">
-              {{ i18n.t('arCalc.includeSubDept', 'Bao gồm phòng ban con') }}
-            </label>
-          </nz-form-control>
-        </nz-form-item>
-      }
+          </td>
+        </tr>
+        @switch (caltype()) {
+          @case ('dept') {
+            <tr>
+              <th>{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
+              <td>
+                <div class="adc-inline">
+                  <nz-tree-select
+                    id="adc-dept"
+                    class="adc-dept"
+                    [nzNodes]="deptTreeNodes()"
+                    [ngModel]="selectedDeptCode()"
+                    (ngModelChange)="selectedDeptCode.set($event)"
+                    name="adcDept"
+                    nzShowSearch
+                    nzAllowClear
+                    [nzDropdownMatchSelectWidth]="false"
+                  ></nz-tree-select>
+                  <label nz-checkbox id="adc-son-dept-flag" [ngModel]="sonDeptFlag()" (ngModelChange)="sonDeptFlag.set($event)" name="adcSonDeptFlag">
+                    {{ i18n.t('hr.viewCondSql.title.BAOHANZIBUMEN', 'Gồm phòng ban con') }}
+                  </label>
+                </div>
+              </td>
+            </tr>
+          }
+          @case ('emp') {
+            <tr>
+              <th>{{ i18n.t('hr.viewPersonalInfo.title.EMPID', 'Mã nhân viên') }}</th>
+              <td>
+                <div class="adc-inline">
+                  <input id="adc-person-display" class="adc-person" nz-input [ngModel]="personDisplay()" name="adcPersonDisplay" readonly />
+                  <button id="adc-person-lookup" nz-button type="button" (click)="openEmpPicker()">
+                    <span nz-icon nzType="search"></span>
+                    {{ i18n.t('ar.alert.message.viewattendencekeeper.chazhaodaihui', 'Tìm kiếm') }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+          @case ('supervisor') {
+            <tr>
+              <th>{{ i18n.t('ar.viewardetailcaculate.title.supervisior', 'NV chấm công') }}</th>
+              <td>
+                <nz-select id="adc-supervisor" class="adc-supervisor" [ngModel]="supervisorId()" (ngModelChange)="supervisorId.set($event)" name="adcSupervisor" nzShowSearch>
+                  @for (s of supervisors(); track s.supervisorId) {
+                    <nz-option [nzValue]="s.supervisorId" [nzLabel]="supervisorLabel(s)"></nz-option>
+                  }
+                </nz-select>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </nz-spin>
 
-      <div class="adc-actions">
-        <button id="adc-calculate-btn" nz-button nzType="primary" [nzLoading]="calculating()" (click)="runCalculate()">
-          <span nz-icon nzType="calculator"></span>
-          {{ i18n.t('arCalc.btnCalculate', 'Tính toán') }}
-        </button>
-      </div>
-    </form>
-  </nz-card>
+  @if (resultText() !== null) {
+    <div id="adc-result" class="adc-result">{{ resultText() }}</div>
+  }
 </div>
 
 <nz-modal
   [nzVisible]="empPickerVisible()"
-  [nzTitle]="i18n.t('empSearch.title', 'Tìm nhân viên')"
+  [nzTitle]="i18n.t('ar.alert.message.viewattendencekeeper.chazhaodaihui', 'Tìm kiếm')"
   (nzOnCancel)="closeEmpPicker()"
-  (nzVisibleChange)="empPickerVisible.set($event)"
   [nzFooter]="null"
 >
   <ng-container *nzModalContent>
@@ -95,7 +108,9 @@
       (nzOnSearch)="onEmpPickerSearch($event)"
       style="width: 100%"
     >
-      <nz-option *ngFor="let emp of empPickerSearchResults()" [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
+      @for (emp of empPickerSearchResults(); track emp.personId) {
+        <nz-option [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
+      }
     </nz-select>
   </ng-container>
 </nz-modal>

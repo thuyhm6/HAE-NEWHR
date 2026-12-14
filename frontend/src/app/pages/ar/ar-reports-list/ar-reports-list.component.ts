@@ -2,10 +2,11 @@ import { CommonModule, NgComponentOutlet } from '@angular/common';
 import { Component, DestroyRef, OnInit, Type, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Route, Router } from '@angular/router';
-import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMenuModule } from 'ng-zorro-antd/menu';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
+import { NzTabsModule } from 'ng-zorro-antd/tabs';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { ExternalTabComponent } from '../../../shell/external-tab.component';
@@ -31,7 +32,7 @@ interface ArrlMenuItem {
 @Component({
   selector: 'app-ar-reports-list',
   standalone: true,
-  imports: [CommonModule, NgComponentOutlet, NzCardModule, NzIconModule, NzMenuModule, NzSpinModule, ExternalTabComponent],
+  imports: [CommonModule, NgComponentOutlet, NzIconModule, NzMenuModule, NzSpinModule, NzTabsModule, ExternalTabComponent],
   templateUrl: './ar-reports-list.component.html',
   styleUrl: './ar-reports-list.component.scss',
 })
@@ -41,6 +42,7 @@ export class ArReportsListComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly tabs = inject(TabService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly menuLoading = signal(false);
@@ -52,6 +54,8 @@ export class ArReportsListComponent implements OnInit {
   /** Báo cáo chưa migrate: URL trang Thymeleaf */
   protected readonly externalUrl = signal<string | null>(null);
   protected readonly contentLoading = signal(false);
+  /** Tăng mỗi lần chọn báo cáo -> template tạo mới nội dung (kể cả chọn lại cùng báo cáo, giống ajax bản gốc) */
+  protected readonly renderKey = signal(0);
 
   private currentMenuNo: string | null = null;
 
@@ -87,20 +91,23 @@ export class ArReportsListComponent implements OnInit {
         .map((m, i) => ({
           key: `${m.codeNo}-${i}`,
           label: (m.content ?? '').trim() || m.reportName || m.urlJsp || m.codeNo || '',
-          url: m.urlJsp!.trim(),
+          url: this.normalizeUrl(m.urlJsp!),
         }));
       this.menu.set(items);
     } catch {
       this.menu.set([]);
+      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
       this.menuLoading.set(false);
     }
   }
 
   async selectReport(item: ArrlMenuItem): Promise<void> {
+    if (this.contentLoading()) return;
     this.active.set(item);
     this.embeddedComponent.set(null);
     this.externalUrl.set(null);
+    this.renderKey.update((k) => k + 1);
     const route = this.findRoute(this.pathOf(item.url));
     if (!route?.loadComponent && !route?.component) {
       this.externalUrl.set(item.url);
@@ -115,6 +122,12 @@ export class ArReportsListComponent implements OnInit {
     } finally {
       this.contentLoading.set(false);
     }
+  }
+
+  /** URL_JSP có thể thiếu '/' đầu -> thêm vào để không bị fetch tương đối theo base href /ng/ */
+  private normalizeUrl(url: string): string {
+    const u = url.trim();
+    return /^(https?:)?\/\//i.test(u) || u.startsWith('/') ? u : '/' + u;
   }
 
   /** '/pa/x/y?a=1' -> 'pa/x/y' */

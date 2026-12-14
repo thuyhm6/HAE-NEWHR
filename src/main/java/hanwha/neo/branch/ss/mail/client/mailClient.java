@@ -1,5 +1,8 @@
 package hanwha.neo.branch.ss.mail.client;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import hanwha.neo.branch.ss.common.vo.WsAttachFile;
 import hanwha.neo.branch.ss.common.vo.WsException;
 import hanwha.neo.branch.ss.mail.service.MailServiceProxy;
@@ -18,6 +21,8 @@ import javax.activation.FileDataSource;
 import org.apache.axis.encoding.Base64;
 
 public class mailClient {
+
+	private static final Logger log = LoggerFactory.getLogger(mailClient.class);
 	
 	public static void main(String[] args) {
 
@@ -93,14 +98,13 @@ public class mailClient {
 		
 		try {
 			String resultMsg = mailServiceProxy.sendMISMail(mailBody, mailInfo, receivers, attachFiles);
-			System.out.println("resultMsg >>> " + resultMsg);
-			System.out.println();
+			log.debug("resultMsg: {}", resultMsg);
 			
 		} catch (WsException e) {
 			//e.printStackTrace();
-			System.out.println("FaultActor() >>> " + e.getExceptionActor());
-			System.out.println("ExceptionCode() >>> " + e.getExceptionCode());
-			System.out.println("ExceptionMessage() >>> " + e.getExceptionMessage());
+			log.warn("FaultActor(): {}", e.getExceptionActor());
+			log.warn("ExceptionCode(): {}", e.getExceptionCode());
+			log.warn("ExceptionMessage(): {}", e.getExceptionMessage());
 			
 		} catch (RemoteException re) {
 			//re.printStackTrace();
@@ -118,16 +122,15 @@ public class mailClient {
 			WsMailStatus mailStatusTemp = new WsMailStatus();
 			for ( int i=0; i<mailStatus.length; i++ ) {
 				mailStatusTemp = (WsMailStatus) mailStatus[i];
-				System.out.println("MailKey >>> " + mailStatusTemp.getMailKey());
-				System.out.println("isDelivery >>> " + mailStatusTemp.isDelivery());
-				System.out.println();
+				log.debug("MailKey: {}", mailStatusTemp.getMailKey());
+				log.debug("isDelivery: {}", mailStatusTemp.isDelivery());
 			}
 			
 		} catch (WsException e) {
 			//e.printStackTrace();
-			System.out.println("FaultActor() >>> " + e.getExceptionActor());
-			System.out.println("ExceptionCode() >>> " + e.getExceptionCode());
-			System.out.println("ExceptionMessage() >>> " + e.getExceptionMessage());
+			log.warn("FaultActor(): {}", e.getExceptionActor());
+			log.warn("ExceptionCode(): {}", e.getExceptionCode());
+			log.warn("ExceptionMessage(): {}", e.getExceptionMessage());
 			
 		} catch (RemoteException re) {
 			//re.printStackTrace();
@@ -163,19 +166,19 @@ public class mailClient {
 		    // Base64 Encode
 			senderEncodeRealPassword = Base64.encode(senderMD5HashPassword.getBytes());
 		} catch (Exception e) {
-			e.printStackTrace();
+			log.error("Lỗi mã hóa mật khẩu người gửi", e);
 		}
 		senderInfo.setSenderPw(senderEncodeRealPassword);
 		
 		try {
 			String resultMsg = mailServiceProxy.cancelMISMailByRecipient(mailKeyForCancel, receiverForCancel, senderInfo);
-			System.out.println("resultMsg >>> " + resultMsg);
+			log.debug("resultMsg: {}", resultMsg);
 			
 		} catch (WsException e) {
 			//e.printStackTrace();
-			System.out.println("FaultActor() >>> " + e.getExceptionActor());
-			System.out.println("ExceptionCode() >>> " + e.getExceptionCode());
-			System.out.println("ExceptionMessage() >>> " + e.getExceptionMessage());
+			log.warn("FaultActor(): {}", e.getExceptionActor());
+			log.warn("ExceptionCode(): {}", e.getExceptionCode());
+			log.warn("ExceptionMessage(): {}", e.getExceptionMessage());
 			
 		} catch (RemoteException re) {
 			//re.printStackTrace();

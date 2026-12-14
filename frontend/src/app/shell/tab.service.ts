@@ -27,8 +27,23 @@ const HOME_TAB: TabItem = { path: '/dashboard', title: 'Trang chủ', closable: 
  */
 @Injectable({ providedIn: 'root' })
 export class TabService {
+  /** Tab Trang chủ (không đóng được) - mặc định ESS '/dashboard'; cửa sổ HR Management System
+   *  đổi sang '/hrm-dashboard' qua setHomeTab (xem AppShellComponent.syncMenuForActiveRoute). */
+  private homeTab: TabItem = HOME_TAB;
+
   readonly tabs = signal<TabItem[]>([HOME_TAB]);
   readonly activePath = signal<string>(HOME_TAB.path);
+
+  /** Thay tab Trang chủ hiện tại bằng tab `path` (giữ nguyên các tab khác). */
+  setHomeTab(path: string, title: string): void {
+    if (this.homeTab.path === path) return;
+    const oldPath = this.homeTab.path;
+    this.homeTab = { path, title, closable: false, kind: 'route', reloadToken: 0 };
+    this.tabs.update((tabs) => [
+      this.homeTab,
+      ...tabs.filter((t) => t.path !== oldPath && t.path !== path),
+    ]);
+  }
 
   readonly externalTabs = computed(() => this.tabs().filter((t) => t.kind === 'external'));
   readonly activeTabKind = computed<TabKind>(() => {
@@ -82,7 +97,7 @@ export class TabService {
     this.tabs.set(next);
 
     if (this.activePath() === path) {
-      const fallback = next[Math.max(0, idx - 1)] ?? HOME_TAB;
+      const fallback = next[Math.max(0, idx - 1)] ?? this.homeTab;
       this.switchTab(fallback.path);
     }
   }
@@ -91,7 +106,7 @@ export class TabService {
   closeAllTabs(): void {
     const activeClosing = this.tabs().find((t) => t.path === this.activePath())?.closable ?? false;
     this.tabs.update((tabs) => tabs.filter((t) => !t.closable));
-    if (activeClosing) this.switchTab(HOME_TAB.path);
+    if (activeClosing) this.switchTab(this.homeTab.path);
   }
 
   /** Đóng tất cả tab (đóng được) nằm bên trái tab `path`. */

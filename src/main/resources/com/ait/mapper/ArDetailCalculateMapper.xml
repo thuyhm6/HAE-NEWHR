@@ -2,15 +2,15 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ait.ar.attendanceMintenance.mapper.ArDetailCalculateMapper">
 
-    <resultMap id="DtoResultMap" type="com.ait.ar.attendanceMintenance.dto.ArDetailCalculateDto">
-        <result column="CALTYPE" property="caltype" />
-        <result column="FROM_DATE" property="fromDate" />
-        <result column="TO_DATE" property="toDate" />
-        <result column="DEPT_ID" property="deptId" />
-        <result column="SON_DEPT_FLAG" property="sonDeptFlag" />
-        <result column="PERSON_ID" property="personId" />
+    <resultMap id="SupervisorResultMap" type="com.ait.ar.attendanceMintenance.dto.ArSupervisorOptionDto">
+        <result column="SUPERVISOR_ID" property="supervisorId" />
+        <result column="EMPID" property="empId" />
+        <result column="LOCAL_NAME" property="localName" />
+        <result column="DEPTNAME" property="deptName" />
+        <result column="SELF_FLAG" property="selfFlag" />
     </resultMap>
 
+    <!-- Port từ procedure "detailCalculate" (sqlArDetailCalulate.xml) dự án cũ. -->
     <update id="callDetailCalculateProcedure"
             parameterType="com.ait.ar.attendanceMintenance.dto.ArDetailCalculateDto"
             statementType="CALLABLE">
@@ -18,7 +18,7 @@
             #{fromDate, jdbcType=VARCHAR, mode=IN},
             #{toDate, jdbcType=VARCHAR, mode=IN},
             #{caltype, jdbcType=VARCHAR, mode=IN},
-            NULL,
+            #{supervisorId, jdbcType=VARCHAR, mode=IN},
             #{deptId, jdbcType=VARCHAR, mode=IN},
             #{sonDeptFlag, jdbcType=VARCHAR, mode=IN},
             #{cpnyId, jdbcType=VARCHAR, mode=IN},
@@ -26,4 +26,23 @@
             #{personId, jdbcType=VARCHAR, mode=INOUT}
         )}
     </update>
+
+    <!-- Port từ select "getArSupervisorList" (sqlArDetailCalulate.xml) dự án cũ:
+         NV chấm công thuộc phòng ban mà người đăng nhập phụ trách, hoặc chính người đăng nhập. -->
+    <select id="selectSupervisorList" resultMap="SupervisorResultMap">
+        SELECT S.PERSON_ID SUPERVISOR_ID,
+               HE.EMPID,
+               HE.LOCAL_NAME,
+               GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
+               CASE WHEN S.PERSON_ID = #{adminID, jdbcType=VARCHAR} THEN 'Y' ELSE 'N' END SELF_FLAG
+          FROM AR_SUPERVISOR S, HR_EMPLOYEE HE
+         WHERE S.PERSON_ID = HE.PERSON_ID
+           AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND (EXISTS (SELECT 1
+                          FROM AR_SUPERVISOR_INFO SI
+                         WHERE SI.DEPTNO = HE.DEPTNO
+                           AND SI.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+                OR HE.PERSON_ID = #{adminID, jdbcType=VARCHAR})
+         ORDER BY HE.EMPID
+    </select>
 </mapper>

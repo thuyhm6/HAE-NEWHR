@@ -2,76 +2,69 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { SyLanguageName } from '../../../shared/sy-language-names/sy-language-names.service';
+
 export interface ArItemRow {
-  itemNo?: string;
+  itemNo: string;
   itemId?: string;
+  itemName?: string;
   shortName?: string;
-  description?: string;
-  unit?: string;
   itemGroupCode?: string;
-  itemIdMapping?: string;
-  orderno?: number;
-  ordernoSst?: number;
+  itemGroup?: string;
+  hrPolicy?: string;
+  description?: string;
   activity?: number;
-  nameVi?: string;
-  nameEn?: string;
-  nameZh?: string;
-  nameKo?: string;
+  names?: SyLanguageName[];
 }
 
-export interface ArItemSavePayload {
+export interface ArItemSaveRequest {
   itemNo: string | null;
-  nameVi: string;
-  nameEn: string;
-  nameZh: string;
-  nameKo: string;
   itemId: string;
   shortName: string;
-  description: string;
-  unit: string;
   itemGroupCode: string | null;
-  itemIdMapping: string;
-  orderno: number | null;
-  ordernoSst: number | null;
   activity: number;
+  hrPolicy: string;
+  description: string;
+  names: SyLanguageName[];
 }
 
-export interface SaveResponse {
+export interface ArItemResponse {
   success: boolean;
+  messageKey?: string;
   message?: string;
-  error?: string;
 }
 
-const LIST_URL = '/ar/attendanceSettings/api/arItem';
+/** Nhóm hạng mục chấm công (SY_CODE) - <ait:SelectSyCodeByCpnyID parentNo="1429"/> bản cũ. */
+export const AR_ITEM_GROUP_PARENT_CODE = '1429';
+
+export const AR_ITEM_LIST_URL = '/ar/attendanceSettings/api/arItem/list';
+const DETAIL_URL = '/ar/attendanceSettings/api/arItem/detail';
 const SAVE_URL = '/ar/attendanceSettings/api/arItem/save';
 const DELETE_URL = '/ar/attendanceSettings/api/arItem/delete';
 
 /**
- * CRUD phẳng danh mục "Hạng mục chấm công" (AR_ITEM) - port lại từ
- * ar/attendanceSettings/viewArItem.html (đã xoá). Khi thêm mới, `itemNo`
- * (mã hạng mục) được backend tự sinh qua sequence
- * (`SyGlobalNameMapper.getNextNoSeq()`), không cho nhập tay - khớp bản gốc
- * (input `itemNo` là hidden field, chỉ hiển thị ở cột bảng sau khi lưu).
+ * Hạng mục chấm công (AR_ITEM) - port từ ar/attendanceSettings/viewItem.jsp.
+ * Backend: ArItemController.
  */
 @Injectable({ providedIn: 'root' })
 export class ArItemService {
   private readonly http = inject(HttpClient);
 
-  getList(itemNo?: string): Promise<ArItemRow[]> {
+  getList(itemName?: string): Promise<ArItemRow[]> {
     const params: Record<string, string> = {};
-    if (itemNo) params['itemNo'] = itemNo;
-    return firstValueFrom(this.http.get<ArItemRow[]>(LIST_URL, { params }));
+    if (itemName) params['itemName'] = itemName;
+    return firstValueFrom(this.http.get<ArItemRow[]>(AR_ITEM_LIST_URL, { params }));
   }
 
-  getById(itemNo: string): Promise<ArItemRow> {
-    return firstValueFrom(this.http.get<ArItemRow>(`${LIST_URL}/${itemNo}`));
+  getDetail(itemNo: string): Promise<ArItemRow> {
+    return firstValueFrom(this.http.get<ArItemRow>(DETAIL_URL, { params: { itemNo } }));
   }
 
-  save(payload: ArItemSavePayload): Promise<SaveResponse> {
-    return firstValueFrom(this.http.post<SaveResponse>(SAVE_URL, payload));
+  save(payload: ArItemSaveRequest): Promise<ArItemResponse> {
+    return firstValueFrom(this.http.post<ArItemResponse>(SAVE_URL, payload));
   }
 
-  delete(itemNo: string): Promise<SaveResponse> {
-    return firstValueFrom(this.http.delete<SaveResponse>(`${DELETE_URL}/${itemNo}`));
+  delete(itemNo: string): Promise<ArItemResponse> {
+    return firstValueFrom(this.http.post<ArItemResponse>(DELETE_URL, null, { params: { itemNo } }));
   }
 }

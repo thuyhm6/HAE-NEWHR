@@ -2,84 +2,55 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface OtApplyPersonalSelfItem {
-  itemNo?: string;
-  itemName?: string;
-}
-
-export interface OtApplyPersonalSelfSummaryRow {
+/** Tổng giờ tăng ca theo loại ngày (viewOtApplyPersonalSelfList.jsp). */
+export interface OtApplyPersonalSelfSumRow {
   personId?: string;
   empId?: string;
   localName?: string;
-  deptNo?: string;
-  deptName?: string;
-  itemNo?: string;
-  itemName?: string;
-  totalQuantity?: string;
+  otTotal?: string;
+  weekdayOtTotal?: string;
+  saturdayOtTotal?: string;
+  weekendOtTotal?: string;
+  holidayOtTotal?: string;
 }
 
 export interface OtApplyPersonalSelfDetailRow {
   pkNo?: string;
-  personId?: string;
   empId?: string;
   localName?: string;
-  shiftNo?: string;
   shiftName?: string;
-  workTime?: string;
+  shiftStartTime?: string;
+  shiftEndTime?: string;
   arDateStr?: string;
   itemNo?: string;
   itemName?: string;
+  indoorTime?: string;
+  outdoorTime?: string;
   fromTimeStr?: string;
   toTimeStr?: string;
   quantity?: string;
+  remark?: string;
 }
 
-const ITEMS_URL = '/ess/viewDept/api/otApplyPersonalSelf/items';
-const SUMMARY_URL = '/ess/viewDept/api/otApplyPersonalSelf/summary';
+const SUMMARY_URL = '/ess/viewDept/api/otApplyPersonalSelf/summaryFixed';
 const DETAIL_URL = '/ess/viewDept/api/otApplyPersonalSelf/detail';
 
 /**
- * Gọi lại nguyên vẹn API JSON sẵn có của trang viewOtApplyPersonalSelfList
- * (không đổi backend) - port lại từ
- * ess/viewDept/viewOtApplyPersonalSelfList.html (Thymeleaf, đã xoá) sang
- * Angular + NG-ZORRO.
+ * Tình hình tăng ca cá nhân - port ess/viewDept/viewOtApplyPersonalSelfList.jsp + viewOtApplySingleList.jsp
+ * (viewDeptPerCtroller dự án cũ). Ngày gửi API dạng dd/MM/yyyy; backend luôn lọc theo người đăng nhập.
  */
 @Injectable({ providedIn: 'root' })
 export class OtApplyPersonalSelfListService {
   private readonly http = inject(HttpClient);
 
-  getItems(): Promise<OtApplyPersonalSelfItem[]> {
-    return firstValueFrom(this.http.get<OtApplyPersonalSelfItem[]>(ITEMS_URL));
+  getSummary(startDate: string, endDate: string): Promise<OtApplyPersonalSelfSumRow[]> {
+    return firstValueFrom(this.http.get<OtApplyPersonalSelfSumRow[]>(SUMMARY_URL, { params: { startDate, endDate } }));
   }
 
-  getSummary(startDate?: string, endDate?: string): Promise<OtApplyPersonalSelfSummaryRow[]> {
+  /** itemNos: danh sách mã tăng ca cách nhau dấu phẩy */
+  getDetail(itemNos: string, startDate: string, endDate: string): Promise<OtApplyPersonalSelfDetailRow[]> {
     return firstValueFrom(
-      this.http.get<OtApplyPersonalSelfSummaryRow[]>(SUMMARY_URL, { params: this.toHttpParams({ startDate, endDate }) }),
+      this.http.get<OtApplyPersonalSelfDetailRow[]>(DETAIL_URL, { params: { itemNo: itemNos, startDate, endDate } }),
     );
-  }
-
-  getDetail(
-    personId: string,
-    itemNo: string,
-    startDate?: string,
-    endDate?: string,
-  ): Promise<OtApplyPersonalSelfDetailRow[]> {
-    return firstValueFrom(
-      this.http.get<OtApplyPersonalSelfDetailRow[]>(
-        DETAIL_URL,
-        { params: this.toHttpParams({ personId, itemNo, startDate, endDate }) },
-      ),
-    );
-  }
-
-  private toHttpParams(filter: Record<string, string | undefined>): Record<string, string> {
-    const params: Record<string, string> = {};
-    Object.keys(filter).forEach((key) => {
-      const value = filter[key];
-      if (value !== undefined && value !== null && value !== '') {
-        params[key] = value;
-      }
-    });
-    return params;
   }
 }

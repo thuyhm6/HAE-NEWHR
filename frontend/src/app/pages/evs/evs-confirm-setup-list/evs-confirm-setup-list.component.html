@@ -1,0 +1,146 @@
+<div class="ecs-page">
+  <!-- Form 1: tìm kiếm -->
+  <div class="ecs-card">
+    <div class="ecs-row">
+      <span class="ecs-label">{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</span>
+      <nz-select id="ecs-resume" nzSize="small" class="ecs-resume" [ngModel]="resumeSeq()" (ngModelChange)="onResumeChange($event)">
+        @for (opt of resumeOptions(); track opt.seq) {
+          <nz-option [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
+        }
+      </nz-select>
+    </div>
+    <div class="ecs-row">
+      <span class="ecs-label">{{ i18n.t('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</span>
+      <nz-tree-select
+        id="ecs-dept"
+        nzSize="small"
+        class="ecs-dept"
+        nzShowSearch
+        nzAllowClear
+        [nzNodes]="deptTree()"
+        [nzDropdownMatchSelectWidth]="false"
+        [ngModel]="deptNo()"
+        (ngModelChange)="deptNo.set($event)"
+      ></nz-tree-select>
+      <!-- seach_SON_FLAG: gồm cả phòng ban cấp dưới -->
+      <label id="ecs-son-flag" nz-checkbox [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)"></label>
+    </div>
+    <div class="ecs-toolbar">
+      <button id="ecs-search-btn" nz-button nzType="primary" nzSize="small" (click)="search()">
+        <span nz-icon nzType="search"></span> {{ i18n.t('button.search', 'Tra cứu') }}
+      </button>
+      <button id="ecs-save-btn" nz-button nzSize="small" (click)="save()">
+        <span nz-icon nzType="save"></span> {{ i18n.t('button.sys.affirm.save', 'Lưu') }}
+      </button>
+      <a id="ecs-export-btn" nz-button nzSize="small" [href]="exportUrl()">
+        <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+      </a>
+    </div>
+  </div>
+
+  <!-- Form 2: gán người xác nhận hàng loạt -->
+  <div class="ecs-card">
+    <div class="ecs-row">
+      <span class="ecs-label">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAJIEDUAN.a', 'Giai đoạn') }}</span>
+      <nz-select id="ecs-stage" nzSize="small" class="ecs-stage" [ngModel]="bulkStage()" (ngModelChange)="bulkStage.set($event)">
+        <nz-option nzValue="" [nzLabel]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"></nz-option>
+        <nz-option nzValue="1" [nzLabel]="i18n.t('evs.viewEvsAffirmorSetup.YIJIPINGJIAZHE.a', 'Người đánh giá cấp 1')"></nz-option>
+        <nz-option nzValue="2" [nzLabel]="i18n.t('evs.viewEvsAffirmorSetup.ERJIPINGJIAZHE.a', 'Người đánh giá cấp 2')"></nz-option>
+        <nz-option nzValue="3" [nzLabel]="i18n.t('evs.viewEvsAffirmorSetup.SANJIPINGJIAZHE.a', 'Người đánh giá cấp 3')"></nz-option>
+      </nz-select>
+
+      <span class="ecs-label">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAREN.a', 'Người đánh giá') }}</span>
+      <input
+        id="ecs-affirmor"
+        nz-input
+        nzSize="small"
+        class="ecs-affirmor"
+        [placeholder]="i18n.t('org.title.INPUT_KEY_SELECT', 'Nhập từ khóa rồi Enter')"
+        [ngModel]="bulkKeyword()"
+        (ngModelChange)="bulkKeyword.set($event)"
+        (keydown.enter)="lookupBulk()"
+      />
+      <button id="ecs-lookup-btn" nz-button nzSize="small" (click)="lookupBulk()">
+        <span nz-icon nzType="search"></span>
+      </button>
+      <input id="ecs-affirmor-info" nz-input nzSize="small" class="ecs-info" disabled [value]="bulkInfo()" />
+    </div>
+    <div class="ecs-toolbar">
+      <button id="ecs-clear-btn" nz-button nzSize="small" (click)="clearBulk()">
+        {{ i18n.t('edu.planManager.QINGCHU.a', 'Xóa') }}
+      </button>
+      <button id="ecs-apply-btn" nz-button nzType="primary" nzSize="small" (click)="applyAll()">
+        {{ i18n.t('hrm.approve.ALL_REACTION', 'Thực hiện tất cả') }}
+      </button>
+    </div>
+  </div>
+
+  <div class="ecs-total">Total:{{ rows().length }}</div>
+
+  <nz-table
+    id="ecs-table"
+    #table
+    [nzData]="rows()"
+    [nzLoading]="loading()"
+    [nzPageSize]="defaultPageSize"
+    [nzPageSizeOptions]="pageSizeOptions"
+    nzShowSizeChanger
+    nzSize="small"
+    nzBordered
+    [nzScroll]="{ x: '1500px' }"
+  >
+    <thead>
+      <tr>
+        <th nzWidth="40px" rowspan="2">No.</th>
+        <th nzWidth="36px" rowspan="2" [nzChecked]="allChecked()" (nzCheckedChange)="toggleAll($event)"></th>
+        <th nzWidth="110px" rowspan="2">{{ i18n.t('alert.pa.pasalarycanshu.xingming', 'Họ tên') }}</th>
+        <th nzWidth="80px" rowspan="2">{{ i18n.t('ess.infoApply.EMP_ID', 'Mã nhân viên') }}</th>
+        <th nzWidth="150px" rowspan="2">{{ i18n.t('ess.infoApply.DEPT_NAME', 'Phòng ban') }}</th>
+        <th nzWidth="90px" rowspan="2">{{ i18n.t('org.title.POST_GRADE_NAME', 'Chức vụ') }}</th>
+        <th nzWidth="90px" rowspan="2">{{ i18n.t('hrm.empinfo.ATTEND_DATE', 'Ngày vào làm') }}</th>
+        <th colspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.YICIPINGJIAREN.a', 'Người đánh giá lần 1') }}</th>
+        <th colspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.LAINGCIPINGJIAREN.a', 'Người đánh giá lần 2') }}</th>
+        <th colspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.SANCIPINGJIAREN.a', 'Người đánh giá lần 3') }}</th>
+        <th nzWidth="180px" rowspan="2">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+        <th nzWidth="110px" rowspan="2">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+      </tr>
+      <tr>
+        @for (lv of levels; track lv) {
+          <th nzWidth="110px">{{ i18n.t('alert.pa.pasalarycanshu.xingming', 'Họ tên') }}</th>
+          <th nzWidth="90px">{{ i18n.t('org.title.POST_GRADE_NAME', 'Chức vụ') }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of table.data; track row.seq; let i = $index) {
+        <tr [class.ecs-modified]="isModified(row.seq)">
+          <td class="ecs-center">{{ (table.nzPageIndex - 1) * table.nzPageSize + i + 1 }}</td>
+          <td class="ecs-center" [nzChecked]="isChecked(row.seq)" (nzCheckedChange)="toggleRow(row.seq, $event)"></td>
+          <td>{{ row.localName }}</td>
+          <td>{{ row.empid }}</td>
+          <td>{{ row.deptname }}</td>
+          <td>{{ row.postGradeName }}</td>
+          <td class="ecs-center">{{ row.dateStarted }}</td>
+          @for (lv of levels; track lv) {
+            <td class="ecs-affirm" (click)="openRowPicker(row, lv)">
+              {{ name(row, lv) }}
+              @if (name(row, lv)) {
+                <span nz-icon nzType="close-circle" class="ecs-clear" (click)="clearCell(row, lv, $event)"></span>
+              }
+            </td>
+            <td>{{ grade(row, lv) }}</td>
+          }
+          <td>{{ row.updatedBy }}</td>
+          <td>{{ row.updateDate }}</td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+</div>
+
+<app-evs-employee-picker
+  [(visible)]="pickerVisible"
+  [initialKeyword]="pickerKeyword()"
+  [resumeSeq]="resumeSeq()"
+  (picked)="onPicked($event)"
+></app-evs-employee-picker>

@@ -29,6 +29,19 @@
         <result column="BANK_NAME"       property="bankName"       jdbcType="VARCHAR"/>
         <result column="BANK_ACCOUNT_NO" property="bankAccountNo"  jdbcType="VARCHAR"/>
         <result column="SOCIAL_INSURANCE_NO" property="socialInsuranceNo" jdbcType="VARCHAR"/>
+        <result column="PAY_DATE_TEXT"          property="payDateText"          jdbcType="VARCHAR"/>
+        <result column="POST_FAMILY_NAME"       property="postFamilyName"       jdbcType="VARCHAR"/>
+        <result column="POST_GRADE_NAME"        property="postGradeName"        jdbcType="VARCHAR"/>
+        <result column="NATIONALITY_CODE"       property="nationalityCode"      jdbcType="VARCHAR"/>
+        <result column="REAL_WAGES"             property="realWages"            jdbcType="NUMERIC"/>
+        <result column="PROBATION_DAYS"         property="probationDays"        jdbcType="NUMERIC"/>
+        <result column="REGULAR_DAYS"           property="regularDays"          jdbcType="NUMERIC"/>
+        <result column="WORK_SCHEDULE_HOURS"    property="workScheduleHours"    jdbcType="NUMERIC"/>
+        <result column="PROBATION_HOURS"        property="probationHours"       jdbcType="NUMERIC"/>
+        <result column="REGULAR_HOURS"          property="regularHours"         jdbcType="NUMERIC"/>
+        <result column="BASIC_SALARY"           property="basicSalary"          jdbcType="NUMERIC"/>
+        <result column="WORMEN_HOURS"           property="wormenHours"          jdbcType="NUMERIC"/>
+        <result column="LONG_ATTENDANCE_MONTHS" property="longAttendanceMonths" jdbcType="NUMERIC"/>
     </resultMap>
 
     <resultMap id="PaPayStubItemResultMap" type="com.ait.pa.workManagement.dto.PaPayStubItemDto">
@@ -41,7 +54,53 @@
         <result column="ORDERNO"     property="orderNo"    jdbcType="NUMERIC"/>
         <result column="CREATE_BY"   property="createBy"   jdbcType="VARCHAR"/>
         <result column="CREATE_DATE" property="createDate" jdbcType="VARCHAR"/>
+        <result column="REMARK"      property="remark"     jdbcType="VARCHAR"/>
+        <result column="ITEM_PARAM"  property="itemParam"  jdbcType="VARCHAR"/>
     </resultMap>
+
+    <resultMap id="PaPayStubAccountResultMap" type="com.ait.pa.workManagement.dto.PaPayStubAccountDto">
+        <result column="ACCOUNT_TYPE" property="accountType" jdbcType="VARCHAR"/>
+        <result column="ACCOUNT_NO"   property="accountNo"   jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <resultMap id="PaPayStubVacResultMap" type="com.ait.pa.workManagement.dto.PaPayStubVacDto">
+        <result column="TOT_VAC_CNT"    property="totVacCnt"    jdbcType="NUMERIC"/>
+        <result column="LAST_YEAR_VAC"  property="lastYearVac"  jdbcType="NUMERIC"/>
+        <result column="ADD_VAC"        property="addVac"       jdbcType="NUMERIC"/>
+        <result column="USE_VAC_CNT"    property="useVacCnt"    jdbcType="NUMERIC"/>
+        <result column="USE_VAC"        property="useVac"       jdbcType="NUMERIC"/>
+        <result column="AFFIRM_USE_VAC" property="affirmUseVac" jdbcType="NUMERIC"/>
+    </resultMap>
+
+    <resultMap id="PaPayStubRateResultMap" type="com.ait.pa.workManagement.dto.PaPayStubRateDto">
+        <result column="PARAM_ITEM_NO" property="paramItemNo" jdbcType="VARCHAR"/>
+        <result column="ITEM_VALUE"    property="itemValue"   jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <resultMap id="PaPayStubScheduleResultMap" type="com.ait.pa.workManagement.dto.PaPayStubScheduleDto">
+        <result column="PAY_SCHEDULE_NO" property="payScheduleNo" jdbcType="VARCHAR"/>
+        <result column="SALARY_DISTIN"   property="salaryDistin"  jdbcType="VARCHAR"/>
+        <result column="PAY_DATE"        property="payDate"       jdbcType="VARCHAR"/>
+        <result column="PA_OPEN_FLAG"    property="paOpenFlag"    jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- Cột thông tin cá nhân trên phiếu lương.
+         Port từ select "getPersonalInfoForEmpSalaryInfo" (sqlViewPaParam.xml) dự án cũ. -->
+    <sql id="personInfoColumns">
+               TO_CHAR(TO_DATE(T.PAY_DATE, 'YYYY-MM-DD'), 'DD-MM-YYYY') AS PAY_DATE_TEXT,
+               GET_GLOBAL_NAME(T.POST_FAMILY_NO, #{lang, jdbcType=VARCHAR}) AS POST_FAMILY_NAME,
+               GET_GLOBAL_NAME(T.POST_GRADE_NO, #{lang, jdbcType=VARCHAR})  AS POST_GRADE_NAME,
+               TO_CHAR(T.NATIONALITY_CODE) AS NATIONALITY_CODE,
+               T.REAL_WAGES,
+               T.PROBATION_DAYS,
+               T.REGULAR_DAYS,
+               T.WORK_SCHEDULE_HOURS,
+               T.PROBATION_HOURS,
+               T.REGULAR_HOURS,
+               T.BASIC_SALARY,
+               T.WORMEN_HOURS,
+               T.LONG_ATTENDANCE_MONTHS
+    </sql>
 
     <resultMap id="PaPayStubOtherResultMap" type="com.ait.pa.workManagement.dto.PaPayStubOtherDto">
         <result column="RETURN_VALUE" property="returnValue" jdbcType="NUMERIC"/>
@@ -61,7 +120,8 @@
             </foreach>
         </if>
         <if test="empSearch != null and empSearch != ''">
-            AND (T.EMPID = #{empSearch, jdbcType=VARCHAR}
+            <!-- Giống select "getPayrollPersonList" (sqlViewPaParam.xml) dự án cũ: mã NV tìm gần đúng -->
+            AND (UPPER(T.EMPID) LIKE '%' || UPPER(#{empSearch, jdbcType=VARCHAR}) || '%'
               OR CONVERTTOUNSIGN(UPPER(T.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empSearch, jdbcType=VARCHAR})) || '%')
         </if>
     </sql>
@@ -93,7 +153,8 @@
                T.P_TAX_FAMILY_DEDUCT_COUNT AS DEPENDENT_COUNT,
                T.BANK_NAME AS BANK_NAME,
                T.ACCOUNT_NO AS BANK_ACCOUNT_NO,
-               T.SOCIAL_INSURANCE_NO AS SOCIAL_INSURANCE_NO
+               T.SOCIAL_INSURANCE_NO AS SOCIAL_INSURANCE_NO,
+        <include refid="personInfoColumns"/>
           FROM PA_SUMMARY_HAE T
         <include refid="whereEmployeeCondition"/>
         ORDER BY T.DEPT_ORDERNO, T.EMPID
@@ -127,7 +188,8 @@
                T.P_TAX_FAMILY_DEDUCT_COUNT AS DEPENDENT_COUNT,
                T.BANK_NAME                 AS BANK_NAME,
                T.ACCOUNT_NO               AS BANK_ACCOUNT_NO,
-               T.SOCIAL_INSURANCE_NO      AS SOCIAL_INSURANCE_NO
+               T.SOCIAL_INSURANCE_NO      AS SOCIAL_INSURANCE_NO,
+        <include refid="personInfoColumns"/>
           FROM PA_SUMMARY_HAE T
          WHERE T.CPNY_ID         = #{cpnyId,        jdbcType=VARCHAR}
            AND T.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}
@@ -154,11 +216,14 @@
                T.ITEM_VALUE,
                T.ORDERNO,
                T.CREATE_BY,
-               TO_CHAR(T.CREATE_DATE, 'DD-MM-YYYY') CREATE_DATE
+               TO_CHAR(T.CREATE_DATE, 'DD-MM-YYYY') CREATE_DATE,
+               T.REMARK,
+               TO_CHAR(T.ITEM_PARAM) AS ITEM_PARAM
           FROM PA_EMP_SALARY_PAGE_DATA T
          WHERE T.CPNY_ID   = #{cpnyId,   jdbcType=VARCHAR}
            AND T.PERSON_ID = #{personId, jdbcType=VARCHAR}
-         ORDER BY T.ITEM_TYPE, T.ORDERNO, T.ITEM_NO
+         <!-- Port từ select "getEmpSalaryInfoList" (sqlViewPaParam.xml) dự án cũ: ORDER BY ORDERNO. -->
+         ORDER BY T.ORDERNO, T.ITEM_TYPE, T.ITEM_NO
     </select>
 
     <!-- Hạng mục khác -->
@@ -180,6 +245,98 @@
            AND C.START_DATE &lt;= NVL(TO_DATE(TRIM(PA.HR_END_DATE), 'YYYY/MM/DD'), LAST_DAY(TO_DATE(PA.PAY_DATE, 'YYYY-MM-DD')))
            AND NVL(C.END_DATE, DATE '9999-12-31')
                &gt;= NVL(TO_DATE(TRIM(PA.HR_START_DATE), 'YYYY/MM/DD'), TRUNC(TO_DATE(PA.PAY_DATE, 'YYYY-MM-DD'), 'MM'))
+         ORDER BY C.CREATE_DATE
+    </select>
+
+    <!-- Kỳ lương của nhân viên đang đăng nhập (kèm cờ đã mở lương).
+         Port từ select "paPayScheduleNoByPersonId" (sqlViewPaParam.xml) dự án cũ;
+         điều kiện PAY_DATE <= hôm nay (trước đây kiểm tra bằng JS) đưa vào PA_OPEN_FLAG. -->
+    <select id="selectSelfScheduleList" resultMap="PaPayStubScheduleResultMap">
+        SELECT TO_CHAR(PST.PAY_SCHEDULE_NO) AS PAY_SCHEDULE_NO,
+               GET_GLOBAL_NAME(PPS.SALARY_DISTIN_NO, #{lang, jdbcType=VARCHAR}) AS SALARY_DISTIN,
+               PST.PAY_DATE,
+               CASE
+                 WHEN TO_CHAR(PPS.PA_OPEN_DATE, 'YYYYMMDD') &lt;= TO_CHAR(SYSDATE, 'YYYYMMDD')
+                  AND PWF.PA_OPEN_FLAG = 1
+                  AND PST.PAY_DATE &lt;= TO_CHAR(SYSDATE, 'YYYY-MM-DD')
+                 THEN '1'
+                 ELSE '0'
+               END AS PA_OPEN_FLAG
+          FROM PA_SUMMARY_HAE PST, PA_WORK_FLOW PWF, PA_PAY_SCHEDULE PPS
+         WHERE PST.PERSON_ID       = #{adminID, jdbcType=VARCHAR}
+           AND PST.CPNY_ID         = #{cpnyId, jdbcType=VARCHAR}
+           AND PST.PAY_SCHEDULE_NO = PWF.PAY_SCHEDULE_NO
+           AND PPS.PAY_SCHEDULE_NO = PWF.PAY_SCHEDULE_NO
+         GROUP BY PST.PAY_SCHEDULE_NO, PPS.SALARY_DISTIN_NO, PST.PAY_DATE, PWF.PA_OPEN_FLAG, PPS.PA_OPEN_DATE
+         ORDER BY PST.PAY_DATE DESC
+    </select>
+
+    <!-- Tài khoản nhận lương. Port từ select "paEmpAccount" (sqlViewPaParam.xml) dự án cũ.
+         ACCOUNT_NO đọc trực tiếp (không DECRYPT) giống màn hình PaEmpAccount của dự án mới. -->
+    <select id="selectAccounts" resultMap="PaPayStubAccountResultMap">
+        SELECT GET_GLOBAL_NAME(PEA.ACCOUNT_TYPE, #{lang, jdbcType=VARCHAR}) AS ACCOUNT_TYPE,
+               PEA.ACCOUNT_NO
+          FROM PA_EMP_ACCOUNT PEA
+         WHERE PEA.PERSON_ID = #{personId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Phép năm. Port từ select "paEmpVacInfo" (sqlViewPaParam.xml) dự án cũ. -->
+    <select id="selectVacInfos" resultMap="PaPayStubVacResultMap">
+        SELECT A.TOT_VAC_CNT,
+               A.LAST_YEAR_VAC,
+               A.ADD_VAC,
+               A.USE_VAC_CNT,
+               AR_USE_VACATION(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), C.AR_END_DATE, A.CPNY_ID, A.PERSON_ID, 'CONFIRM') AS USE_VAC,
+               AR_USE_VACATION(TO_CHAR(A.STRT_DATE, 'YYYY/MM/DD'), C.AR_END_DATE, A.CPNY_ID, A.PERSON_ID, 'AFFIRM')  AS AFFIRM_USE_VAC
+          FROM AR_VAC_EMP A, PA_SUMMARY_HAE C
+         WHERE C.PERSON_ID = A.PERSON_ID(+)
+           AND A.ACTIVITY = 1
+           AND A.VAC_ID = TO_CHAR(TO_DATE(C.AR_END_DATE, 'YYYY/MM/DD'), 'YYYY')
+           AND A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND C.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND C.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Tỷ lệ bảo hiểm cá nhân. Port từ select "getEmpInsuranceRate" (sqlViewPaParam.xml) dự án cũ. -->
+    <select id="selectInsuranceRates" resultMap="PaPayStubRateResultMap">
+        SELECT BB.PARAM_ITEM_NO,
+               TO_NUMBER(NVL(AA.RETURN_VALUE, BB.DEFAULT_VAL)) * 100 || '%' AS ITEM_VALUE
+          FROM (SELECT B.PARAM_ITEM_NO, MAX(C.RETURN_VALUE) RETURN_VALUE
+                  FROM PA_PARAM_ITEM_PARAM B, PA_PARAM_DATA C, PA_SUMMARY_HAE PA
+                 WHERE B.PARAM_NO = C.PARAM_NO(+)
+                   AND B.PARAM_ITEM_NO IN ('540065', '540066', '540067', '540068', '540069', '540070')
+                   AND C.PERSON_ID = PA.PERSON_ID
+                   AND C.ACTIVITY = '1'
+                   AND B.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                   AND PA.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}
+                   AND PA.PERSON_ID = #{personId, jdbcType=VARCHAR}
+                   AND TO_DATE(TO_CHAR(TO_DATE(PA.PAY_DATE, 'YYYY-MM-DD'), 'MMYYYY'), 'MMYYYY')
+                       BETWEEN TO_DATE(C.START_MONTH, 'MMYYYY')
+                           AND NVL(TO_DATE(C.END_MONTH, 'MMYYYY'), TO_DATE('129999', 'MMYYYY'))
+                 GROUP BY B.PARAM_ITEM_NO) AA,
+               (SELECT PPIP.PARAM_ITEM_NO, PPIP.DEFAULT_VAL
+                  FROM PA_PARAM_ITEM_PARAM PPIP
+                 WHERE PPIP.PARAM_ITEM_NO IN ('540065', '540066', '540067', '540068', '540069', '540070')
+                   AND PPIP.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}) BB
+         WHERE AA.PARAM_ITEM_NO(+) = BB.PARAM_ITEM_NO
+         ORDER BY BB.PARAM_ITEM_NO
+    </select>
+
+    <!-- Phúc lợi khác (mục VI). Port từ select "getPaInputItemListByItemNo" (sqlViewPaParam.xml) dự án cũ. -->
+    <select id="selectInputItems" resultMap="PaPayStubOtherResultMap">
+        SELECT TO_NUMBER(NVL(C.RETURN_VALUE, 0)) RETURN_VALUE,
+               C.REMARK
+          FROM PA_PARAM_ITEM_PARAM B, PA_PARAM_DATA C, PA_SUMMARY_HAE PA
+         WHERE B.PARAM_NO = C.PARAM_NO
+           AND C.PERSON_ID = PA.PERSON_ID
+           AND B.PARAM_ITEM_NO IN ('540129', '540131')
+           AND C.ACTIVITY = '1'
+           AND B.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND PA.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}
+           AND PA.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND TO_DATE(TO_CHAR(TO_DATE(PA.PAY_DATE, 'YYYY-MM-DD'), 'MMYYYY'), 'MMYYYY')
+               BETWEEN TO_DATE(C.START_MONTH, 'MMYYYY')
+                   AND NVL(TO_DATE(C.END_MONTH, 'MMYYYY'), TO_DATE('129999', 'MMYYYY'))
          ORDER BY C.CREATE_DATE
     </select>
 

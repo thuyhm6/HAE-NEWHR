@@ -78,7 +78,6 @@ export class EduTrainArchivesComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     this.loadDeptTree();
-    await this.search();
   }
 
   private firstOfMonth(): Date {

@@ -2,115 +2,153 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface HrCardEmployee {
+/** Thông tin cơ bản trên thẻ (HaeCardDto.Base - port select "viewBaseInfoList"). */
+export interface HaeCardBase {
+  personId?: string;
   empId?: string;
   localName?: string;
-  personId?: string;
-  deptNo?: string;
-  postGradeNo?: string;
+  deptName?: string;
+  team?: string;
+  postGradeName?: string;
   mainBusiness?: string;
-  costCenter?: string;
-  empOffice?: string;
   dateStarted?: string;
   dateLeft?: string;
-}
-
-export interface HrCardPersonalInfo {
-  regPlace?: string;
-  politicalStatus?: string;
-  finalDegreeName?: string;
-  dob?: string;
-  sexName?: string;
-  homePhone?: string;
-  cellphone?: string;
-  officePhone?: string;
+  promotionDay?: string;
+  photoPath?: string;
   nationalityName?: string;
-  nationName?: string;
-  maritalStatusName?: string;
-  email?: string;
-  emailSecond?: string;
-  weddingDate?: string;
-  homeAddress?: string;
-  singId?: string;
+  dob?: string;
+  height?: string;
+  weight?: string;
+  cellphone?: string;
+  maritalStatus?: string;
+  degreeName?: string;
+  currentAddress?: string;
 }
 
-export interface HrCardEducationRow {
-  degreeCode?: string;
-  institutionName?: string;
-  subject?: string;
+export interface HaeCardEducation {
   startDate?: string;
   endDate?: string;
+  institutionName?: string;
+  degreeName?: string;
+  subject?: string;
 }
 
-export interface HrCardFamilyRow {
-  famTypeName?: string;
-  famTypeCode?: string;
-  famName?: string;
-  famBorndate?: string;
-  famPhone?: string;
-}
-
-export interface HrCardExperienceRow {
+export interface HaeCardWorkExperience {
   startDate?: string;
   endDate?: string;
   cpnyName?: string;
-  deptName?: string;
-  remark?: string;
+  duty?: string;
+  position?: string;
 }
 
-export interface HrCardQualificationRow {
+export interface HaeCardFamily {
+  famTypeName?: string;
+  famName?: string;
+  age?: string;
+  famCompanyName?: string;
+  occupation?: string;
+}
+
+export interface HaeCardEvaluation {
+  evsYear?: string;
+  firstHalf?: string;
+  secondHalf?: string;
+  ability?: string;
+}
+
+export interface HaeCardCertification {
   qualName?: string;
-  qualGrade?: string;
-  qualInstitute?: string;
-  qualCardNo?: string;
+  qualLevel?: string;
+  dateObtained?: string;
   validityDate?: string;
+  qualInstitute?: string;
 }
 
-export interface HrCardDetail {
-  employee?: HrCardEmployee;
-  personalInfo?: HrCardPersonalInfo;
-  educations?: HrCardEducationRow[];
-  families?: HrCardFamilyRow[];
-  experiences?: HrCardExperienceRow[];
-  qualifications?: HrCardQualificationRow[];
+export interface HaeCardTraining {
+  startDate?: string;
+  endDate?: string;
+  courseName?: string;
+  evaResult?: string;
 }
 
-const HR_CARD_URL = '/hrm/empinfo/api/hrCard/detail';
+export interface HaeCardReward {
+  rewardDate?: string;
+  rewardType?: string;
+  remarks?: string;
+}
 
-/**
- * Thẻ nhân sự (viewHAECardInfoList) - port lại từ
- * hrm/empinfo/viewHAECardInfoList.html (đã xoá). Danh sách tìm kiếm dùng lại
- * y nguyên ManageEmpPositionInfoService (cùng endpoint
- * /ess/viewDept/api/manageEmpPositionInfo/list đã có sẵn ở module ess) -
- * xem component để biết chi tiết import chéo module.
- *
- * Bug có thật đã sửa khi migrate: JS gốc đọc các trường
- * personalInfo.political/finalEdu/birthday/gender/tel/national/married/
- * personEmail/cEmail/marryDate/presentAdd/eagleMId - nhưng model
- * `HrPersonalInfo` ở backend KHÔNG có field nào tên như vậy (field thật là
- * politicalStatus/finalDegreeName/dob/sexName/cellphone/nationalityName/
- * maritalStatusName/email/emailSecond/weddingDate/homeAddress/singId).
- * Vì vậy gần như toàn bộ nửa "thông tin cá nhân" của Thẻ nhân sự khi in ra
- * TRƯỚC GIỜ LUÔN TRỐNG. Bản Angular đọc đúng tên field thật.
- * Các trường `gradSchool`/`major` (học vấn) và `divisionEntry`/`dateEntry`
- * (ngày vào bộ phận) không có nguồn dữ liệu tương ứng nào ở cả
- * HrPersonalInfo lẫn HrEmployee - đây là khoảng trống dữ liệu thật sự
- * (không phải lỗi đặt sai tên field), giữ nguyên để trống như bản gốc.
- *
- * Cùng loại bug field-name-mismatch cũng xảy ra ở 4 bảng con
- * (educations/families/experiences/qualifications): JS gốc đọc
- * admissions/graduation/education/major (Education), relation/birthday/tel
- * (Family), companyName/department/remarks (Experience), grade/issuing/
- * evidence/effective (Qualification) - không khớp field thật của
- * HrEducation/HrFamily/HrWorkExperience/HrQualification (đã biết chính xác
- * từ các trang CRUD education/family/work-experience/qualification đã
- * migrate trước đó trong cùng batch). Đã sửa dùng đúng tên field thật.
- */
+export interface HaeCardDiscipline {
+  period?: string;
+  punishName?: string;
+  punishReason?: string;
+}
+
+export interface HaeCardAppointment {
+  startDate?: string;
+  transReason?: string;
+  deptName?: string;
+  postGradeName?: string;
+  payStepName?: string;
+}
+
+/** Một thẻ nhân sự (HaeCardDto). */
+export interface HaeCard {
+  base?: HaeCardBase;
+  educations?: HaeCardEducation[];
+  workExperiences?: HaeCardWorkExperience[];
+  families?: HaeCardFamily[];
+  evaluations?: HaeCardEvaluation[];
+  certifications?: HaeCardCertification[];
+  trainings?: HaeCardTraining[];
+  rewards?: HaeCardReward[];
+  disciplines?: HaeCardDiscipline[];
+  appointments?: HaeCardAppointment[];
+}
+
+/** Điều kiện tra cứu (HaeCardSearchDto). Danh sách nhiều giá trị gửi dạng "a,b,c"; ngày dạng DD/MM/YYYY. */
+export interface HaeCardFilter {
+  keyword?: string;
+  deptNos?: string;
+  sonFlag?: string;
+  joinDateFrom?: string;
+  joinDateTo?: string;
+  leftDateFrom?: string;
+  leftDateTo?: string;
+  empOffices?: string;
+  gradeNos?: string;
+  empTypeCodes?: string;
+}
+
+export interface HaeCardListResponse {
+  success: boolean;
+  /** Tổng số nhân viên thỏa điều kiện. */
+  total: number;
+  /** true nếu số thẻ trả về đã bị cắt theo maxCards. */
+  truncated: boolean;
+  maxCards: number;
+  cards: HaeCard[];
+  messageKey?: string;
+}
+
+/** Danh mục SY_CODE dùng cho bộ lọc. */
+export const HCV_EMP_OFFICE_PARENT_CODE = '15118';
+export const HCV_EMP_OFFICE_DEFAULT_CODE = '15119';
+export const HCV_EMP_TYPE_PARENT_CODE = '13864';
+/** Chức vụ của HAE: JSP cũ ghép 2 nhóm cha '14015814','14015815'. */
+export const HCV_GRADE_PARENT_CODES = ['14015814', '14015815'];
+
+const LIST_URL = '/hrm/empinfo/api/haeCard/list';
+
+/** Thẻ nhân sự HAE (/hrm/empinfo/viewHAECardInfoList) - xem HaeCardController. */
 @Injectable({ providedIn: 'root' })
 export class HaeCardInfoListService {
   private readonly http = inject(HttpClient);
 
-  getCardDetail(empId: string): Promise<HrCardDetail> {
-    return firstValueFrom(this.http.get<HrCardDetail>(HR_CARD_URL, { params: { empId } }));
+  getCards(filter: HaeCardFilter): Promise<HaeCardListResponse> {
+    const params: Record<string, string> = {};
+    Object.entries(filter).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') params[key] = String(value);
+    });
+    return firstValueFrom(this.http.get<HaeCardListResponse>(LIST_URL, { params }));
   }
 }

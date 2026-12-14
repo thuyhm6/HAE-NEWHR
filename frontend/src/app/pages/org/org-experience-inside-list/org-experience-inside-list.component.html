@@ -1,0 +1,215 @@
+<div class="oei-page">
+  <!-- Điều kiện tìm kiếm -->
+  <div class="oei-filter">
+    <div class="oei-field">
+      <label for="oei-resume">{{ i18n.t('org.title.VERSION_NAME', 'Tên phiên bản') }}</label>
+      <nz-select
+        id="oei-resume"
+        class="oei-resume"
+        [ngModel]="resumeNo()"
+        (ngModelChange)="onResumeChange($event)"
+        nzShowSearch
+      >
+        <nz-option *ngFor="let r of resumes()" [nzValue]="r.no" [nzLabel]="resumeLabel(r)"></nz-option>
+      </nz-select>
+    </div>
+    <div class="oei-field">
+      <label for="oei-dept">{{ i18n.t('org.title.dept', 'Phòng ban') }}</label>
+      <nz-tree-select
+        id="oei-dept"
+        class="oei-dept"
+        [nzNodes]="deptNodes()"
+        [(ngModel)]="deptNo"
+        nzShowSearch
+        nzAllowClear
+        [nzDropdownMatchSelectWidth]="false"
+        [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+      ></nz-tree-select>
+    </div>
+    <div class="oei-field">
+      <label for="oei-keyword">{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</label>
+      <input id="oei-keyword" nz-input class="oei-keyword" [(ngModel)]="keyword" (keyup.enter)="search()" />
+    </div>
+    <div class="oei-field">
+      <label for="oei-exp-type">{{ i18n.t('org.title.EXPERIENCE_TYPE_NAME', 'Quyết định') }}</label>
+      <nz-select
+        id="oei-exp-type"
+        class="oei-exp-type"
+        [(ngModel)]="experienceType"
+        nzAllowClear
+        [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+      >
+        <nz-option *ngFor="let c of experienceTypes()" [nzValue]="c.codeNo" [nzLabel]="codeLabel(c)"></nz-option>
+      </nz-select>
+    </div>
+  </div>
+
+  <!-- Thanh công cụ -->
+  <div class="oei-toolbar">
+    <button nz-button nzType="primary" id="oei-search" (click)="search()">
+      <span nz-icon nzType="search"></span>{{ i18n.t('org.title.SELECT', 'Tra cứu') }}
+    </button>
+    <ng-container *ngIf="!confirmed()">
+      <button nz-button nzDanger id="oei-delete" (click)="deleteChecked()">
+        <span nz-icon nzType="delete"></span>{{ i18n.t('org.title.DELETE', 'Xóa') }}
+      </button>
+      <button nz-button id="oei-save" [nzLoading]="saving()" (click)="save()">
+        <span nz-icon nzType="save"></span>{{ i18n.t('org.title.SAVE', 'Lưu') }}
+      </button>
+    </ng-container>
+    <button nz-button id="oei-print" (click)="print()">
+      <span nz-icon nzType="printer"></span>{{ i18n.t('hrm.approve.PRINTING', 'In') }}
+    </button>
+    <button nz-button id="oei-export" (click)="exportExcel()">
+      <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+    </button>
+    <button nz-button id="oei-next" (click)="nextStage()">
+      {{ i18n.t('org.title.NEXT_STAGE', 'Tiếp theo') }}<span nz-icon nzType="arrow-right"></span>
+    </button>
+    <span class="oei-spacer"></span>
+    <button nz-button nzSize="small" (click)="layout.set(layout() === 'both' ? 'list' : 'both')"
+      [title]="i18n.t('common.expand', 'Mở rộng')">
+      <span nz-icon [nzType]="layout() === 'list' ? 'menu-unfold' : 'menu-fold'"></span>
+    </button>
+  </div>
+
+  <div class="oei-body" [class.oei-only-list]="layout() === 'list'" [class.oei-only-detail]="layout() === 'detail'">
+    <!-- Bảng quyết định -->
+    <div class="oei-list" *ngIf="layout() !== 'detail'" #printArea>
+      <div class="oei-total">Total: {{ rows().length }}</div>
+      <nz-table
+        #table
+        [nzData]="rows()"
+        [nzLoading]="loading()"
+        [nzPageSizeOptions]="pageSizeOptions"
+        [nzPageSize]="defaultPageSize"
+        nzShowSizeChanger
+        nzSize="small"
+        nzBordered
+        [nzScroll]="{ x: '1100px', y: 'calc(100vh - 360px)' }"
+      >
+        <thead>
+          <tr>
+            <th nzWidth="50px" nzLeft>No.</th>
+            <th nzWidth="40px" nzLeft [nzChecked]="allChecked()" [nzIndeterminate]="someChecked()"
+              (nzCheckedChange)="toggleAll($event)"></th>
+            <th nzWidth="130px" nzLeft>{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
+            <th nzWidth="100px">{{ i18n.t('org.title.EMPID', 'Mã nhân viên') }}</th>
+            <th nzWidth="180px">{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+            <th nzWidth="110px">{{ i18n.t('org.title.POST_GRADE_NAME', 'Chức vụ') }}</th>
+            <th nzWidth="120px">{{ i18n.t('org.title.EXPERIENCE_TYPE_NAME', 'Quyết định') }}</th>
+            <th nzWidth="150px">{{ i18n.t('org.title.COST_CENTER', 'Mã chi phí') }}</th>
+            <th nzWidth="150px">{{ i18n.t('org.title.UPDATED_IP', 'Người thay đổi') }}</th>
+            <th nzWidth="130px">{{ i18n.t('org.title.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let row of table.data; let i = index"
+            class="oei-row"
+            [class.oei-row-active]="selected()?.seq === row.seq"
+            (click)="selectRow(row)"
+          >
+            <td nzLeft class="oei-center">{{ (table.nzPageIndex - 1) * table.nzPageSize + i + 1 }}</td>
+            <td nzLeft [nzChecked]="isChecked(row.seq)" (nzCheckedChange)="toggleRow(row.seq, $event)"
+              (click)="$event.stopPropagation()"></td>
+            <td nzLeft>{{ row.localName }}</td>
+            <td class="oei-center">{{ row.empId }}</td>
+            <td>{{ row.deptName }}</td>
+            <td>{{ row.postGradeName }}</td>
+            <td>{{ row.experienceTypeName }}</td>
+            <td>{{ row.costCenterName }}</td>
+            <td>{{ row.updatedBy }}</td>
+            <td class="oei-center">{{ row.updateDate }}</td>
+          </tr>
+        </tbody>
+      </nz-table>
+    </div>
+
+    <!-- Chi tiết quyết định đang chọn -->
+    <div class="oei-detail" *ngIf="layout() !== 'list'">
+      <div class="oei-detail-toggle">
+        <button nz-button nzSize="small" (click)="layout.set(layout() === 'detail' ? 'both' : 'detail')">
+          <span nz-icon [nzType]="layout() === 'detail' ? 'menu-unfold' : 'menu-fold'"></span>
+        </button>
+      </div>
+      <ng-container *ngIf="selected() as row; else oeiEmpty">
+        <div class="oei-section-title">{{ i18n.t('org.title.personBasic', 'Thông tin cơ bản') }}</div>
+        <table class="oei-form-table">
+          <tr>
+            <th>{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
+            <td colspan="3">{{ row.localName }} <span class="oei-muted">({{ row.empId }})</span></td>
+          </tr>
+          <tr>
+            <th>{{ i18n.t('org.title.IS_CONFIRM', 'Xác nhận') }}</th>
+            <td colspan="3"><label nz-checkbox [ngModel]="row.isConfirm === '1'" nzDisabled></label></td>
+          </tr>
+          <tr>
+            <th>{{ i18n.t('org.title.DATE_STARTED', 'Ngày vào làm') }}</th>
+            <td colspan="3">{{ row.dateStarted }}</td>
+          </tr>
+        </table>
+
+        <div class="oei-section-title">{{ i18n.t('org.title.before', 'Trước') }}</div>
+        <table class="oei-form-table">
+          <tr>
+            <th>{{ i18n.t('org.title.dept', 'Phòng ban') }}</th>
+            <td>{{ row.oldDeptName }}</td>
+            <th>{{ i18n.t('org.title.COST_CENTER', 'Mã chi phí') }}</th>
+            <td>{{ row.oldCostCenterName }}</td>
+          </tr>
+          <tr>
+            <th>{{ i18n.t('org.title.POST_GRADE_NAME', 'Chức vụ') }}</th>
+            <td>{{ row.postGradeName }}</td>
+            <th>{{ i18n.t('org.title.EMP_OFFICE_NAME', 'Trạng thái') }}</th>
+            <td>{{ row.empOfficeName }}</td>
+          </tr>
+        </table>
+
+        <div class="oei-section-title oei-section-after">{{ i18n.t('org.title.after', 'Sau') }}</div>
+        <table class="oei-form-table" *ngIf="form">
+          <tr>
+            <th>{{ i18n.t('org.title.ORSER_START_DATE', 'Thời gian') }}</th>
+            <td colspan="3"><input nz-input id="oei-start-date" [ngModel]="form.startDate" readonly /></td>
+          </tr>
+          <tr>
+            <th>{{ i18n.t('org.title.EXPERIENCE_TYPE_NAME', 'Quyết định') }}</th>
+            <td>
+              <nz-select id="oei-form-exp-type" class="oei-full" [(ngModel)]="form.experienceType" nzAllowClear
+                [nzDisabled]="confirmed()">
+                <nz-option *ngFor="let c of experienceTypes()" [nzValue]="c.codeNo" [nzLabel]="codeLabel(c)"></nz-option>
+              </nz-select>
+            </td>
+            <th>{{ i18n.t('org.title.reason', 'Lý do') }}</th>
+            <td><input nz-input id="oei-form-remark" [(ngModel)]="form.remark" maxlength="500" [disabled]="confirmed()" /></td>
+          </tr>
+          <tr>
+            <th>{{ i18n.t('org.title.RESUME_NO', 'Phòng ban') }}</th>
+            <td>
+              <nz-tree-select
+                id="oei-form-dept"
+                class="oei-full"
+                [nzNodes]="deptNodes()"
+                [(ngModel)]="form.deptNo"
+                nzShowSearch
+                nzAllowClear
+                [nzDropdownMatchSelectWidth]="false"
+                [nzDisabled]="confirmed()"
+              ></nz-tree-select>
+            </td>
+            <th>{{ i18n.t('org.title.COST_CENTER', 'Mã chi phí') }}</th>
+            <td>
+              <nz-select id="oei-form-cost-center" class="oei-full" [(ngModel)]="form.costCenter" nzShowSearch nzAllowClear
+                [nzDisabled]="confirmed()">
+                <nz-option *ngFor="let c of costCenters()" [nzValue]="c.code" [nzLabel]="c.code + ' > ' + (c.name ?? '')"></nz-option>
+              </nz-select>
+            </td>
+          </tr>
+        </table>
+      </ng-container>
+      <ng-template #oeiEmpty>
+        <div class="oei-empty">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
+      </ng-template>
+    </div>
+  </div>
+</div>

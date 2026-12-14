@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 export interface EvsResumeOption {
   seq?: string;
   resumeName?: string;
+  activity?: string;
 }
 
 export interface AffirmTargetRow {
@@ -24,6 +25,11 @@ export interface AffirmTargetRow {
   evsGrade1?: string;
   evsPoint2?: string;
   evsGrade2?: string;
+  /** Công việc chính (cột "Công việc" trang năng lực). */
+  mainBusinessName?: string;
+  /** Nhận xét lần 1 / lần 2 (cột "Nhận xét" trang năng lực). */
+  affirmContent1?: string;
+  affirmContent2?: string;
 }
 
 export interface DataTablesResponse<T> {
@@ -83,6 +89,7 @@ export interface AffirmTargetSaveItem {
 
 interface ActionResponse {
   success?: boolean;
+  messageKey?: string;
   message?: string;
 }
 
@@ -97,6 +104,12 @@ const GRADE_LIST_URL = '/evs/manage/api/evsGrade/list';
  * component cấu hình qua route data - xem AffirmTargetConfig trong
  * affirm-target.component.ts.
  */
+/** Bộ lọc danh sách: phòng ban (gồm con) + nhóm đánh giá - như form tìm kiếm viewAffirmTarget1/2.jsp. */
+export interface AffirmTargetFilter {
+  deptNo?: string | null;
+  evsGroups?: string[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class AffirmTargetService {
   private readonly http = inject(HttpClient);
@@ -124,12 +137,19 @@ export class AffirmTargetService {
     draw: number,
     start: number,
     length: number,
+    filter?: AffirmTargetFilter,
   ): Promise<DataTablesResponse<AffirmTargetRow>> {
+    const params: Record<string, string | number | string[]> = { resumeSeq, evsType, draw, start, length };
+    if (filter?.deptNo) params['deptNo'] = filter.deptNo;
+    if (filter?.evsGroups?.length) params['evsGroups'] = filter.evsGroups;
     return firstValueFrom(
-      this.http.get<DataTablesResponse<AffirmTargetRow>>(`/evs/manage/api/${apiBase}/objectList`, {
-        params: { resumeSeq, evsType, draw, start, length },
-      }),
+      this.http.get<DataTablesResponse<AffirmTargetRow>>(`/evs/manage/api/${apiBase}/objectList`, { params }),
     );
+  }
+
+  /** Sao chép cấp đánh giá (chỉ trang lần 2) - copyEvsGrade bản cũ. */
+  copyGrade(resumeSeq: string): Promise<ActionResponse> {
+    return firstValueFrom(this.http.post<ActionResponse>('/evs/manage/api/affirmTarget2/copyGrade', { resumeSeq }));
   }
 
   saveBatch(apiBase: string, resumeSeq: string, items: AffirmTargetSaveItem[]): Promise<ActionResponse> {

@@ -1,0 +1,201 @@
+<div class="exl-page">
+  <!-- ════ Thanh tìm kiếm (4 dòng như JSP cũ) ════ -->
+  <div class="exl-search">
+    <!-- Dòng 1: Mã nhân viên/Họ tên -->
+    <div class="exl-field exl-span-2">
+      <label for="exl-keyword">{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</label>
+      <div class="exl-control exl-emp">
+        <input id="exl-keyword" nz-input nzSize="small" class="exl-keyword"
+          [ngModel]="keyword()" (ngModelChange)="onKeywordChange($event)" (keydown.enter)="onKeywordEnter()" />
+        <button id="exl-lookup-btn" nz-button nzSize="small" (click)="openLookup()">
+          <span nz-icon nzType="search"></span>
+        </button>
+        @if (selectedEmp(); as emp) {
+          <span id="exl-emp-info" class="exl-emp-info">
+            {{ emp.localName }} / {{ emp.empId }} / {{ emp.postGradeNoName }} / {{ emp.empOfficeName }}
+          </span>
+          <button id="exl-clear-emp-btn" nz-button nzType="text" nzSize="small" (click)="clearEmployee()">
+            <span nz-icon nzType="close-circle"></span>
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Dòng 2: Thời gian / Quyết định / Lý do -->
+    <div class="exl-field">
+      <label for="exl-start-date">{{ i18n.t('hrm.empinfo.starter_START_DATE', 'Thời gian') }}</label>
+      <div class="exl-control">
+        <nz-date-picker id="exl-start-date" nzSize="small" nzFormat="dd/MM/yyyy"
+          [ngModel]="startDate()" (ngModelChange)="startDate.set($event)"></nz-date-picker>
+        <span>~</span>
+        <nz-date-picker id="exl-end-date" nzSize="small" nzFormat="dd/MM/yyyy"
+          [ngModel]="endDate()" (ngModelChange)="endDate.set($event)"></nz-date-picker>
+      </div>
+    </div>
+    <div class="exl-field">
+      <label for="exl-trans-code">{{ i18n.t('org.title.EXPERIENCE_TYPE_NAME', 'Quyết định') }}</label>
+      <nz-select id="exl-trans-code" nzSize="small" nzMode="multiple" nzAllowClear class="exl-control" [nzMaxTagCount]="2"
+        [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+        [ngModel]="transCodes()" (ngModelChange)="onTransCodesChange($event)">
+        @for (opt of transCodeOptions(); track opt.codeNo) {
+          <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+        }
+      </nz-select>
+    </div>
+    <div class="exl-field">
+      <label for="exl-trans-reason">{{ i18n.t('org.title.reason', 'Lý do') }}</label>
+      <nz-select id="exl-trans-reason" nzSize="small" nzMode="multiple" nzAllowClear class="exl-control" [nzMaxTagCount]="2"
+        [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+        [ngModel]="transReasons()" (ngModelChange)="transReasons.set($event ?? [])">
+        @for (opt of transReasonOptions(); track opt.codeNo) {
+          <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+        }
+      </nz-select>
+    </div>
+
+    <!-- Dòng 3: Phòng ban / Nhóm nhân viên / Loại nhân viên -->
+    <div class="exl-field">
+      <label for="exl-dept">{{ i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban') }}</label>
+      <div class="exl-control">
+        <nz-tree-select id="exl-dept" nzSize="small" class="exl-dept" nzShowSearch nzAllowClear
+          [nzNodes]="deptTreeNodes()" [nzDropdownMatchSelectWidth]="false"
+          [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+          [ngModel]="deptNo()" (ngModelChange)="deptNo.set($event)"></nz-tree-select>
+        <label id="exl-son-flag" nz-checkbox class="exl-nowrap" [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)">
+          {{ i18n.t('hrm.empinfo.Department_include', 'Gồm phòng ban dưới') }}
+        </label>
+      </div>
+    </div>
+    <div class="exl-field">
+      <label for="exl-post-family">{{ i18n.t('hrm.empinfo.POST_FAMILY', 'Nhóm nhân viên') }}</label>
+      <nz-select id="exl-post-family" nzSize="small" nzMode="multiple" nzAllowClear class="exl-control" [nzMaxTagCount]="2"
+        [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+        [ngModel]="postFamilies()" (ngModelChange)="postFamilies.set($event ?? [])">
+        @for (opt of postFamilyOptions(); track opt.codeNo) {
+          <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+        }
+      </nz-select>
+    </div>
+    <div class="exl-field">
+      <label for="exl-emp-type">{{ i18n.t('hrm.empinfo.EMP_TYPE_CODE_NAME', 'Loại nhân viên') }}</label>
+      <nz-select id="exl-emp-type" nzSize="small" nzMode="multiple" nzAllowClear class="exl-control" [nzMaxTagCount]="2"
+        [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+        [ngModel]="empTypeCodes()" (ngModelChange)="empTypeCodes.set($event ?? [])">
+        @for (opt of empTypeOptions(); track opt.codeNo) {
+          <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+        }
+      </nz-select>
+    </div>
+
+    <!-- Dòng 4: Trạng thái / Ngày vào làm -->
+    <div class="exl-field">
+      <label for="exl-emp-office">{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái') }}</label>
+      <nz-select id="exl-emp-office" nzSize="small" nzMode="multiple" nzAllowClear class="exl-control" [nzMaxTagCount]="2"
+        [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+        [ngModel]="empOffices()" (ngModelChange)="empOffices.set($event ?? [])">
+        @for (opt of empOfficeOptions(); track opt.codeNo) {
+          <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+        }
+      </nz-select>
+    </div>
+    <div class="exl-field">
+      <label for="exl-start-date-join">{{ i18n.t('hrm.empinfo.DATE_STARTED', 'Ngày vào làm') }}</label>
+      <div class="exl-control">
+        <nz-date-picker id="exl-start-date-join" nzSize="small" nzFormat="dd/MM/yyyy"
+          [ngModel]="startDateJoin()" (ngModelChange)="startDateJoin.set($event)"></nz-date-picker>
+        <span>~</span>
+        <nz-date-picker id="exl-end-date-join" nzSize="small" nzFormat="dd/MM/yyyy"
+          [ngModel]="endDateJoin()" (ngModelChange)="endDateJoin.set($event)"></nz-date-picker>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ Thanh nút ════ -->
+  <div class="exl-toolbar">
+    <button id="exl-search-btn" nz-button nzType="primary" nzSize="small" (click)="search()">
+      <span nz-icon nzType="search"></span> {{ i18n.t('common.search', 'Tìm kiếm') }}
+    </button>
+    <button id="exl-export-btn" nz-button nzSize="small" (click)="exportExcel()">
+      <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+    </button>
+  </div>
+
+  <div class="exl-total">Total: {{ rows().length }}</div>
+
+  <nz-table id="exl-table" #exlTable nzSize="small" nzBordered
+    [nzData]="rows()" [nzLoading]="loading()"
+    [nzPageSize]="defaultPageSize" [nzPageSizeOptions]="pageSizeOptions" [nzShowSizeChanger]="true"
+    [nzNoResult]="i18n.t('common.noData', 'Không có dữ liệu')"
+    [nzScroll]="{ x: '1500px', y: 'calc(100vh - 420px)' }">
+    <thead>
+      <tr>
+        <th nzWidth="55px" nzLeft class="exl-center">No.</th>
+        <th nzWidth="100px">{{ i18n.t('hrm.empinfo.starter_START_DATE', 'Thời gian') }}</th>
+        <th nzWidth="150px">{{ i18n.t('org.title.EXPERIENCE_TYPE_NAME', 'Quyết định') }}</th>
+        <th nzWidth="150px">{{ i18n.t('hrm.empinfo.TRANS_REASON', 'Lý do') }}</th>
+        <th nzWidth="170px">{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
+        <th nzWidth="110px">{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</th>
+        <th nzWidth="200px">{{ i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban') }}</th>
+        <th nzWidth="130px">{{ i18n.t('hrm.empinfo.EMP_TYPE_CODE_NAME', 'Loại nhân viên') }}</th>
+        <th nzWidth="120px">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
+        <th nzWidth="150px">{{ i18n.t('hrm.empinfo.MAIN_BUSINESS_NAME', 'Công việc') }}</th>
+        <th>{{ i18n.t('ar.viewarcardrecord.title.beizhu', 'Ghi chú') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of exlTable.data; track $index; let i = $index) {
+        <tr>
+          <td nzLeft class="exl-center">{{ (exlTable.nzPageIndex - 1) * exlTable.nzPageSize + i + 1 }}</td>
+          <td>{{ row.startDate }}</td>
+          <td>{{ row.transCodeName }}</td>
+          <td>{{ row.transResourceName }}</td>
+          <td>{{ row.localName }}</td>
+          <td>{{ row.empId }}</td>
+          <td>{{ row.deptName }}</td>
+          <td>{{ row.empTypeCodeName }}</td>
+          <td>{{ row.postGradeNoName }}</td>
+          <td>{{ row.mainBusinessName }}</td>
+          <td class="exl-left">{{ row.remark }}</td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+
+  <!-- ════ Popup tra cứu nhân viên (thay viewEmpInfoListTanchu) ════ -->
+  <nz-modal [nzVisible]="lookupVisible()" (nzOnCancel)="lookupVisible.set(false)" [nzFooter]="null" nzWidth="720px"
+    [nzTitle]="i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên')">
+    <ng-container *nzModalContent>
+      <div class="exl-lookup-bar">
+        <input id="exl-lookup-keyword" nz-input nzSize="small"
+          [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keydown.enter)="runLookup()" />
+        <button id="exl-lookup-search-btn" nz-button nzType="primary" nzSize="small" (click)="runLookup()">
+          <span nz-icon nzType="search"></span> {{ i18n.t('common.search', 'Tìm kiếm') }}
+        </button>
+      </div>
+      <nz-table id="exl-lookup-table" #lkTable nzSize="small" nzBordered
+        [nzData]="lookupRows()" [nzLoading]="lookupLoading()" [nzPageSize]="10"
+        [nzNoResult]="i18n.t('common.noData', 'Không có dữ liệu')">
+        <thead>
+          <tr>
+            <th nzWidth="110px">{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</th>
+            <th>{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
+            <th>{{ i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban') }}</th>
+            <th nzWidth="110px">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
+            <th nzWidth="110px">{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (emp of lkTable.data; track emp.personId) {
+            <tr class="exl-lookup-row" (click)="pickEmployee(emp)">
+              <td>{{ emp.empId }}</td>
+              <td>{{ emp.localName }}</td>
+              <td>{{ emp.deptName }}</td>
+              <td>{{ emp.postGradeNoName }}</td>
+              <td>{{ emp.empOfficeName }}</td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+    </ng-container>
+  </nz-modal>
+</div>

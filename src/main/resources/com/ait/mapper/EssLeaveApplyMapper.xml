@@ -71,6 +71,11 @@
         <result property="annualLeaveCount" column="ANNUAL_LEAVE_COUNT" />
         <result property="affirmStr" column="AFFIRM_STR" />
         <result property="sexCode" column="SEXCODE" />
+        <result property="leaveTypeName" column="LEAVE_TYPE_NAME" />
+        <result property="applyDate" column="APPLY_DATE" />
+        <result property="affirmFlagName" column="AFFIRM_FLAG_NAME" />
+        <result property="totVacCnt" column="TOT_VAC_CNT" />
+        <result property="remainVacCnt" column="SHENGYU_VAC_CNT" />
     </resultMap>
 
     <resultMap id="EssLeaveApplyDetailResultMap" type="com.ait.ar.attendanceMintenance.dto.EssLeaveApplyDto" extends="DtoResultMap">
@@ -141,6 +146,8 @@
         <result property="resultFlag" column="RESULT_FLAG" />
     </resultMap>
 
+    <!-- Port từ select "getNullBatchLeaveAffirmInfoList" (sqlInfoApplyLeave.xml) dự án cũ
+         (màn ar/attendanceMintenance/viewApplyAttManagentByAnyApproverList). -->
     <select id="selectList" resultMap="EssLeaveApplyResultMap">
         SELECT
             A.APPLY_NO,
@@ -148,17 +155,26 @@
             E.EMPID,
             E.LOCAL_NAME,
             E.DEPTNO AS DEPT_NO,
+            TO_CHAR(A.APPLY_TIME, 'DD/MM/YYYY') AS APPLY_DATE,
             TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY-MM-DD HH24:MI') AS LEAVE_FROM_TIME,
             TO_CHAR(A.LEAVE_TO_TIME, 'YYYY-MM-DD HH24:MI') AS LEAVE_TO_TIME,
             A.LEAVE_REASON,
             A.LEAVE_TYPE_NO,
             A.LEAVE_TYPE_CODE,
+            GET_GLOBAL_NAME(A.LEAVE_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS LEAVE_TYPE_NAME,
             A.APPLY_LENGTH,
             AR_GET_DAY_HOURS(A.PERSON_ID, TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY/MM/DD')) AS DAY_HOURS,
             GET_VAC_COUNT(A.PERSON_ID, A.CPNY_ID, TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY-MM-DD'), TO_CHAR(A.LEAVE_TO_TIME, 'YYYY-MM-DD')) AS ANNUAL_LEAVE_COUNT,
+            AR_GET_VAC_FOR_ESS(TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '0')
+              + AR_GET_VAC_FOR_ESS(TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '4')
+              + AR_GET_VAC_FOR_ESS(TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, 'LAST_YEAR_VAC') AS TOT_VAC_CNT,
+            AR_GET_VAC_FOR_ESS(TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY/MM/DD'), A.CPNY_ID, A.PERSON_ID, '3') AS SHENGYU_VAC_CNT,
+            GET_GLOBAL_NAME(GET_AR_SHIFTNO(A.PERSON_ID, TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY/MM/DD'), A.CPNY_ID), #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
             TO_CHAR(A.CREATE_DATE, 'YYYY-MM-DD HH24:MI:SS') AS CREATE_DATE,
             GET_DEPT_NAME(E.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
             A.AFFIRM_FLAG,
+            GET_GLOBAL_NAME(A.AFFIRM_FLAG, #{lang, jdbcType=VARCHAR}) AS AFFIRM_FLAG_NAME,
+            TO_CHAR(A.CONFIRM_FLAG) AS CONFIRM_FLAG,
             GET_UPDATED_INFO(A.CREATED_BY) AS CREATED_BY,
             A.CREATED_IP,
             TO_CHAR(A.UPDATE_DATE, 'YYYY-MM-DD HH24:MI:SS') AS UPDATE_DATE,
@@ -174,9 +190,12 @@
                   AND S.AFFIRM_LEVEL &gt; 0
             ) AS AFFIRM_STR
         FROM ESS_LEAVE_APPLY_TB A
-        LEFT JOIN HR_EMPLOYEE E ON E.PERSON_ID = A.PERSON_ID
+        JOIN HR_EMPLOYEE E ON E.PERSON_ID = A.PERSON_ID
         LEFT JOIN HR_PERSONAL_INFO HPI ON HPI.PERSON_ID = A.PERSON_ID
         WHERE A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+          AND A.ACTIVITY = '1'
+          AND A.BATCH_YN &lt;&gt; '2'
+          AND A.PERSON_ID NOT LIKE '111111%'
         <if test="empId != null and empId != ''">
             AND UPPER(E.EMPID) LIKE '%' || UPPER(#{empId, jdbcType=VARCHAR}) || '%'
         </if>
@@ -187,16 +206,38 @@
             AND (
                 UPPER(E.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
                 OR CONVERTTOUNSIGN(UPPER(E.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+                OR CONVERTTOUNSIGN(UPPER(E.CHINESE_PINYIN)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
             )
         </if>
-        <if test="fromDate != null and fromDate != ''">
-            AND A.LEAVE_FROM_TIME &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
+        <if test="deptNo != null and deptNo != ''">
+            AND EXISTS (
+                SELECT 1
+                  FROM HR_DEPARTMENT D
+                 WHERE D.DEPTNO = E.DEPTNO
+                   AND D.ACTIVITY = 1
+                 START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
+            )
         </if>
-        <if test="toDate != null and toDate != ''">
-            AND A.LEAVE_FROM_TIME &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') + 1
+        <if test="postFamily != null and postFamily != ''">
+            AND E.POST_FAMILY = #{postFamily, jdbcType=VARCHAR}
+        </if>
+        <if test="shiftNo != null and shiftNo != ''">
+            AND E.SHIFT_NO = #{shiftNo, jdbcType=VARCHAR}
+        </if>
+        <!-- Khoảng ngày: đơn có ngày bắt đầu/kết thúc nằm trong khoảng hoặc bao trùm khoảng (giống bản cũ). -->
+        <if test="fromDate != null and fromDate != '' and toDate != null and toDate != ''">
+            AND (
+                (TRUNC(A.LEAVE_FROM_TIME) BETWEEN TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') AND TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'))
+                OR (TRUNC(A.LEAVE_FROM_TIME) &lt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') AND TRUNC(A.LEAVE_TO_TIME) &gt;= TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'))
+                OR (TRUNC(A.LEAVE_TO_TIME) BETWEEN TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') AND TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'))
+            )
         </if>
         <if test="affirmFlag != null and affirmFlag != ''">
             AND A.AFFIRM_FLAG = #{affirmFlag, jdbcType=VARCHAR}
+        </if>
+        <if test="cancelFlag != null and cancelFlag != ''">
+            AND A.AFFIRM_FLAG &lt;&gt; '14014310'
         </if>
         <if test="confirmFlag != null and confirmFlag != ''">
             AND TO_CHAR(A.CONFIRM_FLAG) = #{confirmFlag, jdbcType=VARCHAR}
@@ -220,8 +261,35 @@
               WHERE ASI.DEPTNO = E.DEPTNO
                 AND ASI.PERSON_ID = #{adminID, jdbcType=VARCHAR}
           )
-        ORDER BY A.CREATE_DATE DESC, E.EMPID
+        ORDER BY A.APPLY_TIME DESC, E.EMPID
     </select>
+
+    <!-- Port từ insert "insertArShiftChange" (sqlInfoApplyLeave.xml) dự án cũ: đánh dấu tính lại công khi xóa đơn. -->
+    <insert id="insertArShiftChangeForLeave">
+        INSERT INTO AR_SHIFT_CHANGE (NO, PERSON_ID, CPNY_ID, DATE_STR, ACTIVITY, CREATE_DATE, END_DATE_STR, CHANGE_TYPE)
+        SELECT AR_SHIFT_CHANGE_SEQ.NEXTVAL,
+               HR.PERSON_ID,
+               HR.CPNY_ID,
+               TO_CHAR(EL.LEAVE_FROM_TIME, 'YYYY/MM/DD'),
+               0,
+               SYSDATE,
+               TO_CHAR(EL.LEAVE_TO_TIME, 'YYYY/MM/DD'),
+               '考勤确认'
+          FROM ESS_LEAVE_APPLY_TB EL, HR_EMPLOYEE HR
+         WHERE EL.PERSON_ID = HR.PERSON_ID
+           AND EL.ACTIVITY = '1'
+           AND EL.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
+    </insert>
+
+    <!-- Port từ delete "delAttendanceApplyInfoForBatch" (sqlInfoApplyLeave.xml) dự án cũ: xóa mềm ACTIVITY = 0. -->
+    <update id="softDeleteLeaveApply">
+        UPDATE ESS_LEAVE_APPLY_TB
+           SET ACTIVITY = 0,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE APPLY_NO = #{applyNo, jdbcType=VARCHAR}
+    </update>
 
     <select id="selectLeaveApplyInfo" resultMap="EssLeaveApplyDetailResultMap">
         SELECT
@@ -250,7 +318,7 @@
             ESS.CONFIRM_FLAG
         FROM ESS_LEAVE_APPLY_TB ESS
         INNER JOIN HR_EMPLOYEE HE ON ESS.PERSON_ID = HE.PERSON_ID
-        WHERE TO_CHAR(ESS.APPLY_NO) = #{applyNo, jdbcType=VARCHAR}
+        WHERE ESS.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
     </select>
 
     <select id="selectApprovalInfo" resultMap="EssLeaveApprovalInfoResultMap">
@@ -306,7 +374,7 @@
                 A.AFFIRM_CONTENT
             FROM SY_AFFIRM_EMAIL A
             INNER JOIN HR_EMPLOYEE HR ON A.AFFIRM_PERSON_ID = HR.PERSON_ID
-            WHERE TO_CHAR(A.APPLY_NO) = #{applyNo, jdbcType=VARCHAR}
+            WHERE A.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
             <if test="applyType != null and applyType != ''">
               AND A.APPLY_TYPE = #{applyType, jdbcType=VARCHAR}
             </if>
@@ -329,14 +397,14 @@
                 '' AS APPLY_PERSON_INFO,
                 '' AS ACTIVITY,
                 '' AS AFFIRM_FLAG_NAME,
-                GET_LOCAL_NAME_BY_PERSONID(B.CONFIRM_BY, #{lang, jdbcType=VARCHAR}) AS AFFIRM_NAME,
+                GET_LOCAL_NAME_BY_PERSONID(B.CONFIRM_BY, #{cpnyId, jdbcType=VARCHAR}) AS AFFIRM_NAME,
                 'HR' AS DEPTNAME,
                 '' AS APPLY_AFFIRM_FLAG_NO,
                 '' AS APPLY_AFFIRM_FLAG,
                 TO_CHAR(B.CONFIRM_DATE, 'DD/MM/YYYY HH24:MI:SS') AS UPDATE_DATE,
                 B.HR_COMMENT AS AFFIRM_CONTENT
             FROM ESS_LEAVE_APPLY_TB B
-            WHERE TO_CHAR(B.APPLY_NO) = #{applyNo, jdbcType=VARCHAR}
+            WHERE B.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
         ) T
         ORDER BY TO_NUMBER(T.AFFIRM_LEVEL)
     </select>
@@ -512,32 +580,39 @@
         <result property="createdBy" column="CREATED_BY" />
         <result property="createdIp" column="CREATED_IP" />
         <result property="leaveTypeCode" column="LEAVE_TYPE_CODE" />
+        <result property="arFlag" column="AR_FLAG" />
     </resultMap>
 
+    <!-- Port từ select "getPersonalAttInfoDetailList" (sqlInfoApplyLeave.xml) dự án cũ.
+         Tham số ngày giữ dạng YYYY-MM-DD (dashboard cũng dùng API này); lọc giao khoảng [from, to] như bản cũ. -->
     <select id="selectMyLeaveApplyList" resultMap="EssLeaveApplyListResultMap">
         SELECT
             A.APPLY_NO,
             A.PERSON_ID,
             A.LEAVE_TYPE_CODE AS ITEM_NO,
             GET_GLOBAL_NAME(A.LEAVE_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS LEAVE_TYPE_NAME,
-            TO_CHAR(A.CREATE_DATE, 'DD/MM/YYYY') AS APPLY_DATE,
+            AR_GET_LEAVE_CLASH(A.APPLY_NO, A.PERSON_ID,
+                               TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY-MM-DD HH24:MI'),
+                               TO_CHAR(A.LEAVE_TO_TIME, 'YYYY-MM-DD HH24:MI')) AS AR_FLAG,
+            TO_CHAR(A.APPLY_TIME, 'DD/MM/YYYY') AS APPLY_DATE,
             TO_CHAR(A.LEAVE_FROM_TIME, 'DD/MM/YYYY') AS LEAVE_FROM_DATE,
             TO_CHAR(A.LEAVE_FROM_TIME, 'HH24:MI') AS LEAVE_FROM_TIME_ONLY,
             TO_CHAR(A.LEAVE_TO_TIME, 'DD/MM/YYYY') AS LEAVE_TO_DATE,
             TO_CHAR(A.LEAVE_TO_TIME, 'HH24:MI') AS LEAVE_TO_TIME_ONLY,
             A.APPLY_LENGTH,
-            AR_GET_DAY_HOURS(A.PERSON_ID, A.LEAVE_FROM_TIME) AS DAY_HOURS,
+            AR_GET_DAY_HOURS(A.PERSON_ID, TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY/MM/DD')) AS DAY_HOURS,
             A.LEAVE_REASON,
             A.AFFIRM_FLAG,
             GET_GLOBAL_NAME(A.AFFIRM_FLAG, #{lang, jdbcType=VARCHAR}) AS AFFIRM_FLAG_NAME,
             A.HR_COMMENT,
             A.CONFIRM_FLAG,
             GET_GLOBAL_NAME(A.CONFIRM_FLAG, #{lang, jdbcType=VARCHAR}) AS CONFIRM_FLAG_NAME,
-            GET_UPDATED_INFO(A.CREATED_BY) AS CREATED_BY,
+            GET_LOCAL_NAME_BY_PERSONID(A.CREATED_BY, #{cpnyId, jdbcType=VARCHAR}) AS CREATED_BY,
             A.CREATED_IP,
             A.LEAVE_TYPE_CODE
         FROM ESS_LEAVE_APPLY_TB A
         WHERE A.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+          AND A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
           AND A.ACTIVITY = 1
         <if test="leaveTypeCode != null and leaveTypeCode != ''">
             AND A.LEAVE_TYPE_CODE = #{leaveTypeCode, jdbcType=VARCHAR}
@@ -545,13 +620,28 @@
         <if test="affirmFlag != null and affirmFlag != ''">
             AND A.AFFIRM_FLAG = #{affirmFlag, jdbcType=VARCHAR}
         </if>
-        <if test="fromDate != null and fromDate != ''">
-            AND A.LEAVE_FROM_TIME &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
+        <if test="fromDate != null and fromDate != '' and toDate != null and toDate != ''">
+            AND ((TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY-MM-DD') &gt;= #{fromDate, jdbcType=VARCHAR}
+                  AND TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY-MM-DD') &lt;= #{toDate, jdbcType=VARCHAR})
+              OR (TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY-MM-DD') &lt;= #{fromDate, jdbcType=VARCHAR}
+                  AND TO_CHAR(A.LEAVE_TO_TIME, 'YYYY-MM-DD') &gt;= #{toDate, jdbcType=VARCHAR})
+              OR (TO_CHAR(A.LEAVE_TO_TIME, 'YYYY-MM-DD') &gt;= #{fromDate, jdbcType=VARCHAR}
+                  AND TO_CHAR(A.LEAVE_TO_TIME, 'YYYY-MM-DD') &lt;= #{toDate, jdbcType=VARCHAR}))
         </if>
-        <if test="toDate != null and toDate != ''">
-            AND A.LEAVE_FROM_TIME &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') + 1
-        </if>
-        ORDER BY A.CREATE_DATE DESC
+        ORDER BY A.APPLY_TIME DESC
+    </select>
+
+    <!-- Kiểm tra trước khi hủy đơn của chính NV: chủ đơn, trạng thái duyệt, khóa công (AR_FLAG -1/-2 = đã khóa). -->
+    <select id="selectMyLeaveCancelCheck" resultType="map">
+        SELECT A.APPLY_NO,
+               A.PERSON_ID,
+               A.AFFIRM_FLAG,
+               AR_GET_LEAVE_CLASH(A.APPLY_NO, A.PERSON_ID,
+                                  TO_CHAR(A.LEAVE_FROM_TIME, 'YYYY-MM-DD HH24:MI'),
+                                  TO_CHAR(A.LEAVE_TO_TIME, 'YYYY-MM-DD HH24:MI')) AS AR_FLAG
+          FROM ESS_LEAVE_APPLY_TB A
+         WHERE A.APPLY_NO = #{applyNo, jdbcType=VARCHAR}
+           AND A.ACTIVITY = 1
     </select>
 
     <select id="countLockedByArDetailHae" resultType="int">

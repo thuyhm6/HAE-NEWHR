@@ -1,5 +1,6 @@
 package com.ait.ar.attendanceMintenance.service.impl;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.ar.attendanceMintenance.dto.ArMacRecordTempDto;
 import com.ait.ar.attendanceMintenance.mapper.ArMacRecordTempMapper;
 import com.ait.ar.attendanceMintenance.service.ArMacRecordTempService;
@@ -10,7 +11,6 @@ import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,7 +52,7 @@ public class ArMacRecordTempServiceImpl implements ArMacRecordTempService {
         try {
             mapper.deleteTempByUploader();
 
-            try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+            try (Workbook wb = ExcelUploadUtil.open(file)) {
                 Sheet sheet = wb.getSheet("Template");
                 if (sheet == null) {
                     sheet = wb.getSheetAt(0);
@@ -228,8 +228,8 @@ public class ArMacRecordTempServiceImpl implements ArMacRecordTempService {
             return "Tên file không hợp lệ.";
         }
         String nameLower = name.toLowerCase(Locale.ROOT);
-        if (!nameLower.endsWith(".xlsx") && !nameLower.endsWith(".xls")) {
-            return "Chỉ hỗ trợ file Excel .xlsx hoặc .xls.";
+        if (!ExcelUploadUtil.isXlsxFileName(nameLower)) {
+            return ExcelUploadUtil.MSG_ONLY_XLSX;
         }
         return null;
     }

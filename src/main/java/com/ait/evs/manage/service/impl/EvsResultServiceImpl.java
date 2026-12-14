@@ -1,14 +1,26 @@
 package com.ait.evs.manage.service.impl;
 
 import com.ait.evs.manage.dto.EvsResultDto;
+import com.ait.evs.manage.dto.EvsResultPrintDto;
+import com.ait.evs.manage.dto.EvsResultPrintItemDto;
 import com.ait.evs.manage.mapper.EvsResultMapper;
 import com.ait.evs.manage.service.EvsResultService;
+import com.ait.util.excel.ExcelUploadUtil;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -191,5 +203,106 @@ public class EvsResultServiceImpl implements EvsResultService {
             }
         }
         return dist;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public List<String> importAffirmExcel(String resumeSeq, MultipartFile file) throws IOException {
+        List<String> errors = new ArrayList<>();
+        DataFormatter formatter = new DataFormatter();
+        try (Workbook wb = ExcelUploadUtil.open(file)) {
+            Sheet sheet = wb.getSheetAt(0);
+            mapper.deleteAffirmTemp(resumeSeq);
+            int inserted = 0;
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+                Row row = sheet.getRow(i);
+                if (row == null) continue;
+                String empId = cellText(row, 0, formatter);
+                String empName = cellText(row, 1, formatter);
+                String affirmId = cellText(row, 2, formatter);
+                String score = cellText(row, 3, formatter);
+                String content = cellText(row, 4, formatter);
+                if (empId.isEmpty() && affirmId.isEmpty() && score.isEmpty()) continue;
+                if (empId.isEmpty() || affirmId.isEmpty()) {
+                    errors.add("Dòng " + (i + 1) + ": thiếu Employee_ID hoặc Affirm_ID");
+                    continue;
+                }
+                if (!score.isEmpty()) {
+                    try {
+                        new BigDecimal(score);
+                    } catch (NumberFormatException ex) {
+                        errors.add("Dòng " + (i + 1) + ": Evaluator_Score không phải số (" + score + ")");
+                        continue;
+                    }
+                }
+                mapper.insertAffirmTemp(resumeSeq, empId, empName, affirmId, score, content);
+                inserted++;
+            }
+            if (!errors.isEmpty()) {
+                // Có lỗi thì không ghi vào EVS_AFFIRM (bản cũ chỉ ghi khi import thành công - statusCode 200).
+                throw new ImportValidationException(errors);
+            }
+            mapper.updateAffirmTempGrade(resumeSeq);
+            int updated = mapper.modifyAffirmFromTemp(resumeSeq);
+            log.info("Import điểm đánh giá: resumeSeq={}, dòng={}, cập nhật EVS_AFFIRM={}", resumeSeq, inserted, updated);
+            return errors;
+        } catch (ImportValidationException e) {
+            log.warn("Import điểm đánh giá có lỗi: resumeSeq={}, số lỗi={}", resumeSeq, e.errors.size());
+            throw e;
+        } catch (Exception e) {
+            log.error("Lỗi import điểm đánh giá: resumeSeq={}, {}", resumeSeq, e.getMessage(), e);
+            throw e;
+        }
+    }
+
+    private static String cellText(Row row, int idx, DataFormatter formatter) {
+        if (row.getCell(idx) == null) return "";
+        String v = formatter.formatCellValue(row.getCell(idx));
+        return v == null ? "" : v.trim();
+    }
+
+    /** Lỗi dữ liệu file import - ném ra để rollback, controller đọc danh sách lỗi. */
+    public static class ImportValidationException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final List<String> errors;
+
+        public ImportValidationException(List<String> errors) {
+            super("Import có " + errors.size() + " lỗi");
+            this.errors = errors;
+        }
+
+        public List<String> getErrors() {
+            return errors;
+        }
+    }
+
+    /**
+     * Port viewConfirmTargetInfoPrint (EvsManageCtroller) bản cũ: mỗi đối tượng lấy mục tiêu vận hành
+     * (ITEM_TYPE IS NULL) + chiến lược (ITEM_TYPE = 1); không có mục tiêu vận hành thì dùng hạng mục
+     * năng lực. Bản cũ giữ ITEM_TYPE=1 trong paramMap sang vòng lặp sau (lỗi) - ở đây tách đúng từng người.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<EvsResultPrintDto> getPrintInfo(String resumeSeq, List<String> seqList) {
+        try {
+            if (resumeSeq == null || resumeSeq.isEmpty() || seqList == null || seqList.isEmpty()) {
+                return new ArrayList<>();
+            }
+            List<EvsResultPrintDto> list = mapper.selectPrintObjects(resumeSeq, seqList);
+            for (EvsResultPrintDto obj : list) {
+                List<EvsResultPrintItemDto> op = mapper.selectPrintSstItems(obj.getSeq(), null);
+                if (op.isEmpty()) {
+                    obj.setOperationItems(mapper.selectPrintAbilityItems(obj.getSeq()));
+                } else {
+                    obj.setStrategicItems(mapper.selectPrintSstItems(obj.getSeq(), "1"));
+                    obj.setOperationItems(op);
+                }
+            }
+            log.info("Lấy dữ liệu in phiếu đánh giá: resumeSeq={}, số đối tượng={}", resumeSeq, list.size());
+            return list;
+        } catch (Exception e) {
+            log.error("Lỗi khi lấy dữ liệu in phiếu đánh giá: resumeSeq={}, {}", resumeSeq, e.getMessage(), e);
+            throw e;
+        }
     }
 }

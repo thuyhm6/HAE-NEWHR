@@ -25,6 +25,12 @@ public class ManageCountInfoEmpDto {
     private String empOffice;
     private String asOfDate;
 
+    /**
+     * true = xem toàn công ty (màn hình HR /hrm/empinfo/employeeSearch), bỏ điều kiện phân quyền phòng ban.
+     * Controller LUÔN set cứng giá trị này sau khi bind request, không tin giá trị client gửi lên.
+     */
+    private boolean allCompany;
+
     // Phân trang
     private int draw;
     private int start;

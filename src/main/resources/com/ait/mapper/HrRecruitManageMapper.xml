@@ -116,6 +116,8 @@
         <result column="MARITAL_STATUS_NAME"        property="maritalStatusName"        jdbcType="VARCHAR"/>
         <result column="EMP_TYPE_NAME"              property="empTypeName"              jdbcType="VARCHAR"/>
         <result column="JOIN_TYPE_NAME"             property="joinTypeName"             jdbcType="VARCHAR"/>
+        <result column="JOIN_DETAIL_NAME"           property="joinDetailName"           jdbcType="VARCHAR"/>
+        <result column="PROMOTION_DATE"             property="promotionDate"            jdbcType="VARCHAR"/>
     </resultMap>
 
     <resultMap id="EducationRecruitResultMap" type="com.ait.hrm.recruitManage.dto.HrEducationRecruitDto">
@@ -201,10 +203,9 @@
 
     <!-- ═══════════════════ HR_EMPLOYEE_RECRUIT ═══════════════════ -->
 
-    <select id="countList" parameterType="com.ait.hrm.recruitManage.dto.HrEmployeeRecruitDto"
-            resultType="int">
-        SELECT COUNT(1)
-        FROM HR_EMPLOYEE_RECRUIT T
+    <!-- Điều kiện lọc danh sách - port từ select "viewRecruitList" (sqlRecruitManage.xml) dự án cũ
+         (OBJECT -> activity, DATA_SOURCES, START_DATE/END_DATE theo DATE_STARTED). -->
+    <sql id="employeeListWhere">
         WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
           AND T.ACTIVITY = #{activity, jdbcType=VARCHAR}
         <if test="searchName != null and searchName != ''">
@@ -213,6 +214,22 @@
         <if test="searchEmpId != null and searchEmpId != ''">
             AND T.EMPID LIKE '%' || #{searchEmpId, jdbcType=VARCHAR} || '%'
         </if>
+        <if test="searchDataSources != null and searchDataSources != ''">
+            AND T.DATA_SOURCES = #{searchDataSources, jdbcType=VARCHAR}
+        </if>
+        <if test="searchStartDate != null and searchStartDate != ''">
+            AND TO_DATE(T.DATE_STARTED, 'DD/MM/YYYY') &gt;= TO_DATE(#{searchStartDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="searchEndDate != null and searchEndDate != ''">
+            AND TO_DATE(T.DATE_STARTED, 'DD/MM/YYYY') &lt;= TO_DATE(#{searchEndDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+    </sql>
+
+    <select id="countList" parameterType="com.ait.hrm.recruitManage.dto.HrEmployeeRecruitDto"
+            resultType="int">
+        SELECT COUNT(1)
+        FROM HR_EMPLOYEE_RECRUIT T
+        <include refid="employeeListWhere"/>
     </select>
 
     <select id="selectListPage" parameterType="com.ait.hrm.recruitManage.dto.HrEmployeeRecruitDto"
@@ -230,19 +247,21 @@
                     T.JOIN_TYPE,
                     GET_GLOBAL_NAME(T.JOIN_TYPE, #{lang, jdbcType=VARCHAR}) AS JOIN_TYPE_NAME,
                     T.DATE_STARTED, T.ACTIVITY,
+                    T.JOIN_DETAIL_TYPE,
+                    GET_GLOBAL_NAME(T.JOIN_DETAIL_TYPE, #{lang, jdbcType=VARCHAR}) AS JOIN_DETAIL_NAME,
+                    GET_DEPT_NAME(T.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
+                    T.END_PROBATION_DATE,
+                    T.PROMOTION_DATE,
+                    PKG_DECRYPT.DECRYPT_DES(T.IDCARD_NO) AS IDCARD_NO,
+                    T.NATIONALITY_CODE,
+                    GET_GLOBAL_NAME(T.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME,
+                    T.DATA_SOURCES,
                     TO_CHAR(T.CREATE_DATE, 'YYYY/MM/DD') AS CREATE_DATE,
                     T.CREATED_BY,
                     TO_CHAR(T.UPDATE_DATE, 'YYYY/MM/DD HH24:MI') AS UPDATE_DATE,
                     T.UPDATED_BY
                 FROM HR_EMPLOYEE_RECRUIT T
-                WHERE T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-                  AND T.ACTIVITY = #{activity, jdbcType=VARCHAR}
-                <if test="searchName != null and searchName != ''">
-                    AND CONVERTTOUNSIGN(UPPER(T.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchName, jdbcType=VARCHAR})) || '%'
-                </if>
-                <if test="searchEmpId != null and searchEmpId != ''">
-                    AND T.EMPID LIKE '%' || #{searchEmpId, jdbcType=VARCHAR} || '%'
-                </if>
+                <include refid="employeeListWhere"/>
                 ORDER BY T.CREATE_DATE DESC
             ) A WHERE ROWNUM &lt;= #{start, jdbcType=NUMERIC} + #{length, jdbcType=NUMERIC}
         ) WHERE RN &gt; #{start, jdbcType=NUMERIC}

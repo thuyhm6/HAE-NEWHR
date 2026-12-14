@@ -124,7 +124,6 @@ export class EduMakerSituationComponent implements OnInit {
       }
     }
     if (this.showEmpFilter()) this.loadDeptTree();
-    await this.search();
   }
 
   private resetDates(): void {

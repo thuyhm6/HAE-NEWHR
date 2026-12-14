@@ -3,14 +3,21 @@ package com.ait.ess.viewDept.controller;
 import com.ait.ess.viewDept.dto.ArPersonalListDetailDto;
 import com.ait.ess.viewDept.dto.ArPersonalListDto;
 import com.ait.ess.viewDept.dto.ArPersonalSelfDetailDto;
+import com.ait.ess.viewDept.dto.ArPersonalSelfSumDto;
+import com.ait.ess.viewDept.dto.OtApplyPersonalSelfSumDto;
 import com.ait.ess.viewDept.dto.ArPersonalSelfDto;
 import com.ait.ess.viewDept.dto.EssEntryInfoListDto;
 import com.ait.ess.viewDept.dto.ManageCountInfoEmpDto;
 import com.ait.ess.viewDept.dto.ManageCountInfoSummaryDto;
+import com.ait.ess.viewDept.dto.MonthCountInfoDtos;
 import com.ait.ess.viewDept.dto.ManageEvsResultEmpDto;
+import com.ait.ess.viewDept.dto.DeptPersonInfoDto;
+import com.ait.ess.viewDept.dto.DeptPersonalInfoManageDto;
+import com.ait.ess.viewDept.dto.ManageEmpPositionEmpInfoDto;
 import com.ait.ess.viewDept.dto.ManageEmpPositionInfoDto;
 import com.ait.ess.viewDept.dto.ManageEmpPositionInsideDto;
 import com.ait.ess.viewDept.dto.OtApplyPersonalSelfDetailDto;
+import com.ait.ess.viewDept.dto.PersonalInfoEssDtos;
 import com.ait.ess.viewDept.dto.OtApplyPersonalSelfDto;
 import com.ait.ess.viewDept.dto.YearUseLeaveUsageDto;
 import com.ait.ess.viewDept.dto.YearUseVacationDto;
@@ -22,9 +29,11 @@ import com.ait.ess.empinfo.dto.HrFamilyApplyDto;
 import com.ait.ess.empinfo.dto.HrPersonalInfoApplyDto;
 import com.ait.ess.empinfo.service.EssPersonalInfoService;
 import com.ait.ess.viewDept.service.ArPersonalListService;
+import com.ait.ess.viewDept.service.PersonalInfoEssService;
 import com.ait.ess.viewDept.service.ArPersonalSelfService;
 import com.ait.ess.viewDept.service.EssEntryInfoListService;
 import com.ait.ess.viewDept.service.ManageCountInfoService;
+import com.ait.ess.viewDept.service.MonthCountInfoService;
 import com.ait.ess.viewDept.service.ManageEvsResultEmpService;
 import com.ait.ess.viewDept.service.ManageEmpPositionInfoService;
 import com.ait.ess.viewDept.service.OtApplyPersonalSelfService;
@@ -90,6 +99,9 @@ public class EssViewDeptController {
     private EssPersonalInfoService essPersonalInfoService;
 
     @Autowired
+    private PersonalInfoEssService personalInfoEssService;
+
+    @Autowired
     private HrEducationService hrEducationService;
 
     @Autowired
@@ -118,6 +130,9 @@ public class EssViewDeptController {
 
     @Autowired
     private ManageCountInfoService manageCountInfoService;
+
+    @Autowired
+    private MonthCountInfoService monthCountInfoService;
 
     @Autowired
     private WeeklyHrReportService weeklyHrReportService;
@@ -174,29 +189,71 @@ public class EssViewDeptController {
         return null;
     }
 
+    /**
+     * Danh sách nhân viên phòng ban (ManageEmpPositionInfoList) - port viewDeptPerCtroller#viewManageEmpPositionInfoList.
+     * Ngày truyền dạng yyyy/MM/dd như WdatePicker bản cũ.
+     */
     @GetMapping("/api/manageEmpPositionInfo/list")
     @ResponseBody
     public ResponseEntity<List<ManageEmpPositionInfoDto>> getManageEmpPositionInfoList(
+            @RequestParam(required = false) String deptNo,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String deptNos,
-            @RequestParam(required = false) String fromDate,
-            @RequestParam(required = false) String toDate,
-            @RequestParam(required = false) String postFamily,
             @RequestParam(required = false) String empTypeCode,
             @RequestParam(required = false) String empOffice,
-            @RequestParam(required = false) String nationalityCode,
-            @RequestParam(required = false) String asOfDate) {
+            @RequestParam(required = false) String dateFromStarted,
+            @RequestParam(required = false) String dateToStarted,
+            @RequestParam(required = false) String atTheDate,
+            @RequestParam(required = false) String nationalityCode) {
         ManageEmpPositionInfoDto params = new ManageEmpPositionInfoDto();
-        params.setKeyword(keyword);
-        params.setDeptNos(deptNos);
-        params.setFromDate(fromDate);
-        params.setToDate(toDate);
-        params.setPostFamily(postFamily);
+        params.setDeptNo(deptNo);
+        params.setKeyword(trimToNull(keyword));
+        params.setEmpTypeCode(empTypeCode);
+        params.setEmpOffice(empOffice);
+        params.setDateFromStarted(dateFromStarted);
+        params.setDateToStarted(dateToStarted);
+        params.setAtTheDate(atTheDate);
+        params.setNationalityCode(nationalityCode);
+        return ResponseEntity.ok(service.getList(params));
+    }
+
+    /** Thông tin nhân sự phòng ban dạng thẻ (viewDeptPersonalInfoManageList) - port viewDeptPerCtroller#viewDeptPersonalInfoManageList. */
+    @GetMapping("/api/deptPersonalInfoManage/list")
+    @ResponseBody
+    public ResponseEntity<List<DeptPersonalInfoManageDto>> getDeptPersonalInfoManageList(
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String empTypeCode,
+            @RequestParam(required = false) String empOffice,
+            @RequestParam(required = false) String nationalityCode) {
+        ManageEmpPositionInfoDto params = new ManageEmpPositionInfoDto();
+        params.setDeptNo(deptNo);
+        params.setKeyword(trimToNull(keyword));
         params.setEmpTypeCode(empTypeCode);
         params.setEmpOffice(empOffice);
         params.setNationalityCode(nationalityCode);
-        params.setAsOfDate(asOfDate);
-        return ResponseEntity.ok(service.getList(params));
+        return ResponseEntity.ok(service.getDeptPersonalInfoList(params));
+    }
+
+    /** Đầu popup quá trình điều động (ManageEmpPositionSinglList bản cũ). */
+    @GetMapping("/api/manageEmpPositionInfo/empInfo")
+    @ResponseBody
+    public ResponseEntity<ManageEmpPositionEmpInfoDto> getManageEmpPositionEmpInfo(@RequestParam String personId) {
+        return ResponseEntity.ok(service.getEmpInfo(personId));
+    }
+
+    /** Popup thông tin nhân sự theo EMPID (viewDeptPerCtroller#viewDeptPersonalInfo bản cũ). */
+    @GetMapping("/api/deptPersonInfo")
+    @ResponseBody
+    public ResponseEntity<DeptPersonInfoDto> getDeptPersonInfo(@RequestParam String empId) {
+        return ResponseEntity.ok(service.getDeptPersonInfo(empId));
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     @GetMapping("/api/manageEvsResultEmp/list")
@@ -219,39 +276,6 @@ public class EssViewDeptController {
     public ResponseEntity<List<ManageEmpPositionInsideDto>> getInsideExperienceList(
             @RequestParam String personId) {
         return ResponseEntity.ok(service.getInsideExperienceList(personId));
-    }
-
-    @GetMapping("/api/manageEmpPositionInfo/export")
-    public void exportManageEmpPositionInfoList(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String deptNos,
-            @RequestParam(required = false) String fromDate,
-            @RequestParam(required = false) String toDate,
-            @RequestParam(required = false) String postFamily,
-            @RequestParam(required = false) String empTypeCode,
-            @RequestParam(required = false) String empOffice,
-            @RequestParam(required = false) String nationalityCode,
-            @RequestParam(required = false) String asOfDate,
-            HttpServletResponse response) throws IOException {
-        ManageEmpPositionInfoDto params = new ManageEmpPositionInfoDto();
-        params.setKeyword(keyword);
-        params.setDeptNos(deptNos);
-        params.setFromDate(fromDate);
-        params.setToDate(toDate);
-        params.setPostFamily(postFamily);
-        params.setEmpTypeCode(empTypeCode);
-        params.setEmpOffice(empOffice);
-        params.setNationalityCode(nationalityCode);
-        params.setAsOfDate(asOfDate);
-
-        try (Workbook workbook = service.exportExcel(params)) {
-            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            response.setHeader("Content-Disposition", "attachment; filename=\"manage_emp_position_info_list.xlsx\"");
-            workbook.write(response.getOutputStream());
-        } catch (Exception e) {
-            log.error("Loi xuat excel danh sach chuc vu nhan vien (controller)", e);
-            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Loi he thong khi xuat excel.");
-        }
     }
 
     @GetMapping("/viewArPersonalSelfList")
@@ -277,10 +301,23 @@ public class EssViewDeptController {
         return ResponseEntity.ok(arPersonalSelfService.getSummaryList(params));
     }
 
+    /** Port viewDeptPerCtroller#viewArPersonalSelfList (bảng cột cố định) dự án cũ. */
+    @GetMapping("/api/arPersonalSelf/summaryFixed")
+    @ResponseBody
+    public ResponseEntity<List<ArPersonalSelfSumDto>> getArPersonalSelfSummaryFixed(
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
+        ArPersonalSelfSumDto params = new ArPersonalSelfSumDto();
+        params.setStartDate(startDate);
+        params.setEndDate(endDate);
+        return ResponseEntity.ok(arPersonalSelfService.getSummaryFixed(params));
+    }
+
+    /** Chi tiết (port viewArPersonalSingleList) - SQL luôn lọc theo người đăng nhập, bỏ qua personId gửi lên. */
     @GetMapping("/api/arPersonalSelf/detail")
     @ResponseBody
     public ResponseEntity<List<ArPersonalSelfDetailDto>> getArPersonalSelfDetail(
-            @RequestParam String personId,
+            @RequestParam(required = false) String personId,
             @RequestParam String itemNo,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
@@ -315,16 +352,35 @@ public class EssViewDeptController {
         return ResponseEntity.ok(otApplyPersonalSelfService.getSummaryList(params));
     }
 
+    /** Port viewDeptPerCtroller#viewOtApplyPersonalSelfList dự án cũ (5 cột tổng giờ tăng ca). */
+    @GetMapping("/api/otApplyPersonalSelf/summaryFixed")
+    @ResponseBody
+    public ResponseEntity<List<OtApplyPersonalSelfSumDto>> getOtApplyPersonalSelfSummaryFixed(
+            @RequestParam String startDate,
+            @RequestParam String endDate) {
+        OtApplyPersonalSelfSumDto params = new OtApplyPersonalSelfSumDto();
+        params.setStartDate(startDate);
+        params.setEndDate(endDate);
+        return ResponseEntity.ok(otApplyPersonalSelfService.getSummaryFixed(params));
+    }
+
+    /** Port viewOtApplySingleList: itemNo có thể là danh sách "a,b,c"; SQL luôn lọc theo người đăng nhập. */
     @GetMapping("/api/otApplyPersonalSelf/detail")
     @ResponseBody
     public ResponseEntity<List<OtApplyPersonalSelfDetailDto>> getOtApplyPersonalSelfDetail(
-            @RequestParam String personId,
+            @RequestParam(required = false) String personId,
             @RequestParam String itemNo,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
         OtApplyPersonalSelfDetailDto params = new OtApplyPersonalSelfDetailDto();
-        params.setPersonId(personId);
         params.setItemNo(itemNo);
+        java.util.List<String> itemNos = new java.util.ArrayList<>();
+        for (String no : itemNo.split(",")) {
+            if (!no.trim().isEmpty()) {
+                itemNos.add(no.trim());
+            }
+        }
+        params.setItemNos(itemNos);
         params.setStartDate(startDate);
         params.setEndDate(endDate);
         return ResponseEntity.ok(otApplyPersonalSelfService.getDetailList(params));
@@ -394,13 +450,58 @@ public class EssViewDeptController {
     @GetMapping("/api/manageCountInfo/summary")
     @ResponseBody
     public ResponseEntity<ManageCountInfoSummaryDto> getManageCountInfoSummary(ManageCountInfoEmpDto params) {
+        // Màn hình ESS chỉ xem phòng ban được phân quyền - chặn client tự gửi allCompany=true.
+        params.setAllCompany(false);
         return ResponseEntity.ok(manageCountInfoService.getSummary(params));
     }
 
     @GetMapping("/api/manageCountInfo/list")
     @ResponseBody
     public DataTablesResponse<ManageCountInfoEmpDto> getManageCountInfoList(ManageCountInfoEmpDto params) {
+        params.setAllCompany(false);
         return manageCountInfoService.getPageList(params);
+    }
+
+    // ===== /ess/viewDept/monthCountInfoList: thống kê vào làm / nghỉ việc theo tháng =====
+    // Gộp 2 trang cũ monthCountInfoList + monthResignCountInfoList (viewDeptPerCtroller).
+    // Phạm vi dữ liệu giống ManageCountInfoList: phòng ban người đăng nhập phụ trách.
+
+    @GetMapping("/monthCountInfoList")
+    public String viewMonthCountInfoList(HttpServletResponse response) throws IOException {
+        angularIndexService.writeIndexHtml(response);
+        return null;
+    }
+
+    @GetMapping("/api/monthCountInfo/summary")
+    @ResponseBody
+    public ResponseEntity<?> getMonthCountInfoSummary(MonthCountInfoDtos.Filter filter) {
+        // Màn hình ESS chỉ xem phòng ban được phân quyền - chặn client tự gửi allCompany=true.
+        filter.setAllCompany(false);
+        if (!MonthCountInfoDtos.isValidYear(filter.getYear())) {
+            return mcilBadRequest("mcil.msg.invalidYear", "Năm không hợp lệ");
+        }
+        return ResponseEntity.ok(monthCountInfoService.getSummary(filter));
+    }
+
+    @GetMapping("/api/monthCountInfo/empList")
+    @ResponseBody
+    public ResponseEntity<?> getMonthCountInfoEmpList(MonthCountInfoDtos.Filter filter) {
+        filter.setAllCompany(false);
+        if (!MonthCountInfoDtos.isValidYear(filter.getYear())) {
+            return mcilBadRequest("mcil.msg.invalidYear", "Năm không hợp lệ");
+        }
+        if (!MonthCountInfoDtos.isValidEmpQuery(filter)) {
+            return mcilBadRequest("mcil.msg.invalidParam", "Tham số không hợp lệ");
+        }
+        return ResponseEntity.ok(monthCountInfoService.getEmpList(filter));
+    }
+
+    private static ResponseEntity<Map<String, Object>> mcilBadRequest(String messageKey, String message) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("success", false);
+        body.put("messageKey", messageKey);
+        body.put("message", message);
+        return ResponseEntity.badRequest().body(body);
     }
 
     @GetMapping("/viewEntryInfoList")
@@ -498,6 +599,21 @@ public class EssViewDeptController {
                 ? personId
                 : (String) session.getAttribute("adminID");
         return ResponseEntity.ok(essPersonalInfoService.getMyInfo(pid));
+    }
+
+    /**
+     * API: Toàn bộ dữ liệu trang Hồ sơ tổng hợp (port viewDeptPerCtroller#getPersonalInfo dự án cũ).
+     * Không truyền personId thì lấy theo nhân viên đang đăng nhập (giống bản cũ: PERSON_ID request hoặc adminID).
+     */
+    @GetMapping("/api/personalInfoEss/detail")
+    @ResponseBody
+    public ResponseEntity<PersonalInfoEssDtos.Detail> getPersonalInfoEssDetail(
+            @RequestParam(required = false) String personId, HttpSession session) {
+        String pid = trimToNull(personId);
+        if (pid == null) {
+            pid = (String) session.getAttribute("adminID");
+        }
+        return ResponseEntity.ok(personalInfoEssService.getDetail(pid));
     }
 
     @GetMapping("/api/personalInfoEss/contract")

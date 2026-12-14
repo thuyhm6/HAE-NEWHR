@@ -1,15 +1,22 @@
 package com.ait.ar.attendanceSettings.service;
 
+import com.ait.ar.attendanceSettings.dto.ArItemDto;
+import com.ait.ar.attendanceSettings.dto.ArItemSaveRequest;
+import com.ait.exception.ValidationException;
+
 import java.util.List;
 
-import com.ait.ar.attendanceSettings.dto.ArItemDto;
-
+/** Hạng mục chấm công (viewItem) - port từ ItemsSer dự án cũ. */
 public interface ArItemService {
-    List<ArItemDto> getItemList(String itemNo);
 
-    ArItemDto getItemById(String itemNo);
+    List<ArItemDto> getItemList(String itemName);
 
-    void saveItem(ArItemDto dto);
+    /** Chi tiết + tên đa ngôn ngữ. */
+    ArItemDto getItem(String itemNo);
 
-    void deleteItem(String itemNo);
+    /** @return false nếu trùng mã hạng mục (ITEM_ID). */
+    boolean saveItem(ArItemSaveRequest request) throws ValidationException;
+
+    /** @return false nếu hạng mục đang được dùng ở tham số (không xóa). */
+    boolean deleteItem(String itemNo);
 }

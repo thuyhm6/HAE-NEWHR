@@ -1,0 +1,259 @@
+<div class="hmci-page">
+  <nz-card class="hmci-search-card">
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
+      <div nz-row [nzGutter]="12">
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label nzFor="hmci-keyword">{{ i18n.t('essDept.keyword', 'Mã nhân viên / Họ tên') }}</nz-form-label>
+            <nz-form-control>
+              <input
+                id="hmci-keyword"
+                nz-input
+                name="hmciKeyword"
+                [ngModel]="keyword()"
+                (ngModelChange)="keyword.set($event)"
+                [placeholder]="i18n.t('vdp.search.empKeyword.placeholder', 'Nhập mã hoặc họ tên')"
+              />
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('common.deptName', 'Phòng ban') }}</nz-form-label>
+            <nz-form-control>
+              <nz-tree-select
+                id="hmci-dept"
+                name="hmciDeptNos"
+                [nzNodes]="deptTreeNodes()"
+                [nzCheckable]="true"
+                [nzShowSearch]="true"
+                [nzMaxTagCount]="2"
+                [ngModel]="selectedDeptCodes()"
+                (ngModelChange)="selectedDeptCodes.set($event)"
+                [nzPlaceHolder]="i18n.t('vdp.search.dept.placeholder', 'Chọn phòng ban')"
+              ></nz-tree-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzSpan]="3">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('common.status', 'Trạng thái') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select
+                id="hmci-emp-office"
+                name="hmciEmpOffice"
+                [nzAllowClear]="true"
+                [ngModel]="empOffice()"
+                (ngModelChange)="empOffice.set($event)"
+                [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
+              >
+                @for (opt of empOfficeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzSpan]="3">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('common.empType', 'Loại nhân viên') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select
+                id="hmci-emp-type"
+                name="hmciEmpType"
+                [nzAllowClear]="true"
+                [ngModel]="empTypeCode()"
+                (ngModelChange)="empTypeCode.set($event)"
+                [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
+              >
+                @for (opt of empTypeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzSpan]="3">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('common.empGroup', 'Nhóm nhân viên') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select
+                id="hmci-post-family"
+                name="hmciPostFamily"
+                [nzAllowClear]="true"
+                [ngModel]="postFamily()"
+                (ngModelChange)="postFamily.set($event)"
+                [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
+              >
+                @for (opt of postFamilyOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('hmci.col.dateStarted', 'Ngày vào công ty') }}</nz-form-label>
+            <nz-form-control>
+              <nz-range-picker
+                id="hmci-join-date"
+                name="hmciJoinDate"
+                nzFormat="dd/MM/yyyy"
+                class="hmci-full-width"
+                [ngModel]="joinDateRange()"
+                (ngModelChange)="joinDateRange.set($event ?? [])"
+              ></nz-range-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+      </div>
+
+      <div nz-row [nzGutter]="12">
+        <div nz-col [nzSpan]="5">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('hmci.col.dateLeft', 'Ngày nghỉ việc') }}</nz-form-label>
+            <nz-form-control>
+              <nz-range-picker
+                id="hmci-left-date"
+                name="hmciLeftDate"
+                nzFormat="dd/MM/yyyy"
+                class="hmci-full-width"
+                [ngModel]="leftDateRange()"
+                (ngModelChange)="leftDateRange.set($event ?? [])"
+              ></nz-range-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzSpan]="19" class="hmci-actions">
+          <button id="hmci-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="listLoading()">
+            <span nz-icon nzType="search"></span>
+            {{ i18n.t('essDept.search', 'Tra cứu') }}
+          </button>
+          <button id="hmci-clear-btn" nz-button type="button" (click)="clearSearch()">
+            <span nz-icon nzType="close"></span>
+            {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
+          </button>
+          <button id="hmci-columns-btn" nz-button type="button" (click)="openColumnModal()">
+            <span nz-icon nzType="setting"></span>
+            {{ i18n.t('hmci.btn.chooseColumns', 'Chọn thêm cột hiển thị') }}
+          </button>
+          <button id="hmci-export-btn" nz-button type="button" [nzLoading]="exporting()" (click)="exportExcel()">
+            <span nz-icon nzType="file-excel"></span>
+            {{ i18n.t('essDept.exportExcel', 'Xuất excel') }}
+          </button>
+        </div>
+      </div>
+    </form>
+  </nz-card>
+
+  <nz-card class="hmci-table-card" [nzTitle]="tableTitle">
+    <ng-template #tableTitle>
+      <span>{{ i18n.t('hmci.title', 'Quản lý thống kê nhân sự') }}</span>
+      <span class="hmci-total">({{ i18n.t('hmci.total', 'Tổng số') }}: {{ total() }})</span>
+    </ng-template>
+
+    @if (optionalColumns().length) {
+      <div class="hmci-selected-cols">
+        <span class="hmci-selected-label">{{ i18n.t('hmci.selectedColumns', 'Cột thêm') }}:</span>
+        @for (col of optionalColumns(); track col.key) {
+          <nz-tag nzMode="closeable" (nzOnClose)="removeColumn(col.key)">{{ i18n.t(col.labelKey, col.fallback) }}</nz-tag>
+        }
+      </div>
+    }
+
+    <nz-table
+      id="hmci-table"
+      nzSize="small"
+      nzBordered
+      [nzData]="rows()"
+      [nzLoading]="listLoading()"
+      [nzFrontPagination]="false"
+      [nzTotal]="total()"
+      [nzPageIndex]="pageIndex()"
+      [nzPageSize]="pageSize()"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="totalTpl"
+      [nzScroll]="{ x: 'max-content', y: 'calc(100vh - 420px)' }"
+      (nzQueryParams)="onQueryParamsChange($event)"
+    >
+      <thead>
+        <tr>
+          <th nzWidth="60px" nzLeft class="hmci-center">{{ i18n.t('common.stt', 'STT') }}</th>
+          @for (col of visibleColumns(); track col.key; let first = $first) {
+            <th [nzLeft]="first" [class.hmci-center]="col.center" class="hmci-nowrap">
+              {{ i18n.t(col.labelKey, col.fallback) }}
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.personId ?? $index; let idx = $index) {
+          <tr>
+            <td nzLeft class="hmci-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
+            @for (col of visibleColumns(); track col.key; let first = $first) {
+              <td [nzLeft]="first" [class.hmci-center]="col.center" class="hmci-nowrap">{{ cellValue(row, col) }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+    <ng-template #totalTpl let-total>{{ i18n.t('hmci.total', 'Tổng số') }}: {{ total }}</ng-template>
+  </nz-card>
+</div>
+
+<nz-modal
+  [nzVisible]="columnModalVisible()"
+  [nzTitle]="i18n.t('hmci.btn.chooseColumns', 'Chọn thêm cột hiển thị')"
+  [nzWidth]="860"
+  [nzFooter]="columnModalFooter"
+  (nzOnCancel)="cancelColumnModal()"
+>
+  <ng-container *nzModalContent>
+    <p class="hmci-modal-hint">
+      {{ i18n.t('hmci.modal.hint', 'Các cột mặc định luôn hiển thị. Chọn thêm các cột cần xem/xuất Excel:') }}
+    </p>
+    <div class="hmci-col-groups">
+      @for (group of optionalGroups; track group.group; let gi = $index) {
+        <div class="hmci-col-group">
+          <label
+            nz-checkbox
+            class="hmci-group-title"
+            [id]="'hmci-group-' + group.group"
+            [ngModel]="groupCheckState(gi) === 'all'"
+            [nzIndeterminate]="groupCheckState(gi) === 'some'"
+            (ngModelChange)="toggleGroup(gi, $event)"
+          >{{ i18n.t(group.labelKey, group.fallback) }}</label>
+          <div class="hmci-group-items">
+            @for (col of group.columns; track col.key) {
+              <label
+                nz-checkbox
+                [id]="'hmci-col-' + col.key"
+                [ngModel]="isDraftChecked(col.key)"
+                (ngModelChange)="toggleDraft(col.key, $event)"
+              >{{ i18n.t(col.labelKey, col.fallback) }}</label>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </ng-container>
+  <ng-template #columnModalFooter>
+    <button id="hmci-col-clear-btn" nz-button (click)="clearDraft()">
+      {{ i18n.t('hmci.btn.clearColumns', 'Bỏ chọn tất cả') }}
+    </button>
+    <button id="hmci-col-cancel-btn" nz-button (click)="cancelColumnModal()">
+      {{ i18n.t('common.cancel', 'Hủy') }}
+    </button>
+    <button id="hmci-col-apply-btn" nz-button nzType="primary" (click)="applyColumns()">
+      {{ i18n.t('hmci.btn.apply', 'Áp dụng') }}
+    </button>
+  </ng-template>
+</nz-modal>

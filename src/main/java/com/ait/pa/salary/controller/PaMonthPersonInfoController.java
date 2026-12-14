@@ -3,7 +3,9 @@ package com.ait.pa.salary.controller;
 import com.ait.util.CollectionUtil;
 
 import com.ait.pa.workManagement.dto.PaPayScheduleDto;
+import com.ait.exception.BusinessException;
 import com.ait.pa.workManagement.dto.PaPayStubDto;
+import com.ait.pa.workManagement.dto.PaPayStubScheduleDto;
 import com.ait.pa.workManagement.service.PaPayScheduleService;
 import com.ait.pa.workManagement.service.PaPayStubService;
 import org.slf4j.Logger;
@@ -53,6 +55,21 @@ public class PaMonthPersonInfoController {
         }
     }
 
+    // ── API Danh sách kỳ lương của nhân viên đang đăng nhập (kèm cờ đã mở) ──────
+    // Port từ viewPaParamSer.paPayScheduleNoByPersonId dự án cũ.
+
+    @GetMapping("/api/monthPersonInfo/paySchedule")
+    @ResponseBody
+    public ResponseEntity<?> getSelfPayScheduleList() {
+        try {
+            List<PaPayStubScheduleDto> list = paPayStubService.getSelfScheduleList();
+            return ResponseEntity.ok(list);
+        } catch (Exception e) {
+            log.error("Lỗi khi lấy danh sách kỳ lương của nhân viên: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(CollectionUtil.mapOf("error", e.getMessage()));
+        }
+    }
+
     // ── API Tải phiếu lương cá nhân (chỉ của nhân viên đang đăng nhập) ─────────
 
     @GetMapping("/api/monthPersonInfo/payStub/load")
@@ -68,6 +85,10 @@ public class PaMonthPersonInfoController {
             params.setPayScheduleNo(payScheduleNo);
             List<PaPayStubDto> result = paPayStubService.loadSelfPayStub(params, lang);
             return ResponseEntity.ok(result);
+        } catch (BusinessException e) {
+            // Kỳ lương chưa mở -> frontend dịch theo messageKey
+            return ResponseEntity.badRequest().body(CollectionUtil.mapOf(
+                    "success", false, "messageKey", e.getErrorCode(), "message", e.getUserMessage()));
         } catch (Exception e) {
             log.error("Lỗi khi tải phiếu lương cá nhân payScheduleNo={}: {}", payScheduleNo, e.getMessage(), e);
             return ResponseEntity.internalServerError().body(CollectionUtil.mapOf("error", e.getMessage()));

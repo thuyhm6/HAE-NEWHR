@@ -27,7 +27,7 @@
         <result column="UPDATED_BY"      property="updatedBy"     jdbcType="VARCHAR" />
     </resultMap>
 
-    <!-- Danh sách quy trình đánh giá theo resumeSeq, scheduleType, evsType -->
+    <!-- Port từ select "viewScheduleList" (sqlEvsManage.xml) dự án cũ. Ngày trả về dạng DD/MM/YYYY. -->
     <select id="selectList" parameterType="com.ait.evs.manage.dto.EvsScheduleDto"
             resultMap="EvsScheduleResultMap">
         SELECT S.SEQ,
@@ -35,32 +35,28 @@
                S.SCHEDULE_TYPE,
                S.NO,
                S.NAME,
+               S.PERSON_ID,
                S.DEPTNO,
-               S.DEPTNAME,
+               GET_DEPT_NAME(S.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPTNAME,
                S.POST_GRADE_NO,
                S.POST_GRADE_NAME,
                S.EVS_OBJECT,
                S.EVS_STEP,
-               GET_GLOBAL_NAME(S.EVS_STEP, #{lang, jdbcType=VARCHAR}) AS EVS_STEP_NAME,
+               GET_CODE_NAME(S.EVS_STEP, #{lang, jdbcType=VARCHAR}) AS EVS_STEP_NAME,
                S.ACTIVITY,
                S.DEPT_TYPE,
                TO_CHAR(S.ORDER_NO)                              AS ORDER_NO,
-               S.PERSON_ID,
-               TO_CHAR(S.START_DATE, 'YYYY-MM-DD')             AS START_DATE,
-               TO_CHAR(S.END_DATE,   'YYYY-MM-DD')             AS END_DATE,
-               TO_CHAR(S.CREATE_DATE, 'YYYY-MM-DD HH24:MI:SS') AS CREATE_DATE,
+               TO_CHAR(S.START_DATE, 'DD/MM/YYYY')              AS START_DATE,
+               TO_CHAR(S.END_DATE,   'DD/MM/YYYY')              AS END_DATE,
+               TO_CHAR(S.CREATE_DATE, 'DD/MM/YYYY HH24:MI')     AS CREATE_DATE,
                GET_UPDATED_INFO(S.CREATED_BY) || ' ' || S.CREATED_IP AS CREATED_BY,
-               TO_CHAR(S.UPDATE_DATE, 'YYYY-MM-DD HH24:MI')    AS UPDATE_DATE,
+               TO_CHAR(S.UPDATE_DATE, 'DD/MM/YYYY HH24:MI')     AS UPDATE_DATE,
                GET_UPDATED_INFO(S.UPDATED_BY) || ' ' || S.UPDATED_IP AS UPDATED_BY
-        FROM EVS_SCHEDULE S
-        WHERE ACTIVITY != 2
-        <if test="resumeSeq != null and resumeSeq != ''">
-            AND S.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
-        </if>
-        <if test="scheduleType != null and scheduleType != ''">
-            AND S.SCHEDULE_TYPE = #{scheduleType, jdbcType=VARCHAR}
-        </if>
-        ORDER BY S.ORDER_NO, S.SEQ
+          FROM EVS_SCHEDULE S
+         WHERE S.ACTIVITY &lt;&gt; 2
+           AND S.RESUME_SEQ = #{resumeSeq, jdbcType=VARCHAR}
+           AND S.SCHEDULE_TYPE = #{scheduleType, jdbcType=VARCHAR}
+         ORDER BY TO_NUMBER(S.SEQ)
     </select>
 
     <!-- Lấy SEQ mới -->
@@ -68,93 +64,87 @@
         SELECT TO_CHAR(EVS_SCHEDULE_SEQ.NEXTVAL) FROM DUAL
     </select>
 
-    <!-- Thêm mới -->
+    <!--
+        Port từ insert "addScheduleInfo" (sqlEvsManage.xml) dự án cũ. Bản cũ chèn dòng trống khi bấm "Thêm"
+        rồi sửa trên lưới; bản mới chỉ chèn khi bấm "Lưu" nên ghi luôn đủ dữ liệu của dòng.
+    -->
     <insert id="insert" parameterType="com.ait.evs.manage.dto.EvsScheduleDto">
         INSERT INTO EVS_SCHEDULE (
-            SEQ, RESUME_SEQ, SCHEDULE_TYPE, NO, NAME,
+            SEQ, RESUME_SEQ, SCHEDULE_TYPE, NO, NAME, PERSON_ID,
             DEPTNO, DEPTNAME, POST_GRADE_NO, POST_GRADE_NAME,
-            EVS_OBJECT, EVS_STEP, ACTIVITY, DEPT_TYPE,
-            ORDER_NO, PERSON_ID,
-            START_DATE, END_DATE,
-            CREATED_BY, CREATED_IP, CREATE_DATE
+            EVS_OBJECT, EVS_STEP, ORDER_NO, START_DATE, END_DATE, ACTIVITY,
+            CREATE_DATE, CREATED_IP, CREATED_BY, UPDATE_DATE, UPDATED_IP, UPDATED_BY
         ) VALUES (
             #{seq,           jdbcType=VARCHAR},
             #{resumeSeq,     jdbcType=VARCHAR},
             #{scheduleType,  jdbcType=VARCHAR},
-            #{no,            jdbcType=VARCHAR},
-            #{name,          jdbcType=VARCHAR},
+            DECODE(#{scheduleType, jdbcType=VARCHAR}, 'CPNY', #{cpnyId, jdbcType=VARCHAR}, #{no, jdbcType=VARCHAR}),
+            DECODE(#{scheduleType, jdbcType=VARCHAR}, 'CPNY', #{cpnyId, jdbcType=VARCHAR}, #{name, jdbcType=VARCHAR}),
+            #{personId,      jdbcType=VARCHAR},
             #{deptNo,        jdbcType=VARCHAR},
             #{deptName,      jdbcType=VARCHAR},
             #{postGradeNo,   jdbcType=VARCHAR},
             #{postGradeName, jdbcType=VARCHAR},
             #{evsObject,     jdbcType=VARCHAR},
             #{evsStep,       jdbcType=VARCHAR},
-            1, -- Mặc định là active khi tạo mới
-            #{deptType,      jdbcType=VARCHAR},
-            <choose>
-                <when test="orderNo != null and orderNo != ''">#{orderNo, jdbcType=VARCHAR},</when>
-                <otherwise>200,</otherwise>
-            </choose>
-            #{personId,      jdbcType=VARCHAR},
-            <choose>
-                <when test="startDate != null and startDate != ''">
-                    TO_DATE(#{startDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'),
-                </when>
-                <otherwise>NULL,</otherwise>
-            </choose>
-            <choose>
-                <when test="endDate != null and endDate != ''">
-                    TO_DATE(#{endDate, jdbcType=VARCHAR}, 'YYYY-MM-DD'),
-                </when>
-                <otherwise>NULL,</otherwise>
-            </choose>
-            #{adminID, jdbcType=VARCHAR},
+            #{orderNo,       jdbcType=VARCHAR},
+            TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            TO_DATE(#{endDate,   jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            NVL(#{activity, jdbcType=VARCHAR}, '1'),
+            SYSDATE,
             #{adminIP, jdbcType=VARCHAR},
-            SYSDATE
+            #{adminID, jdbcType=VARCHAR},
+            SYSDATE,
+            #{adminIP, jdbcType=VARCHAR},
+            #{adminID, jdbcType=VARCHAR}
         )
     </insert>
 
-    <!-- Cập nhật -->
+    <!--
+        Port từ update "updateScheduleInfo" (sqlEvsManage.xml) dự án cũ - tab Công ty / Phòng ban.
+        Bản cũ gửi tên (EVS_STEP_NAME, NAME) rồi tra ngược mã; bản mới gửi thẳng mã (evsStep, no).
+    -->
     <update id="update" parameterType="com.ait.evs.manage.dto.EvsScheduleDto">
         UPDATE EVS_SCHEDULE
-        SET NO = CASE WHEN SCHEDULE_TYPE = 'CPNY' THEN #{cpnyId,  jdbcType=VARCHAR}
-                      ELSE GET_CODE_NO(#{name, jdbcType=VARCHAR},'0',#{cpnyId,  jdbcType=VARCHAR},'DEPT')
-                 END,
-            NAME            = DECODE(SCHEDULE_TYPE,'CPNY',#{cpnyId,  jdbcType=VARCHAR},#{name,          jdbcType=VARCHAR}),
-            DEPTNO          = #{deptNo,        jdbcType=VARCHAR},
-            DEPTNAME        = #{deptName,      jdbcType=VARCHAR},
-            POST_GRADE_NO   = #{postGradeNo,   jdbcType=VARCHAR},
-            POST_GRADE_NAME = #{postGradeName, jdbcType=VARCHAR},
-            EVS_OBJECT      = #{evsObject,     jdbcType=VARCHAR},
-            EVS_STEP        = #{evsStep,       jdbcType=VARCHAR},
-            DEPT_TYPE       = #{deptType,      jdbcType=VARCHAR},
-            PERSON_ID       = #{personId,      jdbcType=VARCHAR},
-            START_DATE      = <choose>
-                                  <when test="startDate != null and startDate != ''">
-                                      TO_DATE(#{startDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-                                  </when>
-                                  <otherwise>NULL</otherwise>
-                              </choose>,
-            END_DATE        = <choose>
-                                  <when test="endDate != null and endDate != ''">
-                                      TO_DATE(#{endDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
-                                  </when>
-                                  <otherwise>NULL</otherwise>
-                              </choose>,
-            UPDATED_BY      = #{adminID, jdbcType=VARCHAR},
-            UPDATED_IP      = #{adminIP, jdbcType=VARCHAR},
-            UPDATE_DATE     = SYSDATE
-        WHERE SEQ     = #{seq,    jdbcType=VARCHAR}
+           SET NO          = DECODE(SCHEDULE_TYPE, 'CPNY', #{cpnyId, jdbcType=VARCHAR}, #{no, jdbcType=VARCHAR}),
+               NAME        = DECODE(SCHEDULE_TYPE, 'CPNY', #{cpnyId, jdbcType=VARCHAR}, #{name, jdbcType=VARCHAR}),
+               EVS_STEP    = #{evsStep, jdbcType=VARCHAR},
+               ORDER_NO    = #{orderNo, jdbcType=VARCHAR},
+               START_DATE  = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               END_DATE    = TO_DATE(#{endDate,   jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               ACTIVITY    = #{activity, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP  = #{adminIP, jdbcType=VARCHAR}
+         WHERE SEQ = #{seq, jdbcType=VARCHAR}
     </update>
 
-    <!-- Xóa vật lý -->
-    <delete id="deleteBySeq">
+    <!-- Port từ update "updateScheduleInfoByEmp" (sqlEvsManage.xml) dự án cũ - tab Cá nhân. -->
+    <update id="updateByEmp" parameterType="com.ait.evs.manage.dto.EvsScheduleDto">
         UPDATE EVS_SCHEDULE
-        SET UPDATE_DATE = SYSDATE,
-            UPDATED_BY = #{adminID, jdbcType=VARCHAR},
-            ACTIVITY = 2,
-            UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
-        WHERE SEQ     = #{seq,    jdbcType=VARCHAR}
-    </delete>
+           SET NO              = #{no,            jdbcType=VARCHAR},
+               NAME            = #{name,          jdbcType=VARCHAR},
+               PERSON_ID       = #{personId,      jdbcType=VARCHAR},
+               POST_GRADE_NAME = #{postGradeName, jdbcType=VARCHAR},
+               EVS_STEP        = #{evsStep,       jdbcType=VARCHAR},
+               ORDER_NO        = #{orderNo,       jdbcType=VARCHAR},
+               START_DATE      = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               END_DATE        = TO_DATE(#{endDate,   jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               ACTIVITY        = #{activity,      jdbcType=VARCHAR},
+               UPDATE_DATE     = SYSDATE,
+               UPDATED_BY      = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP      = #{adminIP, jdbcType=VARCHAR}
+         WHERE SEQ = #{seq, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ delete "deleteScheduleInfo" (sqlEvsManage.xml) dự án cũ - xóa mềm (ACTIVITY = 2). -->
+    <update id="deleteBySeq">
+        UPDATE EVS_SCHEDULE
+           SET UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               ACTIVITY    = 2,
+               UPDATED_IP  = #{adminIP, jdbcType=VARCHAR}
+         WHERE SEQ = #{seq, jdbcType=VARCHAR}
+    </update>
 
 </mapper>

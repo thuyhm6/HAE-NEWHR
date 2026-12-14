@@ -46,7 +46,6 @@ export class ImportOtTempListComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.search();
   }
 
   flagText(value: string | undefined): string {

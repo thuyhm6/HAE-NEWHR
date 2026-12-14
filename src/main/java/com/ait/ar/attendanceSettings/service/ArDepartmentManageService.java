@@ -1,12 +1,16 @@
 package com.ait.ar.attendanceSettings.service;
 
-import com.ait.ar.attendanceSettings.dto.ArDepartmentManageDto;
-import com.ait.ar.attendanceSettings.model.ArDepartmentManage;
-import javax.servlet.http.HttpServletRequest;
 import java.util.List;
 
-public interface ArDepartmentManageService {
-    List<ArDepartmentManageDto> getDepartmentManageList(String lockDate, String deptNo, HttpServletRequest request);
+import com.ait.ar.attendanceSettings.dto.ArDepartmentManageDto;
+import com.ait.ar.attendanceSettings.dto.ArDepartmentManageSaveItem;
+import com.ait.ar.attendanceSettings.dto.ArDepartmentManageUnifyRequest;
 
-    void saveDepartmentManage(List<ArDepartmentManage> locks, HttpServletRequest request);
+public interface ArDepartmentManageService {
+
+    List<ArDepartmentManageDto> getList(String lockDate, String deptNo, boolean sonFlag);
+
+    int saveFlags(List<ArDepartmentManageSaveItem> items);
+
+    int saveUnify(ArDepartmentManageUnifyRequest request);
 }

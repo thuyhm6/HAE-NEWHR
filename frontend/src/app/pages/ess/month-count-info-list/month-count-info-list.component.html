@@ -1,0 +1,396 @@
+<div class="mcil-page">
+  <!-- ===== Bộ lọc ===== -->
+  <nz-card>
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
+      <div nz-row [nzGutter]="12">
+        <div nz-col [nzXs]="24" [nzMd]="4">
+          <nz-form-item>
+            <nz-form-label nzRequired>{{ i18n.t('common.year', 'Năm') }}</nz-form-label>
+            <nz-form-control>
+              <nz-date-picker
+                nzId="mcil-year"
+                name="mcilYear"
+                nzMode="year"
+                nzFormat="yyyy"
+                [nzAllowClear]="false"
+                [ngModel]="yearDate()"
+                (ngModelChange)="yearDate.set($event)"
+                class="mcil-full"
+              ></nz-date-picker>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzXs]="24" [nzMd]="8">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('common.deptName', 'Phòng ban') }}</nz-form-label>
+            <nz-form-control>
+              <nz-tree-select
+                id="mcil-dept"
+                name="mcilDept"
+                [nzNodes]="deptTreeNodes()"
+                [nzCheckable]="true"
+                [nzShowSearch]="true"
+                [nzMaxTagCount]="3"
+                [nzDefaultExpandAll]="true"
+                [ngModel]="selectedDeptCodes()"
+                (ngModelChange)="selectedDeptCodes.set($event)"
+                [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
+              ></nz-tree-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzXs]="24" [nzMd]="8">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('common.empType', 'Loại nhân viên') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select
+                id="mcil-emp-type"
+                name="mcilEmpType"
+                nzMode="multiple"
+                [nzAllowClear]="true"
+                [nzMaxTagCount]="3"
+                [ngModel]="selectedEmpTypes()"
+                (ngModelChange)="selectedEmpTypes.set($event)"
+                [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
+              >
+                @for (opt of empTypeOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+
+        <div nz-col [nzXs]="24" [nzMd]="4" class="mcil-actions">
+          <button id="mcil-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+            <span nz-icon nzType="search"></span>
+            {{ i18n.t('common.search', 'Tìm kiếm') }}
+          </button>
+          <button id="mcil-reset-btn" nz-button type="button" (click)="reset()">
+            <span nz-icon nzType="reload"></span>
+            {{ i18n.t('common.reset', 'Đặt lại') }}
+          </button>
+          <button id="mcil-export-btn" nz-button type="button" (click)="exportSummaryExcel()">
+            <span nz-icon nzType="file-excel"></span>
+            {{ i18n.t('common.exportExcel', 'Xuất Excel') }}
+          </button>
+        </div>
+      </div>
+    </form>
+  </nz-card>
+
+  <nz-spin [nzSpinning]="loading()">
+    <!-- ===== Thẻ tổng hợp ===== -->
+    <div nz-row [nzGutter]="[16, 16]" class="mcil-kpi-row">
+      <div nz-col [nzXs]="12" [nzMd]="8" [nzLg]="5">
+        <div id="mcil-kpi-opening" class="mcil-kpi mcil-kpi--head mcil-clickable" (click)="openDetail('HEAD', 0)">
+          <div class="mcil-kpi-label">{{ i18n.t('mcil.detail.opening', 'Nhân sự đầu năm') }}</div>
+          <div class="mcil-kpi-value">{{ summary()?.openingHeadcount ?? 0 }}</div>
+        </div>
+      </div>
+      <div nz-col [nzXs]="12" [nzMd]="8" [nzLg]="5">
+        <div id="mcil-kpi-join" class="mcil-kpi mcil-kpi--join mcil-clickable" (click)="openDetail('JOIN')">
+          <div class="mcil-kpi-label">{{ i18n.t('mcil.kpi.totalJoin', 'Tổng vào làm') }}</div>
+          <div class="mcil-kpi-value">{{ summary()?.totalJoin ?? 0 }}</div>
+        </div>
+      </div>
+      <div nz-col [nzXs]="12" [nzMd]="8" [nzLg]="5">
+        <div id="mcil-kpi-leave" class="mcil-kpi mcil-kpi--leave mcil-clickable" (click)="openDetail('LEAVE')">
+          <div class="mcil-kpi-label">{{ i18n.t('mcil.kpi.totalLeave', 'Tổng nghỉ việc') }}</div>
+          <div class="mcil-kpi-value">{{ summary()?.totalLeave ?? 0 }}</div>
+        </div>
+      </div>
+      <div nz-col [nzXs]="12" [nzMd]="12" [nzLg]="5">
+        @if (latestHead(); as latest) {
+          <div id="mcil-kpi-current" class="mcil-kpi mcil-kpi--head mcil-clickable" (click)="openDetail('HEAD', latest.month)">
+            <div class="mcil-kpi-label">
+              {{ i18n.t('mcil.col.headcount', 'Nhân sự cuối tháng') }} {{ latest.month | number: '2.0-0' }}
+            </div>
+            <div class="mcil-kpi-value">{{ latest.count }}</div>
+          </div>
+        } @else {
+          <div id="mcil-kpi-current" class="mcil-kpi mcil-kpi--head">
+            <div class="mcil-kpi-label">{{ i18n.t('mcil.col.headcount', 'Nhân sự cuối tháng') }}</div>
+            <div class="mcil-kpi-value">-</div>
+          </div>
+        }
+      </div>
+      <div nz-col [nzXs]="24" [nzMd]="12" [nzLg]="4">
+        <div id="mcil-kpi-turnover" class="mcil-kpi mcil-kpi--rate">
+          <div class="mcil-kpi-label">{{ i18n.t('mcil.kpi.turnover', 'Tỷ lệ nghỉ việc') }}</div>
+          <div class="mcil-kpi-value">{{ turnoverRate() }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Biểu đồ ===== -->
+    <nz-card
+      class="mcil-chart-card"
+      [nzTitle]="i18n.t('mcil.chart.title', 'Biểu đồ vào làm / nghỉ việc theo tháng') + ' ' + (summary()?.year ?? '')"
+      [nzExtra]="chartHint"
+    >
+      <apx-chart
+        id="mcil-chart"
+        [series]="chartOptions().series"
+        [chart]="chartOptions().chart"
+        [xaxis]="chartOptions().xaxis"
+        [yaxis]="chartOptions().yaxis"
+        [stroke]="chartOptions().stroke"
+        [plotOptions]="chartOptions().plotOptions"
+        [dataLabels]="chartOptions().dataLabels"
+        [tooltip]="chartOptions().tooltip"
+        [legend]="chartOptions().legend"
+        [colors]="chartOptions().colors"
+      ></apx-chart>
+    </nz-card>
+    <ng-template #chartHint>
+      <span class="mcil-hint">{{ i18n.t('mcil.hint.clickDetail', 'Bấm vào số liệu để xem danh sách nhân viên') }}</span>
+    </ng-template>
+
+    <!-- ===== Bảng số liệu ===== -->
+    <nz-card class="mcil-table-card">
+      <nz-tabs [nzAnimated]="false">
+        <!-- Theo tháng -->
+        <nz-tab [nzTitle]="i18n.t('mcil.tab.byMonth', 'Theo tháng')">
+          <nz-table
+            id="mcil-month-table"
+            #monthTable
+            [nzData]="monthRows()"
+            [nzShowPagination]="false"
+            [nzFrontPagination]="false"
+            nzBordered
+            nzSize="small"
+          >
+            <thead>
+              <tr>
+                <th class="mcil-center">{{ i18n.t('common.month', 'Tháng') }}</th>
+                <th class="mcil-center">{{ i18n.t('mcil.col.join', 'Vào làm') }}</th>
+                <th class="mcil-center">{{ i18n.t('mcil.col.leave', 'Nghỉ việc') }}</th>
+                <th class="mcil-center">{{ i18n.t('mcil.col.diff', 'Chênh lệch') }}</th>
+                <th class="mcil-center">{{ i18n.t('mcil.col.headcount', 'Nhân sự cuối tháng') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (summary(); as s) {
+                <tr class="mcil-row-sub">
+                  <td>{{ i18n.t('mcil.detail.opening', 'Nhân sự đầu năm') }}</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td class="mcil-center">
+                    <a class="mcil-link mcil-link--head" (click)="openDetail('HEAD', 0)">{{ s.openingHeadcount }}</a>
+                  </td>
+                </tr>
+              }
+              @for (row of monthTable.data; track row.month) {
+                <tr>
+                  <td>{{ monthLabel(row.month) }}</td>
+                  <td class="mcil-center">
+                    @if (row.joinCount > 0) {
+                      <a class="mcil-link mcil-link--join" (click)="openDetail('JOIN', row.month)">{{ row.joinCount }}</a>
+                    } @else {
+                      <span class="mcil-zero">0</span>
+                    }
+                  </td>
+                  <td class="mcil-center">
+                    @if (row.leaveCount > 0) {
+                      <a class="mcil-link mcil-link--leave" (click)="openDetail('LEAVE', row.month)">{{ row.leaveCount }}</a>
+                    } @else {
+                      <span class="mcil-zero">0</span>
+                    }
+                  </td>
+                  <td
+                    class="mcil-center"
+                    [class.mcil-pos]="row.joinCount - row.leaveCount > 0"
+                    [class.mcil-neg]="row.joinCount - row.leaveCount < 0"
+                  >
+                    {{ row.joinCount - row.leaveCount > 0 ? '+' : '' }}{{ row.joinCount - row.leaveCount }}
+                  </td>
+                  <td class="mcil-center">
+                    @if (row.headcount !== null && row.headcount !== undefined) {
+                      <a class="mcil-link mcil-link--head" (click)="openDetail('HEAD', row.month)">{{ row.headcount }}</a>
+                    } @else {
+                      <span class="mcil-zero">-</span>
+                    }
+                  </td>
+                </tr>
+              }
+              @if (summary(); as s) {
+                <tr class="mcil-row-total">
+                  <td>{{ i18n.t('common.total', 'Tổng') }}</td>
+                  <td class="mcil-center">
+                    <a class="mcil-link mcil-link--join" (click)="openDetail('JOIN')">{{ s.totalJoin }}</a>
+                  </td>
+                  <td class="mcil-center">
+                    <a class="mcil-link mcil-link--leave" (click)="openDetail('LEAVE')">{{ s.totalLeave }}</a>
+                  </td>
+                  <td
+                    class="mcil-center"
+                    [class.mcil-pos]="s.totalJoin - s.totalLeave > 0"
+                    [class.mcil-neg]="s.totalJoin - s.totalLeave < 0"
+                  >
+                    {{ s.totalJoin - s.totalLeave > 0 ? '+' : '' }}{{ s.totalJoin - s.totalLeave }}
+                  </td>
+                  <td></td>
+                </tr>
+              }
+            </tbody>
+          </nz-table>
+        </nz-tab>
+
+        <!-- Theo phòng ban × tháng (giống bảng monthCountInfoSonList.jsp cũ) -->
+        <nz-tab [nzTitle]="i18n.t('mcil.tab.byDept', 'Theo phòng ban')">
+          <nz-table
+            id="mcil-dept-table"
+            #deptTable
+            [nzData]="deptRows()"
+            [nzPageSizeOptions]="pageSizeOptions"
+            [nzPageSize]="defaultPageSize"
+            [nzShowSizeChanger]="true"
+            [nzScroll]="{ x: '1600px' }"
+            nzBordered
+            nzSize="small"
+          >
+            <thead>
+              <tr>
+                <th rowspan="2" nzLeft nzWidth="220px">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
+                <th colspan="2" class="mcil-center">{{ i18n.t('common.total', 'Tổng') }}</th>
+                @for (m of months; track m) {
+                  <th colspan="2" class="mcil-center">{{ m | number: '2.0-0' }}</th>
+                }
+              </tr>
+              <tr>
+                <th class="mcil-center mcil-th-join">{{ i18n.t('mcil.col.joinShort', 'Vào') }}</th>
+                <th class="mcil-center mcil-th-leave">{{ i18n.t('mcil.col.leaveShort', 'Nghỉ') }}</th>
+                @for (m of months; track m) {
+                  <th class="mcil-center mcil-th-join">{{ i18n.t('mcil.col.joinShort', 'Vào') }}</th>
+                  <th class="mcil-center mcil-th-leave">{{ i18n.t('mcil.col.leaveShort', 'Nghỉ') }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of deptTable.data; track d.deptNo) {
+                <tr>
+                  <td nzLeft>{{ d.deptName }}</td>
+                  <td class="mcil-center mcil-cell-total">
+                    @if (d.totalJoin > 0) {
+                      <a class="mcil-link mcil-link--join" (click)="openDetail('JOIN', undefined, d)">{{ d.totalJoin }}</a>
+                    } @else {
+                      <span class="mcil-zero">0</span>
+                    }
+                  </td>
+                  <td class="mcil-center mcil-cell-total">
+                    @if (d.totalLeave > 0) {
+                      <a class="mcil-link mcil-link--leave" (click)="openDetail('LEAVE', undefined, d)">{{ d.totalLeave }}</a>
+                    } @else {
+                      <span class="mcil-zero">0</span>
+                    }
+                  </td>
+                  @for (m of months; track m; let i = $index) {
+                    <td class="mcil-center">
+                      @if (d.joinCounts[i] > 0) {
+                        <a class="mcil-link mcil-link--join" (click)="openDetail('JOIN', m, d)">{{ d.joinCounts[i] }}</a>
+                      } @else {
+                        <span class="mcil-zero">·</span>
+                      }
+                    </td>
+                    <td class="mcil-center">
+                      @if (d.leaveCounts[i] > 0) {
+                        <a class="mcil-link mcil-link--leave" (click)="openDetail('LEAVE', m, d)">{{ d.leaveCounts[i] }}</a>
+                      } @else {
+                        <span class="mcil-zero">·</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+              @if (deptRows().length) {
+                <tr class="mcil-row-total">
+                  <td nzLeft>{{ i18n.t('common.total', 'Tổng') }}</td>
+                  <td class="mcil-center">{{ summary()?.totalJoin ?? 0 }}</td>
+                  <td class="mcil-center">{{ summary()?.totalLeave ?? 0 }}</td>
+                  @for (m of months; track m; let i = $index) {
+                    <td class="mcil-center">{{ deptMonthTotals().join[i] }}</td>
+                    <td class="mcil-center">{{ deptMonthTotals().leave[i] }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </nz-table>
+        </nz-tab>
+      </nz-tabs>
+    </nz-card>
+  </nz-spin>
+
+  <!-- ===== Modal danh sách nhân viên ===== -->
+  <nz-modal
+    [nzVisible]="detailVisible()"
+    [nzTitle]="detailTitle()"
+    [nzWidth]="1200"
+    [nzFooter]="detailFooter"
+    (nzOnCancel)="closeDetail()"
+  >
+    <ng-container *nzModalContent>
+      <nz-table
+        id="mcil-detail-table"
+        #detailTable
+        [nzData]="detailRows()"
+        [nzLoading]="detailLoading()"
+        [nzPageSizeOptions]="pageSizeOptions"
+        [nzPageSize]="defaultPageSize"
+        [nzShowSizeChanger]="true"
+        [nzShowTotal]="detailTotalTpl"
+        [nzScroll]="{ x: '1100px', y: '50vh' }"
+        nzBordered
+        nzSize="small"
+      >
+        <thead>
+          <tr>
+            <th nzWidth="60px" class="mcil-center">{{ i18n.t('common.stt', 'STT') }}</th>
+            <th nzWidth="100px" class="mcil-center">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
+            <th nzWidth="180px">{{ i18n.t('common.empName', 'Họ tên') }}</th>
+            <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
+            <th class="mcil-center">{{ i18n.t('common.empGroup', 'Nhóm nhân viên') }}</th>
+            <th class="mcil-center">{{ i18n.t('mci.col.postGrade', 'Chức danh') }}</th>
+            <th class="mcil-center">{{ i18n.t('common.empType', 'Loại nhân viên') }}</th>
+            <th class="mcil-center">{{ i18n.t('mci.col.gender', 'Giới tính') }}</th>
+            <th nzWidth="110px" class="mcil-center">{{ i18n.t('common.dateJoined', 'Ngày vào làm') }}</th>
+            <th nzWidth="110px" class="mcil-center">{{ i18n.t('mcil.col.dateLeft', 'Ngày nghỉ việc') }}</th>
+            <th class="mcil-center">{{ i18n.t('common.status', 'Trạng thái') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of detailTable.data; track $index; let idx = $index) {
+            <tr>
+              <td class="mcil-center">{{ (detailTable.nzPageIndex - 1) * detailTable.nzPageSize + idx + 1 }}</td>
+              <td class="mcil-center">{{ row.empId }}</td>
+              <td>{{ row.localName }}</td>
+              <td>{{ row.deptName }}</td>
+              <td class="mcil-center">{{ row.postFamilyName }}</td>
+              <td class="mcil-center">{{ row.postGradeName }}</td>
+              <td class="mcil-center">{{ row.empTypeName }}</td>
+              <td class="mcil-center">{{ row.sexName }}</td>
+              <td class="mcil-center" [class.mcil-pos]="detailType() === 'JOIN'">{{ row.dateStarted }}</td>
+              <td class="mcil-center" [class.mcil-neg]="detailType() === 'LEAVE'">{{ row.dateLeft }}</td>
+              <td class="mcil-center">{{ row.empOfficeName }}</td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+      <ng-template #detailTotalTpl let-total>
+        {{ i18n.t('common.total', 'Tổng') }}: {{ total }}
+      </ng-template>
+    </ng-container>
+    <ng-template #detailFooter>
+      <button id="mcil-detail-export-btn" nz-button (click)="exportDetailExcel()" [disabled]="detailLoading()">
+        <span nz-icon nzType="file-excel"></span>
+        {{ i18n.t('common.exportExcel', 'Xuất Excel') }}
+      </button>
+      <button id="mcil-detail-close-btn" nz-button nzType="primary" (click)="closeDetail()">
+        {{ i18n.t('common.close', 'Đóng') }}
+      </button>
+    </ng-template>
+  </nz-modal>
+</div>

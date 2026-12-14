@@ -2,93 +2,106 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface DataTablesResponse<T> {
-  draw?: number;
-  recordsTotal?: number;
-  recordsFiltered?: number;
-  data?: T[];
-  error?: string;
+import { WriteResponse } from '../org-change-process.service';
+
+/** Dòng danh sách yêu cầu thay đổi tổ chức - port select "viewResumeList" (sqlOrgManage.xml). */
+export interface OrgResumeRow {
+  seq: string;
+  no: string;
+  changeDate?: string | null;
+  resumeName?: string | null;
+  isCurrentOrg?: string | null;
+  changeReason?: string | null;
+  createDate?: string | null;
+  localName?: string | null;
+  updateDate?: string | null;
+  updatedBy?: string | null;
+  activity?: string | null;
+  activityName?: string | null;
+  updatedIp?: string | null;
+  fromNo?: string | null;
+  remark?: string | null;
+  experienceType?: string | null;
+  experienceTypeName?: string | null;
 }
 
-export interface OrgResumeRow {
+export interface OrgResumeSaveItem {
+  seq?: string | null;
   no: string;
+  changeDate: string;
+  experienceType: string;
   resumeName?: string | null;
-  changeDate?: string | null;
   changeReason?: string | null;
   remark?: string | null;
   activity?: string | null;
-  createdBy?: string | null;
-  createDate?: string | null;
 }
 
-export interface OrgResumeSearchFilter {
-  no?: string;
-  resumeName?: string;
-  changeDateFrom?: string;
-  changeDateTo?: string;
-  activity?: string;
+export interface OrgResumeSaveResponse extends WriteResponse {
+  seq?: string | null;
 }
 
-export interface OrgResumeSavePayload {
-  no: string;
-  resumeName: string;
-  changeDate: string;
-  changeReason?: string;
-  remark?: string;
-  activity?: string;
+export interface OrgResumeFile {
+  fileNo: string;
+  fileName: string;
 }
 
-interface ActionResponse {
-  message?: string;
-  error?: string;
-}
+/** APPLY_TYPE file đính kèm giữ nguyên bản cũ (uploadAttDialog_new(..., 'RESUME', ...)). */
+export const RESUME_FILE_TYPE = 'RESUME';
 
-const LIST_URL = '/org/api/resumes';
-const RESUME_URL = '/org/api/resume';
+const BASE = '/org/orgManage/api/changeProcess/resume';
+const LIST_URL = `${BASE}/list`;
+const NEW_DEFAULTS_URL = `${BASE}/newDefaults`;
+const SAVE_URL = `${BASE}/save`;
+const DELETE_URL = `${BASE}/delete`;
+/** Dùng lại API file đính kèm chung (EduCommonController - ESS_FILE) và API download của ESS. */
+const FILE_LIST_URL = '/edu/api/files/list';
+const FILE_UPLOAD_URL = '/edu/api/files/upload';
+const FILE_DELETE_URL = '/edu/api/files/delete';
+const FILE_DOWNLOAD_URL = '/ess/empinfo/api/files/download/';
 
 /**
- * Danh sách yêu cầu thay đổi tổ chức (viewResumeList) - gọi lại nguyên API JSON đã có sẵn ở
- * OrgResumeInfoController, không đổi backend. Đã sửa /org/resume/export từ xuất .csv (sai định dạng theo
- * CLAUDE.md quy tắc 6) thành .xlsx thật (POI) ngay tại controller - giữ nguyên dùng link tải trực tiếp
- * (exportUrl) thay vì gọi lại toàn bộ danh sách qua JS như 1 số trang khác, vì endpoint export riêng đã
- * có sẵn và đã hoạt động đúng sau khi sửa.
- *
- * 2 giá trị hardcode ở filter "Trạng thái" ("14013948" = Hoạt động, "INACTIVE" = chuỗi literal không phải
- * code hợp lệ trong SY_CODE nên lọc "Không hoạt động" ở bản gốc thực chất không khớp được dòng nào) - giữ
- * nguyên đúng 2 giá trị này để không đổi hành vi lọc đã có, ngoài phạm vi soát xét khi chỉ chuyển giao diện.
+ * Danh sách yêu cầu thay đổi tổ chức (/org/orgManage/viewResumeList) - gọi OrgChangeProcessController
+ * (resume/list|newDefaults|save|delete), port từ viewResumeList.jsp + viewAddResumeInfo.jsp dự án cũ.
  */
 @Injectable({ providedIn: 'root' })
 export class OrgResumeListService {
   private readonly http = inject(HttpClient);
 
-  getPageList(filter: OrgResumeSearchFilter, draw: number, start: number, length: number): Promise<DataTablesResponse<OrgResumeRow>> {
-    const body = { draw, start, length, searchParams: filter };
-    return firstValueFrom(this.http.post<DataTablesResponse<OrgResumeRow>>(LIST_URL, body));
+  getList(): Promise<OrgResumeRow[]> {
+    return firstValueFrom(this.http.get<OrgResumeRow[]>(LIST_URL));
   }
 
-  getByNo(no: string): Promise<OrgResumeRow> {
-    return firstValueFrom(this.http.get<OrgResumeRow>(`${RESUME_URL}/${no}`));
+  getNewDefaults(): Promise<{ no: string; changeDate: string }> {
+    return firstValueFrom(this.http.get<{ no: string; changeDate: string }>(NEW_DEFAULTS_URL));
   }
 
-  add(payload: OrgResumeSavePayload): Promise<ActionResponse> {
-    return firstValueFrom(this.http.post<ActionResponse>(`${RESUME_URL}/add`, payload));
+  save(item: OrgResumeSaveItem): Promise<OrgResumeSaveResponse> {
+    return firstValueFrom(this.http.post<OrgResumeSaveResponse>(SAVE_URL, item));
   }
 
-  update(payload: OrgResumeSavePayload): Promise<ActionResponse> {
-    return firstValueFrom(this.http.post<ActionResponse>(`${RESUME_URL}/update`, payload));
+  delete(seq: string): Promise<WriteResponse> {
+    return firstValueFrom(this.http.post<WriteResponse>(DELETE_URL, null, { params: { seq } }));
   }
 
-  delete(no: string): Promise<ActionResponse> {
-    return firstValueFrom(this.http.delete<ActionResponse>(`${RESUME_URL}/delete/${no}`));
+  getFiles(seq: string): Promise<OrgResumeFile[]> {
+    return firstValueFrom(
+      this.http.get<OrgResumeFile[]>(FILE_LIST_URL, { params: { applyType: RESUME_FILE_TYPE, applyNo: seq } }),
+    );
   }
 
-  buildExportUrl(filter: OrgResumeSearchFilter): string {
-    const params = new URLSearchParams();
-    if (filter.no) params.set('no', filter.no);
-    if (filter.resumeName) params.set('resumeName', filter.resumeName);
-    if (filter.changeDateFrom) params.set('changeDateFrom', filter.changeDateFrom);
-    if (filter.changeDateTo) params.set('changeDateTo', filter.changeDateTo);
-    if (filter.activity) params.set('activity', filter.activity);
-    return `/org/resume/export?${params.toString()}`;
+  uploadFiles(seq: string, files: File[]): Promise<WriteResponse> {
+    const form = new FormData();
+    files.forEach((f) => form.append('files', f, f.name));
+    return firstValueFrom(
+      this.http.post<WriteResponse>(FILE_UPLOAD_URL, form, { params: { applyType: RESUME_FILE_TYPE, applyNo: seq } }),
+    );
+  }
+
+  deleteFile(fileNo: string): Promise<WriteResponse> {
+    return firstValueFrom(this.http.post<WriteResponse>(FILE_DELETE_URL, null, { params: { fileNo } }));
+  }
+
+  fileDownloadUrl(fileNo: string): string {
+    return FILE_DOWNLOAD_URL + encodeURIComponent(fileNo);
   }
 }

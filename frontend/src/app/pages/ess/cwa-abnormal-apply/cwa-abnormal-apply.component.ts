@@ -9,54 +9,51 @@ import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { NzModalService } from 'ng-zorro-antd/modal';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
+import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
+import { EssPersonalHeadComponent } from '../../../shared/ess-personal-head/ess-personal-head.component';
+import { EssPersonalHeadInfo } from '../../../shared/ess-personal-head/ess-personal-head.service';
+import { firstDayOfMonth, lastDayOfMonth, parseDdMmYyyy, quickFilterRows, toDdMmYyyy } from '../../../shared/ess-list-utils';
 import { CwaAbnormalApplyService, CwaAbnormalRow, CwaApplyItem } from './cwa-abnormal-apply.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+/** JSP gốc chỉ có phút 00 / 30 (cả thanh "Toàn bộ phản ánh" và từng dòng) */
+const MINUTE_OPTIONS = ['00', '30'];
+
 interface CwaRowVm {
   pkNo: string;
+  personId: string;
+  empId: string;
   itemNo: string;
   itemName: string;
+  /** DD/MM/YYYY */
   arDateStr: string;
   indoorTime: string;
   outdoorTime: string;
+  /** LOCK_YN = 'N' mới được chọn xin phép */
+  selectable: boolean;
   checked: boolean;
-  inDateTime: Date | null;
-  outDateTime: Date | null;
+  inDate: Date | null;
+  inHour: string;
+  inMinute: string;
+  outDate: Date | null;
+  outHour: string;
+  outMinute: string;
   remark: string;
 }
 
-function firstDayOfMonth(): Date {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1);
-}
-
-function lastDayOfMonth(): Date {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth() + 1, 0);
-}
-
-function buildDate(dmy: string, hh: string, mi: string): Date | null {
-  const p = dmy.split('/');
-  if (p.length !== 3) return null;
-  const d = new Date(+p[2], +p[1] - 1, +p[0], parseInt(hh, 10) || 0, parseInt(mi, 10) || 0);
-  return isNaN(d.getTime()) ? null : d;
-}
-
 /**
- * Xin phép chấm công bất thường (quên quẹt thẻ) hàng loạt cho chính nhân
- * viên đang đăng nhập - port lại từ ess/infoApply/viewShowCwaAbnormalApply.html
- * (đã xoá) sang Angular + NG-ZORRO, dùng nz-table thay bảng dựng tay + phân
- * trang thủ công bằng jQuery. Thay 2 ô ngày + giờ + phút rời rạc của bản gốc
- * bằng 1 nz-date-picker (nzShowTime) mỗi cột Vào/Ra. Khác với bản gốc (chỉ
- * lưu state chỉnh sửa trong DOM của trang hiện tại, mất khi chuyển trang),
- * component này giữ state từng dòng trong signal `rows` nên chọn/nhập liệu
- * không bị mất khi đổi trang nz-table - cải thiện tự nhiên nhờ kiến trúc
- * mới, không phải yêu cầu riêng. Do đó "Chọn tất cả"/"Thực hiện tất cả" áp
- * dụng trên toàn bộ danh sách đã lọc (quick filter) thay vì chỉ trang hiện
- * tại như bản gốc.
+ * Xin phép chấm công bất thường của chính NV (người duyệt theo dây chuyền mặc định) -
+ * port ess/infoApply/viewShowCwaAbnormalApply.jsp (Hanwha_HAE, InfoApplyCtroller#viewShowCwaAbnormalApplyList):
+ * header cá nhân; lọc Ngày bắt đầu/kết thúc (mặc định tháng hiện tại, tự tra cứu khi mở);
+ * thanh "Thực hiện tất cả" gán ngày + giờ + phút Vào/Ra (mặc định 08:00 / 17:00) cho các dòng đã chọn;
+ * mỗi dòng: chỉ chọn được khi chưa khóa (LOCK_YN = N), ngày + giờ (00-23) + phút (00/30) mặc định theo ca,
+ * lý do, danh sách người duyệt mặc định (loại 218197). Xin phép có xác nhận trước khi gửi.
+ * Không chọn "Lọc nhanh" theo JSP; giữ state từng dòng trong signal nên chuyển trang không mất dữ liệu nhập.
  */
 @Component({
   selector: 'app-cwa-abnormal-apply',
@@ -71,143 +68,110 @@ function buildDate(dmy: string, hh: string, mi: string): Date | null {
     NzFormModule,
     NzIconModule,
     NzInputModule,
+    NzSelectModule,
     NzTableModule,
+    EssPersonalHeadComponent,
   ],
   templateUrl: './cwa-abnormal-apply.component.html',
   styleUrl: './cwa-abnormal-apply.component.scss',
 })
 export class CwaAbnormalApplyComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+  protected readonly hourOptions = HOUR_OPTIONS;
+  protected readonly minuteOptions = MINUTE_OPTIONS;
 
   private readonly service = inject(CwaAbnormalApplyService);
   private readonly message = inject(NzMessageService);
+  private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly startDate = signal<Date | null>(firstDayOfMonth());
   protected readonly endDate = signal<Date | null>(lastDayOfMonth());
   protected readonly quickFilter = signal('');
 
-  protected readonly globalInDateTime = signal<Date | null>(null);
-  protected readonly globalOutDateTime = signal<Date | null>(null);
+  /** Thanh "Thực hiện tất cả" (fromTime_date / toTime_date ... ở JSP) */
+  protected readonly allInDate = signal<Date | null>(null);
+  protected readonly allInHour = signal('08');
+  protected readonly allInMinute = signal('00');
+  protected readonly allOutDate = signal<Date | null>(null);
+  protected readonly allOutHour = signal('17');
+  protected readonly allOutMinute = signal('00');
 
   protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
   protected readonly rows = signal<CwaRowVm[]>([]);
-  protected readonly approverStr = signal('');
+  /** Dây chuyền duyệt mặc định (getAffirmor_Ex) - giống nhau cho mọi dòng vì cùng NV */
+  protected readonly approverLines = signal<string[]>([]);
+  private approverCount = 0;
 
-  protected readonly filteredRows = computed(() => {
-    const kw = this.quickFilter().trim().toLowerCase();
-    const rows = this.rows();
-    if (!kw) return rows;
-    return rows.filter((r) =>
-      [r.itemName, r.itemNo, r.arDateStr, r.indoorTime, r.outdoorTime].some(
-        (v) => v && String(v).toLowerCase().includes(kw),
-      ),
-    );
-  });
-
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+  protected readonly selectableRows = computed(() => this.filteredRows().filter((r) => r.selectable));
   protected readonly allChecked = computed(() => {
-    const rows = this.filteredRows();
-    return rows.length > 0 && rows.every((r) => r.checked);
+    const list = this.selectableRows();
+    return list.length > 0 && list.every((r) => r.checked);
   });
+  protected readonly indeterminate = computed(() => !this.allChecked() && this.selectableRows().some((r) => r.checked));
 
-  private personId = '';
-  private localName = '';
+  private me: EssPersonalHeadInfo = {};
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    try {
-      const info = await this.service.getMyInfo();
-      this.personId = info.personId ?? '';
-      this.localName = info.localName ?? '';
-    } catch {
-      // Không có thông tin nhân viên thì vẫn hiển thị bảng, chỉ không xin phép được.
-    }
     await this.search();
   }
 
-  private toApiDate(value: Date | null): string {
-    return value ? formatDate(value, 'dd/MM/yyyy', 'en-US') : '';
-  }
-
-  private toApiDateTime(value: Date | null): string {
-    // Mapper insertCardApply dùng TO_DATE(..., 'YYYY/MM/DD HH24:MI') (năm
-    // trước, gạch chéo) - khác định dạng 'yyyy-MM-dd HH:mm' đã dùng ở Batch E/G.
-    return value ? formatDate(value, 'yyyy/MM/dd HH:mm', 'en-US') : '';
-  }
-
-  private calcWorkHour(from: Date | null, to: Date | null): string {
-    if (!from || !to || to.getTime() <= from.getTime()) return '0';
-    return ((to.getTime() - from.getTime()) / 3600000).toFixed(2);
-  }
-
-  private toArDateStrParam(dmy: string): string {
-    // API list trả arDateStr dạng hiển thị dd/MM/yyyy (đã TO_CHAR ngược từ cột
-    // gốc), nhưng AR_DATE_STR lưu trong AR_DETAIL_HAE/ESS_CARD_APPLY_TB và hàm
-    // AR_GET_ATT_EX_CLASH lại yêu cầu đúng định dạng gốc yyyy/MM/dd (xem
-    // EssCwaAbnormalMapper.xml dùng TO_DATE(AR_DATE_STR, 'YYYY/MM/DD')) - phải
-    // đổi ngược lại trước khi gửi, nếu không insertCardApply/checkAttExClash
-    // sẽ báo ORA-01830.
-    const p = dmy.split('/');
-    return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : dmy;
-  }
-
-  private toRowVm(r: CwaAbnormalRow): CwaRowVm {
-    const dateStr = r.arDateStr ?? '';
-    const inDateStr = r.shiftStartYyyy || dateStr;
-    const inHh = r.shiftStartHh || '08';
-    const inMi = r.shiftStartMi || '00';
-    const outDateStr = r.shiftEndYyyy || dateStr;
-    const outHh = r.shiftEndHh || '17';
-    const outMi = r.shiftEndMi || '00';
-    return {
-      pkNo: r.pkNo ?? '',
-      itemNo: r.itemNo ?? '',
-      itemName: r.itemName || r.itemNo || '',
-      arDateStr: dateStr,
-      indoorTime: r.indoorTime || '**:**',
-      outdoorTime: r.outdoorTime || '**:**',
-      checked: false,
-      inDateTime: buildDate(inDateStr, inHh, inMi),
-      outDateTime: buildDate(outDateStr, outHh, outMi),
-      remark: '',
-    };
+  onPersonLoaded(info: EssPersonalHeadInfo): void {
+    this.me = info ?? {};
+    void this.loadApprovers();
   }
 
   async search(): Promise<void> {
     this.loading.set(true);
     try {
-      const rows = await this.service.getList(this.toApiDate(this.startDate()), this.toApiDate(this.endDate()));
-      this.rows.set(rows.map((r) => this.toRowVm(r)));
-      await this.loadApprovers();
+      const list = await this.service.getList(toDdMmYyyy(this.startDate()) ?? '', toDdMmYyyy(this.endDate()) ?? '');
+      this.rows.set((list ?? []).map((r) => this.toRowVm(r)));
     } catch {
       this.rows.set([]);
-      this.message.error(this.i18n.t('essCwa.loadError', 'Lỗi tải dữ liệu'));
+      this.message.error(this.i18n.t('hem.alert.empinfo.not_find_relevant_data', 'Không tìm thấy dữ liệu!'));
     } finally {
       this.loading.set(false);
     }
   }
 
   private async loadApprovers(): Promise<void> {
-    if (!this.personId) {
-      return;
-    }
+    if (!this.me.personId) return;
     try {
-      const list = await this.service.getApprovers(this.personId);
-      this.approverStr.set(
-        (list || [])
-          .filter((a) => String(a.affirmLevel) !== '0')
-          .map((a) => `${a.affirmLevel}[${a.empId ?? ''}]${a.localName ?? ''}`)
-          .join(' '),
-      );
+      const list = (await this.service.getApprovers(this.me.personId)) ?? [];
+      const approvers = list.filter((a) => String(a.affirmLevel) !== '0');
+      this.approverCount = approvers.length;
+      this.approverLines.set(approvers.map((a, i) => `${i + 1}[${a.empId ?? ''}]${a.localName ?? ''}`));
     } catch {
-      this.approverStr.set('');
+      this.approverCount = 0;
+      this.approverLines.set([]);
     }
   }
 
-  onQuickFilterChange(value: string): void {
-    this.quickFilter.set(value);
+  private toRowVm(r: CwaAbnormalRow): CwaRowVm {
+    const fixMinute = (m?: string) => (m && MINUTE_OPTIONS.includes(m) ? m : '00');
+    const fixHour = (h?: string, def = '00') => (h && HOUR_OPTIONS.includes(h) ? h : def);
+    return {
+      pkNo: r.pkNo ?? '',
+      personId: r.personId ?? '',
+      empId: r.empId ?? '',
+      itemNo: r.itemNo ?? '',
+      itemName: r.itemName || r.itemNo || '',
+      arDateStr: r.arDateStr ?? '',
+      indoorTime: r.indoorTime || '**:**',
+      outdoorTime: r.outdoorTime || '**:**',
+      selectable: (r.lockYn ?? 'N') === 'N',
+      checked: false,
+      inDate: parseDdMmYyyy(r.shiftStartYyyy),
+      inHour: fixHour(r.shiftStartHh),
+      inMinute: fixMinute(r.shiftStartMi),
+      outDate: parseDdMmYyyy(r.shiftEndYyyy),
+      outHour: fixHour(r.shiftEndHh),
+      outMinute: fixMinute(r.shiftEndMi),
+      remark: '',
+    };
   }
 
   updateRow(pkNo: string, patch: Partial<CwaRowVm>): void {
@@ -215,64 +179,92 @@ export class CwaAbnormalApplyComponent implements OnInit {
   }
 
   toggleAll(checked: boolean): void {
-    const keys = new Set(this.filteredRows().map((r) => r.pkNo));
+    const keys = new Set(this.selectableRows().map((r) => r.pkNo));
     this.rows.update((rows) => rows.map((r) => (keys.has(r.pkNo) ? { ...r, checked } : r)));
   }
 
+  /** check_all (JSP): gán ngày/giờ/phút Vào/Ra cho các dòng ĐÃ CHỌN */
   applyAll(): void {
-    const inDt = this.globalInDateTime();
-    const outDt = this.globalOutDateTime();
-    if (!inDt && !outDt) {
+    if (!this.rows().some((r) => r.checked)) {
+      this.message.error(this.i18n.t('ess.infoApply.PLEASE_SELECT_OPERTE.Z', 'Xin chọn đối tượng cần thực hiện'));
       return;
     }
-    const keys = new Set(this.filteredRows().map((r) => r.pkNo));
-    this.rows.update((rows) =>
-      rows.map((r) =>
-        keys.has(r.pkNo)
-          ? { ...r, inDateTime: inDt ?? r.inDateTime, outDateTime: outDt ?? r.outDateTime }
-          : r,
-      ),
-    );
+    const patch: Partial<CwaRowVm> = {
+      inDate: this.allInDate(),
+      inHour: this.allInHour(),
+      inMinute: this.allInMinute(),
+      outDate: this.allOutDate(),
+      outHour: this.allOutHour(),
+      outMinute: this.allOutMinute(),
+    };
+    this.rows.update((rows) => rows.map((r) => (r.checked ? { ...r, ...patch } : r)));
   }
 
-  async submit(): Promise<void> {
-    const selected = this.filteredRows().filter((r) => r.checked);
+  /** f_viewardetail_add (JSP) */
+  submit(): void {
+    const selected = this.rows().filter((r) => r.checked);
     if (!selected.length) {
-      this.message.warning(this.i18n.t('essCwa.selectRowAlert', 'Vui lòng chọn ít nhất một dòng để xin phép.'));
+      this.message.error(this.i18n.t('ess.infoApply.PLEASE_SELECT_OPERTE.Z', 'Xin chọn đối tượng cần thực hiện'));
       return;
     }
-    if (selected.some((r) => !r.inDateTime || !r.outDateTime)) {
-      this.message.warning(
-        this.i18n.t('essCwa.fillTimeAlert', 'Vui lòng nhập đầy đủ thời gian vào/ra cho tất cả dòng được chọn.'),
+    if (selected.some((r) => !r.inDate || !r.outDate)) {
+      this.message.error(this.i18n.t('ess.infoApply.PLEASE_SELECT_CORRECT_TIME.Z', 'Xin chọn thời gian chính xác'));
+      return;
+    }
+    if (this.approverCount === 0) {
+      this.message.error(
+        this.i18n.t('ar.alert.message.viewApplyAttenanceManagentInfoList.noAffirmNoApply', 'Không có người duyệt, không thể xin'),
       );
       return;
     }
+    this.modal.confirm({
+      nzTitle: this.i18n.t('ar.alert.message.viewArAnnualStandard.consubmit', 'Đồng ý lưu không?'),
+      nzOnOk: () => this.doSubmit(selected),
+    });
+  }
 
-    const items: CwaApplyItem[] = selected.map((row) => ({
-      applyNo: row.pkNo,
-      personId: this.personId,
-      localName: this.localName,
-      itemNo: row.itemNo,
-      arDateStr: this.toArDateStrParam(row.arDateStr),
-      fromDateTime: this.toApiDateTime(row.inDateTime),
-      toDateTime: this.toApiDateTime(row.outDateTime),
-      workHour: this.calcWorkHour(row.inDateTime, row.outDateTime),
-      remark: row.remark,
-    }));
-
+  private async doSubmit(selected: CwaRowVm[]): Promise<void> {
+    const items: CwaApplyItem[] = selected.map((row) => {
+      const from = this.combine(row.inDate, row.inHour, row.inMinute);
+      const to = this.combine(row.outDate, row.outHour, row.outMinute);
+      return {
+        applyNo: row.pkNo,
+        personId: row.personId || this.me.personId || '',
+        localName: this.me.localName ?? '',
+        itemNo: row.itemNo,
+        arDateStr: this.toArDateStrParam(row.arDateStr),
+        fromDateTime: from ? formatDate(from, 'yyyy/MM/dd HH:mm', 'en-US') : '',
+        toDateTime: to ? formatDate(to, 'yyyy/MM/dd HH:mm', 'en-US') : '',
+        workHour: from && to && to > from ? ((to.getTime() - from.getTime()) / 3600000).toFixed(2) : '0',
+        remark: row.remark,
+      };
+    });
     this.submitting.set(true);
     try {
       const res = await this.service.submit(items);
       if (res.success) {
-        this.message.success(res.message || this.i18n.t('essCwa.applySuccess', 'Xin phép thành công!'));
+        this.message.success(this.i18n.t('alert.message.abnormalAttendanceApplySuccess.b', 'Xin xác nhận quẹt thẻ thành công!'));
         await this.search();
       } else {
-        this.message.error(res.error || this.i18n.t('essCwa.applyFail', 'Xin phép thất bại!'));
+        this.message.error(res.error || this.i18n.t('alert.message.abnormalAttendanceApplyFail.b', 'Xin xác nhận quẹt thẻ thất bại!'));
       }
     } catch {
-      this.message.error(this.i18n.t('essCwa.connectError', 'Lỗi kết nối khi xin phép!'));
+      this.message.error(this.i18n.t('alert.message.abnormalAttendanceApplyFail.b', 'Xin xác nhận quẹt thẻ thất bại!'));
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private combine(date: Date | null, hh: string, mi: string): Date | null {
+    if (!date) return null;
+    const d = new Date(date);
+    d.setHours(Number(hh), Number(mi), 0, 0);
+    return d;
+  }
+
+  /** DD/MM/YYYY -> YYYY/MM/DD (định dạng gốc AR_DATE_STR, insertCardApply / AR_GET_ATT_EX_CLASH cần) */
+  private toArDateStrParam(dmy: string): string {
+    const p = dmy.split('/');
+    return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : dmy;
   }
 }

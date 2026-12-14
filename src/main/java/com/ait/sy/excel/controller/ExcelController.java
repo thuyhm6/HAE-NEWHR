@@ -1,6 +1,7 @@
 package com.ait.sy.excel.controller;
 
 import com.ait.util.CollectionUtil;
+import com.ait.util.excel.ExcelUploadUtil;
 
 import com.ait.ar.attendanceSettings.dto.ArShift010Dto;
 import com.ait.ar.attendanceSettings.service.ArShiftService;
@@ -112,23 +113,10 @@ public class ExcelController {
     }
 
     private String validateUploadFile(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            return "Vui long chon file de import.";
-        }
-
-        if (file.getSize() > MAX_UPLOAD_SIZE_BYTES) {
-            return "File vuot qua kich thuoc toi da 5MB.";
-        }
-
-        String originalFilename = file.getOriginalFilename();
-        if (originalFilename == null || originalFilename.trim().isEmpty()) {
-            return "Ten file khong hop le.";
-        }
-
-        String normalizedFileName = originalFilename.toLowerCase(Locale.ROOT);
-        boolean hasExcelExtension = normalizedFileName.endsWith(".xlsx") || normalizedFileName.endsWith(".xls");
-        if (!hasExcelExtension) {
-            return "Chi ho tro file Excel .xlsx hoac .xls.";
+        // Chỉ chấp nhận .xlsx (kiểm tra rỗng, đuôi file, dung lượng)
+        String error = ExcelUploadUtil.validate(file, MAX_UPLOAD_SIZE_BYTES);
+        if (error != null) {
+            return error;
         }
 
         String contentType = file.getContentType();
@@ -138,7 +126,6 @@ public class ExcelController {
 
         Set<String> allowedContentTypes = CollectionUtil.setOf(
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                "application/vnd.ms-excel",
                 "application/octet-stream"
         );
         if (!allowedContentTypes.contains(contentType.toLowerCase(Locale.ROOT))) {

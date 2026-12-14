@@ -48,7 +48,29 @@
                           WHERE AFF.RESUME_SEQ  = #{resumeSeq,   jdbcType=VARCHAR}
                             AND AFF.AFFIRMOR_ID = #{adminID,     jdbcType=VARCHAR}
                             AND AFF.AFFIRM_LEVEL = #{affirmLevel, jdbcType=VARCHAR})
+        <include refid="codeFilter"/>
     </sql>
+
+    <!-- Port điều kiện EVS_DEPT / EVS_GROUP của select "viewConfirmTarget" (sqlEvsManage.xml) dự án cũ. -->
+    <sql id="codeFilter">
+        <if test="evsDepts != null and evsDepts != ''">
+           AND A.DEPTNO IN
+            <foreach item="d" collection="evsDepts.split(',')" open="(" separator="," close=")">
+                #{d, jdbcType=VARCHAR}
+            </foreach>
+        </if>
+        <if test="evsGroups != null and evsGroups != ''">
+           AND A.EVS_GROUP IN
+            <foreach item="g" collection="evsGroups.split(',')" open="(" separator="," close=")">
+                #{g, jdbcType=VARCHAR}
+            </foreach>
+        </if>
+    </sql>
+
+    <!-- Số đối tượng sau khi lọc ("Nhân viên hiện tại" của JSP cũ). -->
+    <select id="countFiltered" parameterType="com.ait.evs.manage.dto.EvsConfirmTarget1Dto" resultType="int">
+        SELECT COUNT(*) FROM (<include refid="baseQuery"/>)
+    </select>
 
     <!-- ── countList: đếm tổng số bản ghi ──────────────────────────────────── -->
     <select id="countList" parameterType="com.ait.evs.manage.dto.EvsConfirmTarget1Dto"

@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ait.hrm.home.mapper.HrmHomeMapper">
+
+    <resultMap id="personResultMap" type="com.ait.hrm.home.dto.HrmHomePersonDto">
+        <result column="EMPID" property="empId"/>
+        <result column="LOCAL_NAME" property="localName"/>
+        <result column="DEPT_NAME" property="deptName"/>
+        <result column="POST_GRADE" property="postGrade"/>
+        <result column="MAIN_BUSINESS" property="mainBusiness"/>
+        <result column="EMP_TYPE" property="empType"/>
+        <result column="EMP_OFFICE" property="empOffice"/>
+        <result column="DATE_STARTED" property="dateStarted"/>
+        <result column="DATE_LEFT" property="dateLeft"/>
+    </resultMap>
+
+    <!-- Port từ select "getRoleIdByPersonId" (sqlRolesGroup.xml) dự án cũ. -->
+    <select id="selectRoleGroupIds" resultType="String">
+        SELECT DISTINCT RO.ROLE_GROUP_ID
+          FROM SY_USER U, SY_USER_RELATION R, SY_ROLE_GROUP RO
+         WHERE U.USER_NO = R.USER_NO
+           AND R.ROLE_GROUP_NO = RO.ROLE_GROUP_NO
+           AND R.ACTIVITY = 1
+           AND RO.ACTIVITY = 1
+           AND U.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+    </select>
+
+    <!--
+        Điều kiện kỳ thống kê - port từ các select "getTotalEmpCountForMain",
+        "getInCpnyTotalEmpCountForMain", "getLeftManTotalEmpCountForMain",
+        "getNewManTotalEmpCountForMain" và "getPersonInfo" (sqlRolesGroup.xml) dự án cũ.
+        Bản cũ so sánh chuỗi TO_CHAR(...,'YYYY/MM/DD'); ở đây đổi sang so sánh DATE tương đương
+        (TRUNC theo năm/tháng) để dùng được index, kết quả giữ nguyên.
+    -->
+    <sql id="periodCond">
+        <choose>
+            <when test="type == 'TOTAL'">
+                <choose>
+                    <when test="flag == 'lastYear'">
+                        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'YYYY')
+                        AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'YYYY'), -12))
+                    </when>
+                    <when test="flag == 'lastMonth'">
+                        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'MM')
+                        AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1))
+                    </when>
+                    <otherwise>
+                        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE) + 1
+                        AND (HRE.DATE_LEFT IS NULL OR TRUNC(HRE.DATE_LEFT, 'MM') = TRUNC(SYSDATE, 'MM'))
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="type == 'INCUMBENCY'">
+                <choose>
+                    <when test="flag == 'lastYear'">
+                        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'YYYY')
+                        AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'YYYY'))
+                    </when>
+                    <when test="flag == 'lastMonth'">
+                        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'MM')
+                        AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'MM'))
+                    </when>
+                    <otherwise>
+                        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE) + 1
+                        AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE) + 1)
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="type == 'QUIT'">
+                <choose>
+                    <when test="flag == 'lastYear'">
+                        AND HRE.DATE_LEFT &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'YYYY'), -12)
+                        AND HRE.DATE_LEFT &lt; TRUNC(SYSDATE, 'YYYY')
+                    </when>
+                    <when test="flag == 'lastMonth'">
+                        AND HRE.DATE_LEFT &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1)
+                        AND HRE.DATE_LEFT &lt; TRUNC(SYSDATE, 'MM')
+                    </when>
+                    <otherwise>
+                        AND HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'MM')
+                        AND HRE.DATE_LEFT &lt; ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
+                    </otherwise>
+                </choose>
+            </when>
+            <otherwise>
+                <!-- NEW -->
+                <choose>
+                    <when test="flag == 'lastYear'">
+                        AND HRE.DATE_STARTED &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'YYYY'), -12)
+                        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'YYYY')
+                    </when>
+                    <when test="flag == 'lastMonth'">
+                        AND HRE.DATE_STARTED &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1)
+                        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'MM')
+                    </when>
+                    <otherwise>
+                        AND HRE.DATE_STARTED &gt;= TRUNC(SYSDATE, 'MM')
+                        AND HRE.DATE_STARTED &lt; ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
+                    </otherwise>
+                </choose>
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="countEmp" resultType="int">
+        SELECT COUNT(HRE.EMPID)
+          FROM HR_EMPLOYEE HRE
+         WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND HRE.EMPID NOT LIKE '11111%'
+        <include refid="periodCond"/>
+    </select>
+
+    <!-- Port từ select "getPersonInfo" (sqlRolesGroup.xml) dự án cũ. -->
+    <select id="selectPersonList" resultMap="personResultMap">
+        SELECT HRE.EMPID,
+               HRE.LOCAL_NAME,
+               GET_DEPT_NAME(HRE.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME,
+               GET_GLOBAL_NAME(HRE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE,
+               GET_GLOBAL_NAME(HRE.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS,
+               GET_GLOBAL_NAME(HRE.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE,
+               GET_GLOBAL_NAME(HRE.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE,
+               TO_CHAR(HRE.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               TO_CHAR(HRE.DATE_LEFT, 'DD/MM/YYYY') DATE_LEFT
+          FROM HR_EMPLOYEE HRE
+         WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND HRE.EMPID NOT LIKE '11111%'
+        <include refid="periodCond"/>
+         ORDER BY HRE.DEPTNO, HRE.EMPID
+    </select>
+
+    <!-- Port từ select "getNotExistsContractCntForLogin" (sqlLogin.xml) dự án cũ. -->
+    <select id="countNotExistsContract" resultType="int">
+        SELECT COUNT(1)
+          FROM HR_EMPLOYEE A, HR_EDUCATION HRE
+         WHERE NOT EXISTS (SELECT B.PERSON_ID FROM HR_CONTRACT B WHERE B.PERSON_ID = A.PERSON_ID)
+           AND A.EMP_OFFICE &lt;&gt; '15120'
+           AND A.PERSON_ID = HRE.PERSON_ID
+           AND A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND A.EMPID NOT LIKE '111111%'
+    </select>
+
+    <!--
+        Port từ select "getContractCnt" (sqlLogin.xml) dự án cũ - bỏ nhánh riêng của pháp nhân
+        SPC_SH (không áp dụng cho HAE).
+    -->
+    <select id="countExpiringContract" resultType="int">
+        SELECT COUNT(1)
+          FROM (SELECT CASE WHEN TOTAL_PERIOD = '1' THEN '14014303'
+                            WHEN TOTAL_PERIOD = '2' THEN '123203'
+                            WHEN TOTAL_PERIOD &gt; '2' THEN '14014305' END CONTRACT_TYPE_CODE,
+                       HRC.END_CONTRACT_DATE,
+                       HRC.PERSON_ID,
+                       HRC.ACTIVITY,
+                       ROW_NUMBER() OVER (PARTITION BY HRC.PERSON_ID ORDER BY START_CONTRACT_DATE DESC) CN
+                  FROM HR_CONTRACT HRC
+                 WHERE HRC.ACTIVITY = 1) C,
+               HR_EMPLOYEE H
+         WHERE C.PERSON_ID = H.PERSON_ID
+           AND C.END_CONTRACT_DATE IS NOT NULL
+           AND C.END_CONTRACT_DATE &lt;= LAST_DAY(ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 3))
+           AND H.EMP_OFFICE &lt;&gt; '15120'
+           AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND H.EMPID NOT LIKE '111111%'
+           AND ((C.CONTRACT_TYPE_CODE = '14014302' AND C.END_CONTRACT_DATE &lt;= SYSDATE + 7)
+                OR (C.CONTRACT_TYPE_CODE = '123204' AND C.END_CONTRACT_DATE &lt;= SYSDATE + 14)
+                OR (C.CONTRACT_TYPE_CODE NOT IN ('123204', '14014302')
+                    AND C.END_CONTRACT_DATE &lt;= LAST_DAY(ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 3))))
+           AND C.ACTIVITY = 1
+           AND C.CN = 1
+    </select>
+
+    <!-- Port từ select "getPersonalPhotoNullNumber" (sqlEssApplyInfo.xml) dự án cũ. -->
+    <select id="countPhotoMissing" resultType="int">
+        SELECT COUNT(0)
+          FROM HR_PERSONAL_INFO HR, HR_EMPLOYEE HE
+         WHERE HE.PERSON_ID = HR.PERSON_ID
+           AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND HE.EMPID NOT LIKE '11111%'
+           AND HR.PHOTO_PATH IS NULL
+           AND HE.EMP_OFFICE = '15119'
+    </select>
+
+    <!-- Port từ select "getBecomeRegulerWarn" (sqlLogin.xml) dự án cũ. -->
+    <select id="countBecomeRegular" resultType="int">
+        SELECT COUNT(HRE.EMPID)
+          FROM HR_EMPLOYEE HRE, HR_PERSONAL_INFO HRP
+         WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND HRE.PERSON_ID = HRP.PERSON_ID
+           AND HRE.EMPID NOT LIKE '11111%'
+           AND HRE.EMP_TYPE_CODE = '10420'
+           AND HRE.EMP_OFFICE &lt;&gt; '15120'
+           AND HRE.END_PROBATION_DATE IS NOT NULL
+           AND ((HRE.POST_FAMILY IN ('14015813', '14015814')
+                 AND TO_CHAR(HRE.END_PROBATION_DATE + 1, 'YYYYMMDD') &lt;= TO_CHAR(SYSDATE + 14, 'YYYYMMDD'))
+                OR (HRE.POST_FAMILY = '14015815'
+                 AND TO_CHAR(HRE.END_PROBATION_DATE + 1, 'YYYYMMDD') &lt;= TO_CHAR(SYSDATE + 7, 'YYYYMMDD')))
+    </select>
+
+    <!-- Port từ select "getCountFamilyCnt" (sqlLogin.xml) dự án cũ. -->
+    <select id="countFamily" resultType="int">
+        SELECT COUNT(1)
+          FROM HR_EMPLOYEE H, HR_FAMILY F
+         WHERE H.PERSON_ID = F.PERSON_ID
+           AND F.ACTIVITY = '1'
+           AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND H.EMPID NOT LIKE '111111%'
+           AND F.DEP_PERSON_NO = '1'
+           AND (H.DATE_LEFT IS NULL OR H.DATE_LEFT &gt;= SYSDATE)
+           AND FLOOR(MONTHS_BETWEEN(ADD_MONTHS(SYSDATE, 1), F.FAM_BORNDATE) / 12) &gt;= 18
+           AND F.FAM_TYPE_CODE IN ('953', '954')
+    </select>
+
+    <!-- ================= Dashboard phân tích cho người phụ trách HR ================= -->
+
+    <resultMap id="kpiResultMap" type="com.ait.hrm.home.dto.HrmHomeKpiDto">
+        <result column="HEADCOUNT" property="headcount"/>
+        <result column="HEADCOUNT_MONTH_START" property="headcountMonthStart"/>
+        <result column="HEADCOUNT_YEAR_START" property="headcountYearStart"/>
+        <result column="NEW_THIS_MONTH" property="newThisMonth"/>
+        <result column="QUIT_THIS_MONTH" property="quitThisMonth"/>
+        <result column="QUIT_YTD" property="quitYtd"/>
+        <result column="ON_LEAVE_TODAY" property="onLeaveToday"/>
+        <result column="OT_HOURS_THIS_MONTH" property="otHoursThisMonth"/>
+        <result column="OT_HOURS_LAST_MONTH" property="otHoursLastMonth"/>
+    </resultMap>
+
+    <resultMap id="labelValueResultMap" type="com.ait.hrm.home.dto.HrmHomeLabelValueDto">
+        <result column="CODE" property="code"/>
+        <result column="LABEL" property="label"/>
+        <result column="VALUE" property="value"/>
+    </resultMap>
+
+    <!-- Nhân viên đang làm việc hôm nay (cùng định nghĩa với INCUMBENCY/currMonth ở periodCond). -->
+    <sql id="activeEmpCond">
+        HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        AND HRE.EMPID NOT LIKE '11111%'
+        AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE) + 1
+        AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE) + 1)
+    </sql>
+
+    <!--
+        KPI đầu trang. Nghỉ phép / tăng ca chỉ tính đơn đã phê duyệt xong (AFFIRM_FLAG = 14014308,
+        cùng mã với countHrmPendingLeave/countHrmPendingOt - SyAffirmEmailMapper.xml).
+    -->
+    <select id="selectKpi" resultMap="kpiResultMap">
+        SELECT
+            (SELECT COUNT(1) FROM HR_EMPLOYEE HRE WHERE <include refid="activeEmpCond"/>) HEADCOUNT,
+            (SELECT COUNT(1) FROM HR_EMPLOYEE HRE
+              WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                AND HRE.EMPID NOT LIKE '11111%'
+                AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'MM')
+                AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'MM'))) HEADCOUNT_MONTH_START,
+            (SELECT COUNT(1) FROM HR_EMPLOYEE HRE
+              WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                AND HRE.EMPID NOT LIKE '11111%'
+                AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'YYYY')
+                AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'YYYY'))) HEADCOUNT_YEAR_START,
+            (SELECT COUNT(1) FROM HR_EMPLOYEE HRE
+              WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                AND HRE.EMPID NOT LIKE '11111%'
+                AND HRE.DATE_STARTED &gt;= TRUNC(SYSDATE, 'MM')
+                AND HRE.DATE_STARTED &lt; ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)) NEW_THIS_MONTH,
+            (SELECT COUNT(1) FROM HR_EMPLOYEE HRE
+              WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                AND HRE.EMPID NOT LIKE '11111%'
+                AND HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'MM')
+                AND HRE.DATE_LEFT &lt; ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)) QUIT_THIS_MONTH,
+            (SELECT COUNT(1) FROM HR_EMPLOYEE HRE
+              WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                AND HRE.EMPID NOT LIKE '11111%'
+                AND HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'YYYY')
+                AND HRE.DATE_LEFT &lt; TRUNC(SYSDATE) + 1) QUIT_YTD,
+            (SELECT COUNT(DISTINCT EL.PERSON_ID) FROM ESS_LEAVE_APPLY_TB EL
+              WHERE EL.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                AND EL.ACTIVITY = '1'
+                AND EL.AFFIRM_FLAG = '14014308'
+                AND EL.PERSON_ID NOT LIKE '111111%'
+                AND EL.LEAVE_FROM_TIME &lt; TRUNC(SYSDATE) + 1
+                AND EL.LEAVE_TO_TIME &gt; TRUNC(SYSDATE)) ON_LEAVE_TODAY,
+            (SELECT NVL(SUM(OT.OT_APPLY_HOUR), 0) FROM ESS_APPLY_OT OT
+              WHERE OT.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                AND OT.ACTIVITY = '1'
+                AND OT.AFFIRM_FLAG = '14014308'
+                AND OT.PERSON_ID NOT LIKE '111111%'
+                AND OT.APPLY_OT_DATE &gt;= TRUNC(SYSDATE, 'MM')
+                AND OT.APPLY_OT_DATE &lt; ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)) OT_HOURS_THIS_MONTH,
+            (SELECT NVL(SUM(OT.OT_APPLY_HOUR), 0) FROM ESS_APPLY_OT OT
+              WHERE OT.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                AND OT.ACTIVITY = '1'
+                AND OT.AFFIRM_FLAG = '14014308'
+                AND OT.PERSON_ID NOT LIKE '111111%'
+                AND OT.APPLY_OT_DATE &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1)
+                AND OT.APPLY_OT_DATE &lt; TRUNC(SYSDATE, 'MM')) OT_HOURS_LAST_MONTH
+        FROM DUAL
+    </select>
+
+    <!-- Nhân sự đang làm theo phòng ban cấp 2 (team); không xác định được cấp 2 thì lấy DEPTNO gốc. -->
+    <select id="selectDeptHeadcount" resultMap="labelValueResultMap">
+        SELECT T.TEAM_NO CODE,
+               GET_DEPT_NAME(T.TEAM_NO, #{lang, jdbcType=VARCHAR}) LABEL,
+               T.CNT VALUE
+          FROM (SELECT NVL(GET_DEPT_NO_BY_LEVEL(HRE.DEPTNO, HRE.CPNY_ID, '2'), HRE.DEPTNO) TEAM_NO,
+                       COUNT(1) CNT
+                  FROM HR_EMPLOYEE HRE
+                 WHERE <include refid="activeEmpCond"/>
+                 GROUP BY NVL(GET_DEPT_NO_BY_LEVEL(HRE.DEPTNO, HRE.CPNY_ID, '2'), HRE.DEPTNO)) T
+         ORDER BY T.CNT DESC
+    </select>
+
+    <select id="selectGender" resultMap="labelValueResultMap">
+        SELECT G.SEXCODE CODE,
+               GET_GLOBAL_NAME(G.SEXCODE, #{lang, jdbcType=VARCHAR}) LABEL,
+               G.CNT VALUE
+          FROM (SELECT HP.SEXCODE, COUNT(1) CNT
+                  FROM HR_EMPLOYEE HRE, HR_PERSONAL_INFO HP
+                 WHERE HRE.PERSON_ID = HP.PERSON_ID(+)
+                   AND <include refid="activeEmpCond"/>
+                 GROUP BY HP.SEXCODE) G
+         ORDER BY G.CNT DESC
+    </select>
+
+    <select id="selectAgeGroups" resultMap="labelValueResultMap">
+        SELECT A.CODE, A.CODE LABEL, COUNT(1) VALUE
+          FROM (SELECT CASE
+                         WHEN HP.DOB IS NULL THEN 'NA'
+                         WHEN MONTHS_BETWEEN(SYSDATE, HP.DOB) / 12 &lt; 25 THEN 'U25'
+                         WHEN MONTHS_BETWEEN(SYSDATE, HP.DOB) / 12 &lt; 30 THEN '25_29'
+                         WHEN MONTHS_BETWEEN(SYSDATE, HP.DOB) / 12 &lt; 35 THEN '30_34'
+                         WHEN MONTHS_BETWEEN(SYSDATE, HP.DOB) / 12 &lt; 40 THEN '35_39'
+                         WHEN MONTHS_BETWEEN(SYSDATE, HP.DOB) / 12 &lt; 50 THEN '40_49'
+                         ELSE '50P'
+                       END CODE
+                  FROM HR_EMPLOYEE HRE, HR_PERSONAL_INFO HP
+                 WHERE HRE.PERSON_ID = HP.PERSON_ID(+)
+                   AND <include refid="activeEmpCond"/>) A
+         GROUP BY A.CODE
+    </select>
+
+    <select id="selectSeniorityGroups" resultMap="labelValueResultMap">
+        SELECT S.CODE, S.CODE LABEL, COUNT(1) VALUE
+          FROM (SELECT CASE
+                         WHEN MONTHS_BETWEEN(SYSDATE, HRE.DATE_STARTED) &lt; 12 THEN 'LT1'
+                         WHEN MONTHS_BETWEEN(SYSDATE, HRE.DATE_STARTED) &lt; 36 THEN '1_3'
+                         WHEN MONTHS_BETWEEN(SYSDATE, HRE.DATE_STARTED) &lt; 60 THEN '3_5'
+                         WHEN MONTHS_BETWEEN(SYSDATE, HRE.DATE_STARTED) &lt; 120 THEN '5_10'
+                         ELSE '10P'
+                       END CODE
+                  FROM HR_EMPLOYEE HRE
+                 WHERE <include refid="activeEmpCond"/>) S
+         GROUP BY S.CODE
+    </select>
+
+    <select id="selectEmpTypes" resultMap="labelValueResultMap">
+        SELECT T.EMP_TYPE_CODE CODE,
+               GET_GLOBAL_NAME(T.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) LABEL,
+               T.CNT VALUE
+          FROM (SELECT HRE.EMP_TYPE_CODE, COUNT(1) CNT
+                  FROM HR_EMPLOYEE HRE
+                 WHERE <include refid="activeEmpCond"/>
+                 GROUP BY HRE.EMP_TYPE_CODE) T
+         ORDER BY T.CNT DESC
+    </select>
+
+    <!-- Giờ tăng ca đã duyệt theo tháng, 12 tháng gần nhất (kể cả tháng hiện tại). -->
+    <select id="selectOtMonthly" resultMap="labelValueResultMap">
+        SELECT TO_CHAR(M.MONTH_START, 'YYYYMM') CODE,
+               TO_CHAR(M.MONTH_START, 'MM/YYYY') LABEL,
+               NVL((SELECT SUM(OT.OT_APPLY_HOUR)
+                      FROM ESS_APPLY_OT OT
+                     WHERE OT.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                       AND OT.ACTIVITY = '1'
+                       AND OT.AFFIRM_FLAG = '14014308'
+                       AND OT.PERSON_ID NOT LIKE '111111%'
+                       AND OT.APPLY_OT_DATE &gt;= M.MONTH_START
+                       AND OT.APPLY_OT_DATE &lt; ADD_MONTHS(M.MONTH_START, 1)), 0) VALUE
+          FROM (SELECT ADD_MONTHS(TRUNC(SYSDATE, 'MM'), LEVEL - 12) MONTH_START
+                  FROM DUAL
+               CONNECT BY LEVEL &lt;= 12) M
+         ORDER BY M.MONTH_START
+    </select>
+</mapper>

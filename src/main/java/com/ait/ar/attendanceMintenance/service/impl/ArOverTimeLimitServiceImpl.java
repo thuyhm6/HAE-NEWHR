@@ -1,5 +1,6 @@
 package com.ait.ar.attendanceMintenance.service.impl;
 
+import com.ait.util.excel.ExcelUploadUtil;
 import com.ait.ar.attendanceMintenance.dto.ArOverTimeLimitDto;
 import com.ait.ar.attendanceMintenance.dto.ArOverTimeLimitSaveRequest;
 import com.ait.ar.attendanceMintenance.mapper.ArOverTimeLimitMapper;
@@ -12,7 +13,6 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFFont;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
@@ -127,7 +127,7 @@ public class ArOverTimeLimitServiceImpl implements ArOverTimeLimitService {
         log.info("importOverTimeLimit file={}", file.getOriginalFilename());
         List<String> errors = new ArrayList<>();
         int success = 0;
-        try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+        try (Workbook wb = ExcelUploadUtil.open(file)) {
             Sheet sheet = wb.getSheetAt(0);
             DataFormatter formatter = new DataFormatter();
 

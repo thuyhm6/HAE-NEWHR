@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
+import com.ait.config.CardDeviceConnectionFactory;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -34,35 +34,39 @@ public class ArCardRecordCompanyServiceImpl implements ArCardRecordCompanyServic
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter SWIPE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private static final String DEVICE_DRIVER = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
-    private static final String DEVICE_URL    = "jdbc:sqlserver://10.44.7.241\\WISENETACS:1433;databaseName=WACS;encrypt=false";
-    private static final String DEVICE_USER   = "sa";
-    private static final String DEVICE_PASS   = "Hae@2018";
+    /** Kết nối máy chủ quẹt thẻ – cấu hình card.device.* trong application.properties. */
+    @Autowired
+    private CardDeviceConnectionFactory cardDeviceConnectionFactory;
 
-    /** Đầu đọc cổng công ty (DeviceIDX 2083-2086). DOOR_TYPE xác định theo ReaderName chứa "Entry"/"Exit". */
+    /**
+     * Đầu đọc cổng công ty – port từ ArReadCardSerImp.readMacRecordDLList dự án cũ (bảng dbo của WACS,
+     * DeviceIDX 2083-2086, 2162-2164). DOOR_TYPE xác định theo ReaderName chứa "Entry"/"Exit";
+     * DEVICENAME = ReaderName như bản cũ.
+     */
     private static final String SQL_GATE_READER =
-            " SELECT P.EmployeeNo, P.FirstName, P.MiddleName, P.LastName, CR.ReaderName, CR.DeviceName,"
+            " SELECT P.EmployeeNo, P.FirstName, P.MiddleName, P.LastName, CR.ReaderName, CR.ReaderName AS DeviceName,"
           + " DATEADD(mi, DATEDIFF(mi, GETUTCDATE(), GETDATE()), E.OccuredDateTime) AS LocalDateTime"
-          + " FROM ACS_CARDHOLDER_VIEW P"
-          + " JOIN ACS_EVENT_ACCESS_VIEW E ON P.PSNID = E.PSNId"
+          + " FROM [WACS].[dbo].[C_PSN_CardHolder] P"
+          + " JOIN [WACS].[dbo].[T_EVENT_Access] E ON P.PSNID = E.PSNId"
           + " RIGHT JOIN ("
-          + "   SELECT DV.LoopID, DV.DeviceID, DV.DeviceName, RD.ReaderID, RD.ReaderName"
-          + "   FROM ACS_DEVICE_DR_RD_VIEW RD"
-          + "   JOIN ACS_DEVICE_VIEW DV ON DV.DeviceIDX = RD.DeviceIDX"
-          + "   WHERE RD.DeviceIDX IN ('2083','2084','2085','2086')"
+          + "   SELECT DV.LoopID, DV.DeviceID, RD.ReaderID, RD.ReaderName"
+          + "   FROM T_SYS_Device_DR_RD RD"
+          + "   JOIN T_SYS_Device DV ON DV.DeviceIDX = RD.DeviceIDX"
+          + "   WHERE RD.DeviceIDX IN ('2083','2084','2085','2086','2162','2163','2164')"
           + " ) CR ON E.ControllerId = CR.LoopID AND E.BoardNo = CR.DeviceID AND E.IoIndex = CR.ReaderID"
           + " WHERE DATEADD(mi, DATEDIFF(mi, GETUTCDATE(), GETDATE()), E.OccuredDateTime) >= ?"
           + "   AND DATEADD(mi, DATEDIFF(mi, GETUTCDATE(), GETDATE()), E.OccuredDateTime) <= ?"
           + " ORDER BY LocalDateTime";
 
-    /** Cửa ControllerId = 8, BoardNo = 5. DOOR_TYPE lấy theo DoorName (giống bản cũ). */
+    /** Cửa ControllerId = 8, BoardNo = 5 (câu sql2 của readMacRecordDLList). DOOR_TYPE lấy theo DoorName như bản cũ. */
     private static final String SQL_DOOR_CONTROLLER =
             " SELECT P.EmployeeNo, P.FirstName, P.MiddleName, P.LastName, DR.DoorName, DV.DeviceName,"
           + " DATEADD(mi, DATEDIFF(mi, GETUTCDATE(), GETDATE()), E.OccuredDateTime) AS LocalDateTime"
-          + " FROM ACS_EVENT_ACCESS_VIEW E"
-          + " JOIN ACS_CARDHOLDER_VIEW P ON E.PSNId = P.PSNID"
-          + " JOIN ACS_DEVICE_VIEW DV ON E.BoardNo = DV.DeviceID AND E.ControllerId = DV.LoopID"
-          + " JOIN ACS_DEVICE_DR_VIEW DR ON DV.DeviceIDX = DR.DeviceIDX"
+          + " FROM dbo.T_EVENT_Access E"
+          + " INNER JOIN dbo.C_PSN_CardHolder P ON E.PSNID = P.PSNID"
+          + " INNER JOIN dbo.C_PSN_Department D ON P.DepartmentID = D.DEPID"
+          + " JOIN dbo.T_SYS_Device DV ON E.BoardNo = DV.DeviceID AND E.ControllerId = DV.LoopID"
+          + " JOIN dbo.T_SYS_Device_DR DR ON DV.DeviceIDX = DR.DeviceIDX"
           + " WHERE E.ControllerId = 8 AND E.BoardNo = 5"
           + "   AND DATEADD(mi, DATEDIFF(mi, GETUTCDATE(), GETDATE()), E.OccuredDateTime) >= ?"
           + "   AND DATEADD(mi, DATEDIFF(mi, GETUTCDATE(), GETDATE()), E.OccuredDateTime) <= ?"
@@ -109,7 +113,7 @@ public class ArCardRecordCompanyServiceImpl implements ArCardRecordCompanyServic
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> importFromDevice(String fromDate, String toDate) {
         Map<String, Object> result = new HashMap<>();
         int[] counters = new int[4]; // total, imported, skipped, notFound
@@ -119,8 +123,7 @@ public class ArCardRecordCompanyServiceImpl implements ArCardRecordCompanyServic
         String toDatetime   = toDate   + " 23:59:59";
 
         try {
-            Class.forName(DEVICE_DRIVER);
-            try (Connection conn = DriverManager.getConnection(DEVICE_URL, DEVICE_USER, DEVICE_PASS)) {
+            try (Connection conn = cardDeviceConnectionFactory.getConnection()) {
                 readAndInsert(conn, SQL_GATE_READER, fromDatetime, toDatetime, true, counters);
                 readAndInsert(conn, SQL_DOOR_CONTROLLER, fromDatetime, toDatetime, false, counters);
             }

@@ -123,7 +123,6 @@ export class EduTeacherManagerComponent implements OnInit {
     this.fieldOptions.set(fields);
     this.levelOptions.set(levels);
     this.statusOptions.set(statuses);
-    await this.search();
   }
 
   protected codeLabel(opt: SyCodeOption): string {

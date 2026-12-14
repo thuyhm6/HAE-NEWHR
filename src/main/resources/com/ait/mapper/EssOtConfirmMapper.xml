@@ -139,17 +139,24 @@
                    AND OTO.PERSON_ID NOT LIKE '111111%'
                    AND OTO.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}) ESS
          WHERE 1 = 1
-        <choose>
-            <when test="searchConfirmFlag != null and searchConfirmFlag != ''">
-                AND ESS.CONFIRM_FLAG = #{searchConfirmFlag, jdbcType=VARCHAR}
-            </when>
-            <otherwise>
-                AND ESS.CONFIRM_FLAG = '0'
-            </otherwise>
-        </choose>
+        <!-- Port từ select "viewPOtApplyInfoConfirmList" (sqlAttendanceExConfirm.xml) dự án cũ: trạng thái rỗng = tất cả. -->
+        <if test="searchConfirmFlag != null and searchConfirmFlag != ''">
+            AND NVL(ESS.CONFIRM_FLAG, '0') = #{searchConfirmFlag, jdbcType=VARCHAR}
+        </if>
         <if test="searchEmpId != null and searchEmpId != ''">
-            AND (UPPER(ESS.EMPID) LIKE '%' || UPPER(#{searchEmpId, jdbcType=VARCHAR}) || '%'
+            AND (CONVERTTOUNSIGN(UPPER(ESS.EMPID)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%'
               OR CONVERTTOUNSIGN(UPPER(ESS.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchEmpId, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="searchDeptNo != null and searchDeptNo != ''">
+            AND EXISTS (SELECT 1
+                          FROM HR_DEPARTMENT D
+                         WHERE D.DEPTNO = ESS.DEPTNO
+                           AND D.ACTIVITY = 1
+                         START WITH D.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
+                       CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+        </if>
+        <if test="searchEmpOffice != null and searchEmpOffice != ''">
+            AND ESS.EMP_OFFICE = #{searchEmpOffice, jdbcType=VARCHAR}
         </if>
         <if test="searchDeptNos != null and searchDeptNos.size() > 0">
             AND ESS.DEPTNO IN
@@ -163,11 +170,12 @@
         <if test="searchOtOver != null and searchOtOver != ''">
             AND ESS.OT_OVER = #{searchOtOver, jdbcType=VARCHAR}
         </if>
+        <!-- JSP cũ lọc "Thời gian" theo ngày đăng ký (APPLY_DATE_TIME). -->
         <if test="fromDate != null and fromDate != ''">
-            AND ESS.APPLY_OT_DATE_RAW &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
+            AND ESS.APPLY_DATE_TIME &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
         </if>
         <if test="toDate != null and toDate != ''">
-            AND ESS.APPLY_OT_DATE_RAW &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') + 1
+            AND ESS.APPLY_DATE_TIME &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') + 1
         </if>
     </sql>
 

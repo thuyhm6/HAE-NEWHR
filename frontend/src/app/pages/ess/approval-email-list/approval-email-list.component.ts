@@ -96,7 +96,6 @@ export class ApprovalEmailListComponent implements OnInit {
     if (applyTypeCode) {
       this.applyTypeSearch.set(applyTypeCode);
     }
-    await this.loadList();
   }
 
   protected async loadList(): Promise<void> {

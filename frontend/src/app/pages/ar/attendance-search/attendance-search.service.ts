@@ -19,6 +19,13 @@ export interface AttendanceSearchRow {
   remark?: string;
   updatedBy?: string;
   updateDate?: string;
+  /** 1 = Chủ nhật ... 7 = Thứ bảy */
+  iWeek?: string;
+  shiftGroupName?: string;
+  shiftStartTime?: string;
+  shiftEndTime?: string;
+  indoorTime?: string;
+  outdoorTime?: string;
 }
 
 export interface AttendanceSearchFilter {
@@ -29,6 +36,10 @@ export interface AttendanceSearchFilter {
   postFamily?: string;
   shiftNo?: string;
   itemNo?: string;
+  /** Nhiều loại chấm công: a,b,c */
+  itemNos?: string;
+  /** Thời gian tăng ca tối thiểu (>=) */
+  otLength?: string;
 }
 
 export interface ItemOption {
@@ -106,4 +117,35 @@ export class AttendanceSearchService {
     });
     return params;
   }
+}
+
+/** Key i18n thứ trong tuần theo TO_CHAR(...,'D') của Oracle (1 = Chủ nhật) - giống JSP cũ. */
+const WEEK_KEYS: Record<string, [string, string]> = {
+  '1': ['ar.week.XINGQIRI.b', 'Chủ nhật'],
+  '2': ['ar.week.XINGQIYI.b', 'Thứ hai'],
+  '3': ['ar.week.XINGQIER.b', 'Thứ ba'],
+  '4': ['ar.week.XINGQISAN.b', 'Thứ tư'],
+  '5': ['ar.week.XINGQISI.b', 'Thứ năm'],
+  '6': ['ar.week.XINGQIWU.b', 'Thứ sáu'],
+  '7': ['ar.week.XINGQILIU.b', 'Thứ bảy'],
+};
+
+/** Key i18n đơn vị thời lượng (DAY/HOUR/MINUTE/TIME) - giống JSP cũ. */
+const UNIT_KEYS: Record<string, [string, string]> = {
+  DAY: ['ar.viewsummaryparameteritem.title.day', 'Ngày'],
+  HOUR: ['ar.viewsummaryparameteritem.title.hour', 'Giờ'],
+  MINUTE: ['ar.viewsummaryparameteritem.title.minite', 'Phút'],
+  TIME: ['ar.viewitemparameter.title.timeofunit', 'Lần'],
+};
+
+type Translate = (key: string, fallback: string) => string;
+
+export function weekLabel(t: Translate, iWeek?: string): string {
+  const k = iWeek ? WEEK_KEYS[iWeek] : undefined;
+  return k ? t(k[0], k[1]) : '';
+}
+
+export function durationLabel(t: Translate, quantity?: string, unit?: string): string {
+  const k = unit ? UNIT_KEYS[unit] : undefined;
+  return k ? `${quantity ?? ''} ${t(k[0], k[1])}` : '';
 }

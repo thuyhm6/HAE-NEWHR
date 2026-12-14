@@ -1,13 +1,18 @@
 package com.ait.ar.attendanceSettings.dto;
 
-import com.ait.ar.attendanceSettings.model.ArSupervisor;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
+/**
+ * Một dòng danh sách "Người chấm công" (AR_SUPERVISOR) - màn hình viewAttendanceKeeper.
+ */
 @Data
-@EqualsAndHashCode(callSuper = true)
-public class ArSupervisorDto extends ArSupervisor {
-    private String empId; // HR_EMPLOYEE.EMPID
-    private String empName; // HR_EMPLOYEE.EMP_NAME / FULL_NAME
-    private String deptName; // HR_DEPARTMENT.DEPT_NAME
+public class ArSupervisorDto {
+    private String personId;
+    private String empId;
+    private String localName;
+    private String deptName;
+    /** dd/MM/yyyy */
+    private String createDate;
+    private String createdName;
+    private String modifyYn;
 }

@@ -156,7 +156,6 @@ export class CardRecordComponent implements OnInit {
     } catch {
       // Danh sách bộ lọc trống không chặn việc tra cứu chính.
     }
-    await this.search();
   }
 
   private buildDeptTree(flatList: AuthorizedDeptNode[]): NzTreeNodeOptions[] {
@@ -184,6 +183,13 @@ export class CardRecordComponent implements OnInit {
       }
     });
     return roots;
+  }
+
+  /** Hiển thị ca giống JSP cũ: "Tên ca ( giờ làm )"; không có giờ làm thì chỉ hiện tên ca. */
+  protected shiftLabel(row: CardRecordRow): string {
+    const name = row.shiftName ?? '';
+    const time = (row.shiftTime ?? '').trim();
+    return time ? `${name} ( ${time} )` : name;
   }
 
   private toApiFilterDate(value: Date | null): string | undefined {
@@ -283,7 +289,7 @@ export class CardRecordComponent implements OnInit {
         row.localName ?? '',
         row.deptName ?? '',
         row.postGradeName ?? '',
-        row.shiftName ?? '',
+        this.shiftLabel(row),
         row.arDateStr ?? '',
         row.swipeTime ?? '',
         row.doorType ?? '',

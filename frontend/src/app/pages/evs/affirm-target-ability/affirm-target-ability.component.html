@@ -1,12 +1,32 @@
 <div class="vata-page" *ngIf="hasAnyResume(); else emptyNotice">
   <div class="vata-search-card">
     <span class="vata-inline-label">{{ t('evalName', 'Tên đánh giá') }}</span>
-    <nz-select style="min-width: 280px" [(ngModel)]="searchResumeSeq" (ngModelChange)="search()">
+    <nz-select id="vata-resume" nzSize="small" style="min-width: 260px" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
       <nz-option *ngFor="let opt of resumeOptions()" [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
+    </nz-select>
+    <span class="vata-inline-label">{{ tc('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</span>
+    <nz-tree-select
+      id="vata-dept"
+      nzSize="small"
+      style="width: 220px"
+      [nzNodes]="deptTree()"
+      nzShowSearch
+      nzAllowClear
+      [nzDropdownMatchSelectWidth]="false"
+      [ngModel]="searchDeptNo()"
+      (ngModelChange)="searchDeptNo.set($event)"
+    ></nz-tree-select>
+    <span class="vata-inline-label">{{ tc('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</span>
+    <nz-select id="vata-evs-group" nzSize="small" nzMode="multiple" nzAllowClear [nzMaxTagCount]="2" style="min-width: 180px" [ngModel]="searchEvsGroups()" (ngModelChange)="searchEvsGroups.set($event)">
+      <nz-option *ngFor="let g of evsGroupOptions()" [nzValue]="g.code" [nzLabel]="g.name"></nz-option>
     </nz-select>
     <button nz-button nzType="primary" nzSize="small" (click)="search()">
       <span nz-icon nzType="search"></span>
       {{ t('btnSearch', 'Tra cứu') }}
+    </button>
+    <button nz-button nzSize="small" *ngIf="config.level === '2'" [nzLoading]="copying()" (click)="copyGrade()">
+      <span nz-icon nzType="copy"></span>
+      {{ tc('evs.viewAffirmTarget2.FUZHIPINGJIADENGJI.a', 'Sao chép cấp đánh giá') }}
     </button>
   </div>
 
@@ -116,11 +136,12 @@
           <th rowspan="2">{{ t('col.empid', 'Mã NV') }}</th>
           <th rowspan="2">{{ t('col.dept', 'Phòng ban') }}</th>
           <th rowspan="2">{{ t('col.position', 'Chức vụ') }}</th>
-          <th rowspan="2">{{ t('col.objectType', 'Đối tượng') }}</th>
+          <th rowspan="2">{{ tc('hrm.empinfo.MAIN_BUSINESS_NAME', 'Công việc') }}</th>
           <th rowspan="2">{{ t('col.hireDate', 'Ngày vào làm') }}</th>
           <th colspan="2" class="vata-col-center">{{ t('col.self', 'Bản thân') }}</th>
           <th colspan="2" class="vata-col-center">{{ t('col.affirm1', 'Lần 1') }}</th>
           <th colspan="2" class="vata-col-center" *ngIf="config.level === '2'">{{ t('col.affirm2', 'Lần 2') }}</th>
+          <th rowspan="2" class="vata-col-center">{{ tc('evs.viewAffirmTarget1Ability.PINGYU.a', 'Nhận xét') }}</th>
           <th rowspan="2">{{ t('col.status', 'Trạng thái') }}</th>
         </tr>
         <tr>
@@ -141,7 +162,7 @@
           <td class="vata-col-center">{{ row.empid }}</td>
           <td>{{ row.deptname }}</td>
           <td>{{ row.postGradeName }}</td>
-          <td class="vata-col-center">{{ row.objectTypeName }}</td>
+          <td>{{ row.mainBusinessName }}</td>
           <td class="vata-col-center">{{ row.dateStarted }}</td>
           <td class="vata-col-center">{{ rowScore(row, 0) }}</td>
           <td class="vata-col-center">{{ rowGradeName(row, 0) }}</td>
@@ -151,6 +172,9 @@
             <td class="vata-col-center">{{ rowScore(row, 2) }}</td>
             <td class="vata-col-center">{{ rowGradeName(row, 2) }}</td>
           </ng-container>
+          <td class="vata-col-center">
+            <span *ngIf="rowComment(row)" nz-icon nzType="message" class="vata-comment-icon" nz-tooltip [nzTooltipTitle]="rowComment(row)"></span>
+          </td>
           <td class="vata-col-center vata-status-cell">{{ row.activityName }}</td>
         </tr>
       </tbody>

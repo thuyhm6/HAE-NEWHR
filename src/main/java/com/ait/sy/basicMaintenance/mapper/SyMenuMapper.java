@@ -68,7 +68,7 @@ public interface SyMenuMapper {
     boolean existsAndActive(@Param("menuNo") String menuNo);
 
     // CRUD for Management
-    List<com.ait.sy.basicMaintenance.dto.SyMenuDto> findAll(@Param("keyword") String keyword);
+    List<com.ait.sy.basicMaintenance.dto.SyMenuDto> findAll(@Param("keyword") String keyword, @Param("parentNo") String parentNo);
 
     void insert(SyMenu menu);
 

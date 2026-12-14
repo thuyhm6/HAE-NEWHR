@@ -1,0 +1,323 @@
+<div class="arph-page">
+  <!-- Điều kiện tra cứu (viewAddRecPageHub_Form bản cũ - nhánh HAE) -->
+  <nz-card>
+    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search(true)">
+      <div nz-row [nzGutter]="16">
+        <div nz-col [nzSpan]="6">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('empsubject.candidateName', 'Họ tên') }}</nz-form-label>
+            <nz-form-control>
+              <input nz-input id="arph-search-key" name="arphSearchKey" [ngModel]="searchKey()" (ngModelChange)="searchKey.set($event)" />
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.FINAL_DEGREE_NAME', 'Trình độ học vấn') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="arph-search-edu" name="arphSearchEdu" [ngModel]="searchEdu()" (ngModelChange)="searchEdu.set($event)" nzAllowClear nzShowSearch [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
+                @for (opt of eduOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <nz-form-item>
+            <nz-form-label>{{ i18n.t('hrm.empinfo.Foreign_language_ability', 'Trình độ ngoại ngữ') }}</nz-form-label>
+            <nz-form-control>
+              <nz-select id="arph-search-language" name="arphSearchLanguage" [ngModel]="searchLanguage()" (ngModelChange)="searchLanguage.set($event)" nzAllowClear nzShowSearch [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
+                @for (opt of languageOptions(); track opt.codeNo) {
+                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
+      </div>
+      <div class="arph-toolbar">
+        <button id="arph-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('button.search', 'Tra cứu') }}
+        </button>
+        <button id="arph-add-btn" nz-button type="button" (click)="addNew()">
+          <span nz-icon nzType="plus"></span>{{ i18n.t('button.add', 'Thêm mới') }}
+        </button>
+        <button id="arph-delete-btn" nz-button nzDanger type="button" (click)="confirmDelete()">
+          <span nz-icon nzType="delete"></span>{{ i18n.t('button.delete', 'Xóa') }}
+        </button>
+        <button id="arph-save-btn" nz-button nzType="primary" type="button" [nzLoading]="saving()" (click)="confirmSave()">
+          <span nz-icon nzType="save"></span>{{ i18n.t('button.sys.affirm.save', 'Lưu') }}
+        </button>
+        <button id="arph-template-btn" nz-button type="button" (click)="downloadTemplate()">
+          <span nz-icon nzType="download"></span>{{ i18n.t('ar.addempshift.title.downloadmodule', 'Bản mẫu') }}
+        </button>
+        <button id="arph-import-btn" nz-button type="button" [nzLoading]="importing()" (click)="pickImportFile()">
+          <span nz-icon nzType="upload"></span>{{ i18n.t('ar.addempshift.title.excelimport', 'Chèn file') }}
+        </button>
+        <button id="arph-cv-batch-btn" nz-button type="button" [nzLoading]="uploading()" (click)="pickCvBatch()"
+          nz-tooltip [nzTooltipTitle]="i18n.t('recruit.cvBatch.hint', 'Tên file CV = số CMND của ứng viên')">
+          <span nz-icon nzType="cloud-upload"></span>{{ i18n.t('hrm.empinfo.uploadCV', 'Upload CV') }}
+        </button>
+        <button id="arph-export-btn" nz-button type="button" (click)="exportExcel()">
+          <span nz-icon nzType="file-excel"></span>{{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+        </button>
+        <input #arphImportInput id="arph-import-input" type="file" accept=".xlsx" hidden (change)="onImportFile($event)" />
+        <input #arphCvBatchInput id="arph-cv-batch-input" type="file" multiple hidden (change)="onCvBatchFiles($event)" />
+      </div>
+    </form>
+  </nz-card>
+
+  <div class="arph-body">
+    <!-- Danh sách hồ sơ (viewResumeList_viewRecPageleft bản cũ) -->
+    @if (panelMode() !== 'form') {
+      <nz-card class="arph-list" [class.arph-list-full]="panelMode() === 'list'">
+        <div class="arph-list-head">
+          <span id="arph-total">Total: {{ totalCount() }}</span>
+          <span class="arph-collapse-btns">
+            @if (panelMode() === 'both') {
+              <button id="arph-hide-list-btn" nz-button nzSize="small" nzType="text" type="button" (click)="panelMode.set('form')"
+                nz-tooltip [nzTooltipTitle]="i18n.t('recruit.hideList', 'Thu gọn danh sách')">
+                <span nz-icon nzType="double-left"></span>
+              </button>
+              <button id="arph-hide-form-btn" nz-button nzSize="small" nzType="text" type="button" (click)="panelMode.set('list')"
+                nz-tooltip [nzTooltipTitle]="i18n.t('recruit.hideForm', 'Mở rộng danh sách')">
+                <span nz-icon nzType="double-right"></span>
+              </button>
+            } @else {
+              <button id="arph-show-both-btn" nz-button nzSize="small" nzType="text" type="button" (click)="panelMode.set('both')">
+                <span nz-icon nzType="double-left"></span>
+              </button>
+            }
+          </span>
+        </div>
+        <nz-table
+          #arphTable
+          id="arph-table"
+          [nzData]="rows()"
+          [nzLoading]="loading()"
+          [nzPageIndex]="pageIndex()"
+          (nzPageIndexChange)="pageIndex.set($event)"
+          [nzPageSize]="pageSize()"
+          (nzPageSizeChange)="pageSize.set($event)"
+          [nzPageSizeOptions]="pageSizeOptions"
+          [nzScroll]="{ x: '900px' }"
+          nzSize="small"
+          nzBordered
+        >
+          <thead>
+            <tr>
+              <th nzWidth="50px" class="arph-center">No.</th>
+              <th nzWidth="150px" class="arph-center">{{ i18n.t('empsubject.candidateName', 'Họ tên') }}</th>
+              <th nzWidth="130px" class="arph-center">{{ i18n.t('hr.viewPersonalInfo.title.FINAL_DEGREE_NAME', 'Trình độ học vấn') }}</th>
+              <th nzWidth="110px" class="arph-center">{{ i18n.t('hrm.addRecPage.interviewPeriod.k', 'Đợt tuyển dụng') }}</th>
+              <th nzWidth="90px" class="arph-center">{{ i18n.t('hrm.addRecPage.workExperience.k', 'Kinh nghiệm') }}</th>
+              <th nzWidth="170px" class="arph-center">{{ i18n.t('hr.viewWorkInfo.title.CPNY_NAME', 'Đơn vị làm việc') }}</th>
+              <th nzWidth="110px" class="arph-center">{{ i18n.t('sys.basic.title.createDate', 'Thời gian tạo') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of arphTable.data; track row.recEmployeeNo; let idx = $index) {
+              <tr class="arph-row" [class.arph-row-active]="row.recEmployeeNo === selectedNo()" (click)="openRow(row)">
+                <td class="arph-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
+                <td class="arph-center">{{ row.empName }}</td>
+                <td class="arph-center">{{ row.finalEduName }}</td>
+                <td class="arph-center">{{ row.interviewPeriod }}</td>
+                <td class="arph-center">{{ row.workExperience }}</td>
+                <td class="arph-center" [title]="row.oldCompany ?? ''">{{ shortText(row.oldCompany) }}</td>
+                <td class="arph-center">{{ row.createDate }}</td>
+              </tr>
+            }
+          </tbody>
+        </nz-table>
+      </nz-card>
+    }
+
+    <!-- Form hồ sơ ứng viên (addSingleRecPageHub.jsp - nhánh HAE) -->
+    @if (panelMode() !== 'list') {
+      <nz-card class="arph-form-card">
+        @if (panelMode() === 'form') {
+          <div class="arph-list-head">
+            <button id="arph-show-list-btn" nz-button nzSize="small" nzType="text" type="button" (click)="panelMode.set('both')"
+              nz-tooltip [nzTooltipTitle]="i18n.t('recruit.showList', 'Hiện danh sách')">
+              <span nz-icon nzType="double-right"></span>
+            </button>
+          </div>
+        }
+        <nz-spin [nzSpinning]="formLoading()">
+          <table class="arph-form" id="arph-form">
+            <tr>
+              <th class="arph-required">{{ i18n.t('empsubject.candidateName', 'Họ tên') }}</th>
+              <td><input nz-input id="arph-emp-name" name="arphEmpName" maxlength="200" [(ngModel)]="form.empName" /></td>
+              <th class="arph-required">{{ i18n.t('empsubject.officePhone', 'Điện thoại') }}</th>
+              <td><input nz-input id="arph-emp-telphone" name="arphEmpTelphone" maxlength="50" [(ngModel)]="form.empTelphone" /></td>
+              <th>{{ i18n.t('hrm.viewpassportFamily.SHENFENZHENGHAOMA.b', 'CMND') }}</th>
+              <td><input nz-input id="arph-cert-number" name="arphCertNumber" maxlength="50" [(ngModel)]="form.certNumber" /></td>
+            </tr>
+            <tr>
+              <th>{{ i18n.t('hr.viewDisabled.title.DISABLED_AFFIRM_DATE', 'Ngày cấp') }}</th>
+              <td><nz-date-picker id="arph-idcard-start-date" name="arphIdcardStartDate" nzFormat="dd/MM/yyyy" [(ngModel)]="form.idcardStartDate"></nz-date-picker></td>
+              <th>{{ i18n.t('hr.viewCredential.title.CREDENTIAL_SOURCE', 'Nơi cấp') }}</th>
+              <td><input nz-input id="arph-idcard-address" name="arphIdcardAddress" maxlength="200" [(ngModel)]="form.idcardAddress" /></td>
+              <th>{{ i18n.t('main.home.message.chushengriqi', 'Ngày sinh') }}</th>
+              <td><nz-date-picker id="arph-emp-birthday" name="arphEmpBirthday" nzFormat="dd/MM/yyyy" [(ngModel)]="form.empBirthday"></nz-date-picker></td>
+            </tr>
+            <tr>
+              <th>{{ i18n.t('hrm.empinfo.ORIGIN.Z', 'Nơi sinh') }}</th>
+              <td><input nz-input id="arph-emp-address" name="arphEmpAddress" maxlength="500" [(ngModel)]="form.empAddress" /></td>
+              <th>{{ i18n.t('empsubject.sexName', 'Giới tính') }}</th>
+              <td>
+                <nz-select id="arph-sex" name="arphSex" [(ngModel)]="form.sexCode" nzAllowClear>
+                  @for (opt of sexOptions(); track opt.codeNo) {
+                    <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                  }
+                </nz-select>
+              </td>
+              <th>{{ i18n.t('hr.viewCondSql.title.GUOJI', 'Quốc tịch') }}</th>
+              <td>
+                <nz-select id="arph-nationality" name="arphNationality" [(ngModel)]="form.nationalityCode" nzAllowClear nzShowSearch>
+                  @for (opt of nationalityOptions(); track opt.codeNo) {
+                    <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                  }
+                </nz-select>
+              </td>
+            </tr>
+            <tr>
+              <th>{{ i18n.t('hrm.empinfo.MARITAL_STATUS_NAME', 'Tình trạng hôn nhân') }}</th>
+              <td>
+                <nz-select id="arph-marital" name="arphMarital" [(ngModel)]="form.maritalStatusCode" nzAllowClear>
+                  @for (opt of maritalOptions(); track opt.codeNo) {
+                    <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                  }
+                </nz-select>
+              </td>
+              <th>{{ i18n.t('hr.viewPersonalInfo.title.FINAL_SCHOOL', 'Trường tốt nghiệp') }}</th>
+              <td><input nz-input id="arph-final-school" name="arphFinalSchool" maxlength="200" [(ngModel)]="form.finalSchool" /></td>
+              <th>{{ i18n.t('hr.viewPersonalInfo.title.FINAL_DEGREE_NAME', 'Trình độ học vấn') }}</th>
+              <td>
+                <nz-select id="arph-final-edu" name="arphFinalEdu" [(ngModel)]="form.finalEduCode" nzAllowClear>
+                  @for (opt of eduOptions(); track opt.codeNo) {
+                    <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                  }
+                </nz-select>
+              </td>
+            </tr>
+            <tr>
+              <th>{{ i18n.t('hr.viewPersonalInfo.title.SUBJECTNAME', 'Chuyên ngành') }}</th>
+              <td><input nz-input id="arph-subject" name="arphSubject" maxlength="200" [(ngModel)]="form.subject" /></td>
+              <th>{{ i18n.t('hr.viewPersonalInfo.title.END_DATE', 'Ngày tốt nghiệp') }}</th>
+              <td><nz-date-picker id="arph-final-grad-date" name="arphFinalGradDate" nzMode="month" nzFormat="MM/yyyy" [(ngModel)]="form.finalGradDate"></nz-date-picker></td>
+              <th>{{ i18n.t('hrm.recruitManage.BIYECHENGJI.Z', 'Xếp loại TN') }}</th>
+              <td>
+                <nz-select id="arph-grad-achievement" name="arphGradAchievement" [(ngModel)]="form.graduationAchievement" nzAllowClear>
+                  @for (opt of gradOptions(); track opt.codeNo) {
+                    <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                  }
+                </nz-select>
+              </td>
+            </tr>
+            <tr>
+              <th>{{ i18n.t('hrm.recruitManage.PINGJUNFENSHU.Z', 'Điểm TB') }}</th>
+              <td><input nz-input id="arph-average-score" name="arphAverageScore" maxlength="50" [(ngModel)]="form.averageScore" /></td>
+              <th>{{ i18n.t('hrm.empinfo.Foreign_language_ability', 'Trình độ ngoại ngữ') }}</th>
+              <td>
+                <nz-select id="arph-language" name="arphLanguage" [(ngModel)]="form.languageAbility" nzAllowClear>
+                  @for (opt of languageOptions(); track opt.codeNo) {
+                    <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+                  }
+                </nz-select>
+              </td>
+              <th>{{ i18n.t('hrm.empinfo.WORK_DUTY.Z', 'Vị trí công việc') }}</th>
+              <td><input nz-input id="arph-work-duty" name="arphWorkDuty" maxlength="200" [(ngModel)]="form.workDuty" /></td>
+            </tr>
+            <tr>
+              <th>{{ i18n.t('hrm.addRecPage.interviewPeriod.k', 'Đợt tuyển dụng') }}</th>
+              <td><nz-date-picker id="arph-interview-period" name="arphInterviewPeriod" nzFormat="dd/MM/yyyy" [(ngModel)]="form.interviewPeriod"></nz-date-picker></td>
+              <th>{{ i18n.t('hr.viewWorkInfo.title.CPNY_NAME', 'Đơn vị làm việc') }}</th>
+              <td colspan="3">
+                <textarea nz-input id="arph-old-company" name="arphOldCompany" rows="3" maxlength="2000" [(ngModel)]="form.oldCompany"></textarea>
+              </td>
+            </tr>
+          </table>
+
+          <!-- File đính kèm (CV) -->
+          <div class="arph-file-bar">
+            <button id="arph-file-add-btn" nz-button nzSize="small" type="button" [nzLoading]="uploading()" (click)="pickCvFile()">
+              <span nz-icon nzType="paper-clip"></span>{{ i18n.t('hrm.recruitManage.ATTACHED_FILE', 'Chèn file') }}
+            </button>
+            <button id="arph-file-delete-btn" nz-button nzSize="small" type="button" (click)="removeCvFile()">
+              <span nz-icon nzType="delete"></span>{{ i18n.t('button.delete', 'Xóa') }}
+            </button>
+            <input #arphCvInput id="arph-cv-input" type="file" hidden (change)="onCvFile($event)" />
+          </div>
+          <table class="arph-file-table" id="arph-file-table">
+            <thead>
+              <tr>
+                <th class="arph-center" style="width: 10%">V</th>
+                <th>{{ i18n.t('pa.ins.alert.message.exportdata.fileAdd', 'File') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (form.filePath) {
+                <tr>
+                  <td class="arph-center">
+                    <label nz-checkbox id="arph-file-check" [ngModel]="fileChecked()" (ngModelChange)="fileChecked.set($event)"></label>
+                  </td>
+                  <td>
+                    @if (canDownloadFile()) {
+                      <a id="arph-file-link" [href]="fileDownloadUrl()" target="_blank" rel="noopener">{{ form.fileName }}</a>
+                    } @else {
+                      <span id="arph-file-name">{{ form.fileName }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          <!-- Người / thời gian thay đổi -->
+          <table class="arph-audit" id="arph-audit">
+            <tr>
+              <th>{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+              <td>{{ audit()?.name }}</td>
+              <th>{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
+              <td>{{ audit()?.date }}</td>
+            </tr>
+          </table>
+        </nz-spin>
+      </nz-card>
+    }
+  </div>
+</div>
+
+<!-- Kết quả upload CV hàng loạt + cảnh báo ứng viên chưa có CV (UPLOAD_STATUS=1 bản cũ) -->
+<nz-modal
+  [nzVisible]="cvResultVisible()"
+  [nzTitle]="i18n.t('hrm.empinfo.uploadCV', 'Upload CV')"
+  [nzWidth]="560"
+  [nzCancelText]="null"
+  (nzOnOk)="cvResultVisible.set(false)"
+  (nzOnCancel)="cvResultVisible.set(false)"
+>
+  <ng-container *nzModalContent>
+    <div id="arph-cv-result">
+      <p>{{ i18n.t('recruit.cvBatch.updated', 'Số hồ sơ đã cập nhật CV') }}: <b>{{ cvUpdated() }}</b></p>
+      @if (cvUnmatched().length) {
+        <p class="arph-warn">{{ i18n.t('recruit.cvBatch.unmatched', 'File không khớp số CMND') }}:</p>
+        <ul>
+          @for (f of cvUnmatched(); track $index) {
+            <li>{{ f }}</li>
+          }
+        </ul>
+      }
+      @if (cvMissingNames().length) {
+        <p class="arph-warn">{{ i18n.t('recruit.cvBatch.missing', 'Ứng viên chưa có CV') }}:</p>
+        <ul class="arph-missing">
+          @for (n of cvMissingNames(); track $index) {
+            <li>{{ n }} {{ i18n.t('hrm.empinfo.haveNotCV', 'Have not CV, check again please!') }}</li>
+          }
+        </ul>
+      }
+    </div>
+  </ng-container>
+</nz-modal>

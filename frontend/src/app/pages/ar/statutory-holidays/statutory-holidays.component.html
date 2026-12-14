@@ -1,157 +1,129 @@
-<div class="shl-page">
+<div class="sth-page">
   <nz-card>
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.year', 'Năm') }}</nz-form-label>
-            <nz-form-control>
-              <nz-input-number id="shl-search-year" [ngModel]="searchYear()" (ngModelChange)="searchYear.set($event)" name="shlSearchYear" style="width: 100%" [nzMin]="1900" [nzMax]="2999"></nz-input-number>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="20" class="shl-toolbar-actions">
-          <button id="shl-search-btn" nz-button nzType="primary" (click)="search()">
-            <span nz-icon nzType="search"></span>
-            {{ i18n.t('common.search', 'Tìm kiếm') }}
-          </button>
-          <button id="shl-clear-btn" nz-button (click)="clearSearch()">
-            <span nz-icon nzType="close"></span>
-            {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-          </button>
-          <button id="shl-add-btn" nz-button nzType="primary" nzDanger="false" (click)="openAddModal()">
-            <span nz-icon nzType="plus"></span>
-            {{ i18n.t('ar.viewStatutoryHolidays.addNew', 'Thêm mới ngày lễ') }}
-          </button>
-        </div>
-      </div>
+    <form nz-form class="sth-search-form" (ngSubmit)="search()">
+      <nz-form-item>
+        <nz-form-label nzFor="sth-year">{{ i18n.t('common.year', 'Năm') }}</nz-form-label>
+        <nz-form-control>
+          <nz-select id="sth-year" name="sthYear" class="sth-year" [ngModel]="year()" (ngModelChange)="year.set($event)">
+            @for (y of years; track y) {
+              <nz-option [nzValue]="y" [nzLabel]="'' + y" />
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <button id="sth-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+        <span nz-icon nzType="search"></span>{{ i18n.t('button.search', 'Tra cứu') }}
+      </button>
     </form>
+  </nz-card>
 
-    <nz-table #shlTable id="shl-data-table" [nzData]="rows()" [nzLoading]="listLoading()" [nzPageSize]="defaultPageSize" [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" [nzScroll]="{ x: 'max-content' }" nzSize="small">
+  <nz-card>
+    <div class="sth-toolbar">
+      <button id="sth-add-btn" nz-button nzType="primary" [nzLoading]="editLoading() && !isEdit()" (click)="openAdd()">
+        <span nz-icon nzType="plus"></span>{{ i18n.t('common.add', 'Thêm') }}
+      </button>
+      <button id="sth-edit-btn" nz-button (click)="openEdit()">
+        <span nz-icon nzType="edit"></span>{{ i18n.t('common.edit', 'Sửa') }}
+      </button>
+      <button id="sth-delete-btn" nz-button nzDanger (click)="deleteSelected()">
+        <span nz-icon nzType="delete"></span>{{ i18n.t('public.title.delete', 'Xóa') }}
+      </button>
+    </div>
+
+    <nz-table
+      #sthTable
+      id="sth-data-table"
+      [nzData]="rows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="sthTotalTpl"
+      nzBordered
+      nzSize="small"
+    >
       <thead>
         <tr>
-          <th nzWidth="60px" class="shl-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th>{{ i18n.t('ar.viewStatutoryHolidays.title.date', 'Ngày') }}</th>
-          <th class="shl-col-center">{{ i18n.t('common.year', 'Năm') }}</th>
-          <th class="shl-col-center">{{ i18n.t('ar.viewStatutoryHolidays.title.month', 'Tháng') }}</th>
-          <th class="shl-col-center">{{ i18n.t('ar.viewStatutoryHolidays.title.day', 'Ngày trong tháng') }}</th>
-          <th>{{ i18n.t('ar.viewArItemParam.title.company', 'Công ty') }}</th>
-          <th>{{ i18n.t('ar.viewStatutoryHolidays.title.shift', 'Ca làm việc') }}</th>
-          <th>{{ i18n.t('ar.viewStatutoryHolidays.title.typeid', 'Loại ngày (TypeID)') }}</th>
-          <th class="shl-col-center">{{ i18n.t('ar.viewStatutoryHolidays.title.workdayflag', 'Cờ làm việc') }}</th>
-          <th class="shl-col-center">{{ i18n.t('ar.viewStatutoryHolidays.title.statutoryFlag', 'Cờ ngày lễ PĐ') }}</th>
-          <th>{{ i18n.t('common.remark', 'Ghi chú') }}</th>
-          <th class="shl-col-center">{{ i18n.t('common.sortOrder', 'Sắp xếp') }}</th>
-          <th class="shl-col-center">{{ i18n.t('common.status', 'Trạng thái') }}</th>
-          <th nzWidth="100px" class="shl-col-center">{{ i18n.t('common.action', 'Thao tác') }}</th>
+          <th nzWidth="60px" class="sth-center">No.</th>
+          <th nzWidth="120px" class="sth-center">{{ i18n.t('org.title.DATE', 'Thời gian') }}</th>
+          <th nzWidth="150px">{{ i18n.t('sys.affirm.title.type', 'Loại hình') }}</th>
+          <th>{{ i18n.t('hrm.empinfo.REMARK', 'Ghi chú') }}</th>
+          <th nzWidth="260px">{{ i18n.t('org.title.UPDATED_IP', 'Người thay đổi') }}</th>
+          <th nzWidth="170px" class="sth-center">{{ i18n.t('org.title.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (row of shlTable.data; track row.ddateStr; let idx = $index) {
-          <tr>
-            <td class="shl-col-center">{{ idx + 1 }}</td>
-            <td>{{ displayDate(row.ddateStr) }}</td>
-            <td class="shl-col-center">{{ row.iyear }}</td>
-            <td class="shl-col-center">{{ row.imonth }}</td>
-            <td class="shl-col-center">{{ row.iday }}</td>
-            <td>{{ row.companyName }}</td>
-            <td>{{ row.shiftName }}</td>
-            <td>{{ row.typeidName }}</td>
-            <td class="shl-col-center">
-              @if (row.workdayflag === 1) {
-                <nz-tag nzColor="processing">{{ i18n.t('ar.viewCompanyCalendar.title.work', 'Làm việc') }}</nz-tag>
-              } @else {
-                <nz-tag nzColor="warning">{{ i18n.t('ar.viewCompanyCalendar.title.rest', 'Nghỉ') }}</nz-tag>
-              }
-            </td>
-            <td class="shl-col-center">
-              @if (row.statutoryFlag === 1) {
-                <nz-tag nzColor="error">{{ i18n.t('ar.viewStatutoryHolidays.statutoryYes', 'Lễ pháp định') }}</nz-tag>
-              } @else {
-                <nz-tag>{{ i18n.t('common.no', 'Không') }}</nz-tag>
-              }
-            </td>
+        @for (row of sthTable.data; track row.ddate; let idx = $index) {
+          <tr
+            class="sth-row"
+            [class.sth-row-selected]="selectedDate() === row.ddate"
+            (click)="selectedDate.set(row.ddate)"
+            (dblclick)="openEdit(row.ddate)"
+          >
+            <td class="sth-center">{{ (sthTable.nzPageIndex - 1) * sthTable.nzPageSize + idx + 1 }}</td>
+            <td class="sth-center">{{ row.ddate }}</td>
+            <td>{{ row.typeName }}</td>
             <td>{{ row.remark }}</td>
-            <td class="shl-col-center">{{ row.orderno }}</td>
-            <td class="shl-col-center">
-              @if (row.activity === 1) {
-                <nz-tag nzColor="success">{{ i18n.t('common.active', 'Hoạt động') }}</nz-tag>
-              } @else {
-                <nz-tag>{{ i18n.t('common.inactive', 'Ngừng') }}</nz-tag>
-              }
-            </td>
-            <td class="shl-col-center">
-              <button nz-button nzSize="small" (click)="openEditModal(row.ddateStr)" [title]="i18n.t('common.edit', 'Sửa')">
-                <span nz-icon nzType="edit"></span>
-              </button>
-              <button nz-button nzSize="small" nzDanger (click)="deleteOne(row.ddateStr)" [title]="i18n.t('common.delete', 'Xóa')">
-                <span nz-icon nzType="delete"></span>
-              </button>
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="14" class="shl-col-center">{{ i18n.t('essCwa.noData', 'Không có dữ liệu') }}</td>
+            <td>{{ updaterText(row) }}</td>
+            <td class="sth-center">{{ row.updateDate }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #sthTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
   </nz-card>
 </div>
 
-<!-- Modal Thêm/Sửa -->
-<nz-modal
-  [nzVisible]="modalVisible()"
-  [nzTitle]="modalIsEdit() ? i18n.t('ar.viewStatutoryHolidays.modal.editTitle', 'Cập nhật Ngày lễ') : i18n.t('ar.viewStatutoryHolidays.modal.addTitle', 'Thêm mới Ngày lễ pháp định')"
-  (nzOnCancel)="closeModal()"
-  (nzVisibleChange)="modalVisible.set($event)"
-  nzWidth="600px"
->
+<nz-modal [nzVisible]="editVisible()" [nzTitle]="modalTitle()" nzWidth="560px" [nzMaskClosable]="false" (nzOnCancel)="closeEdit()">
   <ng-container *nzModalContent>
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label nzRequired>{{ i18n.t('ar.viewStatutoryHolidays.title.date', 'Ngày') }}</nz-form-label>
-            <nz-form-control>
-              @if (modalIsEdit()) {
-                <input nz-input [ngModel]="displayDate(formDdateStr() ?? undefined)" name="shlFDateDisabled" disabled />
-              } @else {
-                <nz-date-picker id="shl-f-ddate" [ngModel]="formDdate()" (ngModelChange)="formDdate.set($event)" name="shlFDdate" nzFormat="dd/MM/yyyy" style="width: 100%"></nz-date-picker>
-              }
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('ar.viewStatutoryHolidays.title.typeid', 'Loại ngày (TypeID)') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="shl-f-typeid" [ngModel]="formTypeid()" (ngModelChange)="formTypeid.set($event)" name="shlFTypeid">
-                <nz-option nzValue="1442" [nzLabel]="i18n.t('ar.viewStatutoryHolidays.typeid.holiday', 'Ngày lễ')"></nz-option>
-                <nz-option nzValue="1441" [nzLabel]="i18n.t('ar.viewStatutoryHolidays.typeid.weekend', 'Cuối tuần')"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="24">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('ar.viewStatutoryHolidays.title.remark', 'Ghi chú / Tên ngày lễ') }}</nz-form-label>
-            <nz-form-control>
-              <input id="shl-f-remark" nz-input [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)" name="shlFRemark" [placeholder]="i18n.t('ar.viewStatutoryHolidays.remarkPlaceholder', 'VD: Tết Nguyên Đán, Quốc Khánh...')" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-      </div>
-      <div class="shl-info-box">
-        <span nz-icon nzType="info-circle"></span>
-        {{ i18n.t('ar.viewStatutoryHolidays.infoBox', 'Khi lưu, hệ thống sẽ tự động cập nhật dữ liệu sang bảng AR_CALENDER_GROUP và ghi lịch sử vào AR_CALENDER_GROUP_HISTORY.') }}
-      </div>
+    <form nz-form class="sth-edit-form" (submit)="$event.preventDefault()">
+      <nz-form-item>
+        <nz-form-label [nzSpan]="7" nzRequired nzFor="sth-date">{{ i18n.t('public.title.startDate', 'Ngày bắt đầu') }}</nz-form-label>
+        <nz-form-control [nzSpan]="15">
+          @if (isEdit()) {
+            <input id="sth-date" nz-input name="sthDateText" [value]="formDateText()" readonly />
+          } @else {
+            <nz-date-picker
+              id="sth-date"
+              name="sthDate"
+              class="sth-full"
+              nzFormat="dd/MM/yyyy"
+              [ngModel]="formDate()"
+              (ngModelChange)="formDate.set($event)"
+            />
+          }
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label [nzSpan]="7" nzFor="sth-type">{{ i18n.t('ar.viewCompanyCalendar.title.riqixingzhi', 'Tính chất ngày') }}</nz-form-label>
+        <nz-form-control [nzSpan]="15">
+          <nz-select id="sth-type" name="sthType" [ngModel]="formType()" (ngModelChange)="formType.set($event)">
+            @for (o of typeOptions; track o.value) {
+              <nz-option [nzValue]="o.value" [nzLabel]="i18n.t(o.key, o.fallback)" />
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label [nzSpan]="7" nzRequired nzFor="sth-shift">{{ i18n.t('ar.viewCompanyCalendar.title.banci', 'Ca làm') }}</nz-form-label>
+        <nz-form-control [nzSpan]="15">
+          <nz-select id="sth-shift" name="sthShift" [ngModel]="formShift()" (ngModelChange)="formShift.set($event)">
+            @for (s of restShifts(); track s.shiftNo) {
+              <nz-option [nzValue]="s.shiftNo" [nzLabel]="s.shiftName || i18n.t('ess.message.rest', 'Nghỉ ngơi')" />
+            }
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label [nzSpan]="7" nzFor="sth-remark">{{ i18n.t('ar.viewarcardrecord.title.beizhu', 'Ghi chú') }}</nz-form-label>
+        <nz-form-control [nzSpan]="15">
+          <input id="sth-remark" nz-input name="sthRemark" maxlength="500" [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)" />
+        </nz-form-control>
+      </nz-form-item>
     </form>
   </ng-container>
   <div *nzModalFooter>
-    <button nz-button (click)="closeModal()">{{ i18n.t('common.close', 'Đóng') }}</button>
-    <button id="shl-save-btn" nz-button nzType="primary" [nzLoading]="savingRecord()" (click)="saveRecord()">
-      {{ i18n.t('common.save', 'Lưu') }}
-    </button>
+    <button id="sth-cancel-btn" nz-button (click)="closeEdit()">{{ i18n.t('public.title.cancle', 'Hủy bỏ') }}</button>
+    <button id="sth-save-btn" nz-button nzType="primary" [nzLoading]="saving()" (click)="save()">{{ i18n.t('public.title.submit', 'Lưu') }}</button>
   </div>
 </nz-modal>

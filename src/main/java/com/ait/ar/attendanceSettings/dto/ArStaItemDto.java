@@ -1,14 +1,18 @@
 package com.ait.ar.attendanceSettings.dto;
 
-import com.ait.ar.attendanceSettings.model.ArStaItem;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import java.util.List;
 
+import com.ait.sy.sys.dto.SyLanguageNameDto;
+
+import lombok.Data;
+
+/** Hạng mục tổng hợp (AR_STA_ITEM) - port select "getSummaryItemList" (sqlSummaryItem.xml). */
 @Data
-@EqualsAndHashCode(callSuper = true)
-public class ArStaItemDto extends ArStaItem {
-    private String nameVi;
-    private String nameEn;
-    private String nameZh;
-    private String nameKo;
+public class ArStaItemDto {
+    private String itemNo;
+    private String staItemId;
+    private String itemName;
+    private String datatypeName;
+    private Integer activity;
+    private List<SyLanguageNameDto> names;
 }

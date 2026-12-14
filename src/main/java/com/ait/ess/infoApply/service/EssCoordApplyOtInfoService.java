@@ -10,4 +10,10 @@ public interface EssCoordApplyOtInfoService {
     DataTablesResponse<EssCoordApplyOtInfoDto> getPageList(EssCoordApplyOtInfoDto dto);
 
     List<EssCoordApplyOtInfoDto> getOtItemList();
+
+    /** Toàn bộ danh sách (không phân trang server) cho trang viewCoordApplyOtInfoList. */
+    List<EssCoordApplyOtInfoDto> getFullList(EssCoordApplyOtInfoDto dto);
+
+    /** Danh sách tên ca cho bộ lọc "Ca". */
+    List<String> getShiftNameList();
 }

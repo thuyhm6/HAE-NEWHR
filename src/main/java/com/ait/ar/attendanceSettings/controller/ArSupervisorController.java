@@ -1,24 +1,37 @@
 package com.ait.ar.attendanceSettings.controller;
 
-import com.ait.ar.attendanceSettings.dto.ArSupervisorDto;
-import com.ait.ar.attendanceSettings.model.ArSupervisor;
-import com.ait.ar.attendanceSettings.service.ArSupervisorService;
-import com.ait.hrm.empinfo.mapper.HrEmployeeMapper;
-import com.ait.hrm.empinfo.model.HrEmployee;
-import com.ait.util.AngularIndexService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.*;
-
-import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+
+import com.ait.ar.attendanceSettings.dto.ArSupervisorDeptDto;
+import com.ait.ar.attendanceSettings.dto.ArSupervisorDto;
+import com.ait.ar.attendanceSettings.dto.ArSupervisorSaveRequest;
+import com.ait.ar.attendanceSettings.service.ArSupervisorService;
+import com.ait.exception.BaseException;
+import com.ait.util.AngularIndexService;
+
+/**
+ * Người chấm công (viewAttendanceKeeper) - port AttendanceKeeperCtroller dự án cũ.
+ */
 @Controller
 @RequestMapping("/ar/attendanceSettings")
 public class ArSupervisorController {
@@ -26,9 +39,6 @@ public class ArSupervisorController {
 
     @Autowired
     private ArSupervisorService service;
-
-    @Autowired
-    private HrEmployeeMapper empMapper;
 
     @Autowired
     private AngularIndexService angularIndexService;
@@ -39,114 +49,78 @@ public class ArSupervisorController {
         return null;
     }
 
-    // 1. Lấy danh sách Supervisor (Left Pane)
-    @GetMapping("/api/arSupervisor")
+    /** Danh sách người chấm công (viewAttendanceKeeper). */
+    @GetMapping("/api/attendanceKeeper/list")
     @ResponseBody
-    public ResponseEntity<List<ArSupervisorDto>> getAllSupervisors() {
-        return ResponseEntity.ok(service.getAllSupervisors());
+    public ResponseEntity<List<ArSupervisorDto>> list(@RequestParam(required = false) String keyword,
+                                                      @RequestParam(required = false) String deptNo,
+                                                      @RequestParam(required = false) String empOffice) {
+        return ResponseEntity.ok(service.getKeeperList(keyword, deptNo, empOffice));
     }
 
-    // 2. Lookup chi tiết nhân viên (cần thiết khi Thêm mới)
-    @GetMapping("/api/arSupervisor/lookupEmp/{personId}")
+    /** Cây phòng ban kèm cờ đã phân quyền (getDeptTree?AR_SUPERVISOR_ID=). */
+    @GetMapping("/api/attendanceKeeper/deptTree")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> lookupEmployee(@PathVariable String personId) {
-        Map<String, Object> response = new HashMap<>();
-        HrEmployee emp = empMapper.findByPersonId(personId);
-        if (emp != null) {
-            response.put("success", true);
-            response.put("data", emp);
-            return ResponseEntity.ok(response);
-        }
-        response.put("success", false);
-        response.put("error", "Không tìm thấy nhân viên với ID này");
-        return ResponseEntity.ok(response);
+    public ResponseEntity<List<ArSupervisorDeptDto>> deptTree(@RequestParam(required = false) String personId) {
+        return ResponseEntity.ok(service.getDeptTree(personId));
     }
 
-    // 3. Lấy thông tin 1 Supervisor
-    @GetMapping("/api/arSupervisor/{personId}")
+    /** Thêm/sửa người chấm công (addAttendanceKeeperInfo / updateAttendanceKeeperInfo). */
+    @PostMapping("/api/attendanceKeeper/save")
     @ResponseBody
-    public ResponseEntity<ArSupervisor> getSupervisor(@PathVariable String personId) {
-        ArSupervisor model = service.getSupervisorByPersonId(personId);
-        if (model != null) {
-            return ResponseEntity.ok(model);
-        }
-        return ResponseEntity.notFound().build();
-    }
-
-    // 4. Cấu trúc cây Department (Right Pane)
-    @GetMapping("/api/arSupervisor/departments")
-    @ResponseBody
-    public ResponseEntity<List<Map<String, Object>>> getDepartmentTree() {
-        return ResponseEntity.ok(service.getDepartmentTree());
-    }
-
-    // 5. Lấy danh sách quyền phòng ban của Supervisor
-    @GetMapping("/api/arSupervisor/{personId}/departments")
-    @ResponseBody
-    public ResponseEntity<List<String>> getSupervisorDepartments(@PathVariable String personId) {
-        return ResponseEntity.ok(service.getDeptListByPersonId(personId));
-    }
-
-    // 6. Lưu Thông tin Supervisor
-    @PostMapping("/api/arSupervisor/save")
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> saveSupervisor(@RequestBody ArSupervisor model) {
-        Map<String, Object> response = new HashMap<>();
+    public ResponseEntity<Map<String, Object>> save(@Valid @RequestBody ArSupervisorSaveRequest request) {
+        Map<String, Object> result = new HashMap<>();
+        boolean isNew = !request.isEdit();
         try {
-            service.saveSupervisor(model);
-            response.put("success", true);
-            response.put("message", "Lưu thông tin thành công!");
-            return ResponseEntity.ok(response);
+            service.saveKeeper(request);
+            result.put("success", true);
+            result.put("messageKey", isNew ? "alert.message.add_success" : "alert.message.update_success");
+        } catch (BaseException e) {
+            result.put("success", false);
+            result.put("messageKey", e.getErrorCode());
+            result.put("message", e.getUserMessage());
         } catch (Exception e) {
-            response.put("success", false);
-            log.error("Failed to save supervisor personId={}", model.getPersonId(), e);
-            response.put("error", "Loi he thong khi luu thong tin nguoi cham cong.");
-            return ResponseEntity.internalServerError().body(response);
+            log.error("Failed to save attendance keeper personId={}", request.getPersonId(), e);
+            result.put("success", false);
+            result.put("messageKey", isNew ? "alert.message.add_fail" : "alert.message.update_fail");
         }
+        return ResponseEntity.ok(result);
     }
 
-    // 7. Xóa Supervisor
-    @DeleteMapping("/api/arSupervisor/delete/{personId}")
+    /** Xóa người chấm công (deleteAttendanceKeeperInfo). */
+    @PostMapping("/api/attendanceKeeper/delete")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> deleteSupervisor(@PathVariable String personId) {
-        Map<String, Object> response = new HashMap<>();
+    public ResponseEntity<Map<String, Object>> delete(@RequestParam String personId) {
+        Map<String, Object> result = new HashMap<>();
         try {
-            service.deleteSupervisor(personId);
-            response.put("success", true);
-            response.put("message", "Xóa nhân viên phân quyền thành công!");
-            return ResponseEntity.ok(response);
+            service.deleteKeeper(personId);
+            result.put("success", true);
+            result.put("messageKey", "alert.message.delete_success");
         } catch (Exception e) {
-            response.put("success", false);
-            log.error("Failed to delete supervisor personId={}", personId, e);
-            response.put("error", "Loi he thong khi xoa nguoi cham cong.");
-            return ResponseEntity.internalServerError().body(response);
+            log.error("Failed to delete attendance keeper personId={}", personId, e);
+            result.put("success", false);
+            result.put("messageKey", "alert.message.delete_fail");
         }
+        return ResponseEntity.ok(result);
     }
 
-    // 8. Lưu Cấu hình Phòng Ban cho Person_ID
-    @PostMapping("/api/arSupervisor/{personId}/saveDepartments")
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> saveSupervisorDepartments(
-            @PathVariable String personId,
-            @RequestBody List<String> deptNoList) {
-        Map<String, Object> response = new HashMap<>();
-        try {
-            service.saveSupervisorInfo(personId, deptNoList);
-            response.put("success", true);
-            response.put("message", "Cập nhật phân quyền phòng ban thành công!");
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            response.put("success", false);
-            log.error("Failed to save supervisor departments personId={}", personId, e);
-            response.put("error", "Loi he thong khi cap nhat phong ban duoc phan quyen.");
-            return ResponseEntity.internalServerError().body(response);
-        }
-    }
-
+    /** Phòng ban được phân quyền cho user đăng nhập - nhiều màn hình ESS/HRM dùng chung, giữ nguyên URL. */
     @GetMapping("/api/arSupervisor/authorized-departments")
     @ResponseBody
     public ResponseEntity<List<Map<String, Object>>> getAuthorizedDepartments() {
         return ResponseEntity.ok(service.getAuthorizedDepartments());
     }
 
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> handleValidationException(MethodArgumentNotValidException e) {
+        log.warn("Validation failed: {}", e.getMessage());
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("messageKey", "common.requiredFields");
+        response.put("message", e.getBindingResult().getFieldErrors().stream()
+                .map(err -> err.getField() + ": " + err.getDefaultMessage())
+                .reduce((a, b) -> a + "; " + b).orElse(""));
+        return ResponseEntity.ok(response);
+    }
 }

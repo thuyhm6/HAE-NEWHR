@@ -33,6 +33,8 @@
         <id     column="SEQ"         property="seq"        jdbcType="VARCHAR" />
         <result column="RESUME_NAME" property="resumeName" jdbcType="VARCHAR" />
         <result column="EVS_YEAR"    property="evsYear"    jdbcType="VARCHAR" />
+        <result column="EVS_CYCLE"   property="evsCycle"   jdbcType="VARCHAR" />
+        <result column="ACTIVITY"    property="activity"   jdbcType="VARCHAR" />
     </resultMap>
 
     <!-- Danh sách đánh giá (loại bỏ bản ghi đã xóa ACTIVITY=0) -->
@@ -66,7 +68,7 @@
                TO_CHAR(R.CREATE_DATE, 'DD/MM/YYYY HH24:MI')             AS CREATE_DATE,
                R.CREATED_BY,
                TO_CHAR(R.UPDATE_DATE, 'DD/MM/YYYY HH24:MI')             AS UPDATE_DATE,
-               R.UPDATED_BY
+               GET_UPDATED_INFO(R.UPDATED_BY) || ' ' || R.UPDATED_IP AS UPDATED_BY
         FROM EVS_RESUME_INFO R
         WHERE R.CPNY_ID  = #{cpnyId, jdbcType=VARCHAR}
           AND R.ACTIVITY != '0'
@@ -112,7 +114,7 @@
                TO_CHAR(R.CREATE_DATE, 'DD/MM/YYYY HH24:MI')             AS CREATE_DATE,
                R.CREATED_BY,
                TO_CHAR(R.UPDATE_DATE, 'DD/MM/YYYY HH24:MI')             AS UPDATE_DATE,
-               R.UPDATED_BY
+               GET_UPDATED_INFO(R.UPDATED_BY) || ' ' || R.UPDATED_IP AS UPDATED_BY
         FROM EVS_RESUME_INFO R
         WHERE R.SEQ = #{seq, jdbcType=VARCHAR}
     </select>
@@ -214,7 +216,9 @@
 
     <!-- Danh sách để chọn sao chép đối tượng -->
     <select id="selectEvsResumeList" resultMap="EvsResumeCopyResultMap">
-        SELECT SEQ, RESUME_NAME, EVS_YEAR
+        <!-- Port từ select "viewResumeList" (sqlEvsManage.xml) dự án cũ: kèm ACTIVITY (ẩn nút khi đợt đã kết thúc = 4)
+             và EVS_CYCLE; thứ tự ORDER_NO DESC, SEQ DESC như bản cũ. -->
+        SELECT SEQ, RESUME_NAME, EVS_YEAR, EVS_CYCLE, ACTIVITY
         FROM EVS_RESUME_INFO
         WHERE CPNY_ID  = #{cpnyId, jdbcType=VARCHAR}
           AND EVS_TYPE = #{evsType, jdbcType=VARCHAR}
@@ -222,7 +226,36 @@
           <if test="evsLevel != null and evsLevel != ''">
             AND PKG_EVS_PROCESS.GET_EVS_LIMIT(#{adminID, jdbcType=VARCHAR}, SEQ, #{evsLevel, jdbcType=VARCHAR}) != 0
           </if>
-        ORDER BY EVS_YEAR DESC, STANDARD_DATE DESC
+        ORDER BY ORDER_NO DESC, TO_NUMBER(SEQ) DESC
     </select>
 
+
+    <!-- ── File đính kèm đợt đánh giá ────────────────────────────────────────── -->
+    <resultMap id="EvsResumeFileResultMap" type="com.ait.evs.manage.dto.EvsResumeFileDto">
+        <id     column="FILE_NO"   property="fileNo"   jdbcType="VARCHAR" />
+        <result column="FILE_NAME" property="fileName" jdbcType="VARCHAR" />
+    </resultMap>
+
+    <!-- Port từ select "getEssFileList" (sqlInfoApplyLeave.xml) dự án cũ - APPLY_TYPE = 'EVS_RESUME'
+         (viewAddResumeInfo). Thêm ACTIVITY = 1 vì bản mới xóa mềm. -->
+    <select id="selectResumeFiles" resultMap="EvsResumeFileResultMap">
+        SELECT TO_CHAR(FILE_NO) FILE_NO,
+               FILE_NAME
+          FROM ESS_FILE
+         WHERE APPLY_TYPE = 'EVS_RESUME'
+           AND APPLY_NO = #{seq, jdbcType=VARCHAR}
+           AND NVL(ACTIVITY, 1) = 1
+         ORDER BY CREATE_DATE, FILE_NO
+    </select>
+
+    <!-- Xóa file đính kèm (bản cũ /org/orgManage/deleteFile) - xóa mềm, giới hạn đúng đợt đánh giá. -->
+    <update id="deactivateResumeFile">
+        UPDATE ESS_FILE
+           SET ACTIVITY    = 0,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR}
+         WHERE FILE_NO    = #{fileNo, jdbcType=VARCHAR}
+           AND APPLY_TYPE = 'EVS_RESUME'
+           AND APPLY_NO   = #{seq, jdbcType=VARCHAR}
+    </update>
 </mapper>

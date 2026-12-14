@@ -7,17 +7,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class PersonShiftDto {
 
-    // Kết quả truy vấn
+    // Kết quả truy vấn (port từ getPersonShift - sqlPersonShfit.xml dự án cũ)
     private String ddateStr;        // DDATE_STR  — Ngày (DD/MM/YYYY)
-    private String overTypeIdName;  // OVERTYPEID_NAME — Trạng thái làm việc
-    private String shiftName;       // SHIFT_NAME
+    private String overTypeIdName;  // OVERTYPEID_NAME
+    private String shiftName;       // SHIFT_NAME — Trạng thái làm việc (cột WORKTYPE của JSP)
     private String dateType;        // DATE_TYPE
     private String dateName;        // DATE_NAME — Loại ngày
     private String shiftStartTime;  // SHIFT_START_TIME
     private String shiftEndTime;    // SHIFT_END_TIME
-    private String indoorTime;      // INDOOR_TIME — Giờ vào
-    private String outdoorTime;     // OUTDOOR_TIME — Giờ ra
-    private String workHours;       // WORK_HOURS — Số giờ làm việc
 
     // Tham số filter (từ request)
     private String startDate;  // YYYY-MM-DD

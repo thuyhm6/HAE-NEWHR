@@ -49,7 +49,6 @@ export class PaImportExcelTempPaParamListComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
     this.paramNo = this.route.snapshot.queryParamMap.get('paramNo') ?? '';
-    await this.loadList();
   }
 
   private async loadList(): Promise<void> {

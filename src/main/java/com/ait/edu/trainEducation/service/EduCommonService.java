@@ -23,6 +23,8 @@ public interface EduCommonService {
     /** Báo cáo đào tạo (APPLY_NO = BASIC_NO) - màn Kết quả đào tạo. */
     String FILE_TYPE_RESULT = "eduTrainResult";
     String FILE_TYPE_COST = "eduCostManager";
+    /** File đính kèm yêu cầu thay đổi tổ chức (viewResumeList, APPLY_NO = SEQ ORG_RESUME_INFO) - dùng chung API file. */
+    String FILE_TYPE_ORG_RESUME = "RESUME";
 
     String ERR_FILE_TYPE = "EDU_FILE_TYPE_INVALID";
     String ERR_FILE_NOT_FOUND = "EDU_FILE_NOT_FOUND";

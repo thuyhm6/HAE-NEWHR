@@ -31,4 +31,16 @@ public interface EvsAffirmorSetupService {
 
     /** Import danh sách đối tượng đánh giá từ file Excel (đọc file, lưu EVS_OBJECT_TEMP rồi thêm mới như addObject) */
     List<String> importExcel(String resumeSeq, MultipartFile file) throws IOException;
+
+    /** viewEvsConfirmSetupList - danh sách người xác nhận */
+    List<EvsAffirmorSetupDto> getConfirmList(EvsAffirmorSetupDto params);
+
+    /** viewEvsConfirmSetupList - lưu người xác nhận cấp 1..3 */
+    void saveConfirmBatch(List<EvsAffirmorSetupDto> list);
+
+    /** viewEvsTargetInfoList - tình trạng đăng ký mục tiêu */
+    List<EvsAffirmorSetupDto> getTargetInfoList(EvsAffirmorSetupDto params);
+
+    /** Gửi email thông báo đánh giá (SendEvsEmailTask). Trả số email gửi thành công. */
+    int sendActivityEmail(String resumeSeq);
 }

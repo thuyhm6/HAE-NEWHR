@@ -64,7 +64,6 @@ export class OrgCostCenterComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.search();
   }
 
   protected async search(): Promise<void> {

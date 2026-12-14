@@ -27,6 +27,9 @@
         AND H.DEPTNO = D.DEPTNO(+)
         AND HP.PERSON_ID = H.PERSON_ID
         AND H.EMPID NOT LIKE '111111%'
+        <!-- allCompany = true: màn hình HR /hrm/empinfo/employeeSearch xem toàn công ty, bỏ điều kiện phân quyền
+             phòng ban. Cờ này do controller set cứng, KHÔNG nhận từ request. -->
+        <if test="!allCompany">
         AND EXISTS (
             SELECT B1.DEPTID
             FROM HR_DEPARTMENT B1
@@ -43,6 +46,7 @@
             WHERE ASI.DEPTNO = D.DEPTNO
               AND ASI.PERSON_ID = #{adminID, jdbcType=VARCHAR}
         )
+        </if>
         <!-- Khi asOfDate có giá trị và trạng thái đang lọc là "Đang làm việc" (15119, kể cả giá trị mặc định):
              bỏ qua filter EMP_OFFICE hiện tại, thay bằng filter theo DATE_STARTED/DATE_LEFT
              để lấy đúng số nhân viên đang làm việc tại thời điểm truy vấn -->
@@ -54,6 +58,11 @@
                 AND H.EMP_OFFICE = '15119'
             </when>
         </choose>
+        <!-- Không chọn ngày truy vấn nhưng đang lọc "Đang làm việc": nhân viên có ngày nghỉ việc = hôm nay
+             (EMP_OFFICE có thể chưa kịp chuyển sang 15120) KHÔNG được tính vào thống kê hôm nay. -->
+        <if test="(asOfDate == null or asOfDate == '') and (empOffice == null or empOffice == '' or '15119'.equals(empOffice))">
+            AND (H.DATE_LEFT IS NULL OR TRUNC(H.DATE_LEFT) &gt; TRUNC(SYSDATE))
+        </if>
         <if test="keyword != null and keyword != ''">
             AND (
                 UPPER(H.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
@@ -71,8 +80,9 @@
         </if>
         <if test="asOfDate != null and asOfDate != '' and (empOffice == null or empOffice == '' or '15119'.equals(empOffice))">
             AND TRUNC(H.DATE_STARTED) &lt;= TO_DATE(#{asOfDate, jdbcType=VARCHAR}, 'YYYY/MM/DD')
+            <!-- Ngày nghỉ việc = ngày truy vấn thì KHÔNG tính (dùng &gt; thay vì &gt;=). -->
             AND (H.DATE_LEFT IS NULL
-                 OR TRUNC(H.DATE_LEFT) &gt;= TO_DATE(#{asOfDate, jdbcType=VARCHAR}, 'YYYY/MM/DD'))
+                 OR TRUNC(H.DATE_LEFT) &gt; TO_DATE(#{asOfDate, jdbcType=VARCHAR}, 'YYYY/MM/DD'))
         </if>
     </sql>
 
@@ -215,6 +225,18 @@
             ) INNER_Q
             WHERE ROWNUM &lt;= #{start, jdbcType=INTEGER} + #{length, jdbcType=INTEGER}
         ) WHERE RN &gt; #{start, jdbcType=INTEGER}
+    </select>
+
+    <!-- ===== Toàn bộ phòng ban đang hoạt động của công ty (cây phòng ban màn hình HR employeeSearch).
+         Cùng định dạng id/text/parent với ArSupervisorMapper.getAuthorizedDepartments. ===== -->
+    <select id="selectCompanyDepartments" resultType="map">
+        SELECT D.DEPTNO         AS "id",
+               D.ORG_NAME_LOCAL AS "text",
+               D.PARENT_DEPT_NO AS "parent"
+          FROM HR_DEPARTMENT D
+         WHERE D.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND D.ACTIVITY = 1
+         ORDER BY D.DEPT_LEVEL ASC, D.DEPTNO ASC
     </select>
 
 </mapper>

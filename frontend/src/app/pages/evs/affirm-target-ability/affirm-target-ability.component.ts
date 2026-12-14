@@ -9,8 +9,12 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
+import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
+import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
+import { EvsCodeOption, EvsCommonService } from '../shared/evs-common.service';
 import { AffirmTargetDetail, AffirmTargetRow, AffirmTargetService, EvsGradeOption, EvsResumeOption } from '../affirm-target/affirm-target.service';
 import { AbilityItem, AffirmTargetAbilityService, EvsScoreOption } from './affirm-target-ability.service';
 
@@ -34,7 +38,18 @@ export interface AffirmTargetAbilityConfig {
 @Component({
   selector: 'app-affirm-target-ability',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    NzButtonModule,
+    NzIconModule,
+    NzInputModule,
+    NzModalModule,
+    NzSelectModule,
+    NzTableModule,
+    NzTooltipModule,
+    NzTreeSelectModule,
+  ],
   templateUrl: './affirm-target-ability.component.html',
   styleUrl: './affirm-target-ability.component.scss',
 })
@@ -43,6 +58,13 @@ export class AffirmTargetAbilityComponent implements OnInit {
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
 
   private readonly listService = inject(AffirmTargetService);
+  // Bộ lọc Phòng ban + Nhóm đánh giá như viewAffirmTarget1Ability.jsp.
+  private readonly common = inject(EvsCommonService);
+  protected readonly deptTree = signal<NzTreeNodeOptions[]>([]);
+  protected readonly searchDeptNo = signal<string | null>(null);
+  protected readonly evsGroupOptions = signal<EvsCodeOption[]>([]);
+  protected readonly searchEvsGroups = signal<string[]>([]);
+  protected readonly copying = signal(false);
   private readonly service = inject(AffirmTargetAbilityService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
@@ -134,11 +156,14 @@ export class AffirmTargetAbilityComponent implements OnInit {
         return;
       }
       this.resumeOptions.set(resumeList);
-      this.searchResumeSeq.set(resumeList[0].seq ?? null);
-      await this.search();
+      this.searchResumeSeq.set(this.common.pickResumeSeq(resumeList));
     } catch {
       this.hasAnyResume.set(false);
+      return;
     }
+    this.common.getDeptTree().then((tree) => this.deptTree.set(tree)).catch(() => this.deptTree.set([]));
+    await this.loadGroupOptions();
+    await this.search();
   }
 
   protected t(key: string, fallback: string): string {
@@ -167,6 +192,54 @@ export class AffirmTargetAbilityComponent implements OnInit {
     return found;
   }
 
+  protected async onResumeChange(seq: string | null): Promise<void> {
+    this.searchResumeSeq.set(seq);
+    this.common.rememberResumeSeq(seq);
+    this.searchEvsGroups.set([]);
+    await this.loadGroupOptions();
+    await this.search();
+  }
+
+  private async loadGroupOptions(): Promise<void> {
+    const resumeSeq = this.searchResumeSeq();
+    if (!resumeSeq) return;
+    try {
+      this.evsGroupOptions.set(await this.common.getParamCodes(resumeSeq, 'GROUP'));
+    } catch {
+      this.evsGroupOptions.set([]);
+    }
+  }
+
+  /** Sao chép cấp đánh giá (chỉ lần 2) - viewAffirmTarget2Ability.jsp bản cũ. */
+  protected copyGrade(): void {
+    const resumeSeq = this.searchResumeSeq();
+    if (!resumeSeq) return;
+    this.modal.confirm({
+      nzTitle: this.i18n.t('evs.viewAffirmTarget2.QUEDINGYAOFUZHIPINGJIADENGJIMA.a', 'Đồng ý sao chép cấp đánh giá không?'),
+      nzOnOk: async () => {
+        this.copying.set(true);
+        try {
+          const res = await this.listService.copyGrade(resumeSeq);
+          if (res.success) {
+            this.message.success(this.i18n.t(res.messageKey || 'pa.salary.canShu.caozuo_success', 'Thực hiện thành công!'));
+            await this.search();
+          } else {
+            this.message.error(res.message || this.i18n.t('pa.salary.canShu.caozuo_fail', 'Thực hiện thất bại!'));
+          }
+        } catch {
+          this.message.error(this.i18n.t('pa.salary.canShu.caozuo_fail', 'Thực hiện thất bại!'));
+        } finally {
+          this.copying.set(false);
+        }
+      },
+    });
+  }
+
+  /** Nhận xét của cấp đang đánh giá (cột "Nhận xét" JSP cũ). */
+  protected rowComment(row: AffirmTargetRow): string {
+    return (this.config.level === '2' ? row.affirmContent2 : row.affirmContent1) ?? '';
+  }
+
   async search(): Promise<void> {
     const resumeSeq = this.searchResumeSeq();
     if (!resumeSeq) {
@@ -190,7 +263,10 @@ export class AffirmTargetAbilityComponent implements OnInit {
     this.listLoading.set(true);
     try {
       const start = (this.pageIndex() - 1) * this.pageSize();
-      const resp = await this.listService.getObjectList(this.config.apiBase, resumeSeq, this.evsType, this.pageIndex(), start, this.pageSize());
+      const resp = await this.listService.getObjectList(this.config.apiBase, resumeSeq, this.evsType, this.pageIndex(), start, this.pageSize(), {
+        deptNo: this.searchDeptNo(),
+        evsGroups: this.searchEvsGroups(),
+      });
       this.recordsTotal.set(resp.recordsTotal || 0);
       this.recordsFiltered.set(resp.data?.length || 0);
       this.rows.set(resp.data || []);

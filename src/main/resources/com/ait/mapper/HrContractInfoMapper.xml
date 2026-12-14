@@ -1,0 +1,406 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ait.hrm.contract.mapper.HrContractInfoMapper">
+
+    <resultMap id="ContractInfoRowMap" type="com.ait.hrm.contract.dto.HrContractInfoRowDto">
+        <result column="CONTRACT_NO" property="contractNo" jdbcType="VARCHAR"/>
+        <result column="PERSON_ID" property="personId" jdbcType="VARCHAR"/>
+        <result column="EMPID" property="empId" jdbcType="VARCHAR"/>
+        <result column="LOCAL_NAME" property="localName" jdbcType="VARCHAR"/>
+        <result column="DEPARTMENT_NAME" property="deptName" jdbcType="VARCHAR"/>
+        <result column="POST_GRADE" property="postGrade" jdbcType="VARCHAR"/>
+        <result column="POSITION_NO_NAME" property="positionNoName" jdbcType="VARCHAR"/>
+        <result column="RANK_NAME" property="rank" jdbcType="VARCHAR"/>
+        <result column="DOB" property="dob" jdbcType="VARCHAR"/>
+        <result column="DATE_STARTED" property="dateStarted" jdbcType="VARCHAR"/>
+        <result column="END_PROBATION_DATE" property="endProbationDate" jdbcType="VARCHAR"/>
+        <result column="SENIORITY_YEARS" property="seniorityYears" jdbcType="INTEGER"/>
+        <result column="SENIORITY_MONTHS" property="seniorityMonths" jdbcType="INTEGER"/>
+        <result column="TOTAL_PERIOD" property="totalPeriod" jdbcType="VARCHAR"/>
+        <result column="CONTRACT_TYPE_CODE" property="contractTypeCode" jdbcType="VARCHAR"/>
+        <result column="CONTRACT_TYPE_CODE_NAME" property="contractTypeCodeName" jdbcType="VARCHAR"/>
+        <result column="CURRENT_CONTACT_NAME" property="currentContactName" jdbcType="VARCHAR"/>
+        <result column="CONTRACT_PERIOD" property="contractPeriod" jdbcType="VARCHAR"/>
+        <result column="START_CONTRACT_DATE" property="startContractDate" jdbcType="VARCHAR"/>
+        <result column="END_CONTRACT_DATE" property="endContractDate" jdbcType="VARCHAR"/>
+        <result column="CONTRACT_ID" property="contractId" jdbcType="VARCHAR"/>
+        <result column="SIGN_DATE" property="signDate" jdbcType="VARCHAR"/>
+        <result column="SALARY" property="salary" jdbcType="VARCHAR"/>
+        <result column="WORK_CONTENT" property="workContent" jdbcType="VARCHAR"/>
+        <result column="REMARK" property="remark" jdbcType="VARCHAR"/>
+        <result column="SIGNER_NAME" property="signerName" jdbcType="VARCHAR"/>
+        <result column="SIGNED_DATE" property="signedDate" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- Lọc phòng ban: các phòng ban đã chọn + toàn bộ phòng ban con (bản cũ: START WITH DEPTNO CONNECT BY). -->
+    <sql id="deptSubtreeFilter">
+        <if test="deptNos != null and deptNos != ''">
+            AND ${deptColumn} IN (
+                SELECT D.DEPTNO
+                  FROM HR_DEPARTMENT D
+                 WHERE D.ACTIVITY = 1
+                 START WITH INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || D.DEPTNO || ',') &gt; 0
+               CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
+            )
+        </if>
+    </sql>
+
+    <!-- Lọc mã NV / họ tên (bỏ dấu + upper cả 2 vế). -->
+    <sql id="keywordFilter">
+        <if test="keyword != null and keyword != ''">
+            AND (
+                ${empAlias}.EMPID LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                OR CONVERTTOUNSIGN(UPPER(${empAlias}.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+            )
+        </if>
+    </sql>
+
+    <!--
+        Port từ select "getNotExistsContractList" (sqlContractInfo.xml) dự án cũ.
+        - Loại HĐ đề xuất: thử việc 1 tháng (14014302) / đào tạo (123204) theo thời gian thử việc.
+        - Ngày kết thúc đề xuất = DATE_STARTED + 1 tháng (bản cũ khai báo trùng alias END_CONTRACT_DATED,
+          giá trị sau cùng ADD_MONTHS(DATE_STARTED, 1) là giá trị được hiển thị).
+        - Bản cũ JOIN HR_EDUCATION (chỉ lấy NV đã có học vấn) gây nhân bản dòng khi có nhiều bản ghi học vấn
+          -> đổi sang EXISTS, giữ nguyên điều kiện lọc nhưng không nhân bản.
+    -->
+    <select id="selectNoContractList" parameterType="com.ait.hrm.contract.dto.HrContractInfoSearchDto"
+            resultMap="ContractInfoRowMap">
+        SELECT T.*,
+               GET_GLOBAL_NAME(T.CONTRACT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS CONTRACT_TYPE_CODE_NAME
+          FROM (
+            SELECT A.PERSON_ID,
+                   A.EMPID,
+                   A.LOCAL_NAME,
+                   GET_DEPT_NAME(A.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPARTMENT_NAME,
+                   GET_GLOBAL_NAME(A.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE,
+                   GET_GLOBAL_NAME(A.POSITION_NO, #{lang, jdbcType=VARCHAR}) AS POSITION_NO_NAME,
+                   TO_CHAR(A.DATE_STARTED, 'DD/MM/YYYY') AS DATE_STARTED,
+                   TO_CHAR(A.END_PROBATION_DATE, 'DD/MM/YYYY') AS END_PROBATION_DATE,
+                   CASE
+                       WHEN TRUNC(MONTHS_BETWEEN(A.END_PROBATION_DATE, A.DATE_STARTED)) &lt; 1
+                            AND TRUNC(MONTHS_BETWEEN(SYSDATE, A.DATE_STARTED)) &lt;= 1 THEN '14014302'
+                       WHEN TRUNC(MONTHS_BETWEEN(A.END_PROBATION_DATE, A.DATE_STARTED)) &gt;= 1
+                            AND TRUNC(MONTHS_BETWEEN(SYSDATE, A.DATE_STARTED)) &lt;= 2 THEN '123204'
+                   END AS CONTRACT_TYPE_CODE,
+                   TO_CHAR(A.DATE_STARTED, 'DD/MM/YYYY') AS START_CONTRACT_DATE,
+                   TO_CHAR(ADD_MONTHS(A.DATE_STARTED, 1), 'DD/MM/YYYY') AS END_CONTRACT_DATE,
+                   A.DATE_STARTED AS ORDER_DATE
+              FROM HR_EMPLOYEE A, HR_PERSONAL_INFO P
+             WHERE NOT EXISTS (SELECT 1 FROM HR_CONTRACT B WHERE B.PERSON_ID = A.PERSON_ID)
+               AND EXISTS (SELECT 1 FROM HR_EDUCATION HRE WHERE HRE.PERSON_ID = A.PERSON_ID)
+               AND A.PERSON_ID = P.PERSON_ID
+               AND A.EMP_OFFICE &lt;&gt; '15120'
+               AND A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+               AND A.EMPID NOT LIKE '111111%'
+               <include refid="keywordFilter"><property name="empAlias" value="A"/></include>
+               <include refid="deptSubtreeFilter"><property name="deptColumn" value="A.DEPTNO"/></include>
+          ) T
+         ORDER BY T.ORDER_DATE DESC
+    </select>
+
+    <!--
+        Port từ select "getRenewContractForGrid" (sqlContractInfo.xml) dự án cũ.
+        - Lấy hợp đồng mới nhất (CONCOUNT = 1) còn hiệu lực, có ngày kết thúc.
+        - Loại HĐ đề xuất theo số lần: 1 -> HĐ 1 năm (14014303), 2 -> HĐ 3 năm (14015544), >=3 -> không thời hạn (14014305).
+        - Không nhập ngày kết thúc từ/đến: mặc định hết hạn trước cuối tháng thứ 3 kể từ tháng hiện tại.
+        - Thâm niên trả về số năm/tháng, frontend tự format theo ngôn ngữ (bản cũ ghép cứng ' Năm '/' Tháng').
+    -->
+    <select id="selectRenewContractList" parameterType="com.ait.hrm.contract.dto.HrContractInfoSearchDto"
+            resultMap="ContractInfoRowMap">
+        SELECT B.PERSON_ID,
+               B.EMPID,
+               B.LOCAL_NAME,
+               TO_CHAR(A.TOTAL_PERIOD + 1) AS TOTAL_PERIOD,
+               A.REMARK,
+               CASE
+                   WHEN B.PAY_STEP_NO IS NULL THEN GET_GLOBAL_NAME(B.POST_GRADE_NO, #{lang, jdbcType=VARCHAR})
+                   ELSE SUBSTR(GET_GLOBAL_NAME(B.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}), 0,
+                               LENGTH(GET_GLOBAL_NAME(B.POST_GRADE_NO, #{lang, jdbcType=VARCHAR})) - 1)
+                        || GET_GLOBAL_NAME(B.PAY_STEP_NO, #{lang, jdbcType=VARCHAR})
+               END AS RANK_NAME,
+               TO_CHAR(HP.DOB, 'DD/MM/YYYY') AS DOB,
+               GET_DEPT_NAME(B.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPARTMENT_NAME,
+               TO_CHAR(B.DATE_STARTED, 'DD/MM/YYYY') AS DATE_STARTED,
+               GET_GLOBAL_NAME(B.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE,
+               GET_GLOBAL_NAME(A.CURRENT_CONTACT, #{lang, jdbcType=VARCHAR}) AS CURRENT_CONTACT_NAME,
+               TO_CHAR(A.SALARY) AS SALARY,
+               A.WORK_CONTENT,
+               A.CONTRACT_TYPE_CODE,
+               GET_GLOBAL_NAME(A.CONTRACT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS CONTRACT_TYPE_CODE_NAME,
+               TO_CHAR(A.END_CONTRACT_DATE + 1, 'DD/MM/YYYY') AS START_CONTRACT_DATE,
+               CASE
+                   WHEN A.TOTAL_PERIOD = 1 THEN TO_CHAR(ADD_MONTHS(A.END_CONTRACT_DATE, 12), 'DD/MM/YYYY')
+                   WHEN A.TOTAL_PERIOD = 2 THEN TO_CHAR(ADD_MONTHS(A.END_CONTRACT_DATE, 36), 'DD/MM/YYYY')
+               END AS END_CONTRACT_DATE,
+               TO_CHAR(A.START_CONTRACT_DATE, 'DD/MM/YYYY') || '-' || TO_CHAR(A.END_CONTRACT_DATE, 'DD/MM/YYYY') AS CONTRACT_PERIOD,
+               TRUNC(MONTHS_BETWEEN(SYSDATE, B.DATE_STARTED) / 12) AS SENIORITY_YEARS,
+               TRUNC(MOD(MONTHS_BETWEEN(SYSDATE, B.DATE_STARTED), 12)) AS SENIORITY_MONTHS
+          FROM (SELECT HRC.CONTRACT_NO,
+                       HRC.TOTAL_PERIOD,
+                       HRC.PERSON_ID,
+                       HRC.CONTRACT_TYPE_CODE AS CURRENT_CONTACT,
+                       CASE
+                           WHEN HRC.TOTAL_PERIOD = 1 THEN '14014303'
+                           WHEN HRC.TOTAL_PERIOD = 2 THEN '14015544'
+                           WHEN HRC.TOTAL_PERIOD &gt;= 3 THEN '14014305'
+                       END AS CONTRACT_TYPE_CODE,
+                       HRC.START_CONTRACT_DATE,
+                       HRC.END_CONTRACT_DATE,
+                       HRC.REMARK,
+                       HRC.WORK_CONTENT,
+                       HRC.SALARY,
+                       ROW_NUMBER() OVER (PARTITION BY HRC.PERSON_ID ORDER BY HRC.START_CONTRACT_DATE DESC) AS CONCOUNT
+                  FROM HR_CONTRACT HRC
+                 WHERE HRC.ACTIVITY = 1) A,
+               HR_EMPLOYEE B,
+               HR_PERSONAL_INFO HP
+         WHERE A.PERSON_ID = B.PERSON_ID
+           AND B.PERSON_ID = HP.PERSON_ID
+           AND B.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND A.CONCOUNT = 1
+           AND B.EMPID NOT LIKE '111111%'
+           AND B.EMP_OFFICE &lt;&gt; '15120'
+           AND A.CURRENT_CONTACT &lt;&gt; '14015866'
+           AND A.END_CONTRACT_DATE IS NOT NULL
+        <choose>
+            <when test="(endDateFrom == null or endDateFrom == '') and (endDateTo == null or endDateTo == '')">
+                AND A.END_CONTRACT_DATE &lt;= LAST_DAY(ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 3))
+            </when>
+            <otherwise>
+                <if test="endDateFrom != null and endDateFrom != ''">
+                    AND A.END_CONTRACT_DATE &gt;= TO_DATE(#{endDateFrom, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+                </if>
+                <if test="endDateTo != null and endDateTo != ''">
+                    AND A.END_CONTRACT_DATE &lt;= TO_DATE(#{endDateTo, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+                </if>
+            </otherwise>
+        </choose>
+        <include refid="keywordFilter"><property name="empAlias" value="B"/></include>
+        <include refid="deptSubtreeFilter"><property name="deptColumn" value="B.DEPTNO"/></include>
+        <if test="contractTypeCode != null and contractTypeCode != ''">
+            AND CASE
+                    WHEN A.TOTAL_PERIOD = 1 THEN '14014303'
+                    WHEN A.TOTAL_PERIOD = 2 THEN '123203'
+                    WHEN A.TOTAL_PERIOD &gt; 2 THEN '14014305'
+                END = #{contractTypeCode, jdbcType=VARCHAR}
+        </if>
+         ORDER BY A.END_CONTRACT_DATE DESC, B.PERSON_ID
+    </select>
+
+    <!-- Port từ select "getContractChangeList" (sqlContractInfo.xml) dự án cũ. Thời hạn HĐ do frontend tự tính. -->
+    <select id="selectContractChangeList" parameterType="com.ait.hrm.contract.dto.HrContractInfoSearchDto"
+            resultMap="ContractInfoRowMap">
+        SELECT HRC.CONTRACT_NO,
+               A.PERSON_ID,
+               A.EMPID,
+               A.LOCAL_NAME,
+               GET_DEPT_NAME(A.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPARTMENT_NAME,
+               TO_CHAR(A.DATE_STARTED, 'DD/MM/YYYY') AS DATE_STARTED,
+               GET_GLOBAL_NAME(A.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE,
+               TO_CHAR(HRC.TOTAL_PERIOD) AS TOTAL_PERIOD,
+               HRC.CONTRACT_TYPE_CODE,
+               GET_GLOBAL_NAME(HRC.CONTRACT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS CONTRACT_TYPE_CODE_NAME,
+               TO_CHAR(HRC.START_CONTRACT_DATE, 'DD/MM/YYYY') AS START_CONTRACT_DATE,
+               TO_CHAR(HRC.END_CONTRACT_DATE, 'DD/MM/YYYY') AS END_CONTRACT_DATE,
+               HRC.CONTRACT_ID,
+               TO_CHAR(HRC.SIGN_DATE, 'DD/MM/YYYY') AS SIGN_DATE,
+               HRC.REMARK
+          FROM HR_EMPLOYEE A, HR_PERSONAL_INFO P, HR_CONTRACT HRC
+         WHERE A.PERSON_ID = P.PERSON_ID
+           AND A.PERSON_ID = HRC.PERSON_ID
+           AND HRC.ACTIVITY = 1
+           AND A.EMP_OFFICE &lt;&gt; '15120'
+           AND A.EMPID NOT LIKE '111111%'
+           AND A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <include refid="keywordFilter"><property name="empAlias" value="A"/></include>
+        <include refid="deptSubtreeFilter"><property name="deptColumn" value="A.DEPTNO"/></include>
+        <if test="contractTypeCode != null and contractTypeCode != ''">
+            AND HRC.CONTRACT_TYPE_CODE = #{contractTypeCode, jdbcType=VARCHAR}
+        </if>
+         ORDER BY HRC.END_CONTRACT_DATE
+    </select>
+
+    <!--
+        Port từ select "getContractInfoList" (sqlContractInfo.xml) dự án cũ.
+        Phòng ban / chức vụ / chức danh lấy theo lịch sử tại ngày bắt đầu hợp đồng (GET_EMP_HISTORY_INFO).
+    -->
+    <select id="selectContractSearchList" parameterType="com.ait.hrm.contract.dto.HrContractInfoSearchDto"
+            resultMap="ContractInfoRowMap">
+        SELECT HRC.CONTRACT_NO,
+               A.PERSON_ID,
+               A.EMPID,
+               A.LOCAL_NAME,
+               GET_DEPT_NAME(GET_EMP_HISTORY_INFO(A.PERSON_ID, TO_CHAR(HRC.START_CONTRACT_DATE, 'YYYY/MM/DD'), 'DEPTNO'),
+                             #{lang, jdbcType=VARCHAR}) AS DEPARTMENT_NAME,
+               TO_CHAR(A.DATE_STARTED, 'DD/MM/YYYY') AS DATE_STARTED,
+               GET_GLOBAL_NAME(GET_EMP_HISTORY_INFO(A.PERSON_ID, TO_CHAR(HRC.START_CONTRACT_DATE, 'YYYY/MM/DD'), 'POST_GRADE_NO'),
+                               #{lang, jdbcType=VARCHAR}) AS POST_GRADE,
+               GET_GLOBAL_NAME(GET_EMP_HISTORY_INFO(A.PERSON_ID, TO_CHAR(HRC.START_CONTRACT_DATE, 'YYYY/MM/DD'), 'POSITION_NO'),
+                               #{lang, jdbcType=VARCHAR}) AS POSITION_NO_NAME,
+               TO_CHAR(HRC.START_CONTRACT_DATE, 'DD/MM/YYYY') AS START_CONTRACT_DATE,
+               TO_CHAR(HRC.END_CONTRACT_DATE, 'DD/MM/YYYY') AS END_CONTRACT_DATE,
+               HRC.CONTRACT_TYPE_CODE,
+               GET_GLOBAL_NAME(HRC.CONTRACT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS CONTRACT_TYPE_CODE_NAME,
+               TO_CHAR(HRC.TOTAL_PERIOD) AS TOTAL_PERIOD,
+               HRC.CONTRACT_ID,
+               TO_CHAR(HRC.SIGN_DATE, 'DD/MM/YYYY') AS SIGN_DATE,
+               HRC.WORK_CONTENT,
+               HRC.REMARK,
+               TO_CHAR(HRC.SALARY) AS SALARY,
+               CASE
+                   WHEN HRC.UPDATED_BY IS NULL THEN (SELECT H.LOCAL_NAME FROM HR_EMPLOYEE H WHERE H.PERSON_ID = HRC.CREATED_BY)
+                   ELSE (SELECT H.LOCAL_NAME FROM HR_EMPLOYEE H WHERE H.PERSON_ID = HRC.UPDATED_BY)
+               END AS SIGNER_NAME,
+               CASE
+                   WHEN HRC.UPDATE_DATE IS NULL THEN TO_CHAR(HRC.CREATE_DATE, 'DD/MM/YYYY')
+                   ELSE TO_CHAR(HRC.UPDATE_DATE, 'DD/MM/YYYY')
+               END AS SIGNED_DATE
+          FROM HR_EMPLOYEE A, HR_PERSONAL_INFO P, HR_CONTRACT HRC
+         WHERE A.PERSON_ID = P.PERSON_ID
+           AND A.PERSON_ID = HRC.PERSON_ID
+           AND HRC.ACTIVITY = 1
+           AND A.EMPID NOT LIKE '111111%'
+           AND A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        <include refid="keywordFilter"><property name="empAlias" value="A"/></include>
+        <include refid="deptSubtreeFilter"><property name="deptColumn" value="A.DEPTNO"/></include>
+        <if test="statusCode != null and statusCode != ''">
+            AND A.EMP_OFFICE = #{statusCode, jdbcType=VARCHAR}
+        </if>
+        <if test="endDateFrom != null and endDateFrom != ''">
+            AND HRC.END_CONTRACT_DATE &gt;= TO_DATE(#{endDateFrom, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="endDateTo != null and endDateTo != ''">
+            AND HRC.END_CONTRACT_DATE &lt;= TO_DATE(#{endDateTo, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="startDateFrom != null and startDateFrom != ''">
+            AND HRC.START_CONTRACT_DATE &gt;= TO_DATE(#{startDateFrom, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="startDateTo != null and startDateTo != ''">
+            AND HRC.START_CONTRACT_DATE &lt;= TO_DATE(#{startDateTo, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="contractTypeCode != null and contractTypeCode != ''">
+            AND HRC.CONTRACT_TYPE_CODE = #{contractTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="conCount != null and conCount != ''">
+            <choose>
+                <when test="eqOrMore == '1'.toString()">
+                    AND HRC.TOTAL_PERIOD = TO_NUMBER(#{conCount, jdbcType=VARCHAR})
+                </when>
+                <otherwise>
+                    AND HRC.TOTAL_PERIOD &gt;= TO_NUMBER(#{conCount, jdbcType=VARCHAR})
+                </otherwise>
+            </choose>
+        </if>
+        <if test="showAllFlag == 'Y'.toString()">
+            AND (HRC.END_CONTRACT_DATE &gt;= SYSDATE OR HRC.END_CONTRACT_DATE IS NULL)
+        </if>
+         ORDER BY A.PERSON_ID, HRC.TOTAL_PERIOD DESC
+    </select>
+
+    <!--
+        Port từ insert "addContract" (sqlContractInfo.xml) dự án cũ - dùng cho ký HĐ lần đầu và gia hạn.
+        Bản cũ nhận TÊN loại HĐ rồi GET_CODE_NO đổi sang mã; bản mới nhận thẳng MÃ.
+    -->
+    <insert id="insertContract" parameterType="com.ait.hrm.contract.dto.HrContractSignRequest$Item">
+        INSERT INTO HR_CONTRACT (
+            CONTRACT_NO,
+            CONTRACT_NAME,
+            TOTAL_PERIOD,
+            PERSON_ID,
+            CONTRACT_TYPE_CODE,
+            START_CONTRACT_DATE,
+            END_CONTRACT_DATE,
+            CONTRACT_ID,
+            SIGN_DATE,
+            SALARY,
+            REMARK,
+            CREATE_DATE,
+            CREATED_BY,
+            CREATED_IP,
+            ACTIVITY
+        ) VALUES (
+            HR_CONTRACT_SEQ.NEXTVAL,
+            GET_GLOBAL_NAME(#{contractTypeCode, jdbcType=VARCHAR}, #{lang, jdbcType=VARCHAR}) || '-'
+                || #{startContractDate, jdbcType=VARCHAR} || '-' || #{endContractDate, jdbcType=VARCHAR},
+            #{totalPeriod, jdbcType=VARCHAR},
+            #{personId, jdbcType=VARCHAR},
+            #{contractTypeCode, jdbcType=VARCHAR},
+            TO_DATE(#{startContractDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            TO_DATE(#{endContractDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            #{contractId, jdbcType=VARCHAR},
+            TO_DATE(#{signDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            #{salary, jdbcType=VARCHAR},
+            #{remark, jdbcType=VARCHAR},
+            SYSDATE,
+            #{adminID, jdbcType=VARCHAR},
+            #{adminIP, jdbcType=VARCHAR},
+            1
+        )
+    </insert>
+
+    <!-- Port từ update "updateContractInfo" (sqlContractInfo.xml) dự án cũ. -->
+    <update id="deactivateContract" parameterType="com.ait.hrm.contract.dto.HrContractSignRequest$Item">
+        UPDATE HR_CONTRACT
+           SET ACTIVITY = 0,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE CONTRACT_NO = #{contractNo, jdbcType=VARCHAR}
+           AND ACTIVITY = 1
+    </update>
+
+    <!-- Port từ insert "insertChangeContractInfo" (sqlContractInfo.xml) dự án cũ. -->
+    <insert id="insertChangedContract" parameterType="com.ait.hrm.contract.dto.HrContractSignRequest$Item">
+        INSERT INTO HR_CONTRACT (
+            CONTRACT_NO,
+            PERSON_ID,
+            CONTRACT_TYPE_CODE,
+            CONTRACT_TYPE,
+            START_CONTRACT_DATE,
+            END_CONTRACT_DATE,
+            CHANGE_DATE,
+            REMARK,
+            WORK_HOUR_TYPE,
+            SALARY,
+            CONTRACT_ID,
+            SIGN_DATE,
+            WORK_CONTENT,
+            CREATE_DATE,
+            CREATED_BY,
+            UPDATE_DATE,
+            UPDATED_BY,
+            ORDERNO,
+            ACTIVITY,
+            CREATED_IP,
+            UPDATED_IP,
+            TOTAL_PERIOD,
+            CONTRACT_NAME
+        )
+        SELECT HR_CONTRACT_SEQ.NEXTVAL,
+               PERSON_ID,
+               #{contractTypeCode, jdbcType=VARCHAR},
+               CONTRACT_TYPE,
+               TO_DATE(#{startContractDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               TO_DATE(#{endContractDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               TO_CHAR(SYSDATE, 'DD/MM/YYYY'),
+               #{remark, jdbcType=VARCHAR},
+               WORK_HOUR_TYPE,
+               SALARY,
+               #{contractId, jdbcType=VARCHAR},
+               TO_DATE(#{signDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               WORK_CONTENT,
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR},
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR},
+               ORDERNO,
+               1,
+               #{adminIP, jdbcType=VARCHAR},
+               #{adminIP, jdbcType=VARCHAR},
+               TOTAL_PERIOD,
+               GET_GLOBAL_NAME(#{contractTypeCode, jdbcType=VARCHAR}, #{lang, jdbcType=VARCHAR}) || '-'
+                   || #{startContractDate, jdbcType=VARCHAR} || '-' || #{endContractDate, jdbcType=VARCHAR}
+          FROM HR_CONTRACT
+         WHERE CONTRACT_NO = #{contractNo, jdbcType=VARCHAR}
+    </insert>
+</mapper>

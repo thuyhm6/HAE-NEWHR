@@ -1,37 +1,38 @@
 package com.ait.ar.attendanceSettings.mapper;
 
-import com.ait.ar.attendanceSettings.dto.ArSupervisorDto;
-import com.ait.ar.attendanceSettings.model.ArSupervisor;
-import com.ait.ar.attendanceSettings.model.ArSupervisorInfo;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import com.ait.ar.attendanceSettings.dto.ArSupervisorDeptDto;
+import com.ait.ar.attendanceSettings.dto.ArSupervisorDto;
+
+/**
+ * Người chấm công (AR_SUPERVISOR / AR_SUPERVISOR_INFO) - port sqlAttendanceKeeper.xml dự án cũ.
+ */
 @Mapper
 public interface ArSupervisorMapper {
-    // 1. Employee list for Supervisor (Left Pane)
-    List<ArSupervisorDto> getAllSupervisors();
 
-    ArSupervisor selectSupervisorByPersonId(@Param("personId") String personId);
+    List<ArSupervisorDto> selectKeeperList(@Param("keyword") String keyword,
+                                           @Param("deptNo") String deptNo,
+                                           @Param("empOffice") String empOffice);
 
-    int insertSupervisor(ArSupervisor model);
+    List<ArSupervisorDeptDto> selectDeptTree(@Param("personId") String personId);
 
-    int updateSupervisor(ArSupervisor model);
+    int countSupervisor(@Param("personId") String personId);
+
+    int insertSupervisor(@Param("personId") String personId);
+
+    int updateSupervisor(@Param("personId") String personId);
 
     int deleteSupervisor(@Param("personId") String personId);
 
-    // 2. Department hierarchy mapped with hr_department
-    List<Map<String, Object>> getDepartmentTree();
+    int deleteSupervisorInfo(@Param("personId") String personId);
 
+    int insertSupervisorInfo(@Param("personId") String personId, @Param("deptNo") String deptNo);
+
+    /** Phòng ban được phân quyền cho user đăng nhập - nhiều màn hình ESS/HRM dùng chung. */
     List<Map<String, Object>> getAuthorizedDepartments();
-
-    // 3. Supervisor Info management (Right Pane configuration)
-    List<String> getDeptListByPersonId(@Param("personId") String personId);
-
-    int insertSupervisorInfo(ArSupervisorInfo model);
-
-    int deleteSupervisorInfoByPersonId(@Param("personId") String personId);
-
-    Long getNextSupervisorNoSeq();
 }

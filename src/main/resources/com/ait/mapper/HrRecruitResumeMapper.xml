@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    Tổng hợp quyết định (viewResumeList) + Tra cứu quyết định (viewExperienceList).
+    Port từ sqlRecruitManage.xml (namespace recruit.manage) dự án cũ.
+-->
+<mapper namespace="com.ait.hrm.recruitManage.mapper.HrRecruitResumeMapper">
+
+    <!-- ═══════════════════ HR_RECRUIT_REGISTER_INFO ═══════════════════ -->
+
+    <resultMap id="ResumeInfoResultMap" type="com.ait.hrm.recruitManage.dto.HrResumeInfoDto">
+        <id     column="SEQ"                property="seq"              jdbcType="VARCHAR"/>
+        <result column="REGISTER_TYPE"      property="registerType"     jdbcType="VARCHAR"/>
+        <result column="REGISTER_TYPE_NAME" property="registerTypeName" jdbcType="VARCHAR"/>
+        <result column="REGISTER_DATE"      property="registerDate"     jdbcType="VARCHAR"/>
+        <result column="REGISTER_INFO"      property="registerInfo"     jdbcType="VARCHAR"/>
+        <result column="REGISTER_CODE"      property="registerCode"     jdbcType="VARCHAR"/>
+        <result column="ACTIVITY"           property="activity"         jdbcType="VARCHAR"/>
+        <result column="ACTIVITY_NAME"      property="activityName"     jdbcType="VARCHAR"/>
+        <result column="REMARK"             property="remark"           jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="resumeColumns">
+        TO_CHAR(A.SEQ) SEQ,
+        A.REGISTER_TYPE,
+        GET_GLOBAL_NAME(A.REGISTER_TYPE, #{lang, jdbcType=VARCHAR}) REGISTER_TYPE_NAME,
+        A.REGISTER_DATE,
+        A.REGISTER_INFO,
+        A.REGISTER_CODE,
+        TO_CHAR(A.ACTIVITY) ACTIVITY,
+        DECODE(A.ACTIVITY, 1, 'Action Completed', 'In Progress') ACTIVITY_NAME,
+        A.REMARK
+    </sql>
+
+    <!-- Port từ select "viewResumeList" (sqlRecruitManage.xml) dự án cũ. -->
+    <select id="selectResumeList" parameterType="com.ait.hrm.recruitManage.dto.HrResumeInfoDto"
+            resultMap="ResumeInfoResultMap">
+        SELECT <include refid="resumeColumns"/>
+          FROM HR_RECRUIT_REGISTER_INFO A
+         WHERE A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND A.ACTIVITY &lt;&gt; 2
+        <if test="registerType != null and registerType != ''">
+           AND A.REGISTER_TYPE = #{registerType, jdbcType=VARCHAR}
+        </if>
+        <if test="activity != null and activity != ''">
+           AND A.ACTIVITY = #{activity, jdbcType=VARCHAR}
+        </if>
+        <if test="startDate != null and startDate != ''">
+           AND TO_DATE(A.REGISTER_INFO, 'DD/MM/YYYY') &gt;= TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="endDate != null and endDate != ''">
+           AND TO_DATE(A.REGISTER_INFO, 'DD/MM/YYYY') &lt;= TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+         ORDER BY A.CREATE_DATE DESC
+    </select>
+
+    <select id="selectResumeBySeq" resultMap="ResumeInfoResultMap">
+        SELECT <include refid="resumeColumns"/>
+          FROM HR_RECRUIT_REGISTER_INFO A
+         WHERE A.SEQ = #{seq, jdbcType=VARCHAR}
+           AND A.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ insert "addResumeInfo" (sqlRecruitManage.xml) dự án cũ. -->
+    <insert id="insertResume" parameterType="com.ait.hrm.recruitManage.dto.HrResumeSaveRequest">
+        INSERT INTO HR_RECRUIT_REGISTER_INFO
+               (SEQ, REGISTER_TYPE, REGISTER_DATE, REGISTER_INFO, REGISTER_CODE, CPNY_ID,
+                CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP,
+                ACTIVITY, REMARK)
+        VALUES (HR_RECRUIT_REGISTER_INFO_SEQ.NEXTVAL,
+                #{registerType, jdbcType=VARCHAR},
+                #{registerDate, jdbcType=VARCHAR},
+                TO_CHAR(SYSDATE, 'DD/MM/YYYY'),
+                'HA' || GET_RESUME_NO(#{cpnyId, jdbcType=VARCHAR}, 'A'),
+                #{cpnyId, jdbcType=VARCHAR},
+                SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+                SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+                0,
+                #{remark, jdbcType=VARCHAR})
+    </insert>
+
+    <!-- Port từ update "updateResumeInfo" (sqlRecruitManage.xml) dự án cũ. -->
+    <update id="updateResume" parameterType="com.ait.hrm.recruitManage.dto.HrResumeSaveRequest">
+        UPDATE HR_RECRUIT_REGISTER_INFO
+           SET REGISTER_TYPE = #{registerType, jdbcType=VARCHAR},
+               REGISTER_DATE = #{registerDate, jdbcType=VARCHAR},
+               REMARK        = #{remark, jdbcType=VARCHAR},
+               UPDATE_DATE   = SYSDATE,
+               UPDATED_BY    = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP    = #{adminIP, jdbcType=VARCHAR}
+         WHERE SEQ = #{seq, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ update "deleteResumeInfo" (sqlRecruitManage.xml) dự án cũ - xoá mềm ACTIVITY = 2. -->
+    <update id="deleteResume">
+        UPDATE HR_RECRUIT_REGISTER_INFO
+           SET UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               ACTIVITY    = 2,
+               UPDATED_IP  = #{adminIP, jdbcType=VARCHAR}
+         WHERE SEQ = #{seq, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
+
+    <!-- ═══════════════════ HR_EXPERIENCE_INSIDE (Tra cứu quyết định) ═══════════════════ -->
+
+    <resultMap id="ExperienceRowResultMap" type="com.ait.hrm.recruitManage.dto.HrExperienceRowDto">
+        <result column="SEQ"                 property="seq"               jdbcType="VARCHAR"/>
+        <result column="PERSON_ID"           property="personId"          jdbcType="VARCHAR"/>
+        <result column="START_DATE"          property="startDate"         jdbcType="VARCHAR"/>
+        <result column="TRANS_CODE_NAME"     property="transCodeName"     jdbcType="VARCHAR"/>
+        <result column="TRANS_RESOURCE_NAME" property="transResourceName" jdbcType="VARCHAR"/>
+        <result column="LOCAL_NAME"          property="localName"         jdbcType="VARCHAR"/>
+        <result column="EMPID"               property="empId"             jdbcType="VARCHAR"/>
+        <result column="DEPTNO_NAME"         property="deptName"          jdbcType="VARCHAR"/>
+        <result column="EMP_TYPE_CODE_NAME"  property="empTypeCodeName"   jdbcType="VARCHAR"/>
+        <result column="POST_GRADE_NO_NAME"  property="postGradeNoName"   jdbcType="VARCHAR"/>
+        <result column="MAIN_BUSINESS_NAME"  property="mainBusinessName"  jdbcType="VARCHAR"/>
+        <result column="EMP_OFFICE_NAME"     property="empOfficeName"     jdbcType="VARCHAR"/>
+        <result column="REMARK"              property="remark"            jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!--
+        Port từ select "viewExperienceList" (sqlRecruitManage.xml) dự án cũ.
+        Khác bản cũ: các điều kiện *_Multi ghép chuỗi ($...$) đổi sang foreach (tránh SQL injection);
+        ORDER BY theo TO_DATE vì START_DATE là chuỗi DD/MM/YYYY (bản cũ sắp xếp theo chuỗi nên sai thứ tự).
+    -->
+    <select id="selectExperienceList" parameterType="com.ait.hrm.recruitManage.dto.HrExperienceSearchRequest"
+            resultMap="ExperienceRowResultMap">
+        SELECT TO_CHAR(A.SEQ) SEQ,
+               A.PERSON_ID,
+               A.START_DATE,
+               GET_GLOBAL_NAME(A.TRANS_CODE, #{lang, jdbcType=VARCHAR}) TRANS_CODE_NAME,
+               GET_GLOBAL_NAME(A.TRANS_RESOURCE, #{lang, jdbcType=VARCHAR}) TRANS_RESOURCE_NAME,
+               B.LOCAL_NAME,
+               B.EMPID,
+               GET_DEPT_NAME(A.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNO_NAME,
+               GET_GLOBAL_NAME(A.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_CODE_NAME,
+               GET_GLOBAL_NAME(A.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NO_NAME,
+               GET_GLOBAL_NAME(A.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS_NAME,
+               GET_GLOBAL_NAME(A.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE_NAME,
+               A.REMARK
+          FROM HR_EXPERIENCE_INSIDE A,
+               HR_EMPLOYEE B,
+               HR_PERSONAL_INFO C
+         WHERE A.PERSON_ID = B.PERSON_ID
+           AND A.PERSON_ID = C.PERSON_ID
+           AND A.ACTIVITY &lt;&gt; 0
+           AND B.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND B.EMPID NOT LIKE '111111%'
+        <if test="personId != null and personId != ''">
+           AND A.PERSON_ID = #{personId, jdbcType=VARCHAR}
+        </if>
+        <if test="(personId == null or personId == '') and keyword != null and keyword != ''">
+           AND (UPPER(B.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                OR CONVERTTOUNSIGN(UPPER(B.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="startDate != null and startDate != ''">
+           AND TO_DATE(A.START_DATE, 'DD/MM/YYYY') &gt;= TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="endDate != null and endDate != ''">
+           AND TO_DATE(A.START_DATE, 'DD/MM/YYYY') &lt;= TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="startDateJoin != null and startDateJoin != ''">
+           AND B.DATE_STARTED &gt;= TO_DATE(#{startDateJoin, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="endDateJoin != null and endDateJoin != ''">
+           AND B.DATE_STARTED &lt;= TO_DATE(#{endDateJoin, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="transCodes != null and transCodes.size() > 0">
+           AND A.TRANS_CODE IN
+            <foreach collection="transCodes" item="code" open="(" separator="," close=")">#{code, jdbcType=VARCHAR}</foreach>
+        </if>
+        <if test="transReasons != null and transReasons.size() > 0">
+           AND A.TRANS_RESOURCE IN
+            <foreach collection="transReasons" item="code" open="(" separator="," close=")">#{code, jdbcType=VARCHAR}</foreach>
+        </if>
+        <if test="empOffices != null and empOffices.size() > 0">
+           AND B.EMP_OFFICE IN
+            <foreach collection="empOffices" item="code" open="(" separator="," close=")">#{code, jdbcType=VARCHAR}</foreach>
+        </if>
+        <if test="postFamilies != null and postFamilies.size() > 0">
+           AND B.POST_FAMILY IN
+            <foreach collection="postFamilies" item="code" open="(" separator="," close=")">#{code, jdbcType=VARCHAR}</foreach>
+        </if>
+        <if test="empTypeCodes != null and empTypeCodes.size() > 0">
+           AND B.EMP_TYPE_CODE IN
+            <foreach collection="empTypeCodes" item="code" open="(" separator="," close=")">#{code, jdbcType=VARCHAR}</foreach>
+        </if>
+        <if test="deptNo != null and deptNo != ''">
+            <choose>
+                <when test="sonFlag == '1'">
+           AND B.DEPTNO IN (SELECT DEPTNO
+                              FROM HR_DEPARTMENT
+                             WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                             START WITH DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                           CONNECT BY PRIOR DEPTNO = PARENT_DEPT_NO)
+                </when>
+                <otherwise>
+           AND B.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                </otherwise>
+            </choose>
+        </if>
+         ORDER BY TO_DATE(A.START_DATE, 'DD/MM/YYYY') DESC, B.EMPID
+    </select>
+
+    <!-- Tra cứu nhân viên theo mã/tên (thay popup viewEmpInfoListTanchu dự án cũ). -->
+    <resultMap id="EmpLookupResultMap" type="com.ait.hrm.recruitManage.dto.HrEmpLookupDto">
+        <result column="PERSON_ID"          property="personId"        jdbcType="VARCHAR"/>
+        <result column="EMPID"              property="empId"           jdbcType="VARCHAR"/>
+        <result column="LOCAL_NAME"         property="localName"       jdbcType="VARCHAR"/>
+        <result column="DEPT_NAME"          property="deptName"        jdbcType="VARCHAR"/>
+        <result column="POST_GRADE_NO_NAME" property="postGradeNoName" jdbcType="VARCHAR"/>
+        <result column="EMP_OFFICE_NAME"    property="empOfficeName"   jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <select id="selectEmpLookup" resultMap="EmpLookupResultMap">
+        SELECT * FROM (
+            SELECT B.PERSON_ID,
+                   B.EMPID,
+                   B.LOCAL_NAME,
+                   GET_DEPT_NAME(B.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME,
+                   GET_GLOBAL_NAME(B.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NO_NAME,
+                   GET_GLOBAL_NAME(B.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE_NAME
+              FROM HR_EMPLOYEE B
+             WHERE B.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+               AND B.EMPID NOT LIKE '111111%'
+            <if test="personId != null and personId != ''">
+               AND B.PERSON_ID = #{personId, jdbcType=VARCHAR}
+            </if>
+            <if test="keyword != null and keyword != ''">
+               AND (UPPER(B.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                    OR CONVERTTOUNSIGN(UPPER(B.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+            </if>
+             ORDER BY B.EMPID
+        ) WHERE ROWNUM &lt;= 200
+    </select>
+</mapper>

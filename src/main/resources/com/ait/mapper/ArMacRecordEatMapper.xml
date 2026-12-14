@@ -5,72 +5,58 @@
 <mapper namespace="com.ait.ar.attendanceMintenance.mapper.ArMacRecordEatMapper">
 
     <resultMap id="DtoResultMap" type="com.ait.ar.attendanceMintenance.dto.ArMacRecordEatDto">
-        <result property="seq"           column="SEQ"/>
-        <result property="empId"         column="EMPID"/>
-        <result property="eatDate"       column="EAT_DATE"/>
-        <result property="eatName"       column="EAT_NAME"/>
+        <result property="recordNo"      column="RECORD_NO"/>
+        <result property="cardNo"        column="CARD_NO"/>
         <result property="localName"     column="LOCAL_NAME"/>
+        <result property="deptName"      column="DEPTNAME"/>
+        <result property="postGradeName" column="POST_GRADE_NAME"/>
+        <result property="compareDate"   column="COMPARE_DATE"/>
+        <result property="arDateStr"     column="AR_DATE_STR"/>
         <result property="rDate"         column="R_DATE"/>
         <result property="rTime"         column="R_TIME"/>
-        <result property="amount"        column="AMOUNT"/>
-        <result property="attendanceDate" column="ATTENDANCE_DATE"/>
-        <result property="outdoorTime"   column="OUTDOOR_TIME"/>
-        <result property="deptName"      column="DEPTNAME"/>
         <result property="remark"        column="REMARK"/>
-        <result property="postGradeName" column="POST_GRADE_NAME"/>
+        <result property="mealType"      column="MEAL_TYPE"/>
         <result property="insertBy"      column="INSERT_BY"/>
     </resultMap>
 
-    <!-- EMPID của AR_MAC_RECORDS_MEAL_HAE LEFT JOIN HR_EMPLOYEE. Nếu không tìm thấy thì LOCAL_NAME thay bằng EMPLOYEE_NAME -->
+    <!-- Port từ select "getArCardRecordMealList" (sqlArCardRecord.xml) dự án cũ. -->
     <sql id="baseQuery">
-        SELECT A.SEQ,
-               A.EMPID,
-               A.EAT_DATE,
-               A.EAT_NAME,
-               NVL(B.LOCAL_NAME, A.EMPLOYEE_NAME) AS LOCAL_NAME,
-               TO_CHAR(A.R_TIME, 'YYYY/MM/DD')          AS R_DATE,
-               TO_CHAR(A.R_TIME, 'HH24:MI')             AS R_TIME,
-               A.AMOUNT,
-               (CASE WHEN A.EAT_DATE IN ('BREAKFAST', 'NIGHT')
-                     THEN TO_CHAR(A.R_TIME - 1, 'YYYY/MM/DD')
-                     ELSE TO_CHAR(A.R_TIME, 'YYYY/MM/DD') END) AS ATTENDANCE_DATE,
-               GET_AR_TIME_BY_CPNYID(
-                   GET_PERSON_ID(A.EMPID),
-                   CASE WHEN A.EAT_DATE IN ('BREAKFAST', 'NIGHT')
-                        THEN TO_CHAR(A.R_TIME - 1, 'YYYY/MM/DD')
-                        ELSE TO_CHAR(A.R_TIME, 'YYYY/MM/DD') END,
-                   'OUT_DATE_TIME',
-                   #{cpnyId, jdbcType=VARCHAR}
-               ) AS OUTDOOR_TIME,
-               CASE WHEN GET_DEPT_NAME(B.DEPTNO, #{lang, jdbcType=VARCHAR}) = ''
-                      OR GET_DEPT_NAME(B.DEPTNO, #{lang, jdbcType=VARCHAR}) IS NULL
-                    THEN A.DEPART_NAME
-                    ELSE GET_DEPT_NAME(B.DEPTNO, #{lang, jdbcType=VARCHAR}) END AS DEPTNAME,
+        SELECT A.RECORD_NO,
+               A.CARD_NO,
+               NVL(A.EMPLOYEE_NAME, B.LOCAL_NAME) AS LOCAL_NAME,
+               TO_CHAR(TO_DATE(A.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY')  AS AR_DATE_STR,
+               TO_CHAR(TO_DATE(A.COMPARE_DATE, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS COMPARE_DATE,
+               TO_CHAR(A.R_TIME, 'DD/MM/YYYY') AS R_DATE,
+               TO_CHAR(A.R_TIME, 'HH24:MI')    AS R_TIME,
+               CASE WHEN TO_CHAR(A.R_TIME, 'HH24') &gt;= '04' AND TO_CHAR(A.R_TIME, 'HH24') &lt; '07' THEN 'Breakfast'
+                    WHEN TO_CHAR(A.R_TIME, 'HH24') &gt;= '10' AND TO_CHAR(A.R_TIME, 'HH24') &lt;= '14' THEN 'Lunch'
+                    WHEN TO_CHAR(A.R_TIME, 'HH24') &gt;= '16' AND TO_CHAR(A.R_TIME, 'HH24') &lt; '19' THEN 'Dinner'
+                    WHEN TO_CHAR(A.R_TIME, 'HH24') &gt;= '22' OR TO_CHAR(A.R_TIME, 'HH24') &lt; '02' THEN 'Night_meal'
+                    ELSE 'Unknown' END AS MEAL_TYPE,
                A.REMARK,
+               GET_DEPT_NAME(B.DEPTNO, #{lang, jdbcType=VARCHAR})       AS DEPTNAME,
                GET_CODE_NAME(B.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
                A.INSERT_BY
           FROM AR_MAC_RECORDS_MEAL_HAE A
-          LEFT JOIN HR_EMPLOYEE B ON A.EMPID = B.EMPID
+          LEFT JOIN HR_EMPLOYEE B ON A.CARD_NO = B.EMPID
          WHERE 1 = 1
         <if test="keyword != null and keyword != ''">
-           AND (
-               UPPER(A.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
-               OR CONVERTTOUNSIGN(UPPER(NVL(B.LOCAL_NAME, A.EMPLOYEE_NAME)))
-                  LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
-           )
+           AND (UPPER(A.CARD_NO) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                OR CONVERTTOUNSIGN(UPPER(NVL(A.EMPLOYEE_NAME, B.LOCAL_NAME)))
+                   LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
         </if>
-        <if test="deptNos != null and deptNos != ''">
-           AND B.DEPTNO IS NOT NULL
-           AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || B.DEPTNO || ',') &gt; 0
+        <if test="deptNo != null and deptNo != ''">
+           AND EXISTS (SELECT 1
+                         FROM HR_DEPARTMENT D
+                        WHERE D.DEPTNO = B.DEPTNO
+                        START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                      CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
         </if>
         <if test="fromDate != null and fromDate != ''">
            AND A.R_TIME &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')
         </if>
         <if test="toDate != null and toDate != ''">
            AND A.R_TIME &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'YYYY-MM-DD') + 1
-        </if>
-        <if test="eatDate != null and eatDate != ''">
-           AND A.EAT_DATE = #{eatDate, jdbcType=VARCHAR}
         </if>
     </sql>
 
@@ -86,7 +72,7 @@
         SELECT * FROM (
             SELECT INNER_Q.*, ROWNUM AS RN FROM (
                 <include refid="baseQuery"/>
-                ORDER BY A.R_TIME DESC, A.EMPID
+                ORDER BY A.R_TIME DESC, B.DEPTNO, B.EMPID
             ) INNER_Q
             WHERE ROWNUM &lt;= #{start, jdbcType=INTEGER} + #{length, jdbcType=INTEGER}
         ) WHERE RN &gt; #{start, jdbcType=INTEGER}
@@ -95,41 +81,66 @@
     <select id="selectListAll" resultMap="DtoResultMap"
             parameterType="com.ait.ar.attendanceMintenance.dto.ArMacRecordEatDto">
         <include refid="baseQuery"/>
-        ORDER BY A.R_TIME DESC, A.EMPID
+        ORDER BY A.R_TIME DESC, B.DEPTNO, B.EMPID
     </select>
 
-    <!-- Kiểm tra trùng: cùng EMPID + CARD_TIME + DOOR_NAME -->
-    <select id="countDuplicateEat" resultType="int"
-            parameterType="com.ait.ar.attendanceMintenance.dto.ArMacRecordEatDto">
-        SELECT COUNT(*)
-          FROM AR_MAC_RECORDS_MEAL_HAE
-         WHERE EMPID     = #{empId,    jdbcType=VARCHAR}
-           AND R_TIME = TO_DATE(#{cardTime, jdbcType=VARCHAR}, 'YYYY/MM/DD HH24:MI')
-           AND EAT_NAME = #{doorName, jdbcType=VARCHAR}
-    </select>
-
-    <!-- Insert từ thiết bị Access Control (reader suất ăn DeviceIDX 1033, 1034) -->
-    <insert id="insertFromDevice"
-            parameterType="com.ait.ar.attendanceMintenance.dto.ArMacRecordEatDto">
+    <!-- Port từ insert "readMacRecordMealHAEList" (sqlArReadCard.xml) dự án cũ: bỏ qua nếu trùng CARD_NO + R_TIME. -->
+    <insert id="insertFromDevice" parameterType="map">
         INSERT INTO AR_MAC_RECORDS_MEAL_HAE (
-            SEQ,
-            CPNY_ID,
-            EMPID,
-            EMPLOYEE_NAME,
-            R_TIME,
-            EAT_NAME,
-            DEPART_NAME,
-            INSERT_BY
-        ) VALUES (
-            AR_MAC_RECORDS_TSTO_EAT_SEQ.NEXTVAL,
-            #{cpnyId,       jdbcType=VARCHAR},
-            #{empId,        jdbcType=VARCHAR},
-            #{employeeName, jdbcType=VARCHAR},
-            TO_DATE(#{cardTime,    jdbcType=VARCHAR}, 'YYYY/MM/DD HH24:MI'),
-            #{doorName,     jdbcType=VARCHAR},
-            #{departName,   jdbcType=VARCHAR},
-            'M'
+            RECORD_NO, CARD_NO, EMPLOYEE_NAME, DOOR_TYPE, R_TIME,
+            INSERT_BY, REMARK, CREATE_DATE, CREATED_BY, AR_DATE_STR
         )
+        SELECT AR_MAC_RECORDS_MEAL_SQL.NEXTVAL,
+               #{cardNo, jdbcType=VARCHAR},
+               #{employeeName, jdbcType=VARCHAR},
+               #{doorType, jdbcType=VARCHAR},
+               TO_DATE(#{rTime, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI:SS'),
+               'M',
+               #{remark, jdbcType=VARCHAR},
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR},
+               SUBSTR(#{rTime, jdbcType=VARCHAR}, 1, 10)
+          FROM DUAL
+         WHERE NOT EXISTS (
+               SELECT 1
+                 FROM AR_MAC_RECORDS_MEAL_HAE X
+                WHERE X.R_TIME = TO_DATE(#{rTime, jdbcType=VARCHAR}, 'YYYY-MM-DD HH24:MI:SS')
+                  AND X.CARD_NO = #{cardNo, jdbcType=VARCHAR})
     </insert>
+
+    <!-- Port từ delete "deleteDuplicateRecordMealList" (sqlArReadCard.xml) dự án cũ. -->
+    <delete id="deleteDuplicateRecord" parameterType="map">
+        DELETE FROM AR_MAC_RECORDS_MEAL_HAE
+         WHERE RECORD_NO IN (
+               SELECT A.RECORD_NO
+                 FROM AR_MAC_RECORDS_MEAL_HAE A
+                WHERE EXISTS (
+                      SELECT 1
+                        FROM AR_MAC_RECORDS_MEAL_HAE B
+                       WHERE A.CARD_NO = B.CARD_NO
+                         AND TO_CHAR(A.R_TIME, 'YYYY-MM-DD HH24:MI')
+                             = TO_CHAR(B.R_TIME + #{delVal, jdbcType=INTEGER} / 24 / 60, 'YYYY-MM-DD HH24:MI')
+                         AND B.ROWID &lt; A.ROWID))
+    </delete>
+
+    <insert id="insertSyLogInfo" parameterType="map">
+        INSERT INTO SY_LOG_INFO
+              (CPNY_ID, TYPE_NAME, YYYYMMDD, START_TIME, REMARK, ERROR_INFO)
+        VALUES
+              (#{cpnyId, jdbcType=VARCHAR},
+               #{typeName, jdbcType=VARCHAR},
+               TO_CHAR(SYSDATE, 'YYYYMMDD'),
+               SYSDATE,
+               #{remark, jdbcType=VARCHAR},
+               SUBSTR(#{errorInfo, jdbcType=VARCHAR}, 1, 1000))
+    </insert>
+
+    <!-- Port từ procedure "updateAtendanceDateInMeal" (sqlArReadCard.xml) dự án cũ. -->
+    <update id="callUpdateAttendanceDate" parameterType="map" statementType="CALLABLE">
+        {CALL AR_INSERT_UPDATE_WITH_DATE(
+            TO_DATE(#{startTime, jdbcType=VARCHAR, mode=IN}, 'YYYY-MM-DD'),
+            TO_DATE(#{endTime, jdbcType=VARCHAR, mode=IN}, 'YYYY-MM-DD'),
+            '')}
+    </update>
 
 </mapper>

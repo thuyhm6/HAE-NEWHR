@@ -1,64 +1,101 @@
-<div class="rl-page">
-  <!-- ════ Panel trái ════ -->
-  <div class="rl-left-panel">
-    <div class="rl-search-box">
-      <div class="rl-search-row">
-        <input id="rl-search-name" nz-input nzSize="small" [ngModel]="searchName()" (ngModelChange)="searchName.set($event)" (keydown.enter)="search()" [placeholder]="i18n.t('recruit.list.placeholder.searchName', 'Họ tên...')" />
-        <input id="rl-search-emp-id" nz-input nzSize="small" [ngModel]="searchEmpId()" (ngModelChange)="searchEmpId.set($event)" (keydown.enter)="search()" [placeholder]="i18n.t('recruit.list.placeholder.searchEmpId', 'Mã NV...')" style="max-width:90px" />
-        <button id="rl-search-btn" nz-button nzType="primary" nzSize="small" (click)="search()">
-          <span nz-icon nzType="search"></span>
-        </button>
-      </div>
-      <label nz-checkbox id="rl-chk-completed" [ngModel]="showCompleted()" (ngModelChange)="showCompleted.set($event); search()">
-        {{ i18n.t('recruit.list.tab.completed', 'Hoàn thành') }}
-      </label>
+<div class="rl-wrap">
+  <!-- ════ Form tìm kiếm (viewRecruitList.jsp cũ) ════ -->
+  <div class="rl-search-bar">
+    <div class="rl-search-line">
+      <nz-radio-group id="rl-object" nzSize="small" [ngModel]="searchObject()" (ngModelChange)="onObjectChange($event)">
+        <label nz-radio nzValue="0">{{ i18n.t('hrm.recruitManage.The_entry', 'Quyết định nhận việc') }}</label>
+        <label nz-radio nzValue="1">{{ i18n.t('hrm.recruitManage.The_entry_end', 'Hoàn thành quyết định nhận việc') }}</label>
+      </nz-radio-group>
+      <span class="rl-search-label">{{ i18n.t('hrm.recruitManage.RUZHI_FALING_DATE.Z', 'Ngày quyết định') }}</span>
+      <nz-date-picker id="rl-start-date" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="searchStartDate()" (ngModelChange)="searchStartDate.set($event)"></nz-date-picker>
+      <span>~</span>
+      <nz-date-picker id="rl-end-date" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="searchEndDate()" (ngModelChange)="searchEndDate.set($event)"></nz-date-picker>
     </div>
-
-    <div class="rl-toolbar">
-      <div class="rl-toolbar-left">
-        <input type="checkbox" (change)="toggleSelectAll($any($event.target).checked)" />
-        <span class="rl-list-count">{{ total() }} {{ i18n.t('recruit.list.label.employees', 'nhân viên') }}</span>
-      </div>
-      <div class="rl-toolbar-actions">
-        <button id="rl-new-btn" nz-button nzType="primary" nzSize="small" (click)="newEmployee()" [title]="i18n.t('common.add', 'Thêm')">
-          <span nz-icon nzType="plus"></span>
-        </button>
-        @if (showConfirmBtn) {
-          <button id="rl-confirm-btn" nz-button nzSize="small" nzType="primary" (click)="execute('CONFIRM')" [title]="i18n.t('recruit.list.btn.confirm', 'Xác nhận')">
-            <span nz-icon nzType="check-circle"></span>
-          </button>
-        }
-        @if (showCancelBtn) {
-          <button id="rl-cancel-btn" nz-button nzSize="small" (click)="execute('CANCEL')" [title]="i18n.t('recruit.list.btn.cancelConfirm', 'Hủy xác nhận')">
-            <span nz-icon nzType="close-circle"></span>
-          </button>
-        }
-      </div>
+    <div class="rl-search-line">
+      <span class="rl-search-label">{{ i18n.t('ar.viewarcardrecord.title.shujulaiyuan', 'Nguồn dữ liệu') }}:</span>
+      <nz-radio-group id="rl-data-sources" nzSize="small" [ngModel]="searchDataSources()" (ngModelChange)="searchDataSources.set($event)">
+        <label nz-radio nzValue="">{{ i18n.t('common.all', 'Tất cả') }}</label>
+        <label nz-radio nzValue="1">{{ i18n.t('hrm.recruitManage.SHOUDONG_SHURU.Z', 'Nhập thủ công') }}</label>
+        <label nz-radio nzValue="0">{{ i18n.t('hrm.recruitManage.ZHAOPIN_WORK.Z', 'Tuyển dụng') }}</label>
+      </nz-radio-group>
     </div>
+  </div>
 
-    <div class="rl-employee-list">
-      @if (!rows().length) {
-        <div class="rl-no-data">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</div>
-      }
-      @for (row of rows(); track row.personId) {
-        <div class="rl-emp-item" [class.selected]="selectedPersonId() === row.personId" (click)="selectEmployee(row.personId!)">
-          <input type="checkbox" class="rl-item-checkbox" [checked]="isRowSelected(row.personId)" (click)="$event.stopPropagation()" (change)="toggleRowSelected(row.personId!, $any($event.target).checked)" />
-          <div class="rl-item-body">
-            <div class="rl-item-name">{{ row.localName }}</div>
-            <div class="rl-item-sub">{{ row.empId }} | {{ row.deptName }}</div>
-            <div class="rl-item-sub">{{ row.dateStarted }}</div>
-          </div>
-        </div>
-      }
-    </div>
-
-    @if (rows().length) {
-      <div class="rl-paging">
-        <button nz-button nzSize="small" [disabled]="pageIndex() <= 1" (click)="pageChange(-1)"><span nz-icon nzType="left"></span></button>
-        <span class="rl-page-info">{{ pageIndex() }}/{{ totalPages }}</span>
-        <button nz-button nzSize="small" [disabled]="pageIndex() >= totalPages" (click)="pageChange(1)"><span nz-icon nzType="right"></span></button>
-      </div>
+  <!-- ════ Thanh nút ════ -->
+  <div class="rl-top-toolbar">
+    @if (showCancelBtn) {
+      <button id="rl-cancel-btn" nz-button nzSize="small" (click)="execute('CANCEL')">
+        <span nz-icon nzType="undo"></span> {{ i18n.t('hrm.recruitManage.Back_by_qualified', 'Quay lại quyết định nhận việc') }}
+      </button>
     }
+    @if (showConfirmBtn) {
+      <button id="rl-confirm-btn" nz-button nzType="primary" nzSize="small" (click)="execute('CONFIRM')">
+        <span nz-icon nzType="check-circle"></span> {{ i18n.t('hrm.recruitManage.Confirm', 'Xác nhận') }}
+      </button>
+    }
+    <button id="rl-search-btn" nz-button nzSize="small" (click)="search()">
+      <span nz-icon nzType="search"></span> {{ i18n.t('common.search', 'Tìm kiếm') }}
+    </button>
+    <button id="rl-export-btn" nz-button nzSize="small" [nzLoading]="exporting()" (click)="exportExcel()">
+      <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+    </button>
+    @if (showConfirmBtn) {
+      <button id="rl-new-btn" nz-button nzSize="small" (click)="newEmployee()">
+        <span nz-icon nzType="plus"></span> {{ i18n.t('common.add', 'Thêm') }}
+      </button>
+    }
+  </div>
+
+<div class="rl-page">
+  <!-- ════ Panel trái: bảng danh sách ════ -->
+  <div class="rl-left-panel">
+    <div class="rl-total">Total: {{ total() }}</div>
+    <nz-table id="rl-table" #rlTable nzSize="small" nzBordered class="rl-table"
+      [nzData]="rows()" [nzLoading]="listLoading()" [nzFrontPagination]="false"
+      [nzTotal]="total()" [nzPageIndex]="pageIndex()" [nzPageSize]="pageSize()"
+      [nzShowSizeChanger]="true" [nzPageSizeOptions]="pageSizeOptions" nzPaginationType="small"
+      [nzNoResult]="i18n.t('common.noData', 'Không có dữ liệu')"
+      [nzScroll]="{ x: '1500px', y: 'calc(100vh - 330px)' }"
+      (nzQueryParams)="onQueryParamsChange($event)">
+      <thead>
+        <tr>
+          <th nzWidth="45px" nzLeft class="rl-center">No.</th>
+          <th nzWidth="36px" nzLeft [nzChecked]="allRowsSelected" (nzCheckedChange)="toggleSelectAll($event)"></th>
+          <th nzWidth="150px" nzLeft>{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
+          <th nzWidth="100px">{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</th>
+          <th nzWidth="100px">{{ i18n.t('hrm.recruitManage.DATE_STARTED', 'Ngày vào làm') }}</th>
+          <th nzWidth="110px">{{ i18n.t('hrm.empinfo.END_PROBATION_DATE', 'Ngày kết thúc thử việc') }}</th>
+          <th nzWidth="100px">{{ i18n.t('hr.viewPersonalInfo.title.POST_GRADE_CHANGE_DATE', 'Ngày thăng chức') }}</th>
+          <th nzWidth="120px">{{ i18n.t('hrm.recruitManage.JOIN_TYPE.Z', 'Hình thức nhận việc') }}</th>
+          <th nzWidth="120px">{{ i18n.t('hrm.recruitManage.JOIN_DETAIL_TYPE.Z', 'Chi tiết nhận việc') }}</th>
+          <th nzWidth="170px">{{ i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban') }}</th>
+          <th nzWidth="120px">{{ i18n.t('hrm.empinfo.EMP_TYPE_CODE_NAME', 'Loại nhân viên') }}</th>
+          <th nzWidth="120px">{{ i18n.t('ess.personalinfo.title.IDCardNo', 'CMND') }}</th>
+          <th nzWidth="80px">{{ i18n.t('hrm.empinfo.SEXCODE', 'Giới tính') }}</th>
+          <th>{{ i18n.t('hrm.empinfo.NATIONALITY_CODE', 'Quốc tịch') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rlTable.data; track row.personId; let i = $index) {
+          <tr class="rl-row" [class.rl-row-selected]="selectedPersonId() === row.personId" (click)="selectEmployee(row.personId!)">
+            <td nzLeft class="rl-center">{{ (pageIndex() - 1) * pageSize() + i + 1 }}</td>
+            <td nzLeft [nzChecked]="isRowSelected(row.personId)" (click)="$event.stopPropagation()" (nzCheckedChange)="toggleRowSelected(row.personId!, $event)"></td>
+            <td nzLeft>{{ row.localName }}</td>
+            <td>{{ row.empId }}</td>
+            <td>{{ row.dateStarted }}</td>
+            <td>{{ row.endProbationDate }}</td>
+            <td>{{ row.promotionDate }}</td>
+            <td>{{ row.joinTypeName }}</td>
+            <td>{{ row.joinDetailName }}</td>
+            <td>{{ row.deptName }}</td>
+            <td>{{ row.empTypeName }}</td>
+            <td>{{ row.idcardNo }}</td>
+            <td>{{ row.sexName }}</td>
+            <td>{{ row.nationalityName }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
   </div>
 
   <!-- ════ Panel phải ════ -->
@@ -350,6 +387,7 @@
       </nz-tab>
     </nz-tabs>
   </div>
+</div>
 </div>
 
 <!-- Modal Giáo dục -->

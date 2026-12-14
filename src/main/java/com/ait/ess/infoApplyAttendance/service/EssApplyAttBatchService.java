@@ -29,6 +29,12 @@ public interface EssApplyAttBatchService {
     String checkLeaveSex(String personId, String leaveTypeCode);
 
     /**
+     * getLeaveDateSST đầy đủ: giới tính + quyền dùng phép Nghỉ bổ sung đặc biệt (code 29) tại ngày leaveDate
+     * (YYYY-MM-DD hoặc DD/MM/YYYY, rỗng = hôm nay). Trả về message key nếu không hợp lệ.
+     */
+    String checkLeaveType(String personId, String leaveTypeCode, String leaveDate);
+
+    /**
      * Lưu (thêm mới/cập nhật) nhiều đơn trong 1 transaction.
      * Kết quả: applyNos (List) - các đơn đã lưu, misDocIds (List) - đơn cũ cần hủy trên EagleOffice.
      */
@@ -45,10 +51,22 @@ public interface EssApplyAttBatchService {
         private final String messageKey;
         private final String suffix;
 
+        /** Tham số {0},{1}... của message (null nếu không có) - controller format sẵn bằng I18nUtil. */
+        private final Object[] args;
+
         public BusinessException(String messageKey, String suffix) {
+            this(messageKey, suffix, null);
+        }
+
+        public BusinessException(String messageKey, String suffix, Object[] args) {
             super(messageKey + (suffix == null ? "" : " " + suffix));
             this.messageKey = messageKey;
             this.suffix = suffix;
+            this.args = args;
+        }
+
+        public Object[] getArgs() {
+            return args;
         }
 
         public String getMessageKey() {

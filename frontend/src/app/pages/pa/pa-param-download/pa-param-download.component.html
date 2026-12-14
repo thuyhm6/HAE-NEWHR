@@ -1,0 +1,117 @@
+<div class="ppd-page">
+  <!-- Cây hạng mục bên trái (div 300px viền #CCC bản cũ) -->
+  <div id="ppd-side" class="ppd-side">
+    <nz-spin [nzSpinning]="loadingItems()">
+      <nz-tree
+        id="ppd-tree"
+        [nzData]="treeNodes()"
+        nzCheckable
+        nzExpandAll
+        nzBlockNode
+        (nzCheckboxChange)="onTreeCheck($event)"
+      ></nz-tree>
+    </nz-spin>
+  </div>
+
+  <!-- Vùng thao tác bên phải -->
+  <div class="ppd-main">
+    <div class="ppd-card">
+      <div class="ppd-selected">
+        {{ i18n.t('ppd.selectedCount', 'Số hạng mục đã chọn') }}: <b>{{ checkedItemNos().length }}</b>
+      </div>
+      <div class="ppd-actions">
+        <button id="ppd-btn-template" nz-button nzType="primary" [nzLoading]="downloading()" (click)="downloadTemplate()">
+          <span nz-icon nzType="download"></span>{{ i18n.t('pa.viewPaParamDownloud.XIAZAIDAORUMUBAN.C', 'Bản mẫu') }}
+        </button>
+        <button id="ppd-btn-import" nz-button (click)="openImport()">
+          <span nz-icon nzType="upload"></span>{{ i18n.t('pa.viewPaParamDownloud.SHUJUDAORU.C', 'Chèn file') }}
+        </button>
+        <button id="ppd-btn-result" nz-button (click)="openResult()">
+          <span nz-icon nzType="file-search"></span>{{ i18n.t('pa.viewPaParamDownloud.GONGZISHUJUDAORUJIEGUO.C', 'Kết quả nhập dữ liệu lương') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chọn file import (dialog importPaExcelData bản cũ) -->
+<nz-modal
+  [nzVisible]="importVisible()"
+  [nzTitle]="i18n.t('pa.viewPaParamDownloud.SHUJUDAORU.C', 'Chèn file')"
+  (nzOnCancel)="importVisible.set(false)"
+>
+  <ng-container *nzModalContent>
+    <input id="ppd-import-file" type="file" accept=".xlsx" (change)="onFileSelected($event)" />
+  </ng-container>
+  <div *nzModalFooter>
+    <button nz-button (click)="importVisible.set(false)">{{ i18n.t('common.close', 'Đóng') }}</button>
+    <button id="ppd-import-submit" nz-button nzType="primary" [disabled]="!importFile()" [nzLoading]="importing()" (click)="submitImport()">
+      {{ i18n.t('common.import', 'Nhập') }}
+    </button>
+  </div>
+</nz-modal>
+
+<!-- Kết quả nhập dữ liệu lương (viewPaParamUploudList.jsp bản cũ) -->
+<nz-modal
+  [nzVisible]="resultVisible()"
+  [nzTitle]="i18n.t('pa.viewPaParamDownloud.GONGZISHUJUDAORUJIEGUO.C', 'Kết quả nhập dữ liệu lương')"
+  nzWidth="1100px"
+  (nzOnCancel)="resultVisible.set(false)"
+>
+  <ng-container *nzModalContent>
+    <div class="ppd-result-bar">
+      <span>
+        {{ i18n.t('ar.viewPaParamUploudList.ERROR_ITEM_NUMS.b', 'Số hạng mục lỗi') }}:
+        <b [class.ppd-error]="errorCount() > 0">{{ errorCount() }}</b>
+      </span>
+      <button id="ppd-btn-confirm" nz-button nzType="primary" [nzLoading]="confirming()" (click)="confirmImport()">
+        <span nz-icon nzType="check"></span>{{ i18n.t('ar.viewPaParamUploudList.CONFIRM_IMPORT.b', 'Xác nhận tải lên') }}
+      </button>
+    </div>
+    <nz-table
+      #ppdResultTable
+      id="ppd-result-table"
+      [nzData]="resultRows()"
+      [nzLoading]="resultLoading()"
+      [nzPageSize]="defaultPageSize"
+      [nzPageSizeOptions]="pageSizeOptions"
+      nzShowSizeChanger
+      [nzScroll]="{ x: '1000px', y: '50vh' }"
+      [nzNoResult]="i18n.t('common.noData', 'Không có dữ liệu')"
+      nzSize="small"
+      nzBordered
+    >
+      <thead>
+        <tr>
+          <th nzWidth="60px" class="ppd-center">{{ i18n.t('common.stt', 'STT') }}</th>
+          <th nzWidth="110px">{{ i18n.t('hr.viewCondSql.title.XIANGMU', 'Hạng mục') }} CODE</th>
+          <th nzWidth="180px">{{ i18n.t('pa.insurance.title.itemName', 'Tên hạng mục') }}</th>
+          <th nzWidth="110px">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</th>
+          <th nzWidth="100px" class="ppd-center">{{ i18n.t('pa.insurance.title.startMonth', 'Tháng bắt đầu') }}</th>
+          <th nzWidth="100px" class="ppd-center">{{ i18n.t('pa.insurance.title.endMonth', 'Tháng kết thúc') }}</th>
+          <th nzWidth="110px" class="ppd-right">{{ i18n.t('pa.insurance.title.dataValue', 'Giá trị') }}</th>
+          <th nzWidth="150px">{{ i18n.t('pa.salary.canShu.beiZhu', 'Ghi chú') }}</th>
+          <th>{{ i18n.t('ar.viewPaParamUploudList.ERROR_ITEM.b', 'Hạng mục lỗi') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of ppdResultTable.data; track $index) {
+          <tr>
+            <td class="ppd-center">{{ (ppdResultTable.nzPageIndex - 1) * ppdResultTable.nzPageSize + $index + 1 }}</td>
+            <td>{{ row.paramItemNo }}</td>
+            <td>{{ row.paramItemName }}</td>
+            <td>{{ row.empId }}</td>
+            <td class="ppd-center">{{ monthLabel(row.startMonth) }}</td>
+            <td class="ppd-center">{{ monthLabel(row.endMonth) }}</td>
+            <td class="ppd-right">{{ row.returnValue }}</td>
+            <td>{{ row.remark }}</td>
+            <td class="ppd-error">{{ row.uploadErrorMsg }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </ng-container>
+  <div *nzModalFooter>
+    <button nz-button (click)="resultVisible.set(false)">{{ i18n.t('common.close', 'Đóng') }}</button>
+  </div>
+</nz-modal>

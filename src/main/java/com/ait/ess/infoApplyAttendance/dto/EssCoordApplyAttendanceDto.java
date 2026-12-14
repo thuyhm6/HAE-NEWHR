@@ -4,17 +4,22 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Tra cứu chấm công cho người phụ trách - port select "getCoordLeaveInfoList"
+ * (sqlInfoApplyLeave.xml) dự án cũ.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class EssCoordApplyAttendanceDto {
-
     // Dữ liệu từ SQL
     private String empId;
     private String localName;
     private String itemNo;
     private String deptName;
     private String shiftName;
+    private String shiftTime;
+    private String nightWorkHours;
     private String postGradeNo;
     private String postGradeName;
     private String itemName;
@@ -27,18 +32,14 @@ public class EssCoordApplyAttendanceDto {
     private String statusName;
     private String lockYn;
 
-    // Tham số tìm kiếm
+    // Tham số tìm kiếm (ngày dạng yyyy/MM/dd, danh sách nhiều giá trị dạng a,b,c)
     private String keyword;
     private String startDate;
     private String endDate;
     private String deptNos;
     private String shiftNo;
-    private String itemNoSearch;
-    private String statusCode;
-    private String postFamily;
-
-    // Phân trang DataTables
-    private int draw;
-    private int start;
-    private int length;
+    private String itemNos;
+    private String postFamilies;
+    private String empTypeCode;
+    private String empOffice;
 }

@@ -5,6 +5,8 @@ import { firstValueFrom } from 'rxjs';
 export interface EvsResumeOption {
   seq?: string;
   resumeName?: string;
+  /** 4 = đợt đã kết thúc. */
+  activity?: string;
 }
 
 export interface SyCodeOption {
@@ -34,6 +36,8 @@ export interface EvsItemParam {
   itemCodeItem?: string;
   itemName?: string;
   itemRemark?: string;
+  /** Hướng dẫn đánh giá (EVS_ITEM_PARAM.REMARK). */
+  remark?: string;
   groupName?: string;
   evsGroup?: string;
   evsGroupName?: string;

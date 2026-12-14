@@ -37,9 +37,10 @@ export interface OrgChartLayout {
   height: number;
 }
 
-/** DEPT xếp trước EMP, cùng loại thì theo tên. */
+/** DEPT xếp trước EMP; phòng ban giữ đúng thứ tự từ SQL (ORDER SIBLINGS BY ORDERNO như bản cũ), nhân viên theo tên. */
 function sortChildren(a: OrgNodeRow, b: OrgNodeRow): number {
   if (a.type !== b.type) return a.type === 'DEPT' ? -1 : 1;
+  if (a.type === 'DEPT') return 0;
   return (a.name || '').localeCompare(b.name || '');
 }
 

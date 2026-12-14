@@ -70,7 +70,6 @@ export class DynamicGroupComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.search();
   }
 
   async search(): Promise<void> {

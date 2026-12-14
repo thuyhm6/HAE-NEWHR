@@ -24,61 +24,6 @@ public class ArCalenderServiceImpl implements ArCalenderService {
     @Autowired
     private ArCalenderMapper arCalenderMapper;
 
-    @Override
-    public List<ArCalenderDto> getHolidayList(String iyear, String imonth, String keyword) {
-        return arCalenderMapper.findAll(iyear, imonth, keyword);
-    }
-
-    @Override
-    public List<ArCalenderDto> getCalendarMonth(int year, int month) {
-        return arCalenderMapper.findByMonth(String.valueOf(year), String.valueOf(month));
-    }
-
-    @Override
-    public ArCalenderDto getHolidayByPk(String ddateStr) {
-        ArCalender entity = arCalenderMapper.selectByPk(ddateStr);
-        if (entity == null)
-            return null;
-        ArCalenderDto dto = new ArCalenderDto();
-        BeanUtils.copyProperties(entity, dto);
-        return dto;
-    }
-
-    @Override
-    public void saveHoliday(ArCalenderDto dto) {
-        String ddateStr = dto.getDdateStr();
-        if (ddateStr == null)
-            return;
-        try {
-            String[] parts = ddateStr.split("/");
-            int year = Integer.parseInt(parts[0]);
-            int month = Integer.parseInt(parts[1]);
-            int day = Integer.parseInt(parts[2]);
-            Calendar cal = Calendar.getInstance();
-            cal.set(year, month - 1, day);
-            dto.setIyear(year);
-            dto.setImonth(month);
-            dto.setIday(day);
-            dto.setIweek(cal.get(Calendar.DAY_OF_WEEK));
-        } catch (Exception ignored) {
-        }
-
-        ArCalender entity = new ArCalender();
-        BeanUtils.copyProperties(dto, entity);
-        int count = arCalenderMapper.countByPk(ddateStr);
-        if (count > 0) {
-            arCalenderMapper.update(entity);
-        } else {
-            arCalenderMapper.insert(entity);
-        }
-    }
-
-    @Override
-    public void deleteHoliday(String ddateStr) {
-        arCalenderMapper.deleteHistory(ddateStr);
-        arCalenderMapper.delete(ddateStr);
-    }
-
     // --- Class Calendar ---
 
     @Override

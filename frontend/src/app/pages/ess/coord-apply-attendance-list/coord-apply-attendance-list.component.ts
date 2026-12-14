@@ -1,41 +1,45 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
-import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
+import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
+import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
+
+import { AttendanceSearchService, ItemOption } from '../../ar/attendance-search/attendance-search.service';
+import { CardRecordDayService, ShiftOption } from '../../ar/card-record-day/card-record-day.service';
+import { buildDeptTree } from '../../hrm/contract/contract-info.util';
+import { ArPersonalListService, SyCodeOption } from '../ar-personal-list/ar-personal-list.service';
+import { POST_FAMILY_PARENT_CODE } from '../attendance-ex-for-batch/attendance-ex-for-batch.service';
 import {
-  AttendanceItemOption,
-  AuthorizedDeptNode,
   CoordApplyAttendanceFilter,
   CoordApplyAttendanceListService,
   CoordApplyAttendanceRow,
-  DataTablesResponse,
-  ShiftOption,
-  SyCodeOption,
+  EMP_OFFICE_PARENT_CODE,
+  EMP_TYPE_PARENT_CODE,
 } from './coord-apply-attendance-list.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+function addDays(base: Date, days: number): Date {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
 /**
- * Coordinator tra cứu chấm công nhân viên theo phòng ban - port lại từ
- * ess/infoApplyAttendance/viewCoordApplyAttendanceInfoList.html (Thymeleaf +
- * DataTables server-side, đã xoá) sang Angular + NG-ZORRO, dùng nz-table với
- * `nzFrontPagination=false` + `(nzQueryParamsChange)` để giữ đúng phân trang
- * server-side thật của bản gốc. Xuất Excel chuyển sang .xlsx client-side
- * (SheetJS) theo quy ước dự án, chỉ xuất dữ liệu trang hiện tại (do dữ liệu
- * phân trang server-side, giống hạn chế của nút Export DataTables bản gốc).
+ * Tra cứu chấm công nhân viên phòng ban mình phụ trách - port từ
+ * ess/infoApplyAttendance/viewCoordApplyAttendanceInfoList.jsp.
+ * Bộ lọc: Mã NV/Họ tên, phòng ban (nhiều), thời gian, nhóm NV (nhiều), ca, loại NV,
+ * trạng thái, phân loại chấm công (nhiều). Bảng tải toàn bộ, lọc nhanh + phân trang phía client như DataTables cũ.
  */
 @Component({
   selector: 'app-coord-apply-attendance-list',
@@ -46,8 +50,6 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
     NzButtonModule,
     NzCardModule,
     NzDatePickerModule,
-    NzFormModule,
-    NzGridModule,
     NzIconModule,
     NzInputModule,
     NzSelectModule,
@@ -58,97 +60,81 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   styleUrl: './coord-apply-attendance-list.component.scss',
 })
 export class CoordApplyAttendanceListComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
-  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
-
   private readonly service = inject(CoordApplyAttendanceListService);
+  private readonly deptService = inject(ArPersonalListService);
+  private readonly shiftService = inject(CardRecordDayService);
+  private readonly itemService = inject(AttendanceSearchService);
   private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
+  protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+  // Bản cũ mặc định 50 dòng/trang.
+  protected readonly defaultPageSize = 50;
+
+  // Bộ lọc - bản cũ mặc định từ hôm qua đến hôm nay.
   protected readonly keyword = signal('');
   protected readonly selectedDeptCodes = signal<string[]>([]);
-  protected readonly startDate = signal<Date | null>(null);
-  protected readonly endDate = signal<Date | null>(null);
-  protected readonly postFamily = signal<string | null>(null);
+  protected readonly startDate = signal<Date | null>(addDays(new Date(), -1));
+  protected readonly endDate = signal<Date | null>(new Date());
+  protected readonly postFamilies = signal<string[]>([]);
   protected readonly shiftNo = signal<string | null>(null);
-  protected readonly itemNoSearch = signal<string | null>(null);
+  protected readonly empTypeCode = signal<string | null>(null);
+  protected readonly empOffice = signal<string | null>(null);
+  protected readonly itemNos = signal<string[]>([]);
 
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
   protected readonly postFamilyOptions = signal<SyCodeOption[]>([]);
   protected readonly shiftOptions = signal<ShiftOption[]>([]);
-  protected readonly itemOptions = signal<AttendanceItemOption[]>([]);
+  protected readonly empTypeOptions = signal<SyCodeOption[]>([]);
+  protected readonly empOfficeOptions = signal<SyCodeOption[]>([]);
+  protected readonly itemOptions = signal<ItemOption[]>([]);
 
-  protected readonly loading = signal(false);
   protected readonly rows = signal<CoordApplyAttendanceRow[]>([]);
-  protected readonly pageIndex = signal(1);
-  protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
-  protected readonly total = signal(0);
+  protected readonly loading = signal(false);
+  protected readonly quickFilter = signal('');
 
-  private listBootstrapped = false;
-  private drawCounter = 0;
+  /** Lọc nhanh trên toàn bộ cột như ô "search" của DataTables cũ. */
+  protected readonly filteredRows = computed(() => {
+    const kw = this.quickFilter().trim().toLowerCase();
+    const list = this.rows();
+    if (!kw) return list;
+    return list.filter((r) => this.rowCells(r).some((c) => c.toLowerCase().includes(kw)));
+  });
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.loadFilterOptions();
-    await this.search();
+    const [depts, postFamilies, shifts, empTypes, empOffices, items] = await Promise.all([
+      this.deptService.getAuthorizedDepartments().catch(() => []),
+      this.deptService.getCodeList(POST_FAMILY_PARENT_CODE).catch(() => []),
+      this.shiftService.getShiftOptions().catch(() => []),
+      this.deptService.getCodeList(EMP_TYPE_PARENT_CODE).catch(() => []),
+      this.deptService.getCodeList(EMP_OFFICE_PARENT_CODE).catch(() => []),
+      this.itemService.getItemOptions('attendance').catch(() => []),
+    ]);
+    this.deptTreeNodes.set(buildDeptTree(depts));
+    this.postFamilyOptions.set(postFamilies);
+    this.shiftOptions.set(shifts);
+    this.empTypeOptions.set(empTypes);
+    this.empOfficeOptions.set(empOffices);
+    this.itemOptions.set(items);
+    // Bản cũ mở trang là hiển thị dữ liệu ngay (lần đầu chỉ lấy ngày hôm qua).
+    await this.loadData({ ...this.buildFilter(), endDate: this.toApiDate(this.startDate()) });
   }
 
-  private async loadFilterOptions(): Promise<void> {
-    try {
-      const [deptList, postFamilyList, shiftList, itemList] = await Promise.all([
-        this.service.getAuthorizedDepartments(),
-        this.service.getPostFamilyOptions(),
-        this.service.getShiftOptions(),
-        this.service.getItemOptions(),
-      ]);
-      this.deptTreeNodes.set(this.buildDeptTree(deptList));
-      this.postFamilyOptions.set(postFamilyList);
-      this.shiftOptions.set(shiftList);
-      this.itemOptions.set(itemList);
-    } catch {
-      // im lặng bỏ qua - danh sách bộ lọc trống không chặn việc tra cứu chính
-    }
+  protected codeLabel(opt: SyCodeOption): string {
+    return opt.nameVi || opt.codeName || opt.codeNo;
   }
 
-  private buildDeptTree(flatList: AuthorizedDeptNode[]): NzTreeNodeOptions[] {
-    const nodeMap = new Map<string, NzTreeNodeOptions>();
-    const childKeys = new Map<string, string[]>();
-
-    flatList.forEach((item) => {
-      nodeMap.set(item.id, { key: item.id, title: item.text, isLeaf: true });
-    });
-
-    const roots: NzTreeNodeOptions[] = [];
-    flatList.forEach((item) => {
-      if (item.parent && item.parent !== '0' && nodeMap.has(item.parent)) {
-        const siblings = childKeys.get(item.parent) ?? [];
-        siblings.push(item.id);
-        childKeys.set(item.parent, siblings);
-      } else {
-        const node = nodeMap.get(item.id);
-        if (node) {
-          roots.push(node);
-        }
-      }
-    });
-
-    nodeMap.forEach((node, id) => {
-      const children = childKeys.get(id);
-      if (children && children.length) {
-        node.isLeaf = false;
-        node.children = children.map((childId) => nodeMap.get(childId)!).filter(Boolean);
-      }
-    });
-
-    return roots;
+  protected shiftLabel(opt: ShiftOption): string {
+    return opt.nameVi || opt.shiftNo || '';
   }
 
-  shiftLabel(opt: ShiftOption): string {
-    return opt.nameVi || opt.shiftName || opt.shiftNo || '';
+  protected shiftDisplay(r: CoordApplyAttendanceRow): string {
+    return `${r.shiftName ?? ''} (${r.shiftTime ?? ''})`;
   }
 
-  codeLabel(opt: SyCodeOption): string {
-    return opt.codeName || opt.nameVi || opt.codeNo;
+  protected quantityDisplay(r: CoordApplyAttendanceRow): string {
+    return `${r.quantity ?? ''} ${r.unit ?? ''}`.trim();
   }
 
   private toApiDate(value: Date | null): string | undefined {
@@ -157,94 +143,71 @@ export class CoordApplyAttendanceListComponent implements OnInit {
 
   private buildFilter(): CoordApplyAttendanceFilter {
     return {
-      keyword: this.keyword() || undefined,
+      keyword: this.keyword().trim() || undefined,
       deptNos: this.selectedDeptCodes().join(',') || undefined,
       startDate: this.toApiDate(this.startDate()),
       endDate: this.toApiDate(this.endDate()),
-      shiftNo: this.shiftNo() ?? undefined,
-      itemNoSearch: this.itemNoSearch() ?? undefined,
-      postFamily: this.postFamily() ?? undefined,
+      postFamilies: this.postFamilies().join(',') || undefined,
+      shiftNo: this.shiftNo() || undefined,
+      empTypeCode: this.empTypeCode() || undefined,
+      empOffice: this.empOffice() || undefined,
+      itemNos: this.itemNos().join(',') || undefined,
     };
   }
 
   async search(): Promise<void> {
-    this.pageIndex.set(1);
-    await this.loadPage();
+    await this.loadData(this.buildFilter());
   }
 
-  clearSearch(): void {
-    this.keyword.set('');
-    this.selectedDeptCodes.set([]);
-    this.startDate.set(null);
-    this.endDate.set(null);
-    this.postFamily.set(null);
-    this.shiftNo.set(null);
-    this.itemNoSearch.set(null);
-    this.search();
-  }
-
-  async onQueryParamsChange(params: NzTableQueryParams): Promise<void> {
-    this.pageIndex.set(params.pageIndex);
-    this.pageSize.set(params.pageSize);
-    if (!this.listBootstrapped) {
-      this.listBootstrapped = true;
-      return;
-    }
-    await this.loadPage();
-  }
-
-  private async loadPage(): Promise<void> {
+  private async loadData(filter: CoordApplyAttendanceFilter): Promise<void> {
     this.loading.set(true);
     try {
-      const start = (this.pageIndex() - 1) * this.pageSize();
-      const res: DataTablesResponse<CoordApplyAttendanceRow> = await this.service.getPageList(
-        this.buildFilter(),
-        ++this.drawCounter,
-        start,
-        this.pageSize(),
-      );
-      this.rows.set(res.data ?? []);
-      this.total.set(res.recordsTotal ?? 0);
+      this.rows.set(await this.service.getList(filter));
     } catch {
-      this.message.error(this.i18n.t('common.loadFail', 'Tải dữ liệu thất bại!'));
+      this.rows.set([]);
+      this.message.error(this.i18n.t('common.error', 'Lỗi'));
     } finally {
       this.loading.set(false);
     }
   }
 
+  private rowCells(r: CoordApplyAttendanceRow): string[] {
+    return [
+      r.empId ?? '',
+      r.localName ?? '',
+      r.deptName ?? '',
+      r.postGradeName ?? '',
+      this.shiftDisplay(r),
+      r.itemName ?? '',
+      this.quantityDisplay(r),
+      r.arDateStr ?? '',
+      r.fromDate ?? '',
+      r.toTime ?? '',
+      r.nightWorkHours ?? '',
+    ];
+  }
+
   exportExcel(): void {
+    const t = (k: string, f: string) => this.i18n.t(k, f);
     const header = [
-      this.i18n.t('ex.col.no', 'No.'),
-      this.i18n.t('ex.col.empId', 'Mã nhân viên'),
-      this.i18n.t('ex.col.fullName', 'Họ tên'),
-      this.i18n.t('ex.col.dept', 'Phòng ban'),
-      this.i18n.t('ex.col.position', 'Chức vụ'),
-      this.i18n.t('cai.col.shift', 'Ca'),
-      this.i18n.t('cai.col.category', 'Phân loại'),
-      this.i18n.t('cai.col.duration', 'Thời lượng'),
-      this.i18n.t('cai.col.workDate', 'Ngày công'),
-      this.i18n.t('cai.col.fromTime', 'Thời gian bắt đầu'),
-      this.i18n.t('cai.col.toTime', 'Thời gian kết thúc'),
+      'NO',
+      t('org.title.EMPID', 'Mã nhân viên'),
+      t('org.title.LOCAL_NAME', 'Họ tên'),
+      t('ess.infoApply.DEPT_NAME', 'Phòng ban'),
+      t('ess.infoApply.Rank', 'Chức vụ'),
+      t('hr.viewPersonalInfo.title.banzu', 'Ca'),
+      t('ess.infoApply.attendState', 'Phân loại'),
+      t('ess.infoApply.attendance_time', 'Thời lượng'),
+      t('org.title.DATE', 'Thời gian'),
+      t('ess.infoApply.title.startTime', 'Thời gian bắt đầu'),
+      t('ess.infoApply.end_time', 'Thời gian kết thúc'),
+      t('pa.payStub.NIGHT_WORK_HOURS', 'Số giờ làm đêm'),
     ];
-    const data = [
-      header,
-      ...this.rows().map((row, idx) => [
-        idx + 1,
-        row.empId ?? '',
-        row.localName ?? '',
-        row.deptName ?? '',
-        row.postGradeName ?? '',
-        row.shiftName ?? '',
-        row.itemName ?? '',
-        `${row.quantity ?? ''}${row.unit ? ' ' + row.unit : ''}`,
-        row.arDateStr ?? '',
-        row.fromDate ?? '',
-        row.toTime ?? '',
-      ]),
-    ];
-    const worksheet = XLSX.utils.aoa_to_sheet(data);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
-    XLSX.writeFile(workbook, 'coord_apply_attendance_export.xlsx');
+    const data = this.filteredRows().map((r, i) => [i + 1, ...this.rowCells(r)]);
+    const ws = XLSX.utils.aoa_to_sheet([header, ...data]);
+    ws['!cols'] = [6, 12, 22, 28, 16, 26, 18, 12, 12, 18, 18, 12].map((wch) => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    XLSX.writeFile(wb, `CoordApplyAttendance_${formatDate(new Date(), 'yyyyMMddHHmmss', 'en-US')}.xlsx`);
   }
 }

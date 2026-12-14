@@ -1,17 +1,26 @@
 package com.ait.ar.attendanceSettings.service;
 
-import com.ait.ar.attendanceSettings.dto.ArStaItemParamDto;
 import java.util.List;
-import java.util.Map;
 
+import com.ait.ar.attendanceSettings.dto.ArStaItemDto;
+import com.ait.ar.attendanceSettings.dto.ArStaItemParamDto;
+import com.ait.ar.attendanceSettings.dto.ArStaItemParamSaveRequest;
+
+/** Thông số hạng mục tổng hợp (AR_STA_ITEM_PARAM) - màn viewSummaryParamItem. */
 public interface ArStaItemParamService {
-    List<ArStaItemParamDto> getItemList(String searchText);
 
-    ArStaItemParamDto getItemById(String paramNo);
+    List<ArStaItemParamDto> getParamList(String itemName);
 
-    void saveItem(ArStaItemParamDto dto);
+    ArStaItemParamDto getParam(String paramNo);
 
-    void deleteItem(String paramNo);
+    List<ArStaItemDto> getAvailableItems();
 
-    List<Map<String, Object>> getAvailableItems();
+    /** @return false nếu hạng mục đã có thông số ở công ty hiện tại. */
+    boolean saveParam(ArStaItemParamSaveRequest request);
+
+    /** @return false nếu hạng mục đã được dùng (cột trong AR_SUMMARY_&lt;CPNY&gt;). */
+    boolean deleteParam(String paramNo);
+
+    /** Đổi thứ tự tính (CAL_ORDER) giữa 2 thông số. */
+    boolean swapOrder(String paramNo, String otherParamNo);
 }

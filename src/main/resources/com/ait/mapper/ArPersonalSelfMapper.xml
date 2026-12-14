@@ -19,19 +19,102 @@
     </resultMap>
 
     <resultMap id="ArPersonalSelfDetailResultMap" type="com.ait.ess.viewDept.dto.ArPersonalSelfDetailDto">
-        <id     column="PK_NO"         property="pkNo"        jdbcType="VARCHAR" />
-        <result column="PERSON_ID"     property="personId"    jdbcType="VARCHAR" />
-        <result column="EMPID"         property="empId"       jdbcType="VARCHAR" />
-        <result column="LOCAL_NAME"    property="localName"   jdbcType="VARCHAR" />
-        <result column="SHIFT_NO"      property="shiftNo"     jdbcType="VARCHAR" />
-        <result column="SHIFT_NAME"    property="shiftName"   jdbcType="VARCHAR" />
-        <result column="AR_DATE_STR"   property="arDateStr"   jdbcType="VARCHAR" />
-        <result column="ITEM_NO"       property="itemNo"      jdbcType="VARCHAR" />
-        <result column="ITEM_NAME"     property="itemName"    jdbcType="VARCHAR" />
-        <result column="FROM_TIME_STR" property="fromTimeStr" jdbcType="VARCHAR" />
-        <result column="TO_TIME_STR"   property="toTimeStr"   jdbcType="VARCHAR" />
-        <result column="QUANTITY"      property="quantity"    jdbcType="VARCHAR" />
+        <id     column="PK_NO"            property="pkNo"           jdbcType="VARCHAR" />
+        <result column="PERSON_ID"        property="personId"       jdbcType="VARCHAR" />
+        <result column="EMPID"            property="empId"          jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME"       property="localName"      jdbcType="VARCHAR" />
+        <result column="SHIFT_NO"         property="shiftNo"        jdbcType="VARCHAR" />
+        <result column="SHIFT_NAME"       property="shiftName"      jdbcType="VARCHAR" />
+        <result column="AR_DATE_STR"      property="arDateStr"      jdbcType="VARCHAR" />
+        <result column="ITEM_NO"          property="itemNo"         jdbcType="VARCHAR" />
+        <result column="ITEM_NAME"        property="itemName"       jdbcType="VARCHAR" />
+        <result column="FROM_TIME_STR"    property="fromTimeStr"    jdbcType="VARCHAR" />
+        <result column="TO_TIME_STR"      property="toTimeStr"      jdbcType="VARCHAR" />
+        <result column="QUANTITY"         property="quantity"       jdbcType="VARCHAR" />
+        <result column="SHIFT_START_TIME" property="shiftStartTime" jdbcType="VARCHAR" />
+        <result column="SHIFT_END_TIME"   property="shiftEndTime"   jdbcType="VARCHAR" />
+        <result column="INDOOR_TIME"      property="indoorTime"     jdbcType="VARCHAR" />
+        <result column="OUTDOOR_TIME"     property="outdoorTime"    jdbcType="VARCHAR" />
+        <result column="APPLY_LENGTH"     property="applyLength"    jdbcType="VARCHAR" />
+        <result column="REMARK"           property="remark"         jdbcType="VARCHAR" />
     </resultMap>
+
+    <resultMap id="ArPersonalSelfSumResultMap" type="com.ait.ess.viewDept.dto.ArPersonalSelfSumDto">
+        <id     column="PERSON_ID"  property="personId"  jdbcType="VARCHAR" />
+        <result column="EMPID"      property="empId"     jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME" property="localName" jdbcType="VARCHAR" />
+        <result column="DEPT_NAME"  property="deptName"  jdbcType="VARCHAR" />
+        <result column="HEJI"       property="heji"      jdbcType="VARCHAR" />
+        <result column="NIANJIA" property="nianjia" jdbcType="VARCHAR" />
+        <result column="SHIJIA" property="shijia" jdbcType="VARCHAR" />
+        <result column="YIBANBINGJIA" property="yibanbingjia" jdbcType="VARCHAR" />
+        <result column="HAIZIBINGJIA" property="haizibingjia" jdbcType="VARCHAR" />
+        <result column="CHANGQIBINGJIA" property="changqibingjia" jdbcType="VARCHAR" />
+        <result column="GERENHUNJIA" property="gerenhunjia" jdbcType="VARCHAR" />
+        <result column="HAIZIHUNJIA" property="haizihunjia" jdbcType="VARCHAR" />
+        <result column="GONGSHANGJIA" property="gongshangjia" jdbcType="VARCHAR" />
+        <result column="YOUXINSANGJIA" property="youxinsangjia" jdbcType="VARCHAR" />
+        <result column="CHANJIA" property="chanjia" jdbcType="VARCHAR" />
+        <result column="PEICHANJIA" property="peichanjia" jdbcType="VARCHAR" />
+        <result column="BURUJIA" property="burujia" jdbcType="VARCHAR" />
+        <result column="CHANQIANJIANCHAJIA" property="chanqianjianchajia" jdbcType="VARCHAR" />
+        <result column="CHUCHAI" property="chuchai" jdbcType="VARCHAR" />
+        <result column="CHIDAO" property="chidao" jdbcType="VARCHAR" />
+        <result column="ZAOTUI" property="zaotui" jdbcType="VARCHAR" />
+        <result column="KUANGGONG" property="kuanggong" jdbcType="VARCHAR" />
+    </resultMap>
+
+    <!-- Port từ select "viewArPersonalList" (sqlDeptPer.xml) dự án cũ, trường hợp trang viewArPersonalSelfList
+         (seach_PERSON_ID/seach_DEPTNO = người đăng nhập => chỉ 1 dòng của chính NV). Ngày lọc dạng DD/MM/YYYY. -->
+    <select id="selectSummaryFixed" resultMap="ArPersonalSelfSumResultMap">
+        SELECT HE.PERSON_ID,
+            HE.EMPID,
+            HE.LOCAL_NAME,
+            GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141443' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '141454' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '141464' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000286' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000287' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000288' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000289' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000290' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000291' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '141461' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000292' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000293' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '90000294' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)
+               + NVL(SUM(CASE WHEN AR.ITEM_NO = '141460' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS HEJI,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141456' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS NIANJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141454' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS SHIJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141464' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS YIBANBINGJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000286' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS HAIZIBINGJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000287' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS CHANGQIBINGJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000289' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS GERENHUNJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000290' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS HAIZIHUNJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000288' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS GONGSHANGJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000291' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS YOUXINSANGJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141461' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS CHANJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000292' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS PEICHANJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000293' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS BURUJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141460' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS CHANQIANJIANCHAJIA,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '90000294' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS CHUCHAI,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141441' THEN ROUND((CASE WHEN AR.UNIT = 'DAY' THEN AR.QUANTITY * 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 60 ELSE AR.QUANTITY END), 3) END), 0)) AS CHIDAO,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141442' THEN ROUND((CASE WHEN AR.UNIT = 'DAY' THEN AR.QUANTITY * 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 60 ELSE AR.QUANTITY END), 3) END), 0)) AS ZAOTUI,
+            TO_CHAR(NVL(SUM(CASE WHEN AR.ITEM_NO = '141443' THEN (CASE WHEN AR.UNIT = 'HOUR' THEN AR.QUANTITY / 8 WHEN AR.UNIT = 'MINUTE' THEN AR.QUANTITY / 480 ELSE AR.QUANTITY END) END), 0)) AS KUANGGONG
+        FROM AR_DETAIL_HAE AR, HR_EMPLOYEE HE
+        WHERE AR.PERSON_ID = HE.PERSON_ID
+          AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+          AND AR.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+          AND AR.ITEM_NO NOT IN ('90000295', '90000296', '90000297', '90000298', '90000299', '90000300', '90000301')
+        <if test="startDate != null and startDate != ''">
+          AND AR.AR_DATE_STR &gt;= TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
+        </if>
+        <if test="endDate != null and endDate != ''">
+          AND AR.AR_DATE_STR &lt;= TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
+        </if>
+        GROUP BY HE.PERSON_ID, HE.EMPID, HE.LOCAL_NAME, HE.DEPTNO
+    </select>
 
     <!-- Tổng hợp chấm công của chính người dùng đang đăng nhập (trừ tăng ca) -->
     <select id="selectSummaryList" parameterType="com.ait.ess.viewDept.dto.ArPersonalSelfDto"
@@ -73,32 +156,44 @@
         ORDER BY AIP.ITEM_NO
     </select>
 
-    <!-- Chi tiết từng bản ghi chấm công của 1 nhân viên + 1 loại -->
+    <!-- Port từ select "viewArPersonalSingleList" (sqlDeptPer.xml) dự án cũ - chỉ dữ liệu của chính người đăng nhập. -->
     <select id="selectDetailList" parameterType="com.ait.ess.viewDept.dto.ArPersonalSelfDetailDto"
             resultMap="ArPersonalSelfDetailResultMap">
-        SELECT TO_CHAR(D.PK_NO)                                      AS PK_NO,
+        SELECT TO_CHAR(D.PK_NO) AS PK_NO,
                D.PERSON_ID,
                HE.EMPID,
                HE.LOCAL_NAME,
                D.SHIFT_NO,
                GET_GLOBAL_NAME(D.SHIFT_NO, #{lang, jdbcType=VARCHAR}) AS SHIFT_NAME,
-               D.AR_DATE_STR,
+               TO_CHAR(TO_DATE(D.AR_DATE_STR, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS AR_DATE_STR,
                D.ITEM_NO,
-               GET_GLOBAL_NAME(D.ITEM_NO,  #{lang, jdbcType=VARCHAR}) AS ITEM_NAME,
-               TO_CHAR(D.FROM_TIME, 'HH24:MI')                        AS FROM_TIME_STR,
-               TO_CHAR(D.TO_TIME,   'HH24:MI')                        AS TO_TIME_STR,
-               TO_CHAR(D.QUANTITY)                                     AS QUANTITY
+               GET_GLOBAL_NAME(D.ITEM_NO, #{lang, jdbcType=VARCHAR}) AS ITEM_NAME,
+               TO_CHAR(D.FROM_TIME, 'HH24:MI') AS FROM_TIME_STR,
+               TO_CHAR(D.TO_TIME, 'HH24:MI') AS TO_TIME_STR,
+               TO_CHAR(D.QUANTITY) AS QUANTITY,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_START_TIME(D.PERSON_ID, D.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'HH24:MI') AS SHIFT_START_TIME,
+               TO_CHAR(TO_DATE(GET_AR_SHIFT_END_TIME(D.PERSON_ID, D.AR_DATE_STR, #{cpnyId, jdbcType=VARCHAR}), 'YYYY-MM-DD HH24:MI'), 'HH24:MI') AS SHIFT_END_TIME,
+               GET_AR_TIME_BY_CPNYID(D.PERSON_ID, D.AR_DATE_STR, 'IN', #{cpnyId, jdbcType=VARCHAR}) AS INDOOR_TIME,
+               GET_AR_TIME_BY_CPNYID(D.PERSON_ID, D.AR_DATE_STR, 'OUT', #{cpnyId, jdbcType=VARCHAR}) AS OUTDOOR_TIME,
+               CASE WHEN D.UNIT = 'HOUR' THEN
+                        (CASE WHEN NVL(D.QUANTITY, 0) &lt; AR_GET_DAY_HOURS(D.PERSON_ID, TO_CHAR(D.FROM_TIME, 'YYYY/MM/DD'))
+                              THEN NVL(D.QUANTITY, 0) || ' Hour'
+                              ELSE TRUNC(D.QUANTITY / AR_GET_DAY_HOURS(D.PERSON_ID, TO_CHAR(D.FROM_TIME, 'YYYY/MM/DD')), 0) || ' Day' END)
+                    WHEN D.UNIT = 'DAY' THEN NVL(D.QUANTITY, 0) || ' Day'
+                    ELSE TRUNC(D.QUANTITY / 60) || ' Hour ' || MOD(D.QUANTITY, 60) || ' Min'
+               END AS APPLY_LENGTH,
+               D.REMARK
         FROM AR_DETAIL_HAE D, HR_EMPLOYEE HE
         WHERE HE.PERSON_ID = D.PERSON_ID
-          AND D.PERSON_ID  = #{personId, jdbcType=VARCHAR}
-          AND D.ITEM_NO    = #{itemNo,   jdbcType=VARCHAR}
+          AND D.PERSON_ID  = #{adminID, jdbcType=VARCHAR}
+          AND D.ITEM_NO    = #{itemNo, jdbcType=VARCHAR}
         <if test="startDate != null and startDate != ''">
           AND D.AR_DATE_STR &gt;= TO_CHAR(TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
         </if>
         <if test="endDate != null and endDate != ''">
           AND D.AR_DATE_STR &lt;= TO_CHAR(TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY/MM/DD')
         </if>
-        ORDER BY D.AR_DATE_STR
+        ORDER BY D.AR_DATE_STR ASC
     </select>
 
 </mapper>

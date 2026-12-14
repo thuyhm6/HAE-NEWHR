@@ -1,0 +1,711 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  Các trang tuyển dụng /hrm/recruit/* (addRecPageHub, resumeSelection, resumeSearch,
+  interviewSchedule, interviewProcess, recHrConfirm).
+  Tham số #{cpnyId}, #{adminID} (= PERSON_ID người đăng nhập), #{adminIP}, #{lang}
+  do LanguageParameterInterceptor tự inject.
+-->
+<mapper namespace="com.ait.hrm.recruit.mapper.HrRecruitMapper">
+
+    <resultMap id="RecEmployeeResultMap" type="com.ait.hrm.recruit.dto.RecEmployeeDto" autoMapping="true">
+        <id property="recEmployeeNo" column="REC_EMPLOYEE_NO"/>
+    </resultMap>
+
+    <resultMap id="RecInterviewerResultMap" type="com.ait.hrm.recruit.dto.RecInterviewerDto" autoMapping="true"/>
+
+    <!-- Lọc họ tên ứng viên: bỏ dấu + upper cả 2 vế -->
+    <sql id="nameFilter">
+        CONVERTTOUNSIGN(UPPER(RE.EMP_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{key, jdbcType=VARCHAR})) || '%'
+    </sql>
+
+    <!-- ═══════════════════ addRecPageHub ═══════════════════ -->
+
+    <!-- Port từ select "getRecPageList" (sqlAddRecPageHub.xml) dự án cũ. -->
+    <select id="selectRecPageList" resultMap="RecEmployeeResultMap">
+        SELECT RE.REC_EMPLOYEE_NO,
+               RE.EMP_NAME,
+               RE.CERT_NUMBER,
+               RE.EMP_TELPHONE,
+               RE.FINAL_EDU_CODE,
+               GET_GLOBAL_NAME(RE.FINAL_EDU_CODE, #{lang, jdbcType=VARCHAR}) AS FINAL_EDU_NAME,
+               RE.WORK_EXPERIENCE,
+               RE.OLD_COMPANY,
+               TO_CHAR(TO_DATE(RE.INTERVIEW_PERIOD, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS INTERVIEW_PERIOD,
+               RE.FILE_PATH,
+               RE.FILE_NAME,
+               RE.REC_TYPE,
+               TO_CHAR(RE.CREATE_DATE, 'DD/MM/YYYY') AS CREATE_DATE
+          FROM REC_EMPLOYEE RE
+         WHERE RE.ACTIVITY = 1
+        <if test="key != null and key != ''">
+           AND <include refid="nameFilter"/>
+        </if>
+        <if test="postTypeCode != null and postTypeCode != ''">
+           AND RE.POST_TYPE_CODE = #{postTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="finalEduCode != null and finalEduCode != ''">
+           AND RE.FINAL_EDU_CODE = #{finalEduCode, jdbcType=VARCHAR}
+        </if>
+        <if test="languageAbility != null and languageAbility != ''">
+           AND RE.LANGUAGE_ABILITY = #{languageAbility, jdbcType=VARCHAR}
+        </if>
+         ORDER BY RE.CREATE_DATE DESC
+    </select>
+
+    <!-- Port từ select "getRecPageInfo" (sqlAddRecPageHub.xml) dự án cũ. -->
+    <select id="selectRecPageInfo" resultMap="RecEmployeeResultMap">
+        SELECT RE.REC_EMPLOYEE_NO,
+               RE.EMP_NAME,
+               RE.CERT_TYPE_CODE,
+               GET_GLOBAL_NAME(RE.CERT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS CERT_TYPE_NAME,
+               RE.CERT_NUMBER,
+               RE.EMP_TELPHONE,
+               RE.EMP_ADDRESS,
+               TO_CHAR(TO_DATE(RE.IDCARD_START_DATE, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS IDCARD_START_DATE,
+               RE.IDCARD_ADDRESS,
+               RE.MARITAL_STATUS_CODE,
+               GET_GLOBAL_NAME(RE.MARITAL_STATUS_CODE, #{lang, jdbcType=VARCHAR}) AS MARITAL_STATUS_NAME,
+               RE.SUBJECT,
+               RE.GRADUATION_ACHIEVEMENT,
+               GET_GLOBAL_NAME(RE.GRADUATION_ACHIEVEMENT, #{lang, jdbcType=VARCHAR}) AS GRADUATION_ACHIEVEMENT_NAME,
+               RE.AVERAGE_SCORE,
+               RE.LANGUAGE_ABILITY,
+               GET_GLOBAL_NAME(RE.LANGUAGE_ABILITY, #{lang, jdbcType=VARCHAR}) AS LANGUAGE_ABILITY_NAME,
+               RE.SEX_CODE,
+               GET_GLOBAL_NAME(RE.SEX_CODE, #{lang, jdbcType=VARCHAR}) AS SEX_NAME,
+               RE.NATIONALITY_CODE,
+               GET_GLOBAL_NAME(RE.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME,
+               TO_CHAR(TO_DATE(RE.EMP_BIRTHDAY, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS EMP_BIRTHDAY,
+               RE.FINAL_SCHOOL,
+               RE.FINAL_EDU_CODE,
+               GET_GLOBAL_NAME(RE.FINAL_EDU_CODE, #{lang, jdbcType=VARCHAR}) AS FINAL_EDU_NAME,
+               RE.FINAL_GRAD_DATE,
+               RE.EMP_EMAIL,
+               RE.POST_TYPE_CODE,
+               GET_GLOBAL_NAME(RE.POST_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS POST_TYPE_NAME,
+               RE.WORK_EXPERIENCE,
+               RE.OLD_COMPANY,
+               RE.WORK_DUTY,
+               TO_CHAR(TO_DATE(RE.INTERVIEW_PERIOD, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS INTERVIEW_PERIOD,
+               RE.FILE_PATH,
+               RE.FILE_NAME,
+               RE.REC_TYPE,
+               TO_CHAR(RE.CREATE_DATE, 'DD/MM/YYYY') AS CREATE_DATE,
+               RE.CREATED_BY,
+               GET_LOCAL_NAME_BY_PERSONID(RE.CREATED_BY, #{cpnyId, jdbcType=VARCHAR}) AS CREATED_NAME,
+               TO_CHAR(RE.UPDATE_DATE, 'DD/MM/YYYY') AS UPDATE_DATE,
+               RE.UPDATED_BY,
+               GET_LOCAL_NAME_BY_PERSONID(RE.UPDATED_BY, #{cpnyId, jdbcType=VARCHAR}) AS UPDATED_NAME
+          FROM REC_EMPLOYEE RE
+         WHERE RE.ACTIVITY = 1
+           AND RE.REC_EMPLOYEE_NO = #{recEmployeeNo, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ select "getWORKEXPERSeq" (sqlAddRecPageHub.xml) dự án cũ. -->
+    <select id="nextRecEmployeeNo" resultType="String">
+        SELECT REC_EMPLOYEE_NO_SEQ.NEXTVAL FROM DUAL
+    </select>
+
+    <!-- Port từ insert "insertRecPageHAE" (sqlAddRecPageHub.xml) dự án cũ. -->
+    <insert id="insertRecEmployee">
+        INSERT INTO REC_EMPLOYEE
+              (REC_EMPLOYEE_NO, EMP_NAME, CERT_NUMBER, IDCARD_START_DATE, IDCARD_ADDRESS,
+               EMP_BIRTHDAY, EMP_ADDRESS, EMP_TELPHONE, SEX_CODE, NATIONALITY_CODE,
+               MARITAL_STATUS_CODE, FINAL_SCHOOL, FINAL_EDU_CODE, SUBJECT, FINAL_GRAD_DATE,
+               GRADUATION_ACHIEVEMENT, AVERAGE_SCORE, LANGUAGE_ABILITY, WORK_EXPERIENCE, OLD_COMPANY, WORK_DUTY,
+               INTERVIEW_PERIOD, FILE_PATH, FILE_NAME, REC_TYPE, ACTIVITY, CREATE_DATE, CREATED_BY)
+        VALUES
+              (#{rec.recEmployeeNo, jdbcType=VARCHAR},
+               #{rec.empName, jdbcType=VARCHAR},
+               #{rec.certNumber, jdbcType=VARCHAR},
+               #{rec.idcardStartDateDb, jdbcType=VARCHAR},
+               #{rec.idcardAddress, jdbcType=VARCHAR},
+               #{rec.empBirthdayDb, jdbcType=VARCHAR},
+               #{rec.empAddress, jdbcType=VARCHAR},
+               #{rec.empTelphone, jdbcType=VARCHAR},
+               #{rec.sexCode, jdbcType=VARCHAR},
+               #{rec.nationalityCode, jdbcType=VARCHAR},
+               #{rec.maritalStatusCode, jdbcType=VARCHAR},
+               #{rec.finalSchool, jdbcType=VARCHAR},
+               #{rec.finalEduCode, jdbcType=VARCHAR},
+               #{rec.subject, jdbcType=VARCHAR},
+               #{rec.finalGradDate, jdbcType=VARCHAR},
+               #{rec.graduationAchievement, jdbcType=VARCHAR},
+               #{rec.averageScore, jdbcType=VARCHAR},
+               #{rec.languageAbility, jdbcType=VARCHAR},
+               #{rec.workExperience, jdbcType=VARCHAR},
+               #{rec.oldCompany, jdbcType=VARCHAR},
+               #{rec.workDuty, jdbcType=VARCHAR},
+               #{rec.interviewPeriodDb, jdbcType=VARCHAR},
+               #{rec.filePath, jdbcType=VARCHAR},
+               #{rec.fileName, jdbcType=VARCHAR},
+               0,
+               1,
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR})
+    </insert>
+
+    <!--
+      Port từ update "editRecPageHAE" (sqlAddRecPageHub.xml) dự án cũ.
+      Không ghi đè WORK_EXPERIENCE: form HAE không có ô này (bản cũ vô tình set NULL khi sửa).
+    -->
+    <update id="updateRecEmployee">
+        UPDATE REC_EMPLOYEE SET
+               EMP_NAME               = #{rec.empName, jdbcType=VARCHAR},
+               CERT_NUMBER            = #{rec.certNumber, jdbcType=VARCHAR},
+               IDCARD_START_DATE      = #{rec.idcardStartDateDb, jdbcType=VARCHAR},
+               IDCARD_ADDRESS         = #{rec.idcardAddress, jdbcType=VARCHAR},
+               EMP_BIRTHDAY           = #{rec.empBirthdayDb, jdbcType=VARCHAR},
+               EMP_ADDRESS            = #{rec.empAddress, jdbcType=VARCHAR},
+               EMP_TELPHONE           = #{rec.empTelphone, jdbcType=VARCHAR},
+               SEX_CODE               = #{rec.sexCode, jdbcType=VARCHAR},
+               NATIONALITY_CODE       = #{rec.nationalityCode, jdbcType=VARCHAR},
+               MARITAL_STATUS_CODE    = #{rec.maritalStatusCode, jdbcType=VARCHAR},
+               FINAL_SCHOOL           = #{rec.finalSchool, jdbcType=VARCHAR},
+               FINAL_EDU_CODE         = #{rec.finalEduCode, jdbcType=VARCHAR},
+               SUBJECT                = #{rec.subject, jdbcType=VARCHAR},
+               FINAL_GRAD_DATE        = #{rec.finalGradDate, jdbcType=VARCHAR},
+               GRADUATION_ACHIEVEMENT = #{rec.graduationAchievement, jdbcType=VARCHAR},
+               AVERAGE_SCORE          = #{rec.averageScore, jdbcType=VARCHAR},
+               LANGUAGE_ABILITY       = #{rec.languageAbility, jdbcType=VARCHAR},
+               OLD_COMPANY            = #{rec.oldCompany, jdbcType=VARCHAR},
+               WORK_DUTY              = #{rec.workDuty, jdbcType=VARCHAR},
+               INTERVIEW_PERIOD       = #{rec.interviewPeriodDb, jdbcType=VARCHAR},
+               FILE_PATH              = #{rec.filePath, jdbcType=VARCHAR},
+               FILE_NAME              = #{rec.fileName, jdbcType=VARCHAR},
+               UPDATE_DATE            = SYSDATE,
+               UPDATED_BY             = #{adminID, jdbcType=VARCHAR}
+         WHERE REC_EMPLOYEE_NO = #{rec.recEmployeeNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ update "deleteRecPageInfo" (sqlAddRecPageHub.xml) dự án cũ. -->
+    <update id="deactivateRecEmployee">
+        UPDATE REC_EMPLOYEE SET
+               ACTIVITY    = 0,
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR}
+         WHERE REC_EMPLOYEE_NO = #{recEmployeeNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ update "addCVRecPage" (sqlAddRecPageHub.xml) dự án cũ. -->
+    <update id="updateCvByCertNumber">
+        UPDATE REC_EMPLOYEE SET
+               FILE_PATH = #{filePath, jdbcType=VARCHAR},
+               FILE_NAME = #{fileName, jdbcType=VARCHAR}
+         WHERE CERT_NUMBER = #{certNumber, jdbcType=VARCHAR}
+           AND ACTIVITY = 1
+    </update>
+
+    <!-- Port từ update "deleteRecPageList" (sqlAddRecPageHub.xml) dự án cũ. -->
+    <delete id="deleteEmptyRecEmployee">
+        DELETE FROM REC_EMPLOYEE WHERE EMP_NAME IS NULL
+    </delete>
+
+    <!-- ═══════════════════ resumeSelection ═══════════════════ -->
+
+    <!-- Port từ select "getResumeInfoList" (sqlResumeSelection.xml) dự án cũ. -->
+    <select id="selectResumeSelectionList" resultMap="RecEmployeeResultMap">
+        SELECT RE.REC_EMPLOYEE_NO,
+               RE.EMP_NAME,
+               RE.CERT_NUMBER,
+               RE.EMP_TELPHONE,
+               RE.EMP_ADDRESS,
+               GET_GLOBAL_NAME(RE.SEX_CODE, #{lang, jdbcType=VARCHAR}) AS SEX_NAME,
+               GET_GLOBAL_NAME(RE.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME,
+               RE.FINAL_SCHOOL,
+               GET_GLOBAL_NAME(RE.FINAL_EDU_CODE, #{lang, jdbcType=VARCHAR}) AS FINAL_EDU_NAME,
+               GET_GLOBAL_NAME(RE.POST_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS POST_TYPE_NAME,
+               RI.FINAL_CONFIRM,
+               RE.WORK_EXPERIENCE,
+               TRUNC((SYSDATE - TO_DATE(RE.EMP_BIRTHDAY, 'YYYY.MM.DD')) / 365, 0) AS AGE,
+               RE.REC_TYPE,
+               RE.FILE_PATH,
+               RE.FILE_NAME
+          FROM REC_EMPLOYEE RE, REC_INTERVIEW RI
+         WHERE RE.REC_EMPLOYEE_NO = RI.REC_EMPLOYEE_NO(+)
+           AND RE.ACTIVITY = 1
+        <if test="key != null and key != ''">
+           AND <include refid="nameFilter"/>
+        </if>
+        <if test="postTypeCode != null and postTypeCode != ''">
+           AND RE.POST_TYPE_CODE = #{postTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="certNumber != null and certNumber != ''">
+           AND RE.CERT_NUMBER LIKE '%' || #{certNumber, jdbcType=VARCHAR} || '%'
+        </if>
+        <if test="empTelphone != null and empTelphone != ''">
+           AND RE.EMP_TELPHONE LIKE '%' || #{empTelphone, jdbcType=VARCHAR} || '%'
+        </if>
+        <if test="finalEduCode != null and finalEduCode != ''">
+           AND RE.FINAL_EDU_CODE = #{finalEduCode, jdbcType=VARCHAR}
+        </if>
+        <if test="type != null and type != ''">
+           AND RE.REC_TYPE = #{type, jdbcType=VARCHAR}
+        </if>
+        <if test="startAverageScore != null and startAverageScore != '' and endAverageScore != null and endAverageScore != ''">
+           AND RE.AVERAGE_SCORE BETWEEN #{startAverageScore, jdbcType=VARCHAR} AND #{endAverageScore, jdbcType=VARCHAR}
+        </if>
+        <if test="graduationAchievement != null and graduationAchievement != ''">
+           AND RE.GRADUATION_ACHIEVEMENT = #{graduationAchievement, jdbcType=VARCHAR}
+        </if>
+        <if test="languageAbility != null and languageAbility != ''">
+           AND RE.LANGUAGE_ABILITY = #{languageAbility, jdbcType=VARCHAR}
+        </if>
+        <if test="concount != null and concount != ''">
+            <choose>
+                <when test="eqOrMore == '1'.toString()">
+           AND RE.WORK_EXPERIENCE &gt;= #{concount, jdbcType=VARCHAR}
+                </when>
+                <otherwise>
+           AND RE.WORK_EXPERIENCE = #{concount, jdbcType=VARCHAR}
+                </otherwise>
+            </choose>
+        </if>
+        <if test="mianyn == '14894'.toString()">
+           AND RI.FINAL_CONFIRM IS NULL
+        </if>
+        <if test="mianyn == '14893'.toString()">
+           AND RI.FINAL_CONFIRM IS NOT NULL
+        </if>
+        <if test="interview != null and interview != ''">
+           AND RI.FINAL_CONFIRM = #{interview, jdbcType=VARCHAR}
+        </if>
+         ORDER BY RI.REC_INTERVIEW_NO
+    </select>
+
+    <!-- Port từ update "updateResumeInfoForUpdate" (sqlResumeSelection.xml) dự án cũ. -->
+    <update id="updateRecType">
+        UPDATE REC_EMPLOYEE RE
+           SET RE.REC_TYPE    = #{recType, jdbcType=VARCHAR},
+               RE.UPDATE_DATE = SYSDATE,
+               RE.UPDATED_BY  = #{adminID, jdbcType=VARCHAR}
+         WHERE RE.REC_EMPLOYEE_NO = #{recEmployeeNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- ═══════════════════ resumeSearch ═══════════════════ -->
+
+    <!-- Port từ select "getResumeInfoList" (sqlResumeSearch.xml, namespace hrm) dự án cũ. -->
+    <select id="selectResumeSearchList" resultMap="RecEmployeeResultMap">
+        SELECT RE.REC_EMPLOYEE_NO,
+               RI.REC_INTERVIEW_NO,
+               RE.EMP_NAME,
+               RE.CERT_NUMBER,
+               RE.EMP_TELPHONE,
+               RE.EMP_ADDRESS,
+               GET_GLOBAL_NAME(RE.SEX_CODE, #{lang, jdbcType=VARCHAR}) AS SEX_NAME,
+               GET_GLOBAL_NAME(RE.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME,
+               RE.FINAL_SCHOOL,
+               GET_GLOBAL_NAME(RE.FINAL_EDU_CODE, #{lang, jdbcType=VARCHAR}) AS FINAL_EDU_NAME,
+               GET_GLOBAL_NAME(RE.POST_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS POST_TYPE_NAME,
+               RI.FINAL_CONFIRM,
+               RE.WORK_EXPERIENCE,
+               RE.OLD_COMPANY,
+               TO_CHAR(TO_DATE(RE.INTERVIEW_PERIOD, 'YYYY/MM/DD'), 'DD/MM/YYYY') AS INTERVIEW_PERIOD,
+               TRUNC((SYSDATE - TO_DATE(RE.EMP_BIRTHDAY, 'YYYY.MM.DD')) / 365, 0) AS AGE,
+               RE.REC_TYPE,
+               TO_CHAR(RE.CREATE_DATE, 'DD/MM/YYYY') AS CREATE_DATE
+          FROM REC_EMPLOYEE RE, REC_INTERVIEW RI
+         WHERE RE.REC_EMPLOYEE_NO = RI.REC_EMPLOYEE_NO(+)
+           AND RE.ACTIVITY = 1
+        <if test="key != null and key != ''">
+           AND <include refid="nameFilter"/>
+        </if>
+        <if test="postTypeCode != null and postTypeCode != ''">
+           AND RE.POST_TYPE_CODE = #{postTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="finalEduCode != null and finalEduCode != ''">
+           AND RE.FINAL_EDU_CODE = #{finalEduCode, jdbcType=VARCHAR}
+        </if>
+        <if test="type != null and type != ''">
+           AND RE.REC_TYPE = #{type, jdbcType=VARCHAR}
+        </if>
+        <if test="concount != null and concount != ''">
+            <choose>
+                <when test="eqOrMore == '1'.toString()">
+           AND RE.WORK_EXPERIENCE &gt;= #{concount, jdbcType=VARCHAR}
+                </when>
+                <otherwise>
+           AND RE.WORK_EXPERIENCE = #{concount, jdbcType=VARCHAR}
+                </otherwise>
+            </choose>
+        </if>
+        <if test="interview != null and interview != ''">
+           AND RI.FINAL_CONFIRM = #{interview, jdbcType=VARCHAR}
+        </if>
+        <if test="oldCompany != null and oldCompany != ''">
+           AND CONVERTTOUNSIGN(UPPER(RE.OLD_COMPANY)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{oldCompany, jdbcType=VARCHAR})) || '%'
+        </if>
+        <if test="empTelphone != null and empTelphone != ''">
+           AND RE.EMP_TELPHONE LIKE '%' || #{empTelphone, jdbcType=VARCHAR} || '%'
+        </if>
+        <if test="interviewPeriod != null and interviewPeriod != ''">
+           AND TO_DATE(RE.INTERVIEW_PERIOD, 'YYYY/MM/DD') &gt;= TO_DATE(#{interviewPeriod, jdbcType=VARCHAR}, 'YYYY/MM/DD')
+        </if>
+         ORDER BY RI.REC_INTERVIEW_NO DESC
+    </select>
+
+    <!-- ═══════════════════ interviewSchedule ═══════════════════ -->
+
+    <!-- Port từ select "getInterviewScheduleList" (sqlInterviewSchedule.xml) dự án cũ. -->
+    <select id="selectInterviewScheduleList" resultMap="RecEmployeeResultMap">
+        SELECT RE.REC_EMPLOYEE_NO,
+               RE.EMP_NAME,
+               RE.CERT_NUMBER,
+               RE.EMP_TELPHONE,
+               RE.EMP_ADDRESS,
+               GET_GLOBAL_NAME(RE.SEX_CODE, #{lang, jdbcType=VARCHAR}) AS SEX_NAME,
+               GET_GLOBAL_NAME(RE.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME,
+               FLOOR(MONTHS_BETWEEN(SYSDATE, TO_DATE(RE.EMP_BIRTHDAY, 'YYYY/MM/DD')) / 12) AS AGE,
+               RE.FINAL_SCHOOL,
+               GET_GLOBAL_NAME(RE.FINAL_EDU_CODE, #{lang, jdbcType=VARCHAR}) AS FINAL_EDU_NAME,
+               GET_GLOBAL_NAME(RE.POST_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS POST_TYPE_NAME,
+               RE.REC_TYPE,
+               TO_CHAR(RE.INTERVIEW_TIME, 'DD/MM/YYYY HH24:MI') AS INTERVIEW_TIME,
+               RE.INTERVIEW_ADDRESS,
+               TO_CHAR(RE.CREATE_DATE, 'DD/MM/YYYY') AS CREATE_DATE
+          FROM REC_EMPLOYEE RE
+         WHERE RE.ACTIVITY = 1
+           AND RE.REC_TYPE = 1
+        <if test="key != null and key != ''">
+           AND <include refid="nameFilter"/>
+        </if>
+        <if test="postTypeCode != null and postTypeCode != ''">
+           AND RE.POST_TYPE_CODE = #{postTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="finalEduCode != null and finalEduCode != ''">
+           AND RE.FINAL_EDU_CODE = #{finalEduCode, jdbcType=VARCHAR}
+        </if>
+         ORDER BY RE.CREATE_DATE DESC
+    </select>
+
+    <!--
+      Tìm người phỏng vấn theo mã NV / họ tên - port từ select "getPersonCntByEmpid" (sqlAffirm.xml)
+      + popup /ar/attendanceMintenance/viewAddAffirmList (isEmployeement=1) dự án cũ.
+    -->
+    <select id="searchInterviewer" resultMap="RecInterviewerResultMap">
+        SELECT *
+          FROM (SELECT HE.PERSON_ID,
+                       HE.EMPID,
+                       HE.LOCAL_NAME,
+                       GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
+                       GET_GLOBAL_NAME(HE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
+                       P.OFFICE_PHONE
+                  FROM HR_EMPLOYEE HE, HR_PERSONAL_INFO P
+                 WHERE HE.PERSON_ID = P.PERSON_ID(+)
+                   AND HE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                   AND HE.EMP_OFFICE &lt;&gt; '15120'
+                <if test="keyword != null and keyword != ''">
+                   AND (UPPER(HE.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                        OR CONVERTTOUNSIGN(UPPER(HE.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+                </if>
+                 ORDER BY HE.EMPID)
+         WHERE ROWNUM &lt;= 30
+    </select>
+
+    <!-- Port từ select "getRecInterViewSeq" (sqlInterviewSchedule.xml) dự án cũ. -->
+    <select id="nextRecInterviewNo" resultType="String">
+        SELECT REC_INTERVIEW_NO_SEQ.NEXTVAL FROM DUAL
+    </select>
+
+    <!-- Port từ insert "insertRecInterView" (sqlInterviewSchedule.xml) dự án cũ. -->
+    <insert id="insertRecInterview">
+        INSERT INTO REC_INTERVIEW
+              (REC_INTERVIEW_NO, REC_EMPLOYEE_NO, CREATE_DATE, CREATED_BY)
+        VALUES
+              (#{recInterviewNo, jdbcType=VARCHAR},
+               #{recEmployeeNo, jdbcType=VARCHAR},
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR})
+    </insert>
+
+    <!-- Port từ insert "addRecAffirmInfo" (sqlInterviewSchedule.xml) dự án cũ. -->
+    <insert id="insertRecAffirm">
+        INSERT INTO REC_AFFIRM
+              (REC_AFFIRM_NO, REC_INTERVIEW_NO, AFFIRM_LEVEL, AFFIRMOR_ID, CREATE_DATE, CREATED_BY)
+        VALUES
+              (REC_AFFIRM_NO_SEQ.NEXTVAL,
+               #{recInterviewNo, jdbcType=VARCHAR},
+               #{affirmLevel, jdbcType=INTEGER},
+               #{affirmorId, jdbcType=VARCHAR},
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR})
+    </insert>
+
+    <!-- Port từ update "updateRecPageFlag" (sqlInterviewSchedule.xml) dự án cũ. -->
+    <update id="updateRecScheduleFlag">
+        UPDATE REC_EMPLOYEE SET
+               INTERVIEW_TIME    = TO_DATE(#{interviewTime, jdbcType=VARCHAR}, 'DD/MM/YYYY HH24:MI'),
+               INTERVIEW_ADDRESS = #{interviewAddress, jdbcType=VARCHAR},
+               REC_TYPE          = 3
+         WHERE REC_EMPLOYEE_NO = #{recEmployeeNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- ═══════════════════ interviewProcess ═══════════════════ -->
+
+    <!-- Port từ select "getReadyToInterviewInfoList" (sqlInterviewProcess.xml) dự án cũ. -->
+    <select id="selectInterviewProcessList" resultMap="RecEmployeeResultMap">
+        SELECT RI.REC_INTERVIEW_NO,
+               RA.REC_AFFIRM_NO,
+               RE.EMP_NAME,
+               RE.REC_EMPLOYEE_NO,
+               RE.FINAL_SCHOOL,
+               GET_GLOBAL_NAME(RE.FINAL_EDU_CODE, #{lang, jdbcType=VARCHAR}) AS FINAL_EDU_NAME,
+               GET_GLOBAL_NAME(RE.POST_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS POST_TYPE_NAME,
+               GET_GLOBAL_NAME(RE.SEX_CODE, #{lang, jdbcType=VARCHAR}) AS SEX_NAME,
+               FLOOR(MONTHS_BETWEEN(SYSDATE, TO_DATE(RE.EMP_BIRTHDAY, 'YYYY/MM/DD')) / 12) AS AGE,
+               GET_GLOBAL_NAME(RE.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME,
+               RE.EMP_TELPHONE,
+               RI.INTERVIEW_STATUS,
+               RA.SCORE,
+               RA.AFFIRM_FLAG,
+               RA.AFFIRM_REMARK
+          FROM REC_INTERVIEW RI, REC_EMPLOYEE RE, REC_AFFIRM RA
+         WHERE RI.REC_EMPLOYEE_NO = RE.REC_EMPLOYEE_NO
+           AND RI.REC_INTERVIEW_NO = RA.REC_INTERVIEW_NO
+           AND RA.AFFIRMOR_ID = #{adminID, jdbcType=VARCHAR}
+        <if test="key != null and key != ''">
+           AND <include refid="nameFilter"/>
+        </if>
+        <if test="postTypeCode != null and postTypeCode != ''">
+           AND RE.POST_TYPE_CODE = #{postTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="finalEduCode != null and finalEduCode != ''">
+           AND RE.FINAL_EDU_CODE = #{finalEduCode, jdbcType=VARCHAR}
+        </if>
+        <choose>
+            <when test="interStatus != null and interStatus != '' and interStatus != '0'.toString()">
+           AND RI.INTERVIEW_STATUS = #{interStatus, jdbcType=VARCHAR}
+           AND RI.REC_INTERVIEW_NO IN (SELECT RECA.REC_INTERVIEW_NO
+                                         FROM REC_AFFIRM RECA
+                                        WHERE RECA.AFFIRMOR_ID = #{adminID, jdbcType=VARCHAR}
+                                        GROUP BY RECA.REC_INTERVIEW_NO)
+            </when>
+            <otherwise>
+           AND RA.REC_AFFIRM_NO IN (SELECT RAT.REC_AFFIRM_NO
+                                      FROM REC_AFFIRM RAT
+                                     WHERE RAT.AFFIRMOR_ID = #{adminID, jdbcType=VARCHAR}
+                                       AND RAT.AFFIRM_FLAG = 0)
+            </otherwise>
+        </choose>
+         ORDER BY RI.REC_INTERVIEW_NO DESC
+    </select>
+
+    <!-- Port từ select "getInterviewAffirmList" (sqlInterviewProcess.xml) dự án cũ. -->
+    <select id="selectInterviewAffirmList" resultMap="RecInterviewerResultMap">
+        SELECT HRE.PERSON_ID,
+               HRE.EMPID,
+               HRE.LOCAL_NAME,
+               GET_DEPT_NAME(HRE.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
+               GET_GLOBAL_NAME(HRE.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) AS POST_GRADE_NAME,
+               RA.AFFIRM_LEVEL,
+               RA.AFFIRM_FLAG,
+               RA.SCORE,
+               RA.AFFIRM_REMARK
+          FROM REC_AFFIRM RA, HR_EMPLOYEE HRE, REC_INTERVIEW RI
+         WHERE RA.AFFIRMOR_ID = HRE.PERSON_ID
+           AND RA.REC_INTERVIEW_NO = RI.REC_INTERVIEW_NO
+           AND RA.REC_INTERVIEW_NO = #{recInterviewNo, jdbcType=VARCHAR}
+         ORDER BY RA.AFFIRM_LEVEL
+    </select>
+
+    <!--
+      Port từ update "interviewProcessApproval" (sqlInterviewProcess.xml) dự án cũ.
+      Thêm điều kiện chỉ cập nhật phiếu của chính người đăng nhập và đang chờ duyệt (AFFIRM_FLAG = 0).
+    -->
+    <update id="updateAffirm">
+        UPDATE REC_AFFIRM
+           SET AFFIRM_FLAG   = #{affirmFlag, jdbcType=VARCHAR},
+               AFFIRM_REMARK = #{remark, jdbcType=VARCHAR},
+               SCORE         = #{score, jdbcType=VARCHAR},
+               UPDATE_DATE   = SYSDATE,
+               UPDATED_BY    = #{adminID, jdbcType=VARCHAR}
+         WHERE REC_AFFIRM_NO = #{recAffirmNo, jdbcType=VARCHAR}
+           AND AFFIRMOR_ID = #{adminID, jdbcType=VARCHAR}
+           AND AFFIRM_FLAG = 0
+    </update>
+
+    <!-- Port từ select "isMaxAffirmLevel" (sqlInterviewProcess.xml) dự án cũ. -->
+    <select id="isMaxAffirmLevel" resultType="Integer">
+        SELECT 1
+          FROM REC_AFFIRM RA
+         WHERE RA.AFFIRMOR_ID = #{adminID, jdbcType=VARCHAR}
+           AND RA.AFFIRM_FLAG &lt;&gt; 0
+           AND RA.REC_INTERVIEW_NO = #{recInterviewNo, jdbcType=VARCHAR}
+           AND RA.AFFIRM_LEVEL = (SELECT MAX(RECA.AFFIRM_LEVEL)
+                                    FROM REC_INTERVIEW RI, REC_AFFIRM RECA
+                                   WHERE RI.REC_INTERVIEW_NO = RECA.REC_INTERVIEW_NO
+                                     AND RI.INTERVIEW_STATUS = 0
+                                     AND RI.REC_INTERVIEW_NO = #{recInterviewNo, jdbcType=VARCHAR}
+                                     AND RI.ACTIVITY = 1)
+           AND ROWNUM = 1
+    </select>
+
+    <!-- Port từ update "updateFinalApprovalStatus" (sqlInterviewProcess.xml) dự án cũ. -->
+    <update id="updateInterviewStatus">
+        UPDATE REC_INTERVIEW
+           SET INTERVIEW_STATUS = #{affirmFlag, jdbcType=VARCHAR},
+               UPDATE_DATE      = SYSDATE,
+               UPDATED_BY       = #{adminID, jdbcType=VARCHAR}
+         WHERE REC_INTERVIEW_NO = #{recInterviewNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- ═══════════════════ recHrConfirm ═══════════════════ -->
+
+    <!-- Port từ select "getReadyToHrConfirmInfoList" (sqlRecHrConfirm.xml) dự án cũ. -->
+    <select id="selectHrConfirmList" resultMap="RecEmployeeResultMap">
+        SELECT RI.REC_INTERVIEW_NO,
+               RE.EMP_NAME,
+               RE.REC_EMPLOYEE_NO,
+               RE.FINAL_SCHOOL,
+               GET_GLOBAL_NAME(RE.FINAL_EDU_CODE, #{lang, jdbcType=VARCHAR}) AS FINAL_EDU_NAME,
+               GET_GLOBAL_NAME(RE.POST_TYPE_CODE, #{lang, jdbcType=VARCHAR}) AS POST_TYPE_NAME,
+               GET_GLOBAL_NAME(RE.SEX_CODE, #{lang, jdbcType=VARCHAR}) AS SEX_NAME,
+               FLOOR(MONTHS_BETWEEN(SYSDATE, TO_DATE(RE.EMP_BIRTHDAY, 'YYYY/MM/DD')) / 12) AS AGE,
+               GET_GLOBAL_NAME(RE.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) AS NATIONALITY_NAME,
+               RE.EMP_TELPHONE,
+               RI.FINAL_CONFIRM,
+               RI.FINAL_REMARK,
+               RA.AFFIRM_REMARK, <!-- Bổ sung: JSP cũ có cột "Ý kiến phỏng vấn" nhưng SQL cũ không select. -->
+               AVG_SCORE.SCORE
+          FROM REC_INTERVIEW RI,
+               REC_EMPLOYEE RE,
+               REC_AFFIRM RA,
+               (SELECT RA2.REC_INTERVIEW_NO, AVG(RA2.SCORE) AS SCORE
+                  FROM REC_AFFIRM RA2
+                 GROUP BY RA2.REC_INTERVIEW_NO) AVG_SCORE
+         WHERE RI.REC_EMPLOYEE_NO = RE.REC_EMPLOYEE_NO
+           AND RA.REC_INTERVIEW_NO = RI.REC_INTERVIEW_NO
+           AND AVG_SCORE.REC_INTERVIEW_NO = RA.REC_INTERVIEW_NO
+           AND RA.AFFIRM_LEVEL = 1
+           AND RI.FINAL_CONFIRM = #{finalConfirm, jdbcType=VARCHAR}
+        <if test="key != null and key != ''">
+           AND <include refid="nameFilter"/>
+        </if>
+        <if test="postTypeCode != null and postTypeCode != ''">
+           AND RE.POST_TYPE_CODE = #{postTypeCode, jdbcType=VARCHAR}
+        </if>
+        <if test="finalEduCode != null and finalEduCode != ''">
+           AND RE.FINAL_EDU_CODE = #{finalEduCode, jdbcType=VARCHAR}
+        </if>
+         ORDER BY RI.REC_INTERVIEW_NO DESC
+    </select>
+
+    <!--
+      Port từ update "updateFinalConfirmStatus" (sqlRecHrConfirm.xml) dự án cũ.
+      Thêm điều kiện FINAL_CONFIRM = 0 để không xác nhận 2 lần (tránh tạo trùng nhân viên).
+    -->
+    <update id="updateFinalConfirm">
+        UPDATE REC_INTERVIEW
+           SET FINAL_CONFIRM = #{affirmFlag, jdbcType=VARCHAR},
+               FINAL_REMARK  = #{remark, jdbcType=VARCHAR},
+               UPDATE_DATE   = SYSDATE,
+               UPDATED_BY    = #{adminID, jdbcType=VARCHAR}
+         WHERE REC_INTERVIEW_NO = #{recInterviewNo, jdbcType=VARCHAR}
+           AND NVL(FINAL_CONFIRM, 0) = 0
+    </update>
+
+    <!-- Port từ procedure "getEmpId" (sqlRecruitManage.xml, namespace recruit.manage) dự án cũ. -->
+    <update id="callGetEmpNo" statementType="CALLABLE" parameterType="java.util.Map">
+        {call PKG_RECRUIT_MANAGE.HR_GET_EMP_NO(
+            #{cpnyId, jdbcType=VARCHAR, mode=IN},
+            #{dateStarted, jdbcType=VARCHAR, mode=IN},
+            #{empType, jdbcType=VARCHAR, mode=IN},
+            #{postFamily, jdbcType=VARCHAR, mode=IN},
+            #{workArea, jdbcType=VARCHAR, mode=IN},
+            #{message, jdbcType=VARCHAR, mode=OUT}
+        )}
+    </update>
+
+    <!-- Port từ select "getPersonIDSeq" (sqlRecHrConfirm.xml) dự án cũ. -->
+    <select id="nextPersonId" resultType="String">
+        SELECT HR_PERSON_ID_SEQ.NEXTVAL FROM DUAL
+    </select>
+
+    <!-- Port từ insert "addEmployeeInfo" (sqlRecHrConfirm.xml) dự án cũ. -->
+    <insert id="insertEmployeeRecruit">
+        INSERT INTO HR_EMPLOYEE_RECRUIT
+              (PERSON_ID, CPNY_ID, EMPID, ACTIVITY, DATA_SOURCES,
+               CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        VALUES
+              (#{personId, jdbcType=VARCHAR},
+               #{cpnyId, jdbcType=VARCHAR},
+               #{empid, jdbcType=VARCHAR},
+               0,
+               0,
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR},
+               #{adminIP, jdbcType=VARCHAR},
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR},
+               #{adminIP, jdbcType=VARCHAR})
+    </insert>
+
+    <!-- Port từ update "updateEmployeeInfo" (sqlRecHrConfirm.xml) dự án cũ. -->
+    <update id="updateEmployeeRecruitFromRec">
+        UPDATE HR_EMPLOYEE_RECRUIT
+           SET (LOCAL_NAME, JOIN_TYPE, IDCARD_NO, SEXCODE, NATIONALITY_CODE, DOB, COMPANY_PHONE,
+                ADDRESS_CONTENT, EMAIL, IDCARD_START_DATE, ISSUING_AUTHORITY, MARITAL_STATUS_CODE,
+                GRADUATION_ACHIEVEMENT, AVERAGE_SCORE, LANGUAGE_ABILITY) =
+               (SELECT RE.EMP_NAME,
+                       '400429',
+                       RE.CERT_NUMBER,
+                       RE.SEX_CODE,
+                       RE.NATIONALITY_CODE,
+                       TO_CHAR(TO_DATE(RE.EMP_BIRTHDAY, 'YYYY/MM/DD'), 'DD/MM/YYYY'),
+                       RE.EMP_TELPHONE,
+                       RE.EMP_ADDRESS,
+                       RE.EMP_EMAIL,
+                       TO_CHAR(TO_DATE(RE.IDCARD_START_DATE, 'YYYY/MM/DD'), 'DD/MM/YYYY'),
+                       RE.IDCARD_ADDRESS,
+                       RE.MARITAL_STATUS_CODE,
+                       RE.GRADUATION_ACHIEVEMENT,
+                       RE.AVERAGE_SCORE,
+                       RE.LANGUAGE_ABILITY
+                  FROM REC_INTERVIEW RI, REC_EMPLOYEE RE
+                 WHERE RI.REC_EMPLOYEE_NO = RE.REC_EMPLOYEE_NO
+                   AND RI.FINAL_CONFIRM = '1'
+                   AND RI.REC_INTERVIEW_NO = #{recInterviewNo, jdbcType=VARCHAR})
+         WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ insert "addEducationInfo" (sqlRecHrConfirm.xml) dự án cũ. -->
+    <insert id="insertEducationRecruit">
+        INSERT INTO HR_EDUCATION_RECRUIT
+              (SEQ, PERSON_ID, CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        VALUES
+              (HR_EDU_SEQ.NEXTVAL,
+               #{personId, jdbcType=VARCHAR},
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR},
+               #{adminIP, jdbcType=VARCHAR},
+               SYSDATE,
+               #{adminID, jdbcType=VARCHAR},
+               #{adminIP, jdbcType=VARCHAR})
+    </insert>
+
+    <!--
+      Port từ update "updateEducationInfo" (sqlRecHrConfirm.xml) dự án cũ.
+      FINAL_GRAD_DATE được nhập dạng MM/YYYY (bản cũ TO_DATE(...,'DD/MM/YYYY') làm lỗi ORA-01843)
+      nên giữ nguyên nếu đã đúng MM/YYYY, chỉ đổi khi là DD/MM/YYYY.
+    -->
+    <update id="updateEducationRecruitFromRec">
+        UPDATE HR_EDUCATION_RECRUIT
+           SET (FINAL_DEGREE_WHETHER, INSTITUTION_NAME, DEGREE_CODE, END_DATE, SUBJECT) =
+               (SELECT 'Y',
+                       RE.FINAL_SCHOOL,
+                       RE.FINAL_EDU_CODE,
+                       CASE
+                           WHEN REGEXP_LIKE(RE.FINAL_GRAD_DATE, '^[0-9]{2}/[0-9]{4}$') THEN RE.FINAL_GRAD_DATE
+                           WHEN REGEXP_LIKE(RE.FINAL_GRAD_DATE, '^[0-9]{2}/[0-9]{2}/[0-9]{4}$')
+                               THEN TO_CHAR(TO_DATE(RE.FINAL_GRAD_DATE, 'DD/MM/YYYY'), 'MM/YYYY')
+                           ELSE NULL
+                       END,
+                       RE.SUBJECT
+                  FROM REC_INTERVIEW RI, REC_EMPLOYEE RE
+                 WHERE RI.REC_EMPLOYEE_NO = RE.REC_EMPLOYEE_NO
+                   AND RI.FINAL_CONFIRM = '1'
+                   AND RI.REC_INTERVIEW_NO = #{recInterviewNo, jdbcType=VARCHAR})
+         WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}
+    </update>
+</mapper>

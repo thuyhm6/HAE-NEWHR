@@ -62,7 +62,11 @@ public class EssLeaveApplyController {
             @RequestParam(required = false) String toDate,
             @RequestParam(required = false) String affirmFlag,
             @RequestParam(required = false) String confirmFlag,
-            @RequestParam(required = false) String leaveTypeCode) {
+            @RequestParam(required = false) String leaveTypeCode,
+            @RequestParam(required = false) String deptNo,
+            @RequestParam(required = false) String postFamily,
+            @RequestParam(required = false) String shiftNo,
+            @RequestParam(required = false) String cancelFlag) {
         EssLeaveApplyDto dto = new EssLeaveApplyDto();
         dto.setEmpId(empId);
         dto.setLocalName(localName);
@@ -72,6 +76,10 @@ public class EssLeaveApplyController {
         dto.setAffirmFlag(affirmFlag);
         dto.setConfirmFlag(confirmFlag);
         dto.setLeaveTypeCode(leaveTypeCode);
+        dto.setDeptNo(deptNo);
+        dto.setPostFamily(postFamily);
+        dto.setShiftNo(shiftNo);
+        dto.setCancelFlag(cancelFlag);
         return ResponseEntity.ok(service.getList(dto));
     }
 
@@ -193,6 +201,47 @@ public class EssLeaveApplyController {
             log.error("Failed to cancel leave application applyNo={}", params != null ? params.get("applyNo") : null, e);
             response.put("success", false);
             response.put("error", e.getMessage() != null && !e.getMessage().trim().isEmpty() ? e.getMessage() : "Lỗi hệ thống khi hủy đơn nghỉ phép.");
+        }
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Nút "Xóa" màn viewApplyAttManagentByAnyApproverList - port delAttendanceApplyInfoForBatch dự án cũ.
+     * Body: { "applyNos": ["..", ".."] }
+     */
+    @PostMapping("/api/leaveApply/deleteBatch")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> deleteLeaveApplyBatch(@RequestBody Map<String, Object> params) {
+        Map<String, Object> response = new HashMap<>();
+        List<String> applyNos = new java.util.ArrayList<>();
+        Object raw = params != null ? params.get("applyNos") : null;
+        if (raw instanceof List) {
+            for (Object o : (List<?>) raw) {
+                if (o != null && !String.valueOf(o).trim().isEmpty()) {
+                    applyNos.add(String.valueOf(o).trim());
+                }
+            }
+        }
+        if (applyNos.isEmpty()) {
+            response.put("success", false);
+            response.put("messageKey", "alert.message.ess.affirmApply.chooseApplyRecordFirstForBatch");
+            return ResponseEntity.ok(response);
+        }
+        try {
+            service.deleteLeaveApplyBatch(applyNos);
+            response.put("success", true);
+            response.put("messageKey", "alert.message.delete_success");
+        } catch (Exception e) {
+            log.error("Failed to delete leave applications {}", applyNos, e);
+            response.put("success", false);
+            response.put("messageKey", "alert.message.delete_fail");
+            response.put("message", e.getMessage());
+        }
+        // Hủy đơn chờ duyệt trên EagleOffice (best-effort, giống bản cũ).
+        try {
+            mailSendApprovalManager.cancelMailApprovalInfo(applyNos);
+        } catch (Exception mailEx) {
+            log.warn("EagleOffice cancel failed for {}: {}", applyNos, mailEx.getMessage());
         }
         return ResponseEntity.ok(response);
     }

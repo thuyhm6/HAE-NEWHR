@@ -23,6 +23,12 @@ export interface AttBatchRow {
   createDate?: string;
   updatedBy?: string;
   updateDate?: string;
+  applyDate?: string;
+  totVacCnt?: string;
+  remainVacCnt?: string;
+  affirmFlagName?: string;
+  confirmFlag?: string;
+  leaveTypeName?: string;
 }
 
 export interface AttBatchFilter {
@@ -32,6 +38,11 @@ export interface AttBatchFilter {
   affirmFlag?: string;
   confirmFlag?: string;
   leaveTypeCode?: string;
+  deptNo?: string;
+  postFamily?: string;
+  shiftNo?: string;
+  /** '1' = bỏ đơn đã hủy. */
+  cancelFlag?: string;
 }
 
 export interface EmpDefaultInfo {
@@ -69,6 +80,7 @@ export interface SaveResponse {
   success: boolean;
   message?: string;
   error?: string;
+  messageKey?: string;
 }
 
 export interface ImportResponse {
@@ -83,6 +95,7 @@ const EMP_DEFAULT_INFO_URL = '/ar/attendanceMintenance/api/leaveApply/empDefault
 const SAVE_URL = '/ar/attendanceMintenance/api/leaveApply/save';
 const RESUBMIT_URL = '/ar/attendanceMintenance/api/leaveApply/resubmit';
 const CANCEL_URL = '/ar/attendanceMintenance/api/leaveApply/cancel';
+const DELETE_BATCH_URL = '/ar/attendanceMintenance/api/leaveApply/deleteBatch';
 const IMPORT_URL = '/sy/excel/api/importTemplate';
 export const IMPORT_TEMPLATE_NAME = 'AttendanceApply_add_Template';
 export const DOWNLOAD_TEMPLATE_URL = `/sy/excel/api/downloadTemplate?templateName=${IMPORT_TEMPLATE_NAME}`;
@@ -126,6 +139,11 @@ export class ApplyAttBatchService {
 
   cancel(applyNo: string | number): Promise<SaveResponse> {
     return firstValueFrom(this.http.post<SaveResponse>(CANCEL_URL, { applyNo }));
+  }
+
+  /** Nút "Xóa" - port delAttendanceApplyInfoForBatch (xóa mềm + hủy phê duyệt). */
+  deleteBatch(applyNos: (string | number)[]): Promise<SaveResponse> {
+    return firstValueFrom(this.http.post<SaveResponse>(DELETE_BATCH_URL, { applyNos: applyNos.map(String) }));
   }
 
   importTemplate(file: File): Promise<ImportResponse> {

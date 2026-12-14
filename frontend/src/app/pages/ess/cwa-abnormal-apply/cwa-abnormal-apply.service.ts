@@ -21,12 +21,6 @@ export interface CwaAbnormalRow {
   lockYn?: string;
 }
 
-export interface MyInfo {
-  personId?: string;
-  localName?: string;
-  empId?: string;
-}
-
 export interface ApproverRow {
   affirmLevel?: string | number;
   empId?: string;
@@ -52,7 +46,6 @@ export interface CwaApplyResponse {
 }
 
 const LIST_URL = '/ess/infoApply/api/myCwaAbnormal/list';
-const MY_INFO_URL = '/ess/empinfo/api/personalInfo/myInfo';
 const APPROVERS_URL = '/ar/attendanceMintenance/api/leaveApply/approvers';
 const APPLY_URL = '/ess/infoApplyAttendance/api/attendanceEx/apply';
 
@@ -78,10 +71,6 @@ export class CwaAbnormalApplyService {
 
   getList(startDate: string, endDate: string): Promise<CwaAbnormalRow[]> {
     return firstValueFrom(this.http.get<CwaAbnormalRow[]>(LIST_URL, { params: { startDate, endDate } }));
-  }
-
-  getMyInfo(): Promise<MyInfo> {
-    return firstValueFrom(this.http.get<MyInfo>(MY_INFO_URL));
   }
 
   getApprovers(personId: string): Promise<ApproverRow[]> {

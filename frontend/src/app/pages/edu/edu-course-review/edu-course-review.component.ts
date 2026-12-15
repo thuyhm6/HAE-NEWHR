@@ -31,6 +31,7 @@ import { eduClassUnitLabel, eduCourseTitle } from '../shared/edu-labels';
 import { EduSyllabusModalComponent } from '../shared/edu-syllabus-modal/edu-syllabus-modal.component';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 /** maker = Phê duyệt (courseMaker), confirm = Xác nhận (courseConfirm) */
 export type EduCourseReviewMode = 'maker' | 'confirm';
 
@@ -52,6 +53,7 @@ interface ErvOption {
   selector: 'app-edu-course-review',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

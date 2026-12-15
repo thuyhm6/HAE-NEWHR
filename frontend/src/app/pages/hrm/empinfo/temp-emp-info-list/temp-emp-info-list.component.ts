@@ -1,37 +1,77 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
-import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
+import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
+import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
+import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
-import { NzTagModule } from 'ng-zorro-antd/tag';
+import { NzTableModule } from 'ng-zorro-antd/table';
+import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
+import * as XLSX from 'xlsx';
 
+import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
 import { I18nService } from '../../../../i18n/i18n.service';
-import { EmpSearchService, EmployeeSearchResult } from '../shared/emp-search.service';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../../shared/emp-search-input/emp-search-input.service';
 import {
-  FemaleEmployeeRow,
-  FemaleEmployeeSavePayload,
-  FemaleEmployeeSearchFilter,
+  buildDeptTreeNodes,
+  parseDdMmYyyy,
+  quickFilterRows,
+  sortByDate,
+  sortByText,
+  toDdMmYyyy,
+} from '../../../../shared/ess-list-utils';
+import { ArPersonalListService } from '../../../ess/ar-personal-list/ar-personal-list.service';
+import { AttendanceExForBatchService, SyCodeOption } from '../../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
+import {
+  TEI_INFOR_DIS_PARENT_CODE,
   TempEmpInfoListService,
+  TempEmpInfoRow,
+  TempEmpInfoSaveItem,
 } from './temp-emp-info-list.service';
 
-import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../core/config/table-pagination.config';
+/** Form modal Thêm/Sửa (addTempEmpInfoList.jsp / updateTempEmpInfo.jsp bản cũ). */
+interface TeiForm {
+  specialNo: string;
+  personId: string;
+  empKeyword: string;
+  empId: string;
+  localName: string;
+  deptName: string;
+  inforDisCode: string | null;
+  startDate: Date | null;
+  endDate: Date | null;
+  specialContent: string;
+}
+
+const EMPTY_FORM: TeiForm = {
+  specialNo: '',
+  personId: '',
+  empKeyword: '',
+  empId: '',
+  localName: '',
+  deptName: '',
+  inforDisCode: null,
+  startDate: null,
+  endDate: null,
+  specialContent: '',
+};
+
 /**
- * Quản lý nhân viên nữ (viewTempEmpInfoList) - port lại từ
- * hrm/empinfo/viewTempEmpInfoList.html + editEmployee.html (đã xoá).
- *
- * Nút "Xem chi tiết" (View) ở bản gốc chỉ `alert('Xem chi tiết nhân viên: '
- * + specialNo)` - một placeholder chưa hoàn thiện, không phải hành vi cố ý
- * (khác với việc ẩn tính năng theo quyền). Hoàn thiện thành modal xem chi
- * tiết thực sự (chỉ đọc), theo đúng tiền lệ đã áp dụng cho nút "Xuất Excel"
- * ở DepartManagerListComponent và trang Recognition/Punishment.
+ * Sự việc đặc biệt (/hrm/empinfo/viewTempEmpInfoList) - port hrm/empinfo/viewTempEmpInfoList.jsp
+ * (+ addTempEmpInfoList.jsp, updateTempEmpInfo.jsp) dự án cũ, giữ nguyên chức năng:
+ * - Lọc: Mã NV/Họ tên, Phòng ban (gồm phòng ban con), Phân loại (SY_CODE 14014361), Thời gian từ~đến
+ *   (so với ngày kết thúc; để trống cả 2 = bản ghi còn hiệu lực hôm nay). Mở trang chưa tải dữ liệu, bấm Tra cứu mới tải.
+ * - Thêm (chọn NV, phân loại bắt buộc, ngày bắt đầu/kết thúc, nội dung, file đính kèm), Xóa nhiều dòng (checkbox,
+ *   xóa mềm), Sửa dòng đang chọn (bấm vào dòng), Xuất Excel, Lọc nhanh, sắp xếp cột như DataTables bản cũ.
+ * - Xuất Excel: bản cũ gọi autoExcel SQL_SEQMEAN=24 không kèm điều kiện; ở đây xuất .xlsx các dòng đang hiển thị
+ *   (đúng cột của bảng) theo tiền lệ các trang đã port.
  */
 @Component({
   selector: 'app-temp-emp-info-list',
@@ -39,285 +79,348 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../co
   imports: [
     CommonModule,
     FormsModule,
+    EmpSearchInputComponent,
     NzButtonModule,
     NzCardModule,
-    NzFormModule,
-    NzGridModule,
+    NzCheckboxModule,
+    NzDatePickerModule,
     NzIconModule,
     NzInputModule,
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTagModule,
+    NzTreeSelectModule,
   ],
   templateUrl: './temp-emp-info-list.component.html',
   styleUrl: './temp-emp-info-list.component.scss',
 })
 export class TempEmpInfoListComponent implements OnInit {
-  /** Danh sách số dòng/trang dùng chung - core/config/table-pagination.config.ts */
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
+  protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
   private readonly service = inject(TempEmpInfoListService);
-  private readonly employeeService = inject(EmpSearchService);
+  private readonly deptService = inject(ArPersonalListService);
+  private readonly codeService = inject(AttendanceExForBatchService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly searchLocalName = signal('');
-  protected readonly searchEmpId = signal('');
-  protected readonly searchDeptNo = signal('');
-  protected readonly searchPosition = signal('');
-  protected readonly searchCreateDateFrom = signal('');
-  protected readonly searchCreateDateTo = signal('');
-  protected readonly searchActivity = signal<string | null>(null);
-  protected readonly searchOtFlag = signal<string | null>(null);
+  // ----- Bộ lọc -----
+  protected readonly keyword = signal('');
+  protected readonly deptNo = signal<string | null>(null);
+  protected readonly inforDisCode = signal<string | null>(null);
+  protected readonly startDate = signal<Date | null>(null);
+  protected readonly endDate = signal<Date | null>(null);
+  protected readonly quickFilter = signal('');
 
-  protected readonly listLoading = signal(false);
-  protected readonly rows = signal<FemaleEmployeeRow[]>([]);
-  protected readonly total = signal(0);
-  protected readonly pageIndex = signal(1);
-  protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
-  private listBootstrapped = false;
-  private drawCounter = 0;
+  protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
+  protected readonly inforDisOptions = signal<SyCodeOption[]>([]);
 
-  protected readonly modalVisible = signal(false);
-  protected readonly modalIsEdit = signal(false);
+  // ----- Bảng -----
+  protected readonly loading = signal(false);
+  protected readonly rows = signal<TempEmpInfoRow[]>([]);
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+  protected readonly checkedIds = signal<Set<string>>(new Set());
+  protected readonly selectedId = signal<string | null>(null);
+  protected readonly allChecked = computed(() => {
+    const list = this.filteredRows();
+    return list.length > 0 && list.every((r) => this.checkedIds().has(r.specialNo));
+  });
+  protected readonly someChecked = computed(() => !this.allChecked() && this.filteredRows().some((r) => this.checkedIds().has(r.specialNo)));
+
+  protected readonly sortEmpId = sortByText<TempEmpInfoRow>('empId');
+  protected readonly sortName = sortByText<TempEmpInfoRow>('localName');
+  protected readonly sortDept = sortByText<TempEmpInfoRow>('deptName');
+  protected readonly sortGrade = sortByText<TempEmpInfoRow>('postGradeName');
+  protected readonly sortInforDis = sortByText<TempEmpInfoRow>('inforDisCodeName');
+  protected readonly sortStart = sortByDate<TempEmpInfoRow>('startDate');
+  protected readonly sortEnd = sortByDate<TempEmpInfoRow>('endDate');
+  protected readonly sortContent = sortByText<TempEmpInfoRow>('specialContent');
+  protected readonly sortCreatedBy = sortByText<TempEmpInfoRow>('createdBy');
+  protected readonly sortCreateDate = sortByDate<TempEmpInfoRow>('createDate');
+  protected readonly sortUpdatedBy = sortByText<TempEmpInfoRow>('updatedBy');
+  protected readonly sortUpdateDate = sortByDate<TempEmpInfoRow>('updateDate');
+
+  // ----- Modal Thêm/Sửa -----
+  protected readonly editVisible = signal(false);
   protected readonly saving = signal(false);
-
-  protected readonly viewModalVisible = signal(false);
-  protected readonly viewRow = signal<FemaleEmployeeRow | null>(null);
-
-  protected readonly employeeOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly employeeSearching = signal(false);
-
-  protected readonly formPersonId = signal('');
-  protected readonly formEmpId = signal('');
-  protected readonly formEmpLabel = signal<string | null>(null);
-  protected readonly formLocalName = signal('');
-  protected readonly formDeptNo = signal('');
-  protected readonly formPosition = signal('');
-  protected readonly formSpecialNo = signal('');
-  protected readonly formActivity = signal('1');
-  protected readonly formOtFlag = signal('0');
-  protected readonly formSpecialContent = signal('');
-  protected readonly formStartDate = signal('');
-  protected readonly formEndDate = signal('');
+  protected readonly form = signal<TeiForm>({ ...EMPTY_FORM });
+  protected readonly isEdit = computed(() => !!this.form().specialNo);
+  /** File đính kèm khi thêm mới (bản cũ: bảng fileTable + nút Thêm/Xóa). */
+  protected readonly files = signal<File[]>([]);
+  protected readonly checkedFiles = signal<Set<number>>(new Set());
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-  }
-
-  private buildFilter(): FemaleEmployeeSearchFilter {
-    return {
-      localName: this.searchLocalName().trim() || undefined,
-      empId: this.searchEmpId().trim() || undefined,
-      deptNo: this.searchDeptNo().trim() || undefined,
-      position: this.searchPosition().trim() || undefined,
-      createDateFrom: this.searchCreateDateFrom() || undefined,
-      createDateTo: this.searchCreateDateTo() || undefined,
-      activity: this.searchActivity() || undefined,
-      otFlag: this.searchOtFlag() || undefined,
-    };
-  }
-
-  async onQueryParamsChange(params: NzTableQueryParams): Promise<void> {
-    this.pageIndex.set(params.pageIndex);
-    this.pageSize.set(params.pageSize);
-    if (!this.listBootstrapped) {
-      this.listBootstrapped = true;
-      return;
+    try {
+      const [depts, codes] = await Promise.all([
+        this.deptService.getAuthorizedDepartments(),
+        this.codeService.getCodeList(TEI_INFOR_DIS_PARENT_CODE),
+      ]);
+      this.deptTreeNodes.set(buildDeptTreeNodes(depts) as NzTreeNodeOptions[]);
+      this.inforDisOptions.set(codes ?? []);
+    } catch {
+      // Danh mục lỗi không chặn tra cứu.
     }
-    await this.loadPage();
   }
+
+  protected codeLabel(opt: SyCodeOption): string {
+    return opt.codeName || opt.nameVi || opt.codeNo;
+  }
+
+  // ================= Tra cứu =================
 
   async search(): Promise<void> {
-    this.pageIndex.set(1);
-    await this.loadPage();
-  }
-
-  clearSearch(): void {
-    this.searchLocalName.set('');
-    this.searchEmpId.set('');
-    this.searchDeptNo.set('');
-    this.searchPosition.set('');
-    this.searchCreateDateFrom.set('');
-    this.searchCreateDateTo.set('');
-    this.searchActivity.set(null);
-    this.searchOtFlag.set(null);
-    this.search();
-  }
-
-  exportResults(): void {
-    window.open(this.service.buildExportUrl(this.buildFilter()), '_blank');
-  }
-
-  private async loadPage(): Promise<void> {
-    this.listLoading.set(true);
-    const draw = ++this.drawCounter;
+    this.loading.set(true);
     try {
-      const start = (this.pageIndex() - 1) * this.pageSize();
-      const res = await this.service.getList(this.buildFilter(), draw, start, this.pageSize());
-      if (draw !== this.drawCounter) return;
-      if (res.error) {
-        this.message.error(res.error);
-        this.rows.set([]);
-        this.total.set(0);
-        return;
-      }
-      this.rows.set(res.data || []);
-      this.total.set(res.recordsTotal || 0);
+      const list = await this.service.getList({
+        keyword: this.keyword().trim() || undefined,
+        deptNo: this.deptNo() || undefined,
+        inforDisCode: this.inforDisCode() || undefined,
+        startDate: toDdMmYyyy(this.startDate()),
+        endDate: toDdMmYyyy(this.endDate()),
+      });
+      this.rows.set(list ?? []);
+      this.checkedIds.set(new Set());
+      this.selectedId.set(null);
     } catch {
       this.rows.set([]);
-      this.total.set(0);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
-      if (draw === this.drawCounter) this.listLoading.set(false);
+      this.loading.set(false);
     }
   }
 
-  private resetForm(): void {
-    this.formPersonId.set('');
-    this.formEmpId.set('');
-    this.formEmpLabel.set(null);
-    this.formLocalName.set('');
-    this.formDeptNo.set('');
-    this.formPosition.set('');
-    this.formSpecialNo.set('');
-    this.formActivity.set('1');
-    this.formOtFlag.set('0');
-    this.formSpecialContent.set('');
-    this.formStartDate.set('');
-    this.formEndDate.set('');
-    this.employeeOptions.set([]);
+  // ================= Chọn dòng =================
+
+  protected isChecked(row: TempEmpInfoRow): boolean {
+    return this.checkedIds().has(row.specialNo);
   }
 
-  openAddModal(): void {
-    this.resetForm();
-    this.modalIsEdit.set(false);
-    this.modalVisible.set(true);
+  protected toggleRow(row: TempEmpInfoRow, checked: boolean): void {
+    const next = new Set(this.checkedIds());
+    if (checked) next.add(row.specialNo);
+    else next.delete(row.specialNo);
+    this.checkedIds.set(next);
   }
 
-  async openEditModal(row: FemaleEmployeeRow): Promise<void> {
-    this.resetForm();
-    this.modalIsEdit.set(true);
+  protected toggleAll(checked: boolean): void {
+    const next = new Set(this.checkedIds());
+    this.filteredRows().forEach((r) => (checked ? next.add(r.specialNo) : next.delete(r.specialNo)));
+    this.checkedIds.set(next);
+  }
+
+  // ================= Xóa =================
+
+  protected deleteChecked(): void {
+    const ids = [...this.checkedIds()];
+    if (!ids.length) {
+      this.message.warning(this.i18n.t('ar.alert.message.viewArAnnualStandard.choosedelete', 'Xin chọn thông tin trước khi xóa!'));
+      return;
+    }
+    this.modal.confirm({
+      nzTitle: this.i18n.t('button.delete.sure', 'Đồng ý xóa không?'),
+      nzOkDanger: true,
+      nzOnOk: async () => {
+        try {
+          const res = await this.service.delete(ids);
+          if (res.success) {
+            this.message.success(this.i18n.t(res.messageKey ?? 'alert.message.delete_success', 'Xóa thành công!'));
+            await this.search();
+          } else {
+            this.message.error(res.message || this.i18n.t(res.messageKey ?? 'alert.message.delete_fail', 'Xóa thất bại!'));
+          }
+        } catch {
+          this.message.error(this.i18n.t('alert.message.delete_fail', 'Xóa thất bại!'));
+        }
+      },
+    });
+  }
+
+  // ================= Thêm / Sửa =================
+
+  protected openAdd(): void {
+    this.form.set({ ...EMPTY_FORM });
+    this.files.set([]);
+    this.checkedFiles.set(new Set());
+    this.editVisible.set(true);
+  }
+
+  /** Nút Sửa: dòng đang chọn (bấm vào dòng, như target="SPECIAL_NO" bản cũ); không có thì lấy dòng tick duy nhất. */
+  protected async openEditSelected(): Promise<void> {
+    const checked = [...this.checkedIds()];
+    const id = this.selectedId() ?? (checked.length === 1 ? checked[0] : null);
+    if (!id) {
+      this.message.warning(this.i18n.t('hr.alert.message.viewPersonalInfo.checkBoxForChecked.xiugai', 'Xin chọn thông tin trước khi sửa'));
+      return;
+    }
+    await this.openEdit(id);
+  }
+
+  protected async openEdit(specialNo: string): Promise<void> {
     try {
-      const d = await this.service.getById(row.specialNo!);
-      this.formPersonId.set(d.personId ?? '');
-      this.formEmpId.set(d.empId ?? '');
-      this.formEmpLabel.set(`${d.empId ?? ''} - ${d.localName ?? ''}`);
-      this.formLocalName.set(d.localName ?? '');
-      this.formDeptNo.set(d.deptNo ?? '');
-      this.formPosition.set(d.position ?? '');
-      this.formSpecialNo.set(d.specialNo ?? '');
-      this.formActivity.set(String(d.activity ?? 1));
-      this.formOtFlag.set(String(d.otFlag ?? 0));
-      this.formSpecialContent.set(d.specialContent ?? '');
-      this.formStartDate.set((d.startDate ?? '').substring(0, 10));
-      this.formEndDate.set((d.endDate ?? '').substring(0, 10));
-      this.modalVisible.set(true);
+      const res = await this.service.getDetail(specialNo);
+      const d = res.data;
+      if (!res.success || !d) {
+        this.message.error(res.message || this.i18n.t('ess.message.NOT_FOUND_DATA', 'Không tìm thấy dữ liệu!'));
+        return;
+      }
+      this.form.set({
+        specialNo: d.specialNo,
+        personId: d.personId ?? '',
+        empKeyword: d.empId ?? '',
+        empId: d.empId ?? '',
+        localName: d.localName ?? '',
+        deptName: d.deptName ?? '',
+        inforDisCode: d.inforDisCode ?? null,
+        startDate: parseDdMmYyyy(d.startDate),
+        endDate: parseDdMmYyyy(d.endDate),
+        specialContent: d.specialContent ?? '',
+      });
+      this.files.set([]);
+      this.editVisible.set(true);
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     }
   }
 
-  closeModal(): void {
-    this.modalVisible.set(false);
+  protected closeEdit(): void {
+    if (!this.saving()) this.editVisible.set(false);
   }
 
-  async onEmployeeSearch(keyword: string): Promise<void> {
-    const kw = (keyword || '').trim();
-    if (!kw) {
-      this.employeeOptions.set([]);
+  protected patchForm(patch: Partial<TeiForm>): void {
+    this.form.update((f) => ({ ...f, ...patch }));
+  }
+
+  /** Gõ lại ô nhân viên thì bỏ nhân viên đã chọn (bắt buộc chọn qua kính lúp như "Tìm kiếm" bản cũ). */
+  protected onEmpKeywordChange(value: string): void {
+    const f = this.form();
+    this.patchForm(value === f.empId ? { empKeyword: value } : { empKeyword: value, personId: '', empId: '', localName: '', deptName: '' });
+  }
+
+  protected onEmpPicked(emp: EmpSearchRow): void {
+    this.patchForm({
+      personId: emp.personId,
+      empKeyword: emp.empId,
+      empId: emp.empId,
+      localName: emp.localName,
+      deptName: emp.deptName ?? '',
+    });
+  }
+
+  protected onFilesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const picked = input.files ? Array.from(input.files) : [];
+    if (picked.length) this.files.update((list) => [...list, ...picked]);
+    input.value = '';
+  }
+
+  protected toggleFile(index: number, checked: boolean): void {
+    const next = new Set(this.checkedFiles());
+    if (checked) next.add(index);
+    else next.delete(index);
+    this.checkedFiles.set(next);
+  }
+
+  protected removeCheckedFiles(): void {
+    const checked = this.checkedFiles();
+    this.files.update((list) => list.filter((_, i) => !checked.has(i)));
+    this.checkedFiles.set(new Set());
+  }
+
+  async save(): Promise<void> {
+    const f = this.form();
+    if (!f.personId) {
+      this.message.error(this.i18n.t('ar.viewarcardrecord.title.empidnotnull', 'Mã nhân viên không được trống!'));
       return;
     }
-    this.employeeSearching.set(true);
-    try {
-      this.employeeOptions.set(await this.employeeService.searchEmployees(kw));
-    } catch {
-      this.employeeOptions.set([]);
-    } finally {
-      this.employeeSearching.set(false);
-    }
-  }
-
-  onEmployeeSelected(empId: string | null): void {
-    this.formEmpId.set(empId ?? '');
-    const found = this.employeeOptions().find((e) => e.empId === empId);
-    if (found) {
-      this.formPersonId.set(found.personId ?? '');
-      this.formEmpLabel.set(`${found.empId} - ${found.localName}`);
-      this.formLocalName.set(found.localName ?? '');
-      this.formDeptNo.set(found.deptNo ?? '');
-      this.formPosition.set(found.positionName ?? found.position ?? '');
-    }
-  }
-
-  async saveRecord(): Promise<void> {
-    const empId = this.formEmpId().trim();
-    const localName = this.formLocalName().trim();
-    if (!empId || !localName) {
-      this.message.warning(this.i18n.t('hrm.viewTempEmpInfoList.msg.selectEmployee', 'Vui lòng chọn nhân viên'));
+    if (!f.inforDisCode) {
+      this.message.error(this.i18n.t('hrm.empinfo.classify_notcompleted', 'Vui lòng chọn phân loại'));
       return;
     }
-    const payload: FemaleEmployeeSavePayload = {
-      personId: this.formPersonId() || undefined,
-      empId,
-      localName,
-      deptNo: this.formDeptNo().trim() || undefined,
-      position: this.formPosition().trim() || undefined,
-      specialNo: this.formSpecialNo().trim() || undefined,
-      activity: this.formActivity(),
-      otFlag: this.formOtFlag(),
-      specialContent: this.formSpecialContent().trim() || undefined,
-      startDate: this.formStartDate() || undefined,
-      endDate: this.formEndDate() || undefined,
+    const item: TempEmpInfoSaveItem = {
+      specialNo: f.specialNo || undefined,
+      personId: f.personId,
+      inforDisCode: f.inforDisCode,
+      startDate: toDdMmYyyy(f.startDate),
+      endDate: toDdMmYyyy(f.endDate),
+      specialContent: f.specialContent.trim() || undefined,
     };
     this.saving.set(true);
     try {
-      const res = this.modalIsEdit() ? await this.service.update(payload) : await this.service.add(payload);
-      this.message.success(res || this.i18n.t('common.saveSuccess', 'Lưu thành công'));
-      this.modalVisible.set(false);
-      await this.loadPage();
-    } catch (err: any) {
-      const errText = err?.error && typeof err.error === 'string' ? err.error : this.i18n.t('common.saveFailed', 'Lưu thất bại.');
-      this.message.error(errText);
+      const res = await this.service.save(item);
+      if (!res.success || !res.specialNo) {
+        this.message.error(res.message || this.i18n.t(res.messageKey ?? 'alert.message.add_fail', 'Lưu thất bại!'));
+        return;
+      }
+      // File đính kèm chỉ có ở form Thêm như bản cũ.
+      let fileFailed = 0;
+      if (!f.specialNo) {
+        for (const file of this.files()) {
+          try {
+            const up = await this.service.uploadFile(res.specialNo, file);
+            if (!up.success) fileFailed++;
+          } catch {
+            fileFailed++;
+          }
+        }
+      }
+      if (fileFailed) {
+        this.message.warning(`${this.i18n.t('hrm.recruitManage.ATTACHED_FILE', 'Chèn file')}: ${this.i18n.t('alert.message.add_fail', 'Lưu thất bại!')} (${fileFailed})`);
+      }
+      this.message.success(this.i18n.t(res.messageKey ?? 'alert.message.add_success', 'Thêm thành công!'));
+      this.editVisible.set(false);
+      await this.search();
+    } catch {
+      this.message.error(this.i18n.t('alert.message.add_fail', 'Lưu thất bại!'));
     } finally {
       this.saving.set(false);
     }
   }
 
-  async viewDetail(row: FemaleEmployeeRow): Promise<void> {
-    try {
-      const d = await this.service.getById(row.specialNo!);
-      this.viewRow.set(d);
-      this.viewModalVisible.set(true);
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
+  // ================= Xuất Excel =================
+
+  protected exportExcel(): void {
+    const list = this.filteredRows();
+    if (!list.length) {
+      this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
+      return;
     }
-  }
-
-  closeViewModal(): void {
-    this.viewModalVisible.set(false);
-  }
-
-  deleteOne(row: FemaleEmployeeRow): void {
-    this.modal.confirm({
-      nzTitle: this.i18n.t(
-        'hrm.viewTempEmpInfoList.msg.confirmDelete',
-        'Bạn có chắc chắn muốn xóa nhân viên này? Hành động này không thể hoàn tác!',
-      ),
-      nzOkDanger: true,
-      nzOnOk: async () => {
-        try {
-          const res = await this.service.delete(row.specialNo!);
-          this.message.success(res || this.i18n.t('common.deleteSuccess', 'Xóa thành công'));
-          await this.loadPage();
-        } catch (err: any) {
-          const errText =
-            err?.error && typeof err.error === 'string' ? err.error : this.i18n.t('common.deleteFailed', 'Xóa thất bại.');
-          this.message.error(errText);
-        }
-      },
-    });
+    const t = (k: string, f: string) => this.i18n.t(k, f);
+    const header = [
+      'No.',
+      t('public.title.empId', 'Mã nhân viên'),
+      t('public.title.name', 'Họ tên'),
+      t('public.title.deptName', 'Phòng ban'),
+      t('ess.infoApply.Rank', 'Chức vụ'),
+      t('inct.salesman.classify', 'Phân loại'),
+      t('ar.viewcycle.title.kaishiri', 'Ngày bắt đầu'),
+      t('ar.viewcycle.title.jieshuri', 'Ngày kết thúc'),
+      t('hrm.contract.content', 'Nội dung'),
+      t('ar.viewattendencekeeper.title.chuangjianzhe', 'Người tạo'),
+      t('ar.viewattendencekeeper.title.chuangjianriqi', 'Ngày tạo'),
+      t('hrm.empinfo.UPDATED_BY', 'Người thay đổi'),
+      t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi'),
+    ];
+    const data = list.map((r, i) => [
+      i + 1,
+      r.empId ?? '',
+      r.localName ?? '',
+      r.deptName ?? '',
+      r.postGradeName ?? '',
+      r.inforDisCodeName ?? '',
+      r.startDate ?? '',
+      r.endDate ?? '',
+      r.specialContent ?? '',
+      r.createdBy ?? '',
+      r.createDate ?? '',
+      r.updatedBy ?? '',
+      r.updateDate ?? '',
+    ]);
+    const ws = XLSX.utils.aoa_to_sheet([header, ...data]);
+    ws['!cols'] = [6, 12, 22, 24, 14, 16, 12, 12, 40, 20, 20, 20, 20].map((wch) => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'TempEmpInfo');
+    XLSX.writeFile(wb, 'TempEmpInfoList.xlsx');
   }
 }

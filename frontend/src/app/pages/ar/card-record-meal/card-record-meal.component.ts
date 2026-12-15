@@ -19,6 +19,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { ArPersonalListService } from '../../ess/ar-personal-list/ar-personal-list.service';
 import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { CardRecordMealFilter, CardRecordMealRow, CardRecordMealService } from './card-record-meal.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 function today(): Date {
   const now = new Date();
@@ -39,6 +40,7 @@ function toApiDate(value: Date | null): string | undefined {
   selector: 'app-card-record-meal',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

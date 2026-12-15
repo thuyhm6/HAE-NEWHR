@@ -1,37 +1,49 @@
-<div class="vata-page" *ngIf="hasAnyResume(); else emptyNotice">
-  <div class="vata-search-card">
-    <span class="vata-inline-label">{{ t('evalName', 'Tên đánh giá') }}</span>
-    <nz-select id="vata-resume" nzSize="small" style="min-width: 260px" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
-      <nz-option *ngFor="let opt of resumeOptions()" [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
-    </nz-select>
-    <span class="vata-inline-label">{{ tc('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</span>
-    <nz-tree-select
-      id="vata-dept"
-      nzSize="small"
-      style="width: 220px"
-      [nzNodes]="deptTree()"
-      nzShowSearch
-      nzAllowClear
-      [nzDropdownMatchSelectWidth]="false"
-      [ngModel]="searchDeptNo()"
-      (ngModelChange)="searchDeptNo.set($event)"
-    ></nz-tree-select>
-    <span class="vata-inline-label">{{ tc('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</span>
-    <nz-select id="vata-evs-group" nzSize="small" nzMode="multiple" nzAllowClear [nzMaxTagCount]="2" style="min-width: 180px" [ngModel]="searchEvsGroups()" (ngModelChange)="searchEvsGroups.set($event)">
-      <nz-option *ngFor="let g of evsGroupOptions()" [nzValue]="g.code" [nzLabel]="g.name"></nz-option>
-    </nz-select>
-    <button nz-button nzType="primary" nzSize="small" (click)="search()">
-      <span nz-icon nzType="search"></span>
-      {{ t('btnSearch', 'Tra cứu') }}
-    </button>
-    <button nz-button nzSize="small" *ngIf="config.level === '2'" [nzLoading]="copying()" (click)="copyGrade()">
-      <span nz-icon nzType="copy"></span>
-      {{ tc('evs.viewAffirmTarget2.FUZHIPINGJIADENGJI.a', 'Sao chép cấp đánh giá') }}
-    </button>
+<div class="vata-page app-page" *ngIf="hasAnyResume(); else emptyNotice">
+  <div class="vata-search-card app-search-card">
+    <div class="app-filter">
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ t('evalName', 'Tên đánh giá') }}</label>
+        <nz-select id="vata-resume" class="app-w-lg" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
+          <nz-option *ngFor="let opt of resumeOptions()" [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ tc('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</label>
+        <nz-tree-select
+          id="vata-dept" class="app-w-lg"
+          [nzNodes]="deptTree()"
+          nzShowSearch
+          nzAllowClear
+          [nzDropdownMatchSelectWidth]="false"
+          [ngModel]="searchDeptNo()"
+          (ngModelChange)="searchDeptNo.set($event)"
+        ></nz-tree-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ tc('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</label>
+        <nz-select id="vata-evs-group" nzMode="multiple" nzAllowClear [nzMaxTagCount]="2" class="app-w-md" [ngModel]="searchEvsGroups()" (ngModelChange)="searchEvsGroups.set($event)">
+          <nz-option *ngFor="let g of evsGroupOptions()" [nzValue]="g.code" [nzLabel]="g.name"></nz-option>
+        </nz-select>
+      </div>
+      <div class="app-filter-actions app-filter-bar">
+        <button nz-button nzType="primary" (click)="search()">
+          <span nz-icon nzType="search"></span>
+          {{ t('btnSearch', 'Tra cứu') }}
+        </button>
+        <!-- Nút thao tác dữ liệu (trước đây ở toolbar phía trên bảng) - bố trí kiểu HVV-VHR -->
+        <button nz-button *ngIf="config.level === '2'" [nzLoading]="copying()" (click)="copyGrade()">
+          <span nz-icon nzType="copy"></span>
+          {{ tc('evs.viewAffirmTarget2.FUZHIPINGJIADENGJI.a', 'Sao chép cấp đánh giá') }}
+        </button>
+        <span class="app-toolbar-info">{{ t('currentEmp', 'Nhân viên hiện tại') }}: <strong>{{ recordsFiltered() }}</strong> <span class="mx-1">/</span> {{ t('totalEmp', 'Nhân viên đánh giá đối tượng') }}: <strong>{{ recordsTotal() }}</strong></span>
+        <span class="app-toolbar-spacer"></span>
+        <input class="app-quick-filter" [placeholder]="tc('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')" nz-input [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" />
+      </div>
+    </div>
   </div>
 
-  <div class="vata-card" *ngIf="distributionVisible()">
-    <div class="vata-card-title">{{ t('gradeDistribution', 'Phân bổ cấp đánh giá') }}</div>
+  <div class="vata-card app-card" *ngIf="distributionVisible()">
+    <div class="app-section-title">{{ t('gradeDistribution', 'Phân bổ cấp đánh giá') }}</div>
     <table class="vata-dist-table mb-2">
       <thead>
         <tr>
@@ -101,18 +113,7 @@
     </table>
   </div>
 
-  <div class="vata-table-card">
-    <div class="vata-list-header">
-      <div class="vata-summary-line">
-        {{ t('currentEmp', 'Nhân viên hiện tại') }}: <strong>{{ recordsFiltered() }}</strong>
-        <span class="mx-1">/</span>
-        {{ t('totalEmp', 'Nhân viên đánh giá đối tượng') }}: <strong>{{ recordsTotal() }}</strong>
-      </div>
-      <div class="vata-quick-filter">
-        <span class="vata-inline-label">{{ t('quickFilter', 'Lọc nhanh') }}</span>
-        <input nz-input nzSize="small" style="width: 160px" [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" />
-      </div>
-    </div>
+  <div class="vata-table-card app-table-card">
 
     <nz-table
       [nzData]="filteredRows()"
@@ -213,7 +214,7 @@
       </table>
     </div>
 
-    <div class="vata-card-title">{{ t('modal.abilityTitle', 'Đánh giá năng lực') }}</div>
+    <div class="app-section-title">{{ t('modal.abilityTitle', 'Đánh giá năng lực') }}</div>
     <table class="vata-info-table mb-2">
       <thead>
         <tr>

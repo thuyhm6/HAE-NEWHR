@@ -40,6 +40,7 @@ import {
 } from './manage-count-info-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 const POST_FAMILY_PARENT_CODE = '14015812';
 const EMP_TYPE_PARENT_CODE = '13864';
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -79,6 +80,7 @@ export interface BarChartOptions {
   selector: 'app-manage-count-info-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NgApexchartsModule,

@@ -47,6 +47,10 @@ export interface PieBasicInfo {
   height?: string;
   weight?: string;
   residentialDistinctionName?: string;
+  /** 3 trường chỉ trang HRM (/hrm/empinfo/viewPersonalInfo) hiển thị. */
+  taxCode?: string;
+  workShiftName?: string;
+  workAsName?: string;
 }
 
 export interface PieMenuTab {
@@ -94,6 +98,8 @@ export interface PieStartPoint {
   headDepartmentName?: string;
   positionName?: string;
   costCenterName?: string;
+  /** ID mã chi phí - chỉ trang HRM hiển thị. */
+  costCenter?: string;
   remark?: string;
 }
 
@@ -148,6 +154,10 @@ export interface PieTrain {
   impleStartDate?: string;
   impleEndDate?: string;
   evaResult?: string;
+  /** Người/ngày cập nhật - chỉ trang HRM hiển thị. */
+  updateById?: string;
+  updateByName?: string;
+  updateDate?: string;
 }
 
 export interface PieReward {
@@ -221,6 +231,11 @@ export interface PieEmployeeSearchResult {
 }
 
 const DETAIL_URL = '/ess/viewDept/api/personalInfoEss/detail';
+/** Trang HRM /hrm/empinfo/viewPersonalInfo (HrEmpinfoController#getPersonalInfoDetail) - cùng dữ liệu. */
+const HRM_DETAIL_URL = '/hrm/empinfo/api/personalInfo/detail';
+
+/** ess = /ess/viewDept/viewPersonalInfoEss, hrm = /hrm/empinfo/viewPersonalInfo. */
+export type PieMode = 'ess' | 'hrm';
 const EMPLOYEE_SEARCH_URL = '/hrm/empinfo/api/employee/search';
 
 /**
@@ -232,9 +247,10 @@ const EMPLOYEE_SEARCH_URL = '/hrm/empinfo/api/employee/search';
 export class PersonalInfoEssService {
   private readonly http = inject(HttpClient);
 
-  getDetail(personId?: string | null): Promise<PieDetail> {
+  getDetail(personId?: string | null, mode: PieMode = 'ess'): Promise<PieDetail> {
+    const url = mode === 'hrm' ? HRM_DETAIL_URL : DETAIL_URL;
     return firstValueFrom(
-      this.http.get<PieDetail>(DETAIL_URL, { params: personId ? { personId } : {} }),
+      this.http.get<PieDetail>(url, { params: personId ? { personId } : {} }),
     );
   }
 

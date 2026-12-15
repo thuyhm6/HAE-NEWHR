@@ -12,6 +12,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { TabService } from '../../../shell/tab.service';
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PaSalaryCheckEmpRow, PaSalaryCheckService, paScheduleLabel } from '../shared/pa-salary-check.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 type PvlSortKey = keyof Pick<
   PaSalaryCheckEmpRow,
@@ -26,7 +27,7 @@ type PvlSortKey = keyof Pick<
 @Component({
   selector: 'app-pa-verification-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, NzTableModule],
+  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-verification-list.component.html',
   styleUrl: './pa-verification-list.component.scss',
 })

@@ -28,6 +28,7 @@ import {
 } from './edu-train-agreement.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 type EtaFeeField = 'hqFree' | 'cgfyFree' | 'jpFree' | 'zfbzFree' | 'cgbzFree' | 'cgbzFreeFact' | 'sybxFree' | 'yxPay' | 'jtFree' | 'txFree';
 type EtaDateField = 'conStartDate' | 'conEndDate' | 'studyStartDate' | 'studyEndDate' | 'agreeStartDate' | 'agreeEndDate';
 
@@ -43,6 +44,7 @@ type EtaDateField = 'conStartDate' | 'conEndDate' | 'studyStartDate' | 'studyEnd
   selector: 'app-edu-train-agreement',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

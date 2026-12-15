@@ -1,234 +1,165 @@
-<div class="wexp-page">
-  <nz-card>
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewWorkInformation.title.empId', 'Mã nhân viên') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-search-emp-id" nz-input [ngModel]="searchEmpId()" (ngModelChange)="searchEmpId.set($event)" name="wexpSearchEmpId" [placeholder]="i18n.t('hrm.viewWorkInformation.title.empIdPlaceholder', 'Nhập mã nhân viên')" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewWorkInformation.title.localName', 'Tên nhân viên') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-search-local-name" nz-input [ngModel]="searchLocalName()" (ngModelChange)="searchLocalName.set($event)" name="wexpSearchLocalName" [placeholder]="i18n.t('hrm.viewWorkInformation.title.localNamePlaceholder', 'Nhập tên nhân viên')" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewWorkInformation.title.companyName', 'Tên công ty') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-search-company" nz-input [ngModel]="searchCompanyName()" (ngModelChange)="searchCompanyName.set($event)" name="wexpSearchCompany" [placeholder]="i18n.t('hrm.viewWorkInformation.title.companyNamePlaceholder', 'Nhập tên công ty')" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>&nbsp;</nz-form-label>
-            <nz-form-control>
-              <div class="wexp-toolbar-actions">
-                <button id="wexp-search-btn" nz-button nzType="primary" (click)="search()">
-                  <span nz-icon nzType="search"></span>
-                  {{ i18n.t('common.search', 'Tìm kiếm') }}
-                </button>
-                <button id="wexp-clear-btn" nz-button (click)="clearSearch()">
-                  <span nz-icon nzType="close"></span>
-                  {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
-                </button>
-                <button id="wexp-add-btn" nz-button nzType="primary" (click)="openAddModal()">
-                  <span nz-icon nzType="plus"></span>
-                  {{ i18n.t('common.addNew', 'Thêm mới') }}
-                </button>
-              </div>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+<div class="wexp-page app-page">
+  <nz-card class="wexp-search-card app-search-card" nzSize="small">
+    <form class="app-filter" (ngSubmit)="search()">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="wexp-keyword">{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</label>
+        <app-emp-search-input inputId="wexp-keyword" name="wexpKeyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="wexp-company">{{ i18n.t('hrm.empinfo.COMPANY_NAME', 'Tên công ty') }}</label>
+        <input id="wexp-company" nz-input class="app-w-lg" name="wexpCompany" [ngModel]="companyName()" (ngModelChange)="companyName.set($event)" />
+      </div>
+      <div class="app-filter-actions app-filter-bar">
+        <button id="wexp-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('button.search', 'Tra cứu') }}
+        </button>
+        <button id="wexp-clear-btn" nz-button type="button" (click)="clearFilter()">
+          <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
+        </button>
+        <button id="wexp-add-btn" nz-button type="button" (click)="openAdd()">
+          <span nz-icon nzType="plus"></span>{{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
+        </button>
+        <button id="wexp-edit-btn" nz-button type="button" (click)="openEditSelected()">
+          <span nz-icon nzType="edit"></span>{{ i18n.t('ess.empInfo.modify', 'Sửa') }}
+        </button>
+        <button id="wexp-delete-btn" nz-button nzDanger type="button" (click)="deleteSelected()">
+          <span nz-icon nzType="delete"></span>{{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+        </button>
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}</span>
+        <span class="app-toolbar-spacer"></span>
+        <input
+          id="wexp-quick-filter"
+          class="app-quick-filter"
+          nz-input
+          [placeholder]="i18n.t('ess.message.rapid_screening', 'Lọc nhanh')"
+          [ngModel]="quickFilter()"
+          (ngModelChange)="quickFilter.set($event)"
+          [ngModelOptions]="{ standalone: true }"
+        />
+        <button id="wexp-export-btn" nz-button type="button" (click)="exportExcel()">
+          <span nz-icon nzType="file-excel"></span>{{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+        </button>
       </div>
     </form>
+  </nz-card>
 
+  <nz-card class="wexp-table-card app-table-card" nzSize="small">
     <nz-table
       id="wexp-data-table"
       #wexpTable
-      [nzData]="rows()"
-      [nzLoading]="listLoading()"
+      nzBordered
+      nzSize="small"
+      [nzData]="filteredRows()"
+      [nzLoading]="loading()"
       [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
-      nzSize="small"
-      [nzScroll]="{ x: '1500px' }"
+      [nzShowTotal]="wexpTotalTpl"
+      [nzScroll]="{ x: '1640px', y: '100%' }"
+      [nzNoResult]="i18n.t('ess.message.NOT_FOUND_DATA', 'Không tìm thấy dữ liệu!')"
     >
       <thead>
         <tr>
-          <th nzWidth="50px" class="wexp-col-center">{{ i18n.t('common.stt', 'STT') }}</th>
-          <th>{{ i18n.t('hrm.viewWorkInformation.title.empId', 'Mã NV') }}</th>
-          <th>{{ i18n.t('hrm.viewWorkInformation.title.localName', 'Họ tên') }}</th>
-          <th>{{ i18n.t('hrm.viewWorkInformation.title.companyName', 'Công ty') }}</th>
-          <th>{{ i18n.t('hrm.viewWorkInformation.title.deptName', 'Bộ phận') }}</th>
-          <th>{{ i18n.t('hrm.viewWorkInformation.title.position', 'Vị trí') }}</th>
-          <th class="wexp-col-center">{{ i18n.t('common.startDate', 'Từ ngày') }}</th>
-          <th class="wexp-col-center">{{ i18n.t('common.endDate', 'Đến ngày') }}</th>
-          <th>{{ i18n.t('hrm.viewWorkInformation.title.duty', 'Nhiệm vụ') }}</th>
-          <th>{{ i18n.t('hrm.viewWorkInformation.title.resignReason', 'Lý do nghỉ') }}</th>
-          <th>{{ i18n.t('hrm.viewWorkInformation.title.payYear', 'Mức lương') }}</th>
-          <th>{{ i18n.t('common.remark', 'Ghi chú') }}</th>
-          <th nzWidth="100px" class="wexp-col-center">{{ i18n.t('common.action', 'Thao tác') }}</th>
+          <th nzWidth="60px" nzAlign="center">No.</th>
+          <th nzWidth="110px" [nzSortFn]="sortEmpId">{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</th>
+          <th nzWidth="160px" [nzSortFn]="sortName">{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
+          <th nzWidth="200px" [nzSortFn]="sortCpny">{{ i18n.t('hrm.empinfo.COMPANY_NAME', 'Tên công ty') }}</th>
+          <th nzWidth="150px" [nzSortFn]="sortDept">{{ i18n.t('hrm.viewWorkInformation.title.deptName', 'Bộ phận') }}</th>
+          <th nzWidth="150px" [nzSortFn]="sortPosition">{{ i18n.t('hrm.viewWorkInformation.title.position', 'Vị trí') }}</th>
+          <th nzWidth="110px" nzAlign="center" [nzSortFn]="sortStart">{{ i18n.t('hr.viewTranslate.title.PUBLIC_START_DATE', 'Ngày bắt đầu') }}</th>
+          <th nzWidth="110px" nzAlign="center" [nzSortFn]="sortEnd">{{ i18n.t('hr.viewTranslate.title.PUBLIC_END_DATE', 'Ngày kết thúc') }}</th>
+          <th nzWidth="200px">{{ i18n.t('hrm.viewWorkInformation.title.duty', 'Nhiệm vụ') }}</th>
+          <th nzWidth="160px">{{ i18n.t('hrm.viewWorkInformation.title.resignReason', 'Lý do nghỉ') }}</th>
+          <th nzWidth="110px">{{ i18n.t('hrm.viewWorkInformation.title.payYear', 'Mức lương') }}</th>
+          <th nzWidth="180px">{{ i18n.t('common.remark', 'Ghi chú') }}</th>
         </tr>
       </thead>
       <tbody>
         @for (row of wexpTable.data; track row.workExpNo; let idx = $index) {
-          <tr>
-            <td class="wexp-col-center">{{ idx + 1 }}</td>
+          <tr
+            class="wexp-row"
+            [class.app-row-selected]="selectedNo() === row.workExpNo"
+            (click)="selectedNo.set(row.workExpNo ?? null)"
+            (dblclick)="openEdit(row.workExpNo)"
+          >
+            <td nzAlign="center">{{ (wexpTable.nzPageIndex - 1) * wexpTable.nzPageSize + idx + 1 }}</td>
             <td>{{ row.empId }}</td>
             <td>{{ row.localName }}</td>
             <td>{{ row.cpnyName }}</td>
             <td>{{ row.deptName }}</td>
             <td>{{ row.position }}</td>
-            <td class="wexp-col-center">{{ row.startDate }}</td>
-            <td class="wexp-col-center">{{ row.endDate }}</td>
+            <td nzAlign="center">{{ row.startDate }}</td>
+            <td nzAlign="center">{{ row.endDate }}</td>
             <td>{{ row.duty }}</td>
             <td>{{ row.resignReason }}</td>
             <td>{{ row.payYear }}</td>
             <td>{{ row.remark }}</td>
-            <td class="wexp-col-center">
-              <button nz-button nzSize="small" (click)="openEditModal(row)" [title]="i18n.t('common.edit', 'Sửa')">
-                <span nz-icon nzType="edit"></span>
-              </button>
-              <button nz-button nzSize="small" nzDanger (click)="deleteOne(row)" [title]="i18n.t('common.delete', 'Xóa')">
-                <span nz-icon nzType="delete"></span>
-              </button>
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="13" class="wexp-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
+    <ng-template #wexpTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
   </nz-card>
 </div>
 
+<!-- Modal Thêm / Sửa (viewWorkExperienceInfo.jsp / updateWorkExperienceInfo.jsp bản cũ) -->
 <nz-modal
-  [nzVisible]="modalVisible()"
-  [nzTitle]="modalIsEdit() ? i18n.t('hrm.viewWorkInformation.title.editTitle', 'Cập nhật Kinh nghiệm làm việc') : i18n.t('hrm.viewWorkInformation.title.addTitle', 'Thêm mới Kinh nghiệm làm việc')"
-  (nzOnCancel)="closeModal()"
-  (nzVisibleChange)="modalVisible.set($event)"
-  nzWidth="800px"
-  [nzOkLoading]="saving()"
-  (nzOnOk)="saveRecord()"
-  [nzOkText]="i18n.t('common.save', 'Lưu')"
-  [nzCancelText]="i18n.t('common.close', 'Đóng')"
+  [nzVisible]="editVisible()"
+  [nzTitle]="isEdit() ? i18n.t('hrm.viewWorkInformation.title.editTitle', 'Cập nhật Kinh nghiệm làm việc') : i18n.t('hrm.viewWorkInformation.title.addTitle', 'Thêm mới Kinh nghiệm làm việc')"
+  [nzWidth]="720"
+  [nzMaskClosable]="false"
+  (nzOnCancel)="closeEdit()"
+  [nzFooter]="wexpEditFooter"
 >
   <ng-container *nzModalContent>
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label nzRequired>{{ i18n.t('common.employee', 'Nhân viên') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select
-                id="wexp-form-emp"
-                [ngModel]="formPersonId()"
-                (ngModelChange)="onEmployeeSelected($event)"
-                name="wexpFormEmp"
-                nzShowSearch
-                [nzServerSearch]="true"
-                (nzOnSearch)="onEmployeeSearch($event)"
-                [nzPlaceHolder]="i18n.t('hrm.editContract.placeholder.selectEmployee', 'Tìm và chọn nhân viên...')"
-                [nzLoading]="employeeSearching()"
-              >
-                @if (formEmpLabel() && formPersonId()) {
-                  <nz-option [nzValue]="formPersonId()" [nzLabel]="formEmpLabel()!"></nz-option>
-                }
-                @for (emp of employeeOptions(); track emp.personId) {
-                  <nz-option [nzValue]="emp.personId" [nzLabel]="emp.empId + ' - ' + emp.localName"></nz-option>
-                }
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label nzRequired>{{ i18n.t('hrm.viewWorkInformation.title.companyName', 'Tên công ty') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-form-company" nz-input [ngModel]="formCpnyName()" (ngModelChange)="formCpnyName.set($event)" name="wexpFormCompany" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+    <div class="app-form-grid">
+      <label class="app-form-label" for="wexp-edit-emp"><span class="wexp-required">*</span>{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</label>
+      @if (isEdit()) {
+        <input id="wexp-edit-emp" nz-input [value]="form().empId" readonly />
+      } @else {
+        <app-emp-search-input
+          inputId="wexp-edit-emp"
+          [ngModel]="form().empKeyword"
+          (ngModelChange)="onEmpKeywordChange($event)"
+          [ngModelOptions]="{ standalone: true }"
+          (picked)="onEmpPicked($event)"
+        />
+      }
 
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewWorkInformation.title.deptName', 'Bộ phận') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-form-dept" nz-input [ngModel]="formDeptName()" (ngModelChange)="formDeptName.set($event)" name="wexpFormDept" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewWorkInformation.title.position', 'Vị trí') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-form-position" nz-input [ngModel]="formPosition()" (ngModelChange)="formPosition.set($event)" name="wexpFormPosition" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+      <label class="app-form-label" for="wexp-edit-name">{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</label>
+      <input id="wexp-edit-name" nz-input [value]="form().localName" readonly />
 
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.startDate', 'Từ ngày') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-form-start" nz-input [ngModel]="formStartDate()" (ngModelChange)="formStartDate.set($event)" name="wexpFormStart" placeholder="YYYYMMDD" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.endDate', 'Đến ngày') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-form-end" nz-input [ngModel]="formEndDate()" (ngModelChange)="formEndDate.set($event)" name="wexpFormEnd" placeholder="YYYYMMDD" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+      <label class="app-form-label" for="wexp-edit-company"><span class="wexp-required">*</span>{{ i18n.t('hrm.empinfo.COMPANY_NAME', 'Tên công ty') }}</label>
+      <input id="wexp-edit-company" nz-input maxlength="200" [ngModel]="form().cpnyName" (ngModelChange)="patchForm({ cpnyName: $event })" />
 
-        <div nz-col [nzSpan]="24">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewWorkInformation.title.duty', 'Nhiệm vụ') }}</nz-form-label>
-            <nz-form-control>
-              <textarea id="wexp-form-duty" nz-input rows="2" [ngModel]="formDuty()" (ngModelChange)="formDuty.set($event)" name="wexpFormDuty"></textarea>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+      <label class="app-form-label" for="wexp-edit-dept">{{ i18n.t('hrm.viewWorkInformation.title.deptName', 'Bộ phận') }}</label>
+      <input id="wexp-edit-dept" nz-input [ngModel]="form().deptName" (ngModelChange)="patchForm({ deptName: $event })" />
 
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewWorkInformation.title.payYear', 'Mức lương') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-form-pay" nz-input [ngModel]="formPayYear()" (ngModelChange)="formPayYear.set($event)" name="wexpFormPay" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="12">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewWorkInformation.title.resignReason', 'Lý do nghỉ') }}</nz-form-label>
-            <nz-form-control>
-              <input id="wexp-form-resign" nz-input [ngModel]="formResignReason()" (ngModelChange)="formResignReason.set($event)" name="wexpFormResign" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+      <label class="app-form-label" for="wexp-edit-position">{{ i18n.t('hrm.viewWorkInformation.title.position', 'Vị trí') }}</label>
+      <input id="wexp-edit-position" nz-input [ngModel]="form().position" (ngModelChange)="patchForm({ position: $event })" />
 
-        <div nz-col [nzSpan]="24">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('common.remark', 'Ghi chú') }}</nz-form-label>
-            <nz-form-control>
-              <textarea id="wexp-form-remark" nz-input rows="2" [ngModel]="formRemark()" (ngModelChange)="formRemark.set($event)" name="wexpFormRemark"></textarea>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-      </div>
-    </form>
+      <label class="app-form-label" for="wexp-edit-start">{{ i18n.t('hr.viewTranslate.title.PUBLIC_START_DATE', 'Ngày bắt đầu') }}</label>
+      <nz-date-picker nzId="wexp-edit-start" nzFormat="dd/MM/yyyy" [ngModel]="form().startDate" (ngModelChange)="patchForm({ startDate: $event })"></nz-date-picker>
+
+      <label class="app-form-label" for="wexp-edit-end">{{ i18n.t('hr.viewTranslate.title.PUBLIC_END_DATE', 'Ngày kết thúc') }}</label>
+      <nz-date-picker nzId="wexp-edit-end" nzFormat="dd/MM/yyyy" [ngModel]="form().endDate" (ngModelChange)="patchForm({ endDate: $event })"></nz-date-picker>
+
+      <label class="app-form-label is-top" for="wexp-edit-duty">{{ i18n.t('hrm.viewWorkInformation.title.duty', 'Nhiệm vụ') }}</label>
+      <textarea id="wexp-edit-duty" nz-input rows="2" [ngModel]="form().duty" (ngModelChange)="patchForm({ duty: $event })"></textarea>
+
+      <label class="app-form-label" for="wexp-edit-pay">{{ i18n.t('hrm.viewWorkInformation.title.payYear', 'Mức lương') }}</label>
+      <input id="wexp-edit-pay" nz-input [ngModel]="form().payYear" (ngModelChange)="patchForm({ payYear: $event })" />
+
+      <label class="app-form-label" for="wexp-edit-resign">{{ i18n.t('hrm.viewWorkInformation.title.resignReason', 'Lý do nghỉ') }}</label>
+      <input id="wexp-edit-resign" nz-input [ngModel]="form().resignReason" (ngModelChange)="patchForm({ resignReason: $event })" />
+
+      <label class="app-form-label is-top" for="wexp-edit-remark">{{ i18n.t('common.remark', 'Ghi chú') }}</label>
+      <textarea id="wexp-edit-remark" nz-input rows="2" [ngModel]="form().remark" (ngModelChange)="patchForm({ remark: $event })"></textarea>
+    </div>
   </ng-container>
 </nz-modal>
+
+<ng-template #wexpEditFooter>
+  <button nz-button type="button" (click)="closeEdit()">{{ i18n.t('public.title.cancle', 'Hủy bỏ') }}</button>
+  <button nz-button nzType="primary" type="button" [nzLoading]="saving()" (click)="save()">{{ i18n.t('public.title.submit', 'Lưu') }}</button>
+</ng-template>

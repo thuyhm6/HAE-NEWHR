@@ -13,6 +13,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import { PaSalaryDetailPanelComponent } from '../shared/pa-salary-detail-panel/pa-salary-detail-panel.component';
 import { PaSalaryDetailItem, PaSalaryEmpRow, PaSalaryResultService } from '../shared/pa-salary-result.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /**
  * Lương năm chi tiết (/pa/workManagement/detailYearCountInfoLeft) - port từ
@@ -25,6 +26,7 @@ import { PaSalaryDetailItem, PaSalaryEmpRow, PaSalaryResultService } from '../sh
   selector: 'app-pa-detail-year-count',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

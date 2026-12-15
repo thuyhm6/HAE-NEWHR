@@ -15,6 +15,7 @@ import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pa
 import { PaPayObjRow, PaPayObjService, SyCodeOption } from './pa-pay-obj.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 interface DirtyRow {
   payScheduleNo: string;
   empId: string;
@@ -29,7 +30,7 @@ interface DirtyRow {
 @Component({
   selector: 'app-pa-pay-obj',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-pay-obj.component.html',
   styleUrl: './pa-pay-obj.component.scss',
 })

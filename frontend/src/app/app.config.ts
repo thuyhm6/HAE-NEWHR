@@ -15,6 +15,7 @@ import { csrfInterceptor } from './core/interceptors/csrf.interceptor';
 import { TabRouteReuseStrategy } from './shell/tab-route-reuse.strategy';
 import { NZ_ICON_LIST } from './core/config/nz-icons.config';
 import { TableColumnResizeService } from './shared/table-column-resize.service';
+import { TableCellTitleService } from './shared/table-cell-title.service';
 
 registerLocaleData(vi);
 
@@ -36,6 +37,8 @@ export const appConfig: ApplicationConfig = {
     // Kéo mép tiêu đề cột để đổi độ rộng cột cho MỌI nz-table (lưu localStorage theo trang) -
     // xem shared/table-column-resize.service.ts. Bảng nào không muốn thì bọc trong phần tử có data-no-col-resize.
     provideAppInitializer(() => inject(TableColumnResizeService).init()),
+    // Ô nz-table bị cắt "..." tự hiện nội dung đầy đủ khi hover - xem shared/table-cell-title.service.ts.
+    provideAppInitializer(() => inject(TableCellTitleService).init()),
     // Giữ nguyên instance component (state) của các tab route khi chuyển qua lại giữa các tab -
     // xem shell/tab-route-reuse.strategy.ts + shell/tab.service.ts.
     { provide: RouteReuseStrategy, useClass: TabRouteReuseStrategy },

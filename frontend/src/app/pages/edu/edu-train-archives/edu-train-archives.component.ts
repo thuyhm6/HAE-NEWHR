@@ -19,6 +19,7 @@ import { eduClassUnitLabel, eduCourseTitle } from '../shared/edu-labels';
 import { EduTrainArchiveQuery, EduTrainArchiveRow, EduTrainArchivesService } from './edu-train-archives.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Hồ sơ đào tạo - port từ /edu/traineducation/trainArchives (Hanwha_HTSV: trainArchives.jsp).
  * Tra cứu lịch sử đào tạo của nhân viên (mặc định trong tháng hiện tại), tải file báo cáo,
@@ -28,6 +29,7 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.c
   selector: 'app-edu-train-archives',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

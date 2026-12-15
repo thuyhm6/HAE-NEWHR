@@ -33,6 +33,7 @@ import {
 import { EmployeeSearchResult, SstOtApplyService, SyCodeOption } from '../sst-ot-apply/sst-ot-apply.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 interface OtRowVm {
   rowKey: string;
   isNew: boolean;
@@ -147,6 +148,7 @@ function newRowId(): string {
   selector: 'app-apply-ot-batch',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     ApplyDetailModalComponent,
@@ -459,12 +461,6 @@ export class ApplyOtBatchComponent implements OnInit {
   }
 
   // ── Employee picker (dùng chung cho lọc tìm kiếm / chọn NV dòng mới / thêm người duyệt) ──
-  openSearchEmployeePicker(): void {
-    this.pickerTarget = 'searchFilter';
-    this.activeRowKey = null;
-    this.pickerSearchResults.set([]);
-    this.pickerVisible.set(true);
-  }
 
   openRowEmployeePicker(rowKey: string): void {
     this.pickerTarget = 'rowEmployee';

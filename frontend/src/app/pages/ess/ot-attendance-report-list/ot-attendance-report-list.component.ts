@@ -29,6 +29,7 @@ import {
 } from './ot-attendance-report-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Báo cáo tăng ca theo phòng ban (server-side DataTables) - dùng chung cho 2
  * trang gần như trùng lặp 100% ở tầng backend: coordOt (tăng ca thường,
@@ -43,6 +44,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   selector: 'app-ot-attendance-report-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

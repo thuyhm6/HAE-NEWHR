@@ -25,6 +25,7 @@ import {
   ResumeOption,
 } from '../org-change-process.service';
 import { exportRowsToXlsx, printElement } from '../org-table-export.util';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Mã cha + danh sách mã "Phân loại quyết định" - đúng tag ait:SelectSyCodeByCpnyID parentNo/include bản cũ. */
 const EXPERIENCE_TYPE_PARENT = '14013956';
@@ -49,6 +50,7 @@ interface DetailForm {
   selector: 'app-org-experience-inside-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

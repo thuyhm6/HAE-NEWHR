@@ -17,6 +17,7 @@ import { EmpSearchService, EmployeeSearchResult } from '../shared/emp-search.ser
 import { EmergencyAddressRow, EmergencyAddressSavePayload, EmergencyAddressService } from './emergency-address.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Địa chỉ khẩn cấp - port lại từ hrm/empinfo/emergencyAddressSearch.html
  * (đã xoá).
@@ -25,6 +26,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../co
   selector: 'app-emergency-address',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -52,7 +54,6 @@ export class EmergencyAddressComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly searchEmpId = signal('');
-  protected readonly searchLocalName = signal('');
   protected readonly searchEmerName = signal('');
 
   protected readonly listLoading = signal(false);
@@ -89,7 +90,7 @@ export class EmergencyAddressComponent implements OnInit {
     this.listLoading.set(true);
     try {
       this.rows.set(
-        await this.service.search(this.searchEmpId().trim(), this.searchLocalName().trim(), this.searchEmerName().trim()),
+        await this.service.search(this.searchEmpId().trim(), '', this.searchEmerName().trim()),
       );
     } catch {
       this.rows.set([]);
@@ -101,7 +102,6 @@ export class EmergencyAddressComponent implements OnInit {
 
   clearSearch(): void {
     this.searchEmpId.set('');
-    this.searchLocalName.set('');
     this.searchEmerName.set('');
     this.search();
   }

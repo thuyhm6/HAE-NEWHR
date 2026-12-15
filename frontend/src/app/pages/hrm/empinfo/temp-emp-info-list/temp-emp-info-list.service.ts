@@ -2,117 +2,100 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface DataTablesResponse<T> {
-  draw?: number;
-  recordsTotal?: number;
-  recordsFiltered?: number;
-  data?: T[];
-  error?: string;
-}
-
-export interface FemaleEmployeeRow {
-  specialNo?: string;
+/** Dòng bảng - cột theo select "viewSpecialMatter" (hrm/sqlEmpInfo.xml) dự án cũ. */
+export interface TempEmpInfoRow {
+  specialNo: string;
   personId?: string;
-  createDate?: string;
-  updateDate?: string;
-  activity?: number;
-  registrationDate?: string;
+  empId?: string;
+  localName?: string;
+  deptName?: string;
+  postGradeName?: string;
   inforDisCode?: string;
-  generationTitle?: string;
-  specialContent?: string;
+  inforDisCodeName?: string;
   startDate?: string;
   endDate?: string;
-  otFlag?: number;
-  empId?: string;
-  localName?: string;
-  deptNo?: string;
-  position?: string;
+  specialContent?: string;
+  createdBy?: string;
+  createDate?: string;
+  updatedBy?: string;
+  updateDate?: string;
 }
 
-export interface FemaleEmployeeSearchFilter {
-  localName?: string;
-  empId?: string;
+export interface TempEmpInfoFilter {
+  keyword?: string;
   deptNo?: string;
-  position?: string;
-  createDateFrom?: string;
-  createDateTo?: string;
-  activity?: string;
-  otFlag?: string;
+  inforDisCode?: string;
+  /** DD/MM/YYYY */
+  startDate?: string;
+  /** DD/MM/YYYY */
+  endDate?: string;
 }
 
-export interface FemaleEmployeeSavePayload {
-  personId?: string;
-  empId?: string;
-  localName?: string;
-  deptNo?: string;
-  position?: string;
+export interface TempEmpInfoSaveItem {
+  /** Rỗng = thêm mới. */
   specialNo?: string;
-  activity?: string;
-  otFlag?: string;
-  specialContent?: string;
+  personId: string;
+  inforDisCode: string;
+  /** DD/MM/YYYY */
   startDate?: string;
+  /** DD/MM/YYYY */
   endDate?: string;
+  specialContent?: string;
 }
 
-const LIST_URL = '/hrm/empinfo/female-employees';
-const SPECIAL_MATTER_URL = '/hrm/empinfo/specialMatter';
-const EXPORT_URL = '/hrm/empinfo/export';
+export interface TempEmpInfoResponse {
+  success: boolean;
+  messageKey?: string;
+  message?: string;
+  specialNo?: string;
+  count?: number;
+}
+
+export interface TempEmpInfoDetailResponse extends TempEmpInfoResponse {
+  data?: TempEmpInfoRow;
+}
+
+/** SY_CODE cha của "Phân loại" (ait:SelectSyCodeByCpnyID parentNo="14014361" bản cũ). */
+export const TEI_INFOR_DIS_PARENT_CODE = '14014361';
+
+const LIST_URL = '/hrm/empinfo/api/tempEmpInfo/list';
+const DETAIL_URL = '/hrm/empinfo/api/tempEmpInfo/detail';
+const SAVE_URL = '/hrm/empinfo/api/tempEmpInfo/save';
+const DELETE_URL = '/hrm/empinfo/api/tempEmpInfo/delete';
+const UPLOAD_URL = '/hrm/empinfo/api/tempEmpInfo/uploadFile';
 
 /**
- * Danh sách nhân sự đặc biệt (viewTempEmpInfoList, tên hiển thị "Quản lý
- * nhân viên nữ") - port lại từ hrm/empinfo/viewTempEmpInfoList.html (đã
- * xoá). Backend dùng DataTablesRequest với `searchParams` là field JSON
- * lồng (không phải @JsonAnySetter phẳng như /hrm/contractInfo/contracts) -
- * phải gửi đúng dạng {draw, start, length, searchParams: {...}}.
- *
- * Bug có thật ở bản gốc (đã sửa khi migrate): form tìm kiếm gửi
- * activity='ACTIVE'/'INACTIVE' và otFlag='Y'/'N', nhưng cột ACTIVITY/OT_FLAG
- * trong Oracle là NUMBER (model Java: Integer) - so sánh NUMBER = 'ACTIVE'
- * luôn ném ORA-01722 (invalid number), khiến 2 bộ lọc này không bao giờ
- * dùng được (luôn lỗi 500). Bản Angular dùng đúng giá trị '1'/'0' khớp với
- * kiểu cột thực tế (khớp đúng quy ước mà chính modal Thêm/Sửa của bản gốc
- * đã dùng cho 2 trường này).
+ * Sự việc đặc biệt (/hrm/empinfo/viewTempEmpInfoList) - API của HrTempEmpInfoController
+ * (port EmpInfoCtroller#viewTempEmpInfoList/#addTempEmpInfo/#updateTempEmpInfoSpecial/#deleteSpecialMatter).
  */
 @Injectable({ providedIn: 'root' })
 export class TempEmpInfoListService {
   private readonly http = inject(HttpClient);
 
-  getList(
-    filter: FemaleEmployeeSearchFilter,
-    draw: number,
-    start: number,
-    length: number,
-  ): Promise<DataTablesResponse<FemaleEmployeeRow>> {
-    const body = { draw, start, length, searchParams: filter };
-    return firstValueFrom(this.http.post<DataTablesResponse<FemaleEmployeeRow>>(LIST_URL, body));
-  }
-
-  getById(specialNo: string): Promise<FemaleEmployeeRow> {
-    return firstValueFrom(this.http.get<FemaleEmployeeRow>(`${SPECIAL_MATTER_URL}/${specialNo}`));
-  }
-
-  add(payload: FemaleEmployeeSavePayload): Promise<string> {
-    return firstValueFrom(
-      this.http.post(`${SPECIAL_MATTER_URL}/add`, payload, { responseType: 'text' }),
-    );
-  }
-
-  update(payload: FemaleEmployeeSavePayload): Promise<string> {
-    return firstValueFrom(
-      this.http.post(`${SPECIAL_MATTER_URL}/update`, payload, { responseType: 'text' }),
-    );
-  }
-
-  delete(specialNo: string): Promise<string> {
-    return firstValueFrom(this.http.delete(`${SPECIAL_MATTER_URL}/delete/${specialNo}`, { responseType: 'text' }));
-  }
-
-  buildExportUrl(filter: FemaleEmployeeSearchFilter): string {
-    const params = new URLSearchParams();
-    Object.entries(filter).forEach(([key, value]) => {
-      if (value) params.append(key, value);
+  getList(filter: TempEmpInfoFilter): Promise<TempEmpInfoRow[]> {
+    const params: Record<string, string> = {};
+    Object.entries(filter).forEach(([k, v]) => {
+      if (v) params[k] = v;
     });
-    const qs = params.toString();
-    return qs ? `${EXPORT_URL}?${qs}` : EXPORT_URL;
+    return firstValueFrom(this.http.get<TempEmpInfoRow[]>(LIST_URL, { params }));
+  }
+
+  getDetail(specialNo: string): Promise<TempEmpInfoDetailResponse> {
+    return firstValueFrom(this.http.get<TempEmpInfoDetailResponse>(DETAIL_URL, { params: { specialNo } }));
+  }
+
+  save(item: TempEmpInfoSaveItem): Promise<TempEmpInfoResponse> {
+    return firstValueFrom(this.http.post<TempEmpInfoResponse>(SAVE_URL, item));
+  }
+
+  delete(specialNos: string[]): Promise<TempEmpInfoResponse> {
+    return firstValueFrom(this.http.post<TempEmpInfoResponse>(DELETE_URL, { specialNos }));
+  }
+
+  uploadFile(specialNo: string, file: File): Promise<TempEmpInfoResponse> {
+    const form = new FormData();
+    form.append('specialNo', specialNo);
+    form.append('file', file);
+    return firstValueFrom(this.http.post<TempEmpInfoResponse>(UPLOAD_URL, form));
   }
 }

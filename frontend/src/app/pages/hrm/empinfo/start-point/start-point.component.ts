@@ -22,6 +22,7 @@ import {
   StartPointService,
   SyCodeOption,
 } from './start-point.service';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 
 const TRANS_CODE_PARENT = '14013956';
 const EMP_TYPE_PARENT = '13864';
@@ -68,6 +69,7 @@ function toDdMmYyyy(value: Date | null): string {
   selector: 'app-start-point',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

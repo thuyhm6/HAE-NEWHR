@@ -84,7 +84,8 @@ export interface EvsResultPrintInfo {
 export interface EvsResultListParams {
   resumeSeq: string;
   deptNos?: string;
-  personId?: string;
+  /** Mã nhân viên/Họ tên. */
+  empSearch?: string;
   statusFilter?: string;
   evsType?: string;
   /** Nhóm đánh giá, chuỗi "a,b,c". */

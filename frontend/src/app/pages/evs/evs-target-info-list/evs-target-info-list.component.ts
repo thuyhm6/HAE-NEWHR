@@ -16,6 +16,7 @@ import { buildSqlMasterExportUrl } from '../../../shared/ess-list-utils';
 import { EvsCodeOption, EvsCommonService, EvsResumeOption } from '../shared/evs-common.service';
 import { EvsTargetInfoModalComponent } from '../shared/evs-target-info-modal/evs-target-info-modal.component';
 import { EvsTargetInfoFilter, EvsTargetInfoListService, EvsTargetInfoRow } from './evs-target-info-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /**
  * Tình trạng đăng ký mục tiêu - port evs/manage/viewEvsTargetInfoList.jsp dự án cũ
@@ -27,6 +28,7 @@ import { EvsTargetInfoFilter, EvsTargetInfoListService, EvsTargetInfoRow } from 
   selector: 'app-evs-target-info-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     FormsModule,
     NzButtonModule,
     NzCheckboxModule,

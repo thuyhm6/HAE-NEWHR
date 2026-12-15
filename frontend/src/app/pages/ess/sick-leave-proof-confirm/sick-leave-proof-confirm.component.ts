@@ -22,6 +22,7 @@ import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { ArPersonalListService, SyCodeOption } from '../ar-personal-list/ar-personal-list.service';
 import { EMP_TYPE_PARENT_CODE } from '../leave-confirm/leave-confirm.service';
 import { SickLeaveProofConfirmService, SickLeaveProofFilter, SickLeaveProofRow } from './sick-leave-proof-confirm.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface CheckableRow extends SickLeaveProofRow {
   checked: boolean;
@@ -37,6 +38,7 @@ interface CheckableRow extends SickLeaveProofRow {
   selector: 'app-sick-leave-proof-confirm',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

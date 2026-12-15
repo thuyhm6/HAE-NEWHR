@@ -23,6 +23,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { AttendanceExForBatchService, POST_FAMILY_PARENT_CODE, SyCodeOption } from '../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { ArPersonalListService, AuthorizedDeptNode } from '../../ess/ar-personal-list/ar-personal-list.service';
 import { OTL_DOWNLOAD_TEMPLATE_URL, OverTimeLimitRow, OverTimeLimitService } from './over-time-limit.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Giá trị Có/Không đang chỉnh sửa trên từng dòng (OT_LIMIT_MONTH_{i} / OT_LIMIT_YEAR_{i} bản cũ). */
 interface EditState {
@@ -51,6 +52,7 @@ function currentMonthDate(): Date {
   selector: 'app-over-time-limit',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

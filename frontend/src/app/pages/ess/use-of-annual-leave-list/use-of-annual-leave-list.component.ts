@@ -25,6 +25,7 @@ import {
   UseOfAnnualLeaveListService,
   UseOfAnnualLeaveRow,
 } from './use-of-annual-leave-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Dòng hiển thị - các cột tổng tính sẵn giống biểu thức EL ở JSP cũ. */
 interface ViewRow extends UseOfAnnualLeaveRow {
@@ -50,6 +51,7 @@ const n = (v: number | null | undefined): number => {
   selector: 'app-use-of-annual-leave-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

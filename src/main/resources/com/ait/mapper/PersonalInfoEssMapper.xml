@@ -51,6 +51,9 @@
         <result column="HEIGHT" property="height" jdbcType="VARCHAR" />
         <result column="WEIGHT" property="weight" jdbcType="VARCHAR" />
         <result column="RESIDENTIAL_DISTINCTION_NAME" property="residentialDistinctionName" jdbcType="VARCHAR" />
+        <result column="TAX_CODE" property="taxCode" jdbcType="VARCHAR" />
+        <result column="WORK_SHIFT_NAME" property="workShiftName" jdbcType="VARCHAR" />
+        <result column="WORK_AS_NAME" property="workAsName" jdbcType="VARCHAR" />
     </resultMap>
 
     <!--
@@ -78,7 +81,7 @@
                TRUNC(MOD(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), H.DATE_STARTED), 12)) WORK_TIME_MONTH,
                NVL(P.PHOTO_PATH, '/resources/photo/default.jpg') PHOTO_PATH,
                P.IDCARD_NO,
-               TO_CHAR(P.IDCARD_START_DATE, 'DD/MM/YYYY') IDCARD_START_DATE,
+               P.IDCARD_START_DATE AS IDCARD_START_DATE,
                P.ISSUING_AUTHORITY,
                P.REG_PLACE,
                TO_CHAR(P.DOB, 'DD/MM/YYYY') DOB,
@@ -108,7 +111,11 @@
                P.HOME_PHONE,
                P.HEIGHT,
                P.WEIGHT,
-               GET_GLOBAL_NAME(P.RESIDENTIAL_DISTINCTION, #{lang, jdbcType=VARCHAR}) RESIDENTIAL_DISTINCTION_NAME
+               GET_GLOBAL_NAME(P.RESIDENTIAL_DISTINCTION, #{lang, jdbcType=VARCHAR}) RESIDENTIAL_DISTINCTION_NAME,
+               <!-- 3 cột dưới cho trang HRM viewPersonalInfo (getPersonalInfoByPidNew - hrm/sqlEmpInfo.xml). -->
+               H.TAX_CODE,
+               GET_GLOBAL_NAME(H.WORK_SHIFT, #{lang, jdbcType=VARCHAR}) WORK_SHIFT_NAME,
+               GET_GLOBAL_NAME(H.WORK_AS, #{lang, jdbcType=VARCHAR}) WORK_AS_NAME
           FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P, HR_DEPARTMENT D
          WHERE H.PERSON_ID = P.PERSON_ID(+)
            AND H.PERSON_ID = #{personId, jdbcType=VARCHAR}
@@ -232,6 +239,7 @@
         <result column="HEAD_DEPARTMENT_NAME" property="headDepartmentName" jdbcType="VARCHAR" />
         <result column="POSITION_NO_NAME" property="positionName" jdbcType="VARCHAR" />
         <result column="COST_CENTER_NAME" property="costCenterName" jdbcType="VARCHAR" />
+        <result column="COST_CENTER" property="costCenter" jdbcType="VARCHAR" />
         <result column="REMARK" property="remark" jdbcType="VARCHAR" />
     </resultMap>
 
@@ -248,6 +256,7 @@
                GET_DEPT_MANAGER_INFO(HEI.DEPTNO) HEAD_DEPARTMENT_NAME,
                GET_GLOBAL_NAME(HEI.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NO_NAME,
                GET_DEPT_NAME(HEI.COST_CENTER, #{lang, jdbcType=VARCHAR}) COST_CENTER_NAME,
+               HEI.COST_CENTER,
                HEI.REMARK
           FROM HR_EXPERIENCE_INSIDE HEI, HR_EMPLOYEE H
          WHERE HEI.PERSON_ID = H.PERSON_ID
@@ -389,6 +398,9 @@
         <result column="IMPLE_START_DATE" property="impleStartDate" jdbcType="VARCHAR" />
         <result column="IMPLE_END_DATE" property="impleEndDate" jdbcType="VARCHAR" />
         <result column="EVA_RESULT" property="evaResult" jdbcType="VARCHAR" />
+        <result column="UPDATE_BY_ID" property="updateById" jdbcType="VARCHAR" />
+        <result column="UPDATE_BY_NAME" property="updateByName" jdbcType="VARCHAR" />
+        <result column="UPDATE_DATE" property="updateDate" jdbcType="VARCHAR" />
     </resultMap>
 
     <!-- Port từ select "viewTrain" (hrm/sqlEmpInfo.xml) dự án cũ. -->
@@ -399,7 +411,11 @@
                GET_GLOBAL_NAME(P.TRAIN_FORM_CODE, #{lang, jdbcType=VARCHAR}) TRAIN_FORM_CODE_NAME,
                TO_CHAR(B.IMPLE_START_DATE, 'DD/MM/YYYY') IMPLE_START_DATE,
                TO_CHAR(B.IMPLE_END_DATE, 'DD/MM/YYYY') IMPLE_END_DATE,
-               F.EVA_RESULT
+               F.EVA_RESULT,
+               CASE WHEN B.UPDATED_BY IS NOT NULL THEN GET_EMPID(B.UPDATED_BY) ELSE GET_EMPID(B.CREATED_BY) END UPDATE_BY_ID,
+               CASE WHEN B.UPDATED_BY IS NOT NULL THEN GET_LOCAL_NAME_BY_PERSONID(B.UPDATED_BY, #{cpnyId, jdbcType=VARCHAR})
+                    ELSE GET_LOCAL_NAME_BY_PERSONID(B.CREATED_BY, #{cpnyId, jdbcType=VARCHAR}) END UPDATE_BY_NAME,
+               TO_CHAR(NVL(B.UPDATE_DATE, B.CREATE_DATE), 'DD/MM/YYYY') UPDATE_DATE
           FROM EDU_FREE_EMPLOYEE F, EDU_BASIC_INFORMATION B, EDU_PLAN_MANAGER P,
                EDU_COURSE_MANAGER C, EDU_SYSTEM_MANAGER S
          WHERE F.EMPID = (SELECT H.EMPID FROM HR_EMPLOYEE H WHERE H.PERSON_ID = #{personId, jdbcType=VARCHAR})
@@ -478,6 +494,7 @@
         <result column="EVS_MONTH11" property="evsMonth11" jdbcType="VARCHAR" />
         <result column="EVS_MONTH12" property="evsMonth12" jdbcType="VARCHAR" />
         <result column="EVS_MONTH13" property="evsMonth13" jdbcType="VARCHAR" />
+        <result column="EVS_MONTH14" property="evsMonth14" jdbcType="VARCHAR" />
     </resultMap>
 
     <!-- Port từ select "viewEvsResultPerson" (sqlEvsManage.xml) dự án cũ. -->
@@ -495,7 +512,8 @@
                MAX(EVS_MONTH10) EVS_MONTH10,
                MAX(EVS_MONTH11) EVS_MONTH11,
                MAX(EVS_MONTH12) EVS_MONTH12,
-               MAX(EVS_MONTH13) EVS_MONTH13
+               MAX(EVS_MONTH13) EVS_MONTH13,
+               MAX(EVS_MONTH14) EVS_MONTH14
           FROM (SELECT EVS_YEAR,
                        DECODE(EVS_MONTH, '14015045', MAX(FINAL_GRADE)) EVS_MONTH1,
                        DECODE(EVS_MONTH, '14015046', MAX(FINAL_GRADE)) EVS_MONTH2,
@@ -509,7 +527,8 @@
                        DECODE(EVS_MONTH, '14015054', MAX(FINAL_GRADE)) EVS_MONTH10,
                        DECODE(EVS_MONTH, '14015055', MAX(FINAL_GRADE)) EVS_MONTH11,
                        DECODE(EVS_MONTH, '14015056', MAX(FINAL_GRADE)) EVS_MONTH12,
-                       DECODE(EVS_MONTH, 'ability', MAX(FINAL_GRADE)) EVS_MONTH13
+                       DECODE(EVS_MONTH, 'ability', MAX(FINAL_GRADE)) EVS_MONTH13,
+                       DECODE(EVS_MONTH, '14015057', MAX(FINAL_GRADE)) EVS_MONTH14
                   FROM (SELECT EVS.EVS_YEAR,
                                DECODE(EVS.EVS_TYPE, 'ability', 'ability',
                                       DECODE(EVS.EVS_MONTH, '14015058', '14015050', '14015059', '14015056', EVS.EVS_MONTH)) EVS_MONTH,

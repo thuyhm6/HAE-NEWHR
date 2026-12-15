@@ -28,6 +28,7 @@ import {
   AttendanceExConfirmService,
   POST_FAMILY_PARENT_CODE,
 } from './attendance-ex-confirm.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface EditableRow extends AttendanceExConfirmRow {
   checked: boolean;
@@ -51,6 +52,7 @@ function firstDayOfPrevMonth(): Date {
   selector: 'app-attendance-ex-confirm',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

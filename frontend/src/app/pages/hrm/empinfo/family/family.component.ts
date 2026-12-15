@@ -18,6 +18,7 @@ import { EmpSearchService, EmployeeSearchResult } from '../shared/emp-search.ser
 import { FamilyRow, FamilySavePayload, FamilyService } from './family.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 function toDateOrNull(value: string): Date | null {
   if (!value) return null;
   const d = new Date(value);
@@ -39,6 +40,7 @@ function toIsoDateOrUndefined(value: Date | null): string | undefined {
   selector: 'app-family',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -67,7 +69,6 @@ export class FamilyComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly searchEmpId = signal('');
-  protected readonly searchLocalName = signal('');
   protected readonly searchFamName = signal('');
 
   protected readonly listLoading = signal(false);
@@ -105,7 +106,7 @@ export class FamilyComponent implements OnInit {
   async search(): Promise<void> {
     this.listLoading.set(true);
     try {
-      this.rows.set(await this.service.search(this.searchEmpId().trim(), this.searchLocalName().trim(), this.searchFamName().trim()));
+      this.rows.set(await this.service.search(this.searchEmpId().trim(), '', this.searchFamName().trim()));
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
@@ -116,7 +117,6 @@ export class FamilyComponent implements OnInit {
 
   clearSearch(): void {
     this.searchEmpId.set('');
-    this.searchLocalName.set('');
     this.searchFamName.set('');
     this.search();
   }

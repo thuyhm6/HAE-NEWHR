@@ -1,52 +1,34 @@
-<div class="fbl-page">
-  <nz-card>
-    <form nz-form [nzLayout]="'vertical'" (ngSubmit)="search()">
-      <div nz-row [nzGutter]="16">
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('sys.notice.feedback.list.col.title', 'Tiêu đề') }}</nz-form-label>
-            <nz-form-control>
-              <input nz-input id="fbl-search-title" name="fblSearchTitle" [ngModel]="searchTitle()" (ngModelChange)="searchTitle.set($event)" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('sys.notice.feedback.list.col.type', 'Loại góp ý/ khiếu nại') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select
-                id="fbl-search-type"
-                name="fblSearchType"
-                [ngModel]="searchType()"
-                (ngModelChange)="searchType.set($event)"
-                [nzAllowClear]="true"
-                [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')"
-              >
-                @for (opt of typeOptions(); track opt.codeNo) {
-                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
-                }
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('sys.notice.feedback.list.search.fromDate', 'Từ ngày') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="fbl-search-from-date" name="fblSearchFromDate" nzFormat="dd/MM/yyyy" [ngModel]="searchFromDate()" (ngModelChange)="searchFromDate.set($event)" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('sys.notice.feedback.list.search.toDate', 'Đến ngày') }}</nz-form-label>
-            <nz-form-control>
-              <nz-date-picker id="fbl-search-to-date" name="fblSearchToDate" nzFormat="dd/MM/yyyy" [ngModel]="searchToDate()" (ngModelChange)="searchToDate.set($event)" style="width: 100%"></nz-date-picker>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+<div class="fbl-page app-page">
+  <nz-card class="fbl-search-card app-search-card">
+    <form class="app-filter" (ngSubmit)="search()">
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('sys.notice.feedback.list.col.title', 'Tiêu đề') }}</label>
+        <input nz-input id="fbl-search-title" name="fblSearchTitle" [ngModel]="searchTitle()" (ngModelChange)="searchTitle.set($event)" />
       </div>
-      <div class="fbl-toolbar">
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('sys.notice.feedback.list.col.type', 'Loại góp ý/ khiếu nại') }}</label>
+        <nz-select
+          id="fbl-search-type"
+          name="fblSearchType"
+          [ngModel]="searchType()"
+          (ngModelChange)="searchType.set($event)"
+          [nzAllowClear]="true"
+          [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')"
+        >
+          @for (opt of typeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="optionLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('sys.notice.feedback.list.search.fromDate', 'Từ ngày') }}</label>
+        <nz-date-picker id="fbl-search-from-date" name="fblSearchFromDate" nzFormat="dd/MM/yyyy" [ngModel]="searchFromDate()" (ngModelChange)="searchFromDate.set($event)" style="width: 100%"></nz-date-picker>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('sys.notice.feedback.list.search.toDate', 'Đến ngày') }}</label>
+        <nz-date-picker id="fbl-search-to-date" name="fblSearchToDate" nzFormat="dd/MM/yyyy" [ngModel]="searchToDate()" (ngModelChange)="searchToDate.set($event)" style="width: 100%"></nz-date-picker>
+      </div>
+      <div class="app-filter-actions">
         <button id="fbl-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
           <span nz-icon nzType="search"></span>{{ i18n.t('public.title.search', 'Tra cứu') }}
         </button>
@@ -57,7 +39,7 @@
     </form>
   </nz-card>
 
-  <nz-card>
+  <nz-card class="fbl-table-card app-table-card">
     <nz-table
       #fblTable
       id="fbl-table"
@@ -68,7 +50,7 @@
       [nzPageSize]="pageSize()"
       (nzPageSizeChange)="pageSize.set($event)"
       [nzPageSizeOptions]="pageSizeOptions"
-      [nzScroll]="{ x: '1000px' }"
+      [nzScroll]="{ x: '1000px', y: '100%' }"
       nzSize="small"
       nzBordered
     >
@@ -86,7 +68,7 @@
         @for (row of fblTable.data; track row.feedbackId; let idx = $index) {
           <tr class="fbl-row" (click)="openDetail(row)">
             <td class="fbl-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
-            <td><a class="fbl-link">{{ row.title }}</a></td>
+            <td><a class="app-link">{{ row.title }}</a></td>
             <td>{{ row.feedbackTypeName }}</td>
             <td>{{ preview(row.content) }}</td>
             <td class="fbl-col-center">{{ row.createDate }}</td>

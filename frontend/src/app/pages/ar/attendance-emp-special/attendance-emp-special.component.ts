@@ -20,6 +20,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { ArPersonalListService, SyCodeOption } from '../../ess/ar-personal-list/ar-personal-list.service';
 import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { AttendanceEmpSpecialService, EmpSpecialFilter, EmpSpecialRow, POST_GRADE_PARENT_CODES } from './attendance-emp-special.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface CheckableRow extends EmpSpecialRow {
   checked: boolean;
@@ -51,6 +52,7 @@ function emptyForm(): EditForm {
   selector: 'app-attendance-emp-special',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -81,7 +83,6 @@ export class AttendanceEmpSpecialComponent implements OnInit {
 
   // Bộ lọc
   protected readonly searchEmpId = signal('');
-  protected readonly searchLocalName = signal('');
   protected readonly searchPostGradeNo = signal<string | null>(null);
   protected readonly postGradeOptions = signal<SyCodeOption[]>([]);
 
@@ -133,7 +134,6 @@ export class AttendanceEmpSpecialComponent implements OnInit {
   private buildFilter(): EmpSpecialFilter {
     return {
       empId: this.searchEmpId().trim() || undefined,
-      localName: this.searchLocalName().trim() || undefined,
       postGradeNo: this.searchPostGradeNo() ?? undefined,
     };
   }

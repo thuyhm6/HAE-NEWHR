@@ -155,8 +155,14 @@
                 #{dno, jdbcType=VARCHAR}
             </foreach>
         </if>
-        <if test="personId != null and personId != ''">
-            AND A.PERSON_ID = #{personId, jdbcType=VARCHAR}
+        <!-- Mã nhân viên/Họ tên + loại tài khoản admin (EMPID 1111*). -->
+        AND NOT EXISTS (SELECT 1 FROM HR_EMPLOYEE HX WHERE HX.PERSON_ID = A.PERSON_ID AND HX.EMPID LIKE '1111%')
+        <if test="empSearch != null and empSearch != ''">
+            AND EXISTS (SELECT 1
+                          FROM HR_EMPLOYEE HE
+                         WHERE HE.PERSON_ID = A.PERSON_ID
+                           AND (UPPER(HE.EMPID) LIKE '%' || UPPER(#{empSearch, jdbcType=VARCHAR}) || '%'
+                                OR CONVERTTOUNSIGN(UPPER(HE.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empSearch, jdbcType=VARCHAR})) || '%'))
         </if>
         <!-- Nhóm đánh giá (chuỗi a,b,c) - EVS_GROUP IN ($EVS_GROUP$) của viewEvsResult bản cũ. -->
         <if test="evsGroups != null and evsGroups != ''">

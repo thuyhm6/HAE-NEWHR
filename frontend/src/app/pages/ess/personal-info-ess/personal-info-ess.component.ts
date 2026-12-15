@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -12,12 +14,15 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
 
 import { I18nService } from '../../../i18n/i18n.service';
+import { TabService } from '../../../shell/tab.service';
 import {
   PersonalInfoEssService,
   PieDetail,
   PieEmployeeSearchResult,
   PieMenuTab,
+  PieMode,
 } from './personal-info-ess.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** MENU_NO các tab của bản cũ (SY_MENU con của 2539) - dùng khi DB không trả menu. */
 const FALLBACK_TABS: { menuNo: string; key: string; fallback: string }[] = [
@@ -57,11 +62,23 @@ const EMPTY_DETAIL: PieDetail = {
  * - Khung "Thông tin cơ bản nhân viên" có ảnh 170x226.
  * - Các tab lấy từ SY_MENU (con của 2539) theo công ty, mỗi tab gồm các bảng như JSP cũ.
  * Nút "Cập nhật" (chỉ HR) của bản cũ trỏ tới trang sửa JSP chưa port nên không đưa vào.
+ *
+ * Dùng chung cho /hrm/empinfo/viewPersonalInfo (route data { mode: 'hrm' }) - port hrm/empinfo/viewPersonalInfo.jsp
+ * (EmpInfoCtroller#getPersonalInfo): JSP HRM gần như trùng JSP ESS, chỉ khác:
+ * - Nút "Thẻ nhân sự" (mở /hrm/empinfo/viewHAECardInfoList?PERSON_ID=..&seach_KEY=<mã NV>).
+ * - Khung cơ bản: nhãn "Chức danh" (ess.infoApply.title.dutyName), thêm hàng Work Shift / Work As, bỏ "Thời gian
+ *   kinh nghiệm". JSP cũ in ${WORK_SHIF_NAME} (sai chính tả, SQL trả WORK_SHIFT_NAME nên luôn trống) - bản này
+ *   hiển thị đúng WORK_SHIFT_NAME.
+ * - Thông tin cá nhân: Tuổi "x Tuổi y Tháng", nhãn "Địa chỉ tạm trú" cho ORIGIN, bỏ EagLem/EagLem ID, thêm Mã số thuế.
+ * - Quyết định: thêm cột "ID mã chi phí"; Đào tạo: thêm Người/Ngày cập nhật;
+ *   Đánh giá: Nửa năm đầu / Nửa năm sau / Năng lực / Thành tích thay cho 12 tháng.
+ * Các nút "Cập nhật" từng mục (chỉ HR) của bản cũ trỏ tới trang sửa JSP chưa port nên cũng không đưa vào.
  */
 @Component({
   selector: 'app-personal-info-ess',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -79,7 +96,14 @@ const EMPTY_DETAIL: PieDetail = {
 export class PersonalInfoEssComponent implements OnInit {
   private readonly service = inject(PersonalInfoEssService);
   private readonly message = inject(NzMessageService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly tabService = inject(TabService);
   protected readonly i18n = inject(I18nService);
+
+  /** ess (mặc định) hoặc hrm - khai báo qua data của route trong app.routes.ts. */
+  protected readonly mode: PieMode = this.route.snapshot.data['mode'] === 'hrm' ? 'hrm' : 'ess';
+  protected readonly isHrm = this.mode === 'hrm';
 
   protected readonly keyword = signal('');
   protected readonly loading = signal(false);
@@ -113,14 +137,21 @@ export class PersonalInfoEssComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
-    await this.loadDetail(null);
+    // Mở từ màn khác kèm ?PERSON_ID=... (bản cũ: navTabNum('/hrm/empinfo/viewPersonalInfo?PERSON_ID=...')).
+    const queryPersonId = this.route.snapshot.queryParamMap.get('PERSON_ID');
+    await this.loadDetail(queryPersonId || null);
+    // Tab được tái sử dụng (TabRouteReuseStrategy): đổi PERSON_ID trên URL thì nạp lại.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const pid = params.get('PERSON_ID');
+      if (pid && pid !== this.info()?.personId) void this.loadDetail(pid);
+    });
   }
 
   /** Nạp toàn bộ dữ liệu; personId null = nhân viên đang đăng nhập (giống bản cũ). */
   protected async loadDetail(personId: string | null): Promise<void> {
     this.loading.set(true);
     try {
-      const res = await this.service.getDetail(personId);
+      const res = await this.service.getDetail(personId, this.mode);
       this.detail.set({ ...EMPTY_DETAIL, ...(res ?? {}) });
       if (!res?.personInfo) {
         this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
@@ -169,6 +200,21 @@ export class PersonalInfoEssComponent implements OnInit {
     if (row.personId) {
       await this.loadDetail(row.personId);
     }
+  }
+
+  /** HRM - nút "Thẻ nhân sự": mở tab thẻ nhân sự của nhân viên đang xem (giống navTabNum bản cũ). */
+  protected openPersonnelCard(): void {
+    const p = this.info();
+    if (!p?.personId) {
+      this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
+      return;
+    }
+    const query = `PERSON_ID=${encodeURIComponent(p.personId)}&seach_KEY=${encodeURIComponent(p.empId ?? '')}`;
+    this.tabService.openTab(
+      `/hrm/empinfo/viewHAECardInfoList?${query}`,
+      this.i18n.t('hrm.empinfo.personnel_card', 'Thẻ nhân sự'),
+      'route',
+    );
   }
 
   protected hasTab(menuNo: string): boolean {

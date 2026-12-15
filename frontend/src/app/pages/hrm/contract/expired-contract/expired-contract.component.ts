@@ -32,6 +32,7 @@ import {
   quickFilterMatch,
   toEditRow,
 } from '../contract-info.util';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 
 /** JSP cũ chỉ tự tính ngày kết thúc cho HĐ 1 năm và HĐ 3 năm (HĐ 2 năm bị comment). */
 const RENEW_AUTO_END_TYPES = new Set(['14014303', '14015544']);
@@ -49,6 +50,7 @@ const RENEW_AUTO_END_TYPES = new Set(['14014303', '14015544']);
   selector: 'app-expired-contract',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

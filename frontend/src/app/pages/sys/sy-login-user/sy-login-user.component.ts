@@ -12,6 +12,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { SyLoginUserRow, SyLoginUserService, SyRoleGroupOption } from './sy-login-user.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 const DEFAULT_PASSWORD = '123456A@';
 
 /**
@@ -21,7 +22,7 @@ const DEFAULT_PASSWORD = '123456A@';
 @Component({
   selector: 'app-sy-login-user',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTableModule],
+  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTableModule],
   templateUrl: './sy-login-user.component.html',
   styleUrl: './sy-login-user.component.scss',
 })

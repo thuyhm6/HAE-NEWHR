@@ -19,6 +19,7 @@ import { printPayStubSheets } from '../../../shared/pay-stub-sheet/pay-stub-shee
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PayStubService } from './pay-stub.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /**
  * Phiếu lương (/pa/workManagement/payStub) - port payStub.jsp dự án cũ.
@@ -29,6 +30,7 @@ import { PayStubService } from './pay-stub.service';
   selector: 'app-pay-stub',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

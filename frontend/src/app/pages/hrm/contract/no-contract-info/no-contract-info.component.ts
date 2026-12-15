@@ -32,6 +32,7 @@ import {
   quickFilterMatch,
   toEditRow,
 } from '../contract-info.util';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 
 /**
  * Ký kết hợp đồng (/hrm/contractInfo/viewNOContractInfo) - port lại từ
@@ -47,6 +48,7 @@ import {
   selector: 'app-no-contract-info',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

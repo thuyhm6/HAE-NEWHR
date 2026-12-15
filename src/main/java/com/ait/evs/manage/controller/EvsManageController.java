@@ -819,7 +819,7 @@ public class EvsManageController {
     public ResponseEntity<List<EvsResultDto>> getEvsResultList(
             @RequestParam(required = false) String resumeSeq,
             @RequestParam(required = false) String deptNos,
-            @RequestParam(required = false) String personId,
+            @RequestParam(required = false) String empSearch,
             @RequestParam(required = false) String statusFilter,
             @RequestParam(required = false) String evsType,
             @RequestParam(required = false) String evsGroups) {
@@ -827,7 +827,7 @@ public class EvsManageController {
         params.setResumeSeq(resumeSeq);
         params.setDeptNos(deptNos);
         params.setEvsGroups(evsGroups);
-        params.setPersonId(personId);
+        params.setEmpSearch(empSearch);
         params.setStatusFilter(statusFilter);
         params.setEvsType(evsType);
         return ResponseEntity.ok(evsResultService.getList(params));

@@ -23,6 +23,7 @@ import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { AttendanceSearchFilter, AttendanceSearchRow, weekLabel } from '../attendance-search/attendance-search.service';
 import { CardRecordDayService, ShiftOption } from '../card-record-day/card-record-day.service';
 import { AttendanceOtSearchService } from './attendance-ot-search.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 function addDays(days: number): Date {
   const now = new Date();
@@ -39,6 +40,7 @@ function addDays(days: number): Date {
   selector: 'app-attendance-ot-search',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

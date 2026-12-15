@@ -33,6 +33,7 @@ import {
   HmciRow,
   HrManageCountInfoListService,
 } from './hr-manage-count-info-list.service';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 
 const POST_FAMILY_PARENT_CODE = '14015812';
 const EMP_TYPE_PARENT_CODE = '13864';
@@ -52,6 +53,7 @@ const ALL_OPTIONAL_KEYS = new Set(HMCI_OPTIONAL_GROUPS.flatMap((g) => g.columns.
   selector: 'app-hr-manage-count-info-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

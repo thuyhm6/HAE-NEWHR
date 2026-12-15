@@ -27,6 +27,7 @@ import {
 } from '../ar-personal-list/ar-personal-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 const EMP_TYPE_PARENT_CODE = '13864';
 /** Nhóm tăng ca dùng để lọc AR_ITEM (khác viewArPersonalList dùng '!1433' = tất cả trừ nhóm nghỉ phép). */
 const OT_ITEM_GROUP = '1433';
@@ -44,6 +45,7 @@ const STICKY_COLUMN_COUNT = 4;
   selector: 'app-ot-apply-personal-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

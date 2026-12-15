@@ -83,6 +83,10 @@ public final class PersonalInfoEssDtos {
         private String height;
         private String weight;
         private String residentialDistinctionName;
+        // 3 cột chỉ trang HRM /hrm/empinfo/viewPersonalInfo hiển thị (getPersonalInfoByPidNew - hrm/sqlEmpInfo.xml).
+        private String taxCode;
+        private String workShiftName;
+        private String workAsName;
     }
 
     /** Tab (menu cấp 3 dưới SY_MENU 2539). */
@@ -136,6 +140,8 @@ public final class PersonalInfoEssDtos {
         private String headDepartmentName;
         private String positionName;
         private String costCenterName;
+        /** Mã chi phí (ID) - chỉ trang HRM hiển thị. */
+        private String costCenter;
         private String remark;
     }
 
@@ -196,6 +202,10 @@ public final class PersonalInfoEssDtos {
         private String impleStartDate;
         private String impleEndDate;
         private String evaResult;
+        /** Người/ngày cập nhật - chỉ trang HRM hiển thị. */
+        private String updateById;
+        private String updateByName;
+        private String updateDate;
     }
 
     @Data
@@ -233,6 +243,8 @@ public final class PersonalInfoEssDtos {
         private String evsMonth11;
         private String evsMonth12;
         private String evsMonth13;
+        /** Thành tích (EVS_MONTH 14015057) - chỉ trang HRM hiển thị. */
+        private String evsMonth14;
     }
 
     @Data

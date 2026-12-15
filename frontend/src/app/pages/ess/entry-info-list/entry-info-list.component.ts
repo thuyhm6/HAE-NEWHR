@@ -25,6 +25,7 @@ import {
 } from './entry-info-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Danh sách dữ liệu quẹt thẻ ca làm - port lại từ
  * ess/viewDept/viewEntryInfoList.html (Thymeleaf + DataTables server-side, đã
@@ -37,6 +38,7 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.c
   selector: 'app-entry-info-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

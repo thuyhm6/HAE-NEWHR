@@ -28,6 +28,7 @@ import {
 import { ArCountInfoListOtFilter, ArCountInfoListOtRow, ArCountInfoListService } from './ar-count-info-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 const EMP_TYPE_PARENT_CODE = '13864';
 
 /** 1 tháng trong tab "Tăng ca" - key khớp hậu tố field otM{n}... của ArCountInfoListOtRow. */
@@ -67,6 +68,7 @@ const OT_SUB_COLUMNS: OtSubColumn[] = [
   selector: 'app-ar-count-info-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

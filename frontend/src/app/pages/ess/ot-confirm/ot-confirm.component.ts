@@ -22,6 +22,7 @@ import { ApplyDetailModalComponent } from '../../../shared/apply-detail-modal/ap
 import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { ArPersonalListService, SyCodeOption } from '../ar-personal-list/ar-personal-list.service';
 import { EMP_OFFICE_PARENT_CODE, OT_TYPE_PARENT_CODE, OtConfirmFilter, OtConfirmRow, OtConfirmService } from './ot-confirm.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface EditableRow extends OtConfirmRow {
   checked: boolean;
@@ -44,6 +45,7 @@ function firstDayOfPrevMonth(): Date {
   selector: 'app-ot-confirm',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

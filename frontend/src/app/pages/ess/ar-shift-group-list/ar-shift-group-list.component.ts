@@ -16,6 +16,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { ArShiftGroupListService, ArShiftGroupRow, SyCodeOption } from './ar-shift-group-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 interface EditableShiftGroupRow extends ArShiftGroupRow {
   editShiftNo: string | null;
   editStartDate: Date | null;
@@ -34,6 +35,7 @@ interface EditableShiftGroupRow extends ArShiftGroupRow {
   selector: 'app-ar-shift-group-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -63,7 +65,6 @@ export class ArShiftGroupListComponent implements OnInit {
   protected readonly shiftOptions = signal<SyCodeOption[]>([]);
 
   protected readonly searchEmpId = signal('');
-  protected readonly searchEmpName = signal('');
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -77,7 +78,7 @@ export class ArShiftGroupListComponent implements OnInit {
   async search(): Promise<void> {
     this.loading.set(true);
     try {
-      const list = await this.service.getList(this.searchEmpId() || undefined, this.searchEmpName() || undefined);
+      const list = await this.service.getList(this.searchEmpId() || undefined);
       this.rows.set(
         list.map((row) => ({
           ...row,
@@ -96,7 +97,6 @@ export class ArShiftGroupListComponent implements OnInit {
 
   clearSearch(): void {
     this.searchEmpId.set('');
-    this.searchEmpName.set('');
     this.search();
   }
 

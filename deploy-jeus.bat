@@ -43,7 +43,8 @@ set SERVER_IP=http://localhost:%TOMCAT_HTTP_PORT%
 :: JVM option bo sung (cach nhau bang dau cach) - giong HVV-VHR
 ::   user.language/country=en/US: giu Locale mac dinh co dinh (anh huong i18n/dinh dang)
 ::   https.protocols=TLSv1.2   : ket noi SOAP Cleverse
-set EXTRA_JAVA_OPTS=-Dsun.jnu.encoding=UTF-8 -Duser.language=en -Duser.country=US -Dhttps.protocols=TLSv1.2 -Dspring.devtools.restart.enabled=false -Dspring.devtools.livereload.enabled=false -Djava.awt.headless=true
+::   sun.stdout/stderr.encoding=UTF-8: System.out / printStackTrace ra console cung UTF-8 (tranh loi font tieng Viet)
+set EXTRA_JAVA_OPTS=-Dsun.jnu.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dsun.stderr.encoding=UTF-8-Duser.language=en -Duser.country=US -Dhttps.protocols=TLSv1.2 -Dspring.devtools.restart.enabled=false -Dspring.devtools.livereload.enabled=false -Djava.awt.headless=true
 
 :: --- Cleverse (SOAP dong bo nghi phep) ---
 :: Dev : https://epdev.cleverse.kr/soap/org/neoHrWs
@@ -324,6 +325,15 @@ echo  -- Ghi bien moi truong vao setenv.bat...
     echo set "JAVA_OPTS=%%JAVA_OPTS%% --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED"
 ) > "%TOMCAT_HOME%\bin\setenv.bat"
 echo  [OK] Ghi xong: %TOMCAT_HOME%\bin\setenv.bat
+
+:: Loi font tieng Viet tren console Tomcat: log ghi UTF-8 nhung cua so console mac dinh code page 437/850.
+:: startup.bat mo cua so moi bang: start "Tomcat" ... => cua so nay KHONG ke thua chcp cua cmd hien tai,
+:: ma doc cau hinh theo tieu de trong HKCU\Console\Tomcat. Dat CodePage=65001 (UTF-8) + font Consolas.
+:: (Ap dung cho user Windows dang chay script nay - user nay cung phai la user chay startup.bat)
+reg add "HKCU\Console\Tomcat" /v CodePage /t REG_DWORD /d 65001 /f >nul 2>&1
+reg add "HKCU\Console\Tomcat" /v FaceName /t REG_SZ /d "Consolas" /f >nul 2>&1
+reg add "HKCU\Console\Tomcat" /v FontFamily /t REG_DWORD /d 54 /f >nul 2>&1
+echo  [OK] Console "Tomcat" dung code page UTF-8 (65001) + font Consolas
 echo.
 
 :: Dung Tomcat neu dang chay
@@ -376,7 +386,7 @@ echo.
 echo    URL truy cap : http://localhost:%TOMCAT_HTTP_PORT%/
 echo.
 echo    Theo doi log ung dung (PowerShell):
-echo      Get-Content "%PROJECT_DIR%logs\hr-application.log" -Wait -Tail 50
+echo      Get-Content "%TOMCAT_HOME%\logs\hr-application.log" -Wait -Tail 50
 echo    Log Tomcat: %TOMCAT_HOME%\logs\catalina.YYYY-MM-DD.log
 echo.
 echo    Doi den khi thay dong:

@@ -1,126 +1,94 @@
-<div class="hcv-page">
-  <nz-card class="hcv-search-card">
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.viewHAECardInfoList.title.keyword', 'Mã nhân viên / Họ tên') }}</nz-form-label>
-            <nz-form-control>
-              <input id="hcv-keyword" name="hcvKeyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keydown.enter)="search()" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="7">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.viewContractInfoForSearch.title.JOINDATE', 'Ngày vào làm') }}</nz-form-label>
-            <nz-form-control>
-              <div class="hcv-range">
-                <nz-date-picker id="hcv-join-from" name="hcvJoinFrom" nzFormat="dd/MM/yyyy" [ngModel]="joinDateFrom()" (ngModelChange)="joinDateFrom.set($event)"></nz-date-picker>
-                <span>-</span>
-                <nz-date-picker id="hcv-join-to" name="hcvJoinTo" nzFormat="dd/MM/yyyy" [ngModel]="joinDateTo()" (ngModelChange)="joinDateTo.set($event)"></nz-date-picker>
-              </div>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</nz-form-label>
-            <nz-form-control>
-              <nz-tree-select
-                id="hcv-dept"
-                name="hcvDept"
-                [nzNodes]="deptTreeNodes()"
-                [ngModel]="selectedDeptCodes()"
-                (ngModelChange)="selectedDeptCodes.set($event)"
-                nzMultiple
-                nzCheckable
-                nzShowSearch
-                nzAllowClear
-                [nzMaxTagCount]="1"
-                [nzDropdownStyle]="{ 'max-height': '360px' }"
-                [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')"
-              ></nz-tree-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>&nbsp;</nz-form-label>
-            <nz-form-control>
-              <label id="hcv-sub-dept" nz-checkbox name="hcvSubDept" [ngModel]="includeSubDept()" (ngModelChange)="includeSubDept.set($event)">
-                {{ i18n.t('heran.informationRetrieval.title.SHIFOUBAOHANXIAJIBUMEN', 'Gồm phòng ban dưới') }}
-              </label>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.contract.Job_status', 'Tình trạng làm việc') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="hcv-emp-office" name="hcvEmpOffice" nzMode="multiple" nzAllowClear [nzMaxTagCount]="2" [ngModel]="empOffices()" (ngModelChange)="empOffices.set($event)" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                @for (opt of empOfficeOptions(); track opt.codeNo) {
-                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
-                }
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="7">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DATE_LEFT', 'Ngày thôi việc') }}</nz-form-label>
-            <nz-form-control>
-              <div class="hcv-range">
-                <nz-date-picker id="hcv-left-from" name="hcvLeftFrom" nzFormat="dd/MM/yyyy" [ngModel]="leftDateFrom()" (ngModelChange)="leftDateFrom.set($event)"></nz-date-picker>
-                <span>-</span>
-                <nz-date-picker id="hcv-left-to" name="hcvLeftTo" nzFormat="dd/MM/yyyy" [ngModel]="leftDateTo()" (ngModelChange)="leftDateTo.set($event)"></nz-date-picker>
-              </div>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('ess.trans.title.postGradeName', 'Chức vụ') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="hcv-grade" name="hcvGrade" nzMode="multiple" nzAllowClear nzShowSearch [nzMaxTagCount]="2" [ngModel]="gradeNos()" (ngModelChange)="gradeNos.set($event)" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                @for (opt of gradeOptions(); track opt.codeNo) {
-                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
-                }
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.enpinfo.title.EMP.TYPE', 'Loại nhân viên') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="hcv-emp-type" name="hcvEmpType" nzMode="multiple" nzAllowClear [nzMaxTagCount]="2" [ngModel]="empTypeCodes()" (ngModelChange)="empTypeCodes.set($event)" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                @for (opt of empTypeOptions(); track opt.codeNo) {
-                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
-                }
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
+<div class="hcv-page app-page">
+  <nz-card class="hcv-search-card app-search-card">
+    <form class="app-filter">
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('hrm.viewHAECardInfoList.title.keyword', 'Mã nhân viên / Họ tên') }}</label>
+        <app-emp-search-input inputId="hcv-keyword" name="hcvKeyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keydown.enter)="search()" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('hr.viewContractInfoForSearch.title.JOINDATE', 'Ngày vào làm') }}</label>
+        <div class="app-range">
+          <nz-date-picker id="hcv-join-from" name="hcvJoinFrom" nzFormat="dd/MM/yyyy" [ngModel]="joinDateFrom()" (ngModelChange)="joinDateFrom.set($event)"></nz-date-picker>
+          <span class="app-range-sep">-</span>
+          <nz-date-picker id="hcv-join-to" name="hcvJoinTo" nzFormat="dd/MM/yyyy" [ngModel]="joinDateTo()" (ngModelChange)="joinDateTo.set($event)"></nz-date-picker>
         </div>
       </div>
-      <div class="hcv-toolbar-actions">
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
+        <nz-tree-select
+          id="hcv-dept"
+          name="hcvDept"
+          [nzNodes]="deptTreeNodes()"
+          [ngModel]="selectedDeptCodes()"
+          (ngModelChange)="selectedDeptCodes.set($event)"
+          nzMultiple
+          nzCheckable
+          nzShowSearch
+          nzAllowClear
+          [nzMaxTagCount]="1"
+          [nzDropdownStyle]="{ 'max-height': '360px' }"
+          [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')"
+        ></nz-tree-select>
+      </div>
+      <div class="app-filter-check">
+        <label id="hcv-sub-dept" nz-checkbox name="hcvSubDept" [ngModel]="includeSubDept()" (ngModelChange)="includeSubDept.set($event)">
+          {{ i18n.t('heran.informationRetrieval.title.SHIFOUBAOHANXIAJIBUMEN', 'Gồm phòng ban dưới') }}
+        </label>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('hrm.contract.Job_status', 'Tình trạng làm việc') }}</label>
+        <nz-select id="hcv-emp-office" name="hcvEmpOffice" nzMode="multiple" nzAllowClear [nzMaxTagCount]="2" [ngModel]="empOffices()" (ngModelChange)="empOffices.set($event)" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
+          @for (opt of empOfficeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('hr.viewPersonalInfo.title.DATE_LEFT', 'Ngày thôi việc') }}</label>
+        <div class="app-range">
+          <nz-date-picker id="hcv-left-from" name="hcvLeftFrom" nzFormat="dd/MM/yyyy" [ngModel]="leftDateFrom()" (ngModelChange)="leftDateFrom.set($event)"></nz-date-picker>
+          <span class="app-range-sep">-</span>
+          <nz-date-picker id="hcv-left-to" name="hcvLeftTo" nzFormat="dd/MM/yyyy" [ngModel]="leftDateTo()" (ngModelChange)="leftDateTo.set($event)"></nz-date-picker>
+        </div>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('ess.trans.title.postGradeName', 'Chức vụ') }}</label>
+        <nz-select id="hcv-grade" name="hcvGrade" nzMode="multiple" nzAllowClear nzShowSearch [nzMaxTagCount]="2" [ngModel]="gradeNos()" (ngModelChange)="gradeNos.set($event)" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
+          @for (opt of gradeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('hr.enpinfo.title.EMP.TYPE', 'Loại nhân viên') }}</label>
+        <nz-select id="hcv-emp-type" name="hcvEmpType" nzMode="multiple" nzAllowClear [nzMaxTagCount]="2" [ngModel]="empTypeCodes()" (ngModelChange)="empTypeCodes.set($event)" [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
+          @for (opt of empTypeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-actions">
         <button id="hcv-btn-search" nz-button nzType="primary" type="button" [nzLoading]="loading()" (click)="search()">
           <span nz-icon nzType="search"></span>{{ i18n.t('common.search', 'Tìm kiếm') }}
         </button>
-        <button id="hcv-btn-print" nz-button type="button" [disabled]="!cards().length" (click)="print()">
-          <span nz-icon nzType="printer"></span>{{ i18n.t('hrm.approve.PRINTING', 'In') }}
-        </button>
-        <a id="hcv-btn-excel" nz-button [href]="exportUrl()">
-          <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
-        </a>
       </div>
     </form>
   </nz-card>
 
-  <nz-card class="hcv-result-card">
-    <nz-spin [nzSpinning]="loading()">
+  <nz-card class="hcv-result-card app-card">
+    <div class="app-toolbar">
       @if (searched()) {
-        <div class="hcv-summary">{{ i18n.t('common.total', 'Tổng') }}: {{ total() }}</div>
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ total() }}</span>
       }
+      <span class="app-toolbar-spacer"></span>
+      <button id="hcv-btn-print" nz-button type="button" [disabled]="!cards().length" (click)="print()">
+        <span nz-icon nzType="printer"></span>{{ i18n.t('hrm.approve.PRINTING', 'In') }}
+      </button>
+      <a id="hcv-btn-excel" nz-button [href]="exportUrl()">
+        <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+      </a>
+    </div>
+    <nz-spin [nzSpinning]="loading()">
       @if (truncated()) {
         <nz-alert class="hcv-alert" nzType="warning" nzShowIcon [nzMessage]="truncatedMessage()"></nz-alert>
       }

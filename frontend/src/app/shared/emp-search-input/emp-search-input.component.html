@@ -1,0 +1,105 @@
+<nz-input-wrapper class="esi-group">
+  <input
+    nz-input
+    type="text"
+    [attr.id]="inputId() || null"
+    [placeholder]="placeholder() || i18n.t('empSearch.placeholder.keyword', 'Nhập mã NV hoặc họ tên...')"
+    [disabled]="disabled()"
+    [value]="value()"
+    (input)="onInput($any($event.target).value)"
+    (blur)="onBlur()"
+  />
+  <span nzInputAddonAfter>
+    <button
+      nz-button
+      type="button"
+      nzType="default"
+      [disabled]="disabled()"
+      [nzLoading]="finding()"
+      [attr.title]="i18n.t('empSearch.btn.find', 'Tìm nhân viên')"
+      (click)="find()"
+    >
+      <nz-icon nzType="search" />
+    </button>
+  </span>
+</nz-input-wrapper>
+
+<!-- Popup danh sách nhân viên: lọc Mã NV/Họ tên, Bộ phận, Trạng thái; bấm 1 dòng để chọn. -->
+<nz-modal
+  [nzVisible]="visible()"
+  [nzTitle]="i18n.t('empSearch.title', 'Tìm kiếm nhân viên')"
+  [nzWidth]="900"
+  [nzFooter]="null"
+  (nzOnCancel)="close()"
+>
+  <ng-container *nzModalContent>
+    <div class="app-filter esi-filter" (keydown.enter)="$event.stopPropagation(); popSearch()">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="esi-pop-keyword">{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</label>
+        <input id="esi-pop-keyword" nz-input [ngModel]="popKeyword()" (ngModelChange)="popKeyword.set($event)" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="esi-pop-dept">{{ i18n.t('common.deptName', 'Phòng ban') }}</label>
+        <nz-tree-select
+          id="esi-pop-dept"
+          class="app-w-lg"
+          [nzNodes]="deptNodes()"
+          nzShowSearch
+          nzAllowClear
+          [nzDropdownMatchSelectWidth]="false"
+          [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
+          [ngModel]="popDeptNo()"
+          (ngModelChange)="popDeptNo.set($event)"
+        ></nz-tree-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="esi-pop-status">{{ i18n.t('common.status', 'Trạng thái') }}</label>
+        <nz-select id="esi-pop-status" class="app-w-sm" [ngModel]="popStatus()" (ngModelChange)="popStatus.set($event)">
+          <nz-option nzValue="" [nzLabel]="i18n.t('common.all', 'Tất cả')"></nz-option>
+          <nz-option [nzValue]="statusWorking" [nzLabel]="i18n.t('empSearch.status.working', 'Đang làm')"></nz-option>
+          <nz-option [nzValue]="statusLeft" [nzLabel]="i18n.t('empSearch.status.left', 'Nghỉ việc')"></nz-option>
+        </nz-select>
+      </div>
+      <div class="app-filter-actions">
+        <button id="esi-pop-search" nz-button nzType="primary" type="button" [nzLoading]="loading()" (click)="popSearch()">
+          {{ i18n.t('button.search', 'Tra cứu') }}
+        </button>
+      </div>
+    </div>
+
+    <div class="esi-hint">{{ i18n.t('empSearch.hint.pick', 'Bấm vào một dòng để chọn nhân viên') }}</div>
+
+    <nz-table
+      #esiTable
+      nzSize="small"
+      nzBordered
+      [nzData]="rows()"
+      [nzLoading]="loading()"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzPageSize]="defaultPageSize"
+      nzShowSizeChanger
+      [nzScroll]="{ y: '50vh' }"
+    >
+      <thead>
+        <tr>
+          <th nzWidth="120px">{{ i18n.t('empSearch.field.empId', 'Mã nhân viên') }}</th>
+          <th nzWidth="200px">{{ i18n.t('empSearch.field.fullName', 'Họ tên') }}</th>
+          <th>{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
+          <th nzWidth="140px">{{ i18n.t('common.position', 'Chức vụ') }}</th>
+          <th nzWidth="110px">{{ i18n.t('common.status', 'Trạng thái') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of esiTable.data; track row.personId) {
+          <tr class="esi-row" (click)="apply(row)">
+            <td>{{ row.empId }}</td>
+            <td>{{ row.localName }}</td>
+            <td>{{ row.deptName }}</td>
+            <td>{{ row.positionName }}</td>
+            <td [class.esi-left]="row.empOffice === statusLeft">{{ row.statusName }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </ng-container>
+</nz-modal>

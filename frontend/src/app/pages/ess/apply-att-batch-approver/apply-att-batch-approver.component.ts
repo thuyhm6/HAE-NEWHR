@@ -36,6 +36,7 @@ import {
   AttBatchApproverRow,
   AttBatchApproverSaveItem,
 } from './apply-att-batch-approver.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface ApproverVm {
   key: string;
@@ -147,6 +148,7 @@ function toNumber(value: string | number | undefined | null): number {
   selector: 'app-apply-att-batch-approver',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     ApplyDetailModalComponent,
@@ -716,9 +718,6 @@ export class ApplyAttBatchApproverComponent implements OnInit {
   }
 
   // ── Popup tìm nhân viên ──────────────────────────────────────────────────
-  openSearchEmployeePicker(): void {
-    this.openPicker('searchFilter', null, null, []);
-  }
 
   private openPicker(target: PickerTarget, rowKey: string | null, approverKey: string | null, results: EmployeeSearchResult[]): void {
     this.pickerTarget = target;

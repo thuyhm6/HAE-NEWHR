@@ -23,6 +23,7 @@ import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { PaPayScheduleRow, PaPayScheduleService } from '../../pa/pa-pay-schedule/pa-pay-schedule.service';
 import { POST_GRADE_PARENT_CODES } from '../attendance-emp-special/attendance-emp-special.service';
 import { EMP_OFFICE_PARENT_CODE, VacEmpFilter, VacEmpListService, VacEmpRow, VacEmpSaveItem } from './vac-emp-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Giá trị đang sửa của 1 dòng (Phép đặc biệt / Ghi chú). */
 interface RowEdit {
@@ -51,6 +52,7 @@ function fmt(n: number): string {
   selector: 'app-vac-emp-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

@@ -29,6 +29,7 @@ import {
   LeaveConfirmRow,
   LeaveConfirmService,
 } from './leave-confirm.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface EditableRow extends LeaveConfirmRow {
   checked: boolean;
@@ -46,6 +47,7 @@ interface EditableRow extends LeaveConfirmRow {
   selector: 'app-leave-confirm',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

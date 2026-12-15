@@ -19,11 +19,12 @@ import * as XLSX from 'xlsx';
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { ArPersonalListService, SyCodeOption } from '../../ess/ar-personal-list/ar-personal-list.service';
-import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { POST_GRADE_PARENT_CODES } from '../attendance-emp-special/attendance-emp-special.service';
 import { CardRecordService } from '../card-record/card-record.service';
 import { CardRecordDayFilter, CardRecordDayRow, CardRecordDayService, GROUP_PARENT_CODE, ShiftOption } from './card-record-day.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
 
 function today(): Date {
   const now = new Date();
@@ -40,6 +41,7 @@ function today(): Date {
   selector: 'app-card-record-day',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -63,7 +65,6 @@ export class CardRecordDayComponent implements OnInit {
   private readonly service = inject(CardRecordDayService);
   private readonly cardRecordService = inject(CardRecordService);
   private readonly commonService = inject(ArPersonalListService);
-  private readonly empService = inject(SstOtApplyService);
   private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
@@ -94,10 +95,6 @@ export class CardRecordDayComponent implements OnInit {
   private drawCounter = 0;
 
   // Tìm nhân viên (btnLook của JSP)
-  protected readonly pickerVisible = signal(false);
-  protected readonly pickerResults = signal<EmployeeSearchResult[]>([]);
-  protected readonly pickerSearching = signal(false);
-  private pickerTimer: ReturnType<typeof setTimeout> | undefined;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -247,34 +244,10 @@ export class CardRecordDayComponent implements OnInit {
   }
 
   // ── Tìm nhân viên ───────────────────────────────────────────────────────
-  openPicker(): void {
-    this.pickerResults.set([]);
-    this.pickerVisible.set(true);
-  }
-
-  onPickerSearch(keyword: string): void {
-    if (this.pickerTimer) clearTimeout(this.pickerTimer);
-    const kw = keyword.trim();
-    if (!kw) return;
-    this.pickerTimer = setTimeout(async () => {
-      this.pickerSearching.set(true);
-      try {
-        this.pickerResults.set(await this.empService.searchEmployees(kw));
-      } catch {
-        this.pickerResults.set([]);
-      } finally {
-        this.pickerSearching.set(false);
-      }
-    }, 300);
-  }
-
-  onPickerSelected(personId: string | null): void {
-    const emp = this.pickerResults().find((e) => e.personId === personId);
-    if (!emp) return;
-    // Lọc theo mã NV (backend LIKE theo EMPID / LOCAL_NAME) - hiển thị thông tin NV như JSP cũ.
+  /** Chọn nhân viên từ popup dùng chung: hiển thị thông tin NV như JSP cũ rồi tra cứu luôn. */
+  onEmpPicked(emp: EmpSearchRow): void {
     this.keyword.set(emp.empId ?? '');
     this.personInfo.set([emp.localName, emp.empId, emp.positionName, emp.deptName].filter((x) => !!x).join(' / '));
-    this.pickerVisible.set(false);
     this.search();
   }
 

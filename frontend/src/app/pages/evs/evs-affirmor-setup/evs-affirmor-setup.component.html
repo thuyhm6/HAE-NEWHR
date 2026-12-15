@@ -1,183 +1,193 @@
-<div class="veas-page">
-  <!-- Form 1: tìm kiếm + thao tác -->
-  <div class="veas-card">
-    <div class="veas-row">
-      <span class="veas-label">{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</span>
-      <nz-select id="veas-resume" nzSize="small" class="veas-resume" [ngModel]="resumeSeq()" (ngModelChange)="onResumeChange($event)">
-        @for (opt of resumeOptions(); track opt.seq) {
-          <nz-option [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
+<div class="veas-page app-page">
+  <!-- Form 1: điều kiện tra cứu -->
+  <div class="veas-search-card app-search-card">
+    <div class="app-filter">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="veas-resume">{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</label>
+        <nz-select id="veas-resume" class="app-w-lg" [ngModel]="resumeSeq()" (ngModelChange)="onResumeChange($event)">
+          @for (opt of resumeOptions(); track opt.seq) {
+            <nz-option [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="veas-dept">{{ i18n.t('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</label>
+        <div class="app-inline">
+          <nz-tree-select
+            id="veas-dept"
+            class="app-w-lg"
+            nzShowSearch
+            nzAllowClear
+            [nzNodes]="deptTree()"
+            [nzDropdownMatchSelectWidth]="false"
+            [ngModel]="deptNo()"
+            (ngModelChange)="deptNo.set($event)"
+          ></nz-tree-select>
+          <!-- seach_SON_FLAG: gồm cả phòng ban cấp dưới -->
+          <label id="veas-son-flag" nz-checkbox [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)"></label>
+        </div>
+      </div>
+      <div class="app-filter-actions app-filter-bar">
+        <button id="veas-search-btn" nz-button nzType="primary" (click)="search('1')">
+          <span nz-icon nzType="search"></span> {{ i18n.t('button.search', 'Tra cứu') }}
+        </button>
+        <button id="veas-search-no-btn" nz-button (click)="search('0')">
+          <span nz-icon nzType="search"></span> {{ i18n.t('evs.viewEvsAffirmorSetup.JIANSUOWEIDENGJIKAOHEDUIXIANG.a', 'Tra cứu đối tượng chưa đăng ký') }}
+        </button>
+        <!-- Nút thao tác dữ liệu (trước đây ở toolbar phía trên bảng) - bố trí kiểu HVV-VHR -->
+        @if (editable()) {
+          <button id="veas-create-btn" nz-button (click)="createTarget()">
+            <span nz-icon nzType="aim"></span> {{ i18n.t('evs.viewEvsAffirmorSetup.CreateTarget.a', 'Tạo mục tiêu') }}
+          </button>
         }
-      </nz-select>
-    </div>
-    <div class="veas-row">
-      <span class="veas-label">{{ i18n.t('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</span>
-      <nz-tree-select
-        id="veas-dept"
-        nzSize="small"
-        class="veas-dept"
-        nzShowSearch
-        nzAllowClear
-        [nzNodes]="deptTree()"
-        [nzDropdownMatchSelectWidth]="false"
-        [ngModel]="deptNo()"
-        (ngModelChange)="deptNo.set($event)"
-      ></nz-tree-select>
-      <!-- seach_SON_FLAG: gồm cả phòng ban cấp dưới -->
-      <label id="veas-son-flag" nz-checkbox [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)"></label>
-    </div>
-    <div class="veas-toolbar">
-      @if (editable()) {
-        <button id="veas-create-btn" nz-button nzSize="small" (click)="createTarget()">
-          <span nz-icon nzType="aim"></span> {{ i18n.t('evs.viewEvsAffirmorSetup.CreateTarget.a', 'Tạo mục tiêu') }}
+        <button id="veas-add-btn" nz-button (click)="openAdd()">
+          <span nz-icon nzType="plus"></span> {{ i18n.t('button.add', 'Thêm') }}
         </button>
-      }
-      <button id="veas-search-no-btn" nz-button nzSize="small" (click)="search('0')">
-        <span nz-icon nzType="search"></span> {{ i18n.t('evs.viewEvsAffirmorSetup.JIANSUOWEIDENGJIKAOHEDUIXIANG.a', 'Tra cứu đối tượng chưa đăng ký') }}
-      </button>
-      <button id="veas-search-btn" nz-button nzType="primary" nzSize="small" (click)="search('1')">
-        <span nz-icon nzType="search"></span> {{ i18n.t('button.search', 'Tra cứu') }}
-      </button>
-      <button id="veas-add-btn" nz-button nzSize="small" (click)="openAdd()">
-        <span nz-icon nzType="plus"></span> {{ i18n.t('button.add', 'Thêm') }}
-      </button>
-      <button id="veas-delete-btn" nz-button nzDanger nzSize="small" (click)="deleteSelected()">
-        <span nz-icon nzType="delete"></span> {{ i18n.t('button.delete', 'Xóa') }}
-      </button>
-      @if (editable()) {
-        <button id="veas-save-btn" nz-button nzSize="small" (click)="save()">
-          <span nz-icon nzType="save"></span> {{ i18n.t('ess.viewOvertimeInfo.baocun', 'Lưu') }}
+        @if (editable()) {
+          <button id="veas-save-btn" nz-button (click)="save()">
+            <span nz-icon nzType="save"></span> {{ i18n.t('ess.viewOvertimeInfo.baocun', 'Lưu') }}
+          </button>
+        }
+        <button id="veas-delete-btn" nz-button nzDanger (click)="deleteSelected()">
+          <span nz-icon nzType="delete"></span> {{ i18n.t('button.delete', 'Xóa') }}
         </button>
-      }
-      <a id="veas-export-btn" nz-button nzSize="small" [href]="exportUrl()">
-        <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
-      </a>
-      @if (editable()) {
-        <button id="veas-start-btn" nz-button nzSize="small" (click)="evsStart()">
-          <span nz-icon nzType="play-circle"></span> {{ i18n.t('evs.viewEvsAffirmorSetup.StartEvaluation.a', 'Bắt đầu đánh giá') }}
+        @if (editable()) {
+          <button id="veas-start-btn" nz-button (click)="evsStart()">
+            <span nz-icon nzType="play-circle"></span> {{ i18n.t('evs.viewEvsAffirmorSetup.StartEvaluation.a', 'Bắt đầu đánh giá') }}
+          </button>
+          <button id="veas-email-btn" nz-button (click)="sendEmail()">
+            <span nz-icon nzType="mail"></span> {{ i18n.t('evs.viewEvsAffirmorSetup.YOUJIAN.a', 'Email') }}
+          </button>
+        }
+        <span class="app-toolbar-spacer"></span>
+        <button id="veas-template-btn" nz-button (click)="downloadTemplate()">
+          <span nz-icon nzType="download"></span> {{ i18n.t('common.downloadTemplate', 'Tải File Mẫu') }}
         </button>
-        <button id="veas-email-btn" nz-button nzSize="small" (click)="sendEmail()">
-          <span nz-icon nzType="mail"></span> {{ i18n.t('evs.viewEvsAffirmorSetup.YOUJIAN.a', 'Email') }}
+        <button id="veas-import-btn" nz-button (click)="openImport()">
+          <span nz-icon nzType="upload"></span> {{ i18n.t('common.importExcel', 'Import Excel') }}
         </button>
-      }
-      <button id="veas-template-btn" nz-button nzSize="small" (click)="downloadTemplate()">
-        <span nz-icon nzType="download"></span> {{ i18n.t('common.downloadTemplate', 'Tải File Mẫu') }}
-      </button>
-      <button id="veas-import-btn" nz-button nzSize="small" (click)="openImport()">
-        <span nz-icon nzType="upload"></span> {{ i18n.t('common.importExcel', 'Import Excel') }}
-      </button>
+        <a id="veas-export-btn" nz-button [href]="exportUrl()">
+          <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+        </a>
+      </div>
     </div>
   </div>
 
   <!-- Form 2: gán người đánh giá hàng loạt -->
-  <div class="veas-card">
-    <div class="veas-row">
-      <span class="veas-label">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAJIEDUAN.a', 'Giai đoạn') }}</span>
-      <nz-select id="veas-stage" nzSize="small" class="veas-stage" [ngModel]="bulkStage()" (ngModelChange)="bulkStage.set($event)">
-        <nz-option nzValue="" [nzLabel]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"></nz-option>
-        <nz-option nzValue="1" [nzLabel]="i18n.t('evs.viewEvsAffirmorSetup.YIJIPINGJIAZHE.a', 'Người đánh giá cấp 1')"></nz-option>
-        <nz-option nzValue="2" [nzLabel]="i18n.t('evs.viewEvsAffirmorSetup.ERJIPINGJIAZHE.a', 'Người đánh giá cấp 2')"></nz-option>
-      </nz-select>
-
-      <span class="veas-label">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAREN.a', 'Người đánh giá') }}</span>
-      <input
-        id="veas-affirmor"
-        nz-input
-        nzSize="small"
-        class="veas-affirmor"
-        [placeholder]="i18n.t('org.title.INPUT_KEY_SELECT', 'Nhập từ khóa rồi Enter')"
-        [ngModel]="bulkKeyword()"
-        (ngModelChange)="bulkKeyword.set($event)"
-        (keydown.enter)="lookupBulk()"
-      />
-      <button id="veas-lookup-btn" nz-button nzSize="small" (click)="lookupBulk()"><span nz-icon nzType="search"></span></button>
-      <input id="veas-affirmor-info" nz-input nzSize="small" class="veas-info" disabled [value]="bulkInfo()" />
-    </div>
-    <div class="veas-toolbar">
-      <button id="veas-clear-btn" nz-button nzSize="small" (click)="clearBulk()">{{ i18n.t('edu.planManager.QINGCHU.a', 'Xóa') }}</button>
-      <button id="veas-apply-btn" nz-button nzType="primary" nzSize="small" (click)="applyAll()">
-        {{ i18n.t('hrm.approve.ALL_REACTION', 'Thực hiện tất cả') }}
-      </button>
+  <div class="veas-fill-card app-card">
+    <div class="app-filter">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="veas-stage">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAJIEDUAN.a', 'Giai đoạn') }}</label>
+        <nz-select id="veas-stage" class="app-w-md" [ngModel]="bulkStage()" (ngModelChange)="bulkStage.set($event)">
+          <nz-option nzValue="" [nzLabel]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"></nz-option>
+          <nz-option nzValue="1" [nzLabel]="i18n.t('evs.viewEvsAffirmorSetup.YIJIPINGJIAZHE.a', 'Người đánh giá cấp 1')"></nz-option>
+          <nz-option nzValue="2" [nzLabel]="i18n.t('evs.viewEvsAffirmorSetup.ERJIPINGJIAZHE.a', 'Người đánh giá cấp 2')"></nz-option>
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="veas-affirmor">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAREN.a', 'Người đánh giá') }}</label>
+        <div class="app-inline">
+          <input
+            id="veas-affirmor"
+            nz-input
+            class="app-w-md"
+            [placeholder]="i18n.t('org.title.INPUT_KEY_SELECT', 'Nhập từ khóa rồi Enter')"
+            [ngModel]="bulkKeyword()"
+            (ngModelChange)="bulkKeyword.set($event)"
+            (keydown.enter)="lookupBulk()"
+          />
+          <button id="veas-lookup-btn" nz-button (click)="lookupBulk()"><span nz-icon nzType="search"></span></button>
+          <input id="veas-affirmor-info" nz-input class="app-w-xl" disabled [value]="bulkInfo()" />
+        </div>
+      </div>
+      <div class="app-filter-actions">
+        <button id="veas-clear-btn" nz-button (click)="clearBulk()">{{ i18n.t('edu.planManager.QINGCHU.a', 'Xóa') }}</button>
+        <button id="veas-apply-btn" nz-button nzType="primary" (click)="applyAll()">
+          {{ i18n.t('hrm.approve.ALL_REACTION', 'Thực hiện tất cả') }}
+        </button>
+      </div>
     </div>
   </div>
 
-  <nz-table
-    id="veas-table"
-    #table
-    [nzData]="rows()"
-    [nzLoading]="loading()"
-    [nzPageSize]="defaultPageSize"
-    [nzPageSizeOptions]="pageSizeOptions"
-    nzShowSizeChanger
-    nzSize="small"
-    nzBordered
-    [nzScroll]="{ x: '1900px' }"
-  >
-    <thead>
-      <tr>
-        <th nzWidth="40px" rowspan="2">No.</th>
-        <th nzWidth="36px" rowspan="2" [nzChecked]="allChecked()" (nzCheckedChange)="toggleAll($event)"></th>
-        <th nzWidth="110px" rowspan="2">{{ i18n.t('ess.infoApply.NAME', 'Họ tên') }}</th>
-        <th nzWidth="80px" rowspan="2">{{ i18n.t('ess.infoApply.EMP_ID', 'Mã nhân viên') }}</th>
-        <th nzWidth="150px" rowspan="2">{{ i18n.t('hr.viewCondSql.title.BUMENMINGCHENG', 'Tên phòng ban') }}</th>
-        <th nzWidth="90px" rowspan="2">{{ i18n.t('hr.viewCondSql.title.ZHIJI', 'Chức vụ') }}</th>
-        <th nzWidth="90px" rowspan="2">{{ i18n.t('hrm.contract.POSITION_NO', 'Chức danh') }}</th>
-        <th nzWidth="90px" rowspan="2">{{ i18n.t('hrm.empinfo.ATTEND_DATE', 'Ngày vào làm') }}</th>
-        <th nzWidth="120px" rowspan="2">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIABIAOLEIXING.a', 'Bảng đánh giá') }}</th>
-        <th nzWidth="120px" rowspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</th>
-        @if (evsType === 'ability') {
-          <th nzWidth="120px" rowspan="2">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIAZHIYEQUN.a', 'Nhóm chức vụ') }}</th>
-        }
-        <th colspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.YICIPINGJIAREN.a', 'Người đánh giá lần 1') }}</th>
-        <th colspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.LAINGCIPINGJIAREN.a', 'Người đánh giá lần 2') }}</th>
-        <th nzWidth="170px" rowspan="2">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
-        <th nzWidth="110px" rowspan="2">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
-      </tr>
-      <tr>
-        @for (lv of levels; track lv) {
-          <th nzWidth="110px">{{ i18n.t('hrm.empinfo.FAM_NAME', 'Họ tên') }}</th>
-          <th nzWidth="90px">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
-        }
-      </tr>
-    </thead>
-    <tbody>
-      @for (row of table.data; track row.seq; let i = $index) {
-        <tr [class.veas-modified]="isModified(row.seq)">
-          <td class="veas-center">{{ (table.nzPageIndex - 1) * table.nzPageSize + i + 1 }}</td>
-          <td class="veas-center" [nzChecked]="isChecked(row.seq)" (nzCheckedChange)="toggleRow(row.seq, $event)"></td>
-          <td class="veas-center">{{ row.localName }}</td>
-          <td class="veas-center">{{ row.empid }}</td>
-          <td class="veas-center">{{ row.deptname }}</td>
-          <td class="veas-center">{{ row.postGradeName }}</td>
-          <td class="veas-center">{{ row.positionName }}</td>
-          <td class="veas-center">{{ row.dateStarted }}</td>
-          <ng-container *ngTemplateOutlet="selectCell; context: { $implicit: row, field: 'listTypeName' }"></ng-container>
-          <ng-container *ngTemplateOutlet="selectCell; context: { $implicit: row, field: 'evsGroupName' }"></ng-container>
+  <div class="veas-table-card app-table-card">
+    <nz-table
+      id="veas-table"
+      #table
+      [nzData]="rows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
+      [nzPageSizeOptions]="pageSizeOptions"
+      nzShowSizeChanger
+      nzSize="small"
+      nzBordered
+      [nzScroll]="{ x: '1900px', y: '100%' }"
+    >
+      <thead>
+        <tr>
+          <th nzWidth="40px" rowspan="2">No.</th>
+          <th nzWidth="36px" rowspan="2" [nzChecked]="allChecked()" (nzCheckedChange)="toggleAll($event)"></th>
+          <th nzWidth="110px" rowspan="2">{{ i18n.t('ess.infoApply.NAME', 'Họ tên') }}</th>
+          <th nzWidth="80px" rowspan="2">{{ i18n.t('ess.infoApply.EMP_ID', 'Mã nhân viên') }}</th>
+          <th nzWidth="150px" rowspan="2">{{ i18n.t('hr.viewCondSql.title.BUMENMINGCHENG', 'Tên phòng ban') }}</th>
+          <th nzWidth="90px" rowspan="2">{{ i18n.t('hr.viewCondSql.title.ZHIJI', 'Chức vụ') }}</th>
+          <th nzWidth="90px" rowspan="2">{{ i18n.t('hrm.contract.POSITION_NO', 'Chức danh') }}</th>
+          <th nzWidth="90px" rowspan="2">{{ i18n.t('hrm.empinfo.ATTEND_DATE', 'Ngày vào làm') }}</th>
+          <th nzWidth="120px" rowspan="2">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIABIAOLEIXING.a', 'Bảng đánh giá') }}</th>
+          <th nzWidth="120px" rowspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</th>
           @if (evsType === 'ability') {
-            <ng-container *ngTemplateOutlet="selectCell; context: { $implicit: row, field: 'evsOccGroupName' }"></ng-container>
+            <th nzWidth="120px" rowspan="2">{{ i18n.t('evs.viewEvsParamInfoList.PINGJIAZHIYEQUN.a', 'Nhóm chức vụ') }}</th>
           }
-          @for (lv of levels; track lv) {
-            <td class="veas-center veas-affirm" (click)="openPicker({ kind: 'row', seq: row.seq!, level: lv })">
-              {{ name(row, lv) }}
-              @if (name(row, lv)) {
-                <span nz-icon nzType="close-circle" class="veas-clear" (click)="clearAffirm(row, lv, $event)"></span>
-              }
-            </td>
-            <td class="veas-center">{{ grade(row, lv) }}</td>
-          }
-          <td class="veas-center">{{ row.updatedBy }}</td>
-          <td class="veas-center">{{ row.updateDate }}</td>
+          <th colspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.YICIPINGJIAREN.a', 'Người đánh giá lần 1') }}</th>
+          <th colspan="2">{{ i18n.t('evs.viewEvsAffirmorSetup.LAINGCIPINGJIAREN.a', 'Người đánh giá lần 2') }}</th>
+          <th nzWidth="170px" rowspan="2">{{ i18n.t('hrm.empinfo.UPDATED_BY', 'Người thay đổi') }}</th>
+          <th nzWidth="110px" rowspan="2">{{ i18n.t('hrm.empinfo.UPDATE_DATE', 'Thời gian thay đổi') }}</th>
         </tr>
-      }
-    </tbody>
-  </nz-table>
+        <tr>
+          @for (lv of levels; track lv) {
+            <th nzWidth="110px">{{ i18n.t('hrm.empinfo.FAM_NAME', 'Họ tên') }}</th>
+            <th nzWidth="90px">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of table.data; track row.seq; let i = $index) {
+          <tr [class.veas-modified]="isModified(row.seq)">
+            <td class="app-center">{{ (table.nzPageIndex - 1) * table.nzPageSize + i + 1 }}</td>
+            <td class="app-center" [nzChecked]="isChecked(row.seq)" (nzCheckedChange)="toggleRow(row.seq, $event)"></td>
+            <td class="app-center">{{ row.localName }}</td>
+            <td class="app-center">{{ row.empid }}</td>
+            <td class="app-center">{{ row.deptname }}</td>
+            <td class="app-center">{{ row.postGradeName }}</td>
+            <td class="app-center">{{ row.positionName }}</td>
+            <td class="app-center">{{ row.dateStarted }}</td>
+            <ng-container *ngTemplateOutlet="selectCell; context: { $implicit: row, field: 'listTypeName' }"></ng-container>
+            <ng-container *ngTemplateOutlet="selectCell; context: { $implicit: row, field: 'evsGroupName' }"></ng-container>
+            @if (evsType === 'ability') {
+              <ng-container *ngTemplateOutlet="selectCell; context: { $implicit: row, field: 'evsOccGroupName' }"></ng-container>
+            }
+            @for (lv of levels; track lv) {
+              <td class="app-center veas-affirm" (click)="openPicker({ kind: 'row', seq: row.seq!, level: lv })">
+                {{ name(row, lv) }}
+                @if (name(row, lv)) {
+                  <span nz-icon nzType="close-circle" class="veas-clear" (click)="clearAffirm(row, lv, $event)"></span>
+                }
+              </td>
+              <td class="app-center">{{ grade(row, lv) }}</td>
+            }
+            <td class="app-center">{{ row.updatedBy }}</td>
+            <td class="app-center">{{ row.updateDate }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </div>
 </div>
 
 <!-- Ô chọn mã (sysLog="select" của JSP cũ) -->
 <ng-template #selectCell let-row let-field="field">
-  <td class="veas-center veas-editable" (click)="startEdit(row, field)">
+  <td class="app-center veas-editable" (click)="startEdit(row, field)">
     @if (isEditing(row, field)) {
       <nz-select
-        nzSize="small"
         class="veas-cell-select"
         nzAllowClear
         nzOpen
@@ -221,8 +231,8 @@
     ]; track f.field) {
       <div class="veas-add-row">
         <span class="veas-add-label">{{ f.label }}</span>
-        <input nz-input nzSize="small" readonly [value]="empLabel(f.value)" />
-        <button nz-button nzSize="small" (click)="openPicker({ kind: 'add', field: $any(f.field) })">
+        <input nz-input readonly [value]="empLabel(f.value)" />
+        <button nz-button (click)="openPicker({ kind: 'add', field: $any(f.field) })">
           <span nz-icon nzType="search"></span>
         </button>
       </div>

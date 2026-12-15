@@ -18,6 +18,7 @@ import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirm
 import { PaEmpAccountRow, PaEmpAccountService, SyCodeOption } from './pa-emp-account.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 function toYyyyMmDd(d: Date | null): string {
   if (!d) return '';
   const y = d.getFullYear();
@@ -36,6 +37,7 @@ function toYyyyMmDd(d: Date | null): string {
   selector: 'app-pa-emp-account',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

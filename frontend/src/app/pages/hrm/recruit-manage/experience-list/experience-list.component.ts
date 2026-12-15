@@ -19,6 +19,7 @@ import { I18nService } from '../../../../i18n/i18n.service';
 import { RecruitCodeService, SyCodeOption } from '../shared/recruit-code.service';
 import { formatDdMmYyyy, monthsAgo } from '../shared/recruit-date.util';
 import { EmpLookupRow, ExperienceListService, ExperienceRow } from './experience-list.service';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 
 /** Mã cha SY_CODE - giữ nguyên parentNo ở viewExperienceList.jsp cũ. */
 const TRANS_CODE_PARENT = '14013956';
@@ -44,6 +45,7 @@ const EMP_OFFICE_DEFAULT = '15119';
   selector: 'app-experience-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

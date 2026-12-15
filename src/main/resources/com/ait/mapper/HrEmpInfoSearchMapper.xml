@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    Tra cứu thông tin nhân viên theo nhóm (/hrm/empinfo/*Search) - port các select emergencyAddress, familySearch,
+    experienceSearch, educationSearch, bidSearch, gradeSearch, addressSearch, recognitionSearch, punishmentSearch,
+    retireSearch (sqlEmpInfo.xml) dự án cũ.
+    Khác bản cũ:
+    - Điều kiện mã nhiều giá trị "IN ($X$)" (ghép chuỗi) -> INSTR trên chuỗi "a,b,c" (tránh SQL injection).
+    - PERSON_ID chọn từ popup -> từ khóa Mã NV/Họ tên (chuẩn app-emp-search-input).
+    - Loại tài khoản admin theo chuẩn mới EMPID NOT LIKE '1111%'.
+-->
+<mapper namespace="com.ait.hrm.empinfo.mapper.HrEmpInfoSearchMapper">
+
+    <resultMap id="EmpInfoSearchRowMap" type="com.ait.hrm.empinfo.dto.EmpInfoSearchRowDto">
+        <result property="personId" column="PERSON_ID" />
+        <result property="empId" column="EMPID" />
+        <result property="localName" column="LOCAL_NAME" />
+        <result property="deptName" column="DEPT_NAME" />
+        <result property="postGradeName" column="POST_GRADE_NAME" />
+        <result property="empTypeName" column="EMP_TYPE_NAME" />
+        <result property="empOfficeName" column="EMP_OFFICE_NAME" />
+        <result property="sexName" column="SEX_NAME" />
+        <result property="dateStarted" column="DATE_STARTED" />
+        <result property="positionNoName" column="POSITION_NO_NAME" />
+        <result property="mainBusinessName" column="MAIN_BUSINESS_NAME" />
+        <result property="emerTypeName" column="EMER_TYPE_NAME" />
+        <result property="emerName" column="EMER_NAME" />
+        <result property="mainLiaisonOffice" column="MAIN_LIAISON_OFFICE" />
+        <result property="emerPhone" column="EMER_PHONE" />
+        <result property="emerCellphone" column="EMER_CELLPHONE" />
+        <result property="emerEmail" column="EMER_EMAIL" />
+        <result property="emerAddress" column="EMER_ADDRESS" />
+        <result property="famTypeName" column="FAM_TYPE_NAME" />
+        <result property="famName" column="FAM_NAME" />
+        <result property="age" column="AGE" />
+        <result property="famBorndate" column="FAM_BORNDATE" />
+        <result property="famFamilyPhone" column="FAM_FAMILY_PHONE" />
+        <result property="famPhone" column="FAM_PHONE" />
+        <result property="famEducationName" column="FAM_EDUCATION_NAME" />
+        <result property="famCompanyName" column="FAM_COMPANY_NAME" />
+        <result property="nationalityName" column="NATIONALITY_NAME" />
+        <result property="ocupation" column="OCUPATION" />
+        <result property="startDate" column="START_DATE" />
+        <result property="endDate" column="END_DATE" />
+        <result property="cpnyName" column="CPNY_NAME" />
+        <result property="workAddress" column="WORK_ADDRESS" />
+        <result property="position" column="POSITION" />
+        <result property="payYear" column="PAY_YEAR" />
+        <result property="remark" column="REMARK" />
+        <result property="degreeName" column="DEGREE_NAME" />
+        <result property="institutionName" column="INSTITUTION_NAME" />
+        <result property="institutionNameEn" column="INSTITUTION_NAME_EN" />
+        <result property="finalDegree" column="FINAL_DEGREE_WHETHER" />
+        <result property="subject" column="SUBJECT" />
+        <result property="subjectEn" column="SUBJECT_EN" />
+        <result property="qualName" column="QUAL_NAME" />
+        <result property="dateObtained" column="DATE_OBTAINED" />
+        <result property="validityDate" column="VALIDITY_DATE" />
+        <result property="qualLevel" column="QUAL_LEVEL" />
+        <result property="qualRemark" column="QUAL_REMARK" />
+        <result property="qualInstitute" column="QUAL_INSTITUTE" />
+        <result property="promotionDay" column="PROMOTION_DAY" />
+        <result property="addressTypeName" column="ADDRESS_TYPE_NAME" />
+        <result property="effectiveStartDate" column="EFFECTIVE_START_DATE" />
+        <result property="addressContent" column="ADDRESS_CONTENT" />
+        <result property="rewardTypeName" column="REWARD_TYPE_NAME" />
+        <result property="rewardDate" column="REWARD_DATE" />
+        <result property="rewardCnpy" column="REWARD_CNPY" />
+        <result property="reward" column="REWARD" />
+        <result property="rewardTypeCodeName" column="REWARD_TYPE_CODE_NAME" />
+        <result property="punishCodeName" column="PUNISH_CODE_NAME" />
+        <result property="faultTypeName" column="FAULT_TYPE_NAME" />
+        <result property="punishDate" column="PUNISH_DATE" />
+        <result property="punishDepartment" column="PUNISH_DEPARTMENT" />
+        <result property="punishReason" column="PUNISH_REASON" />
+        <result property="paycutStartDate" column="PAYCUT_START_DATE" />
+        <result property="paycutEndDate" column="PAYCUT_END_DATE" />
+        <result property="releaseDate" column="RELEASE_DATE" />
+        <result property="score" column="SCORE" />
+        <result property="remarks" column="REMARKS" />
+        <result property="personnelCardInquiry" column="PERSONNEL_CARD_INQUIRY" />
+        <result property="dateLeft" column="DATE_LEFT" />
+        <result property="cellphone" column="CELLPHONE" />
+        <result property="lizhiReasonName" column="LIZHIREASON_NAME" />
+    </resultMap>
+
+    <!-- Cột nhân viên dùng chung (alias H = HR_EMPLOYEE). -->
+    <sql id="empColumns">
+        H.PERSON_ID,
+        H.EMPID,
+        H.LOCAL_NAME,
+        GET_DEPT_NAME(H.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME,
+        GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME
+    </sql>
+
+    <!-- Điều kiện chung (isNotEmpty PERSON_ID / ISDEPTNOxx / POST_FAMILY / GRADE_NO / MAIN_BUSINESS / EMP_TYPE_CODE /
+         EMP_OFFICE / START_DATE / END_DATE bản cũ). -->
+    <sql id="commonWhere">
+           AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND H.EMPID NOT LIKE '1111%'
+        <if test="keyword != null and keyword != ''">
+           AND (UPPER(H.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="deptNo != null and deptNo != ''">
+            <choose>
+                <when test='lowerDept == "Y"'>
+           AND H.DEPTNO IN (SELECT D.DEPTNO
+                              FROM HR_DEPARTMENT D
+                             START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                           CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+                </when>
+                <otherwise>
+           AND H.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                </otherwise>
+            </choose>
+        </if>
+        <if test="postFamily != null and postFamily != ''">
+           AND INSTR(',' || #{postFamily, jdbcType=VARCHAR} || ',', ',' || H.POST_FAMILY || ',') &gt; 0
+        </if>
+        <if test="gradeNo != null and gradeNo != ''">
+           AND INSTR(',' || #{gradeNo, jdbcType=VARCHAR} || ',', ',' || H.POST_GRADE_NO || ',') &gt; 0
+        </if>
+        <if test="mainBusiness != null and mainBusiness != ''">
+           AND INSTR(',' || #{mainBusiness, jdbcType=VARCHAR} || ',', ',' || H.MAIN_BUSINESS || ',') &gt; 0
+        </if>
+        <if test="empTypeCode != null and empTypeCode != ''">
+           AND INSTR(',' || #{empTypeCode, jdbcType=VARCHAR} || ',', ',' || H.EMP_TYPE_CODE || ',') &gt; 0
+        </if>
+        <if test="empOffice != null and empOffice != ''">
+           AND INSTR(',' || #{empOffice, jdbcType=VARCHAR} || ',', ',' || H.EMP_OFFICE || ',') &gt; 0
+        </if>
+        <if test="startDate != null and startDate != ''">
+           AND H.DATE_STARTED &gt;= TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="endDate != null and endDate != ''">
+           AND H.DATE_STARTED &lt;= TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+    </sql>
+
+    <!-- Lọc mã phân loại riêng của trang (EMER_TYPE_CODE / FAM_TYPE_CODE / DEGREE_CODE / REWARD_TYPE / PUNISH_CODE). -->
+    <sql id="typeCodesWhere">
+        <if test="typeCodes != null and typeCodes != ''">
+           AND INSTR(',' || #{typeCodes, jdbcType=VARCHAR} || ',', ',' || ${typeColumn} || ',') &gt; 0
+        </if>
+    </sql>
+
+    <!-- Port từ select "emergencyAddress" (sqlEmpInfo.xml) dự án cũ. -->
+    <select id="selectEmergencyAddress" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               GET_GLOBAL_NAME(A.EMER_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMER_TYPE_NAME,
+               A.EMER_NAME,
+               A.MAIN_LIAISON_OFFICE,
+               A.EMER_PHONE,
+               A.EMER_CELLPHONE,
+               A.EMER_EMAIL,
+               A.EMER_ADDRESS
+          FROM HR_EMERGENCY_ADDRESS A, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = A.PERSON_ID
+           AND A.ACTIVITY = '1'
+        <include refid="commonWhere" />
+        <include refid="typeCodesWhere"><property name="typeColumn" value="A.EMER_TYPE_CODE" /></include>
+        <if test="mainLiaisonOffice != null and mainLiaisonOffice != ''">
+           AND A.MAIN_LIAISON_OFFICE = #{mainLiaisonOffice, jdbcType=VARCHAR}
+        </if>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "familySearch" (sqlEmpInfo.xml) dự án cũ. -->
+    <select id="selectFamily" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
+               GET_GLOBAL_NAME(P.SEXCODE, #{lang, jdbcType=VARCHAR}) SEX_NAME,
+               TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               GET_GLOBAL_NAME(F.FAM_TYPE_CODE, #{lang, jdbcType=VARCHAR}) FAM_TYPE_NAME,
+               GET_GLOBAL_NAME(F.NATIONALITY, #{lang, jdbcType=VARCHAR}) NATIONALITY_NAME,
+               F.FAM_PHONE,
+               F.FAM_FAMILY_PHONE,
+               F.FAM_NAME,
+               TO_CHAR(F.AGE) AGE,
+               TO_CHAR(F.FAM_BORNDATE, 'DD/MM/YYYY') FAM_BORNDATE,
+               GET_GLOBAL_NAME(F.FAM_EDUCATION, #{lang, jdbcType=VARCHAR}) FAM_EDUCATION_NAME,
+               F.OCUPATION,
+               F.FAM_COMPANY_NAME
+          FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P, HR_FAMILY F
+         WHERE H.PERSON_ID = F.PERSON_ID
+           AND H.PERSON_ID = P.PERSON_ID
+           AND F.ACTIVITY = '1'
+        <include refid="commonWhere" />
+        <include refid="typeCodesWhere"><property name="typeColumn" value="F.FAM_TYPE_CODE" /></include>
+        <if test="famName != null and famName != ''">
+           AND CONVERTTOUNSIGN(UPPER(F.FAM_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{famName, jdbcType=VARCHAR})) || '%'
+        </if>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "experienceSearch" (sqlEmpInfo.xml) dự án cũ. -->
+    <select id="selectExperience" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               TO_CHAR(W.START_DATE, 'DD/MM/YYYY') START_DATE,
+               TO_CHAR(W.END_DATE, 'DD/MM/YYYY') END_DATE,
+               W.CPNY_NAME,
+               W.WORK_ADDRESS,
+               W.POSITION,
+               W.REMARK,
+               TO_CHAR(W.PAY_YEAR) PAY_YEAR
+          FROM HR_EMPLOYEE H, HR_WORK_EXPERIENCE W
+         WHERE H.PERSON_ID = W.PERSON_ID
+           AND W.ACTIVITY = '1'
+        <include refid="commonWhere" />
+        <if test="periodStart != null and periodStart != ''">
+           AND W.START_DATE &gt;= TO_DATE(#{periodStart, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="periodEnd != null and periodEnd != ''">
+           AND W.END_DATE &lt;= TO_DATE(#{periodEnd, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="cpnyName != null and cpnyName != ''">
+           AND UPPER(W.CPNY_NAME) LIKE '%' || UPPER(#{cpnyName, jdbcType=VARCHAR}) || '%'
+        </if>
+        <if test="position != null and position != ''">
+           AND UPPER(W.POSITION) LIKE '%' || UPPER(#{position, jdbcType=VARCHAR}) || '%'
+        </if>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "educationSearch" (sqlEmpInfo.xml) dự án cũ. START_DATE/END_DATE lưu chuỗi MM/YYYY. -->
+    <select id="selectEducation" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               GET_GLOBAL_NAME(E.DEGREE_CODE, #{lang, jdbcType=VARCHAR}) DEGREE_NAME,
+               E.START_DATE,
+               E.END_DATE,
+               E.INSTITUTION_NAME,
+               E.INSTITUTION_NAME_EN,
+               E.FINAL_DEGREE_WHETHER,
+               E.SUBJECT,
+               E.SUBJECT_EN
+          FROM HR_EMPLOYEE H, HR_EDUCATION E
+         WHERE H.PERSON_ID = E.PERSON_ID
+           AND E.ACTIVITY = '1'
+        <include refid="commonWhere" />
+        <if test="periodStart != null and periodStart != ''">
+           AND TO_DATE(E.START_DATE, 'MM/YYYY') &gt;= TO_DATE(#{periodStart, jdbcType=VARCHAR}, 'MM/YYYY')
+        </if>
+        <if test="periodEnd != null and periodEnd != ''">
+           AND TO_DATE(E.END_DATE, 'MM/YYYY') &lt;= TO_DATE(#{periodEnd, jdbcType=VARCHAR}, 'MM/YYYY')
+        </if>
+        <include refid="typeCodesWhere"><property name="typeColumn" value="E.DEGREE_CODE" /></include>
+        <if test='finalDegree == "Y"'>
+           AND E.FINAL_DEGREE_WHETHER = 'Y'
+        </if>
+        <if test="institutionName != null and institutionName != ''">
+           AND UPPER(E.INSTITUTION_NAME) LIKE '%' || UPPER(#{institutionName, jdbcType=VARCHAR}) || '%'
+        </if>
+        <if test="subject != null and subject != ''">
+           AND UPPER(E.SUBJECT) LIKE '%' || UPPER(#{subject, jdbcType=VARCHAR}) || '%'
+        </if>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "bidSearch" (sqlEmpInfo.xml) dự án cũ. -->
+    <select id="selectBid" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               Q.QUAL_NAME,
+               TO_CHAR(Q.DATE_OBTAINED, 'DD/MM/YYYY') DATE_OBTAINED,
+               TO_CHAR(Q.VALIDITY_DATE, 'DD/MM/YYYY') VALIDITY_DATE,
+               Q.QUAL_LEVEL,
+               Q.QUAL_REMARK,
+               Q.QUAL_INSTITUTE
+          FROM HR_EMPLOYEE H, HR_QUALIFICATION Q
+         WHERE H.PERSON_ID = Q.PERSON_ID
+           AND Q.ACTIVITY = '1'
+        <include refid="commonWhere" />
+        <if test="periodStart != null and periodStart != ''">
+           AND Q.DATE_OBTAINED &gt;= TO_DATE(#{periodStart, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="periodEnd != null and periodEnd != ''">
+           AND Q.DATE_OBTAINED &lt;= TO_DATE(#{periodEnd, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="qualName != null and qualName != ''">
+           AND UPPER(Q.QUAL_NAME) LIKE '%' || UPPER(#{qualName, jdbcType=VARCHAR}) || '%'
+        </if>
+        <if test="qualLevel != null and qualLevel != ''">
+           AND UPPER(Q.QUAL_LEVEL) LIKE '%' || UPPER(#{qualLevel, jdbcType=VARCHAR}) || '%'
+        </if>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "gradeSearch" (sqlEmpInfo.xml) dự án cũ. -->
+    <select id="selectGrade" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NO_NAME,
+               TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               SUBSTR(H.PROMOTION_DAY, 0, 7) PROMOTION_DAY
+          FROM HR_EMPLOYEE H
+         WHERE 1 = 1
+        <include refid="commonWhere" />
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "addressSearch" (sqlEmpInfo.xml) dự án cũ. -->
+    <select id="selectAddress" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               GET_GLOBAL_NAME(A.ADDRESS_TYPE, #{lang, jdbcType=VARCHAR}) ADDRESS_TYPE_NAME,
+               TO_CHAR(A.EFFECTIVE_START_DATE, 'DD/MM/YYYY') EFFECTIVE_START_DATE,
+               A.ADDRESS_CONTENT
+          FROM HR_EMPLOYEE H, HR_ADDRESS_MATTERS A
+         WHERE H.PERSON_ID = A.PERSON_ID
+        <include refid="commonWhere" />
+        <if test="addressContent != null and addressContent != ''">
+           AND CONVERTTOUNSIGN(UPPER(A.ADDRESS_CONTENT)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{addressContent, jdbcType=VARCHAR})) || '%'
+        </if>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "recognitionSearch" (sqlEmpInfo.xml) dự án cũ. -->
+    <select id="selectRecognition" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
+               GET_GLOBAL_NAME(H.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE_NAME,
+               TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               GET_GLOBAL_NAME(R.REWARD_TYPE, #{lang, jdbcType=VARCHAR}) REWARD_TYPE_NAME,
+               TO_CHAR(R.SCORE) SCORE,
+               TO_CHAR(R.REWARD_DATE, 'DD/MM/YYYY') REWARD_DATE,
+               R.REWARD_CNPY,
+               R.REWARD,
+               GET_GLOBAL_NAME(R.REWARD_TYPE_CODE, #{lang, jdbcType=VARCHAR}) REWARD_TYPE_CODE_NAME,
+               R.REMARKS,
+               R.PERSONNEL_CARD_INQUIRY
+          FROM HR_EMPLOYEE H, HR_REWARD R
+         WHERE H.PERSON_ID = R.PERSON_ID
+           AND R.ACTIVITY = '1'
+        <include refid="commonWhere" />
+        <if test="periodStart != null and periodStart != ''">
+           AND R.REWARD_DATE &gt;= TO_DATE(#{periodStart, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="periodEnd != null and periodEnd != ''">
+           AND R.REWARD_DATE &lt;= TO_DATE(#{periodEnd, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <include refid="typeCodesWhere"><property name="typeColumn" value="R.REWARD_TYPE" /></include>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "punishmentSearch" (sqlEmpInfo.xml) dự án cũ. -->
+    <select id="selectPunishment" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
+               GET_GLOBAL_NAME(H.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE_NAME,
+               TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               GET_GLOBAL_NAME(P.PUNISH_CODE, #{lang, jdbcType=VARCHAR}) PUNISH_CODE_NAME,
+               GET_GLOBAL_NAME(P.FAULT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) FAULT_TYPE_NAME,
+               P.REMARKS,
+               P.PUNISH_REASON,
+               TO_CHAR(P.SCORE) SCORE,
+               TO_CHAR(P.RELEASE_DATE, 'DD/MM/YYYY') RELEASE_DATE,
+               P.PUNISH_DEPARTMENT,
+               P.PERSONNEL_CARD_INQUIRY,
+               TO_CHAR(P.PAYCUT_START_DATE, 'DD/MM/YYYY') PAYCUT_START_DATE,
+               TO_CHAR(P.PAYCUT_END_DATE, 'DD/MM/YYYY') PAYCUT_END_DATE,
+               TO_CHAR(P.PUNISH_DATE, 'DD/MM/YYYY') PUNISH_DATE
+          FROM HR_EMPLOYEE H, HR_PUNISHMENT P
+         WHERE H.PERSON_ID = P.PERSON_ID
+           AND P.ACTIVITY = '1'
+        <include refid="commonWhere" />
+        <if test="periodStart != null and periodStart != ''">
+           AND P.PUNISH_DATE &gt;= TO_DATE(#{periodStart, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="periodEnd != null and periodEnd != ''">
+           AND P.PUNISH_DATE &lt;= TO_DATE(#{periodEnd, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <include refid="typeCodesWhere"><property name="typeColumn" value="P.PUNISH_CODE" /></include>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ select "retireSearch" (sqlEmpInfo.xml) dự án cũ: chỉ NV đã nghỉ (EMP_OFFICE = '15120'). -->
+    <select id="selectRetire" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
+               TO_CHAR(H.DATE_LEFT, 'DD/MM/YYYY') DATE_LEFT,
+               P.CELLPHONE,
+               GET_GLOBAL_NAME(H.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS_NAME,
+               GET_GLOBAL_NAME(H.LIZHIREASON, #{lang, jdbcType=VARCHAR}) LIZHIREASON_NAME
+          FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P
+         WHERE H.PERSON_ID = P.PERSON_ID(+)
+           AND H.EMP_OFFICE = '15120'
+        <include refid="commonWhere" />
+        <if test="periodStart != null and periodStart != ''">
+           AND H.DATE_LEFT &gt;= TO_DATE(#{periodStart, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="periodEnd != null and periodEnd != ''">
+           AND H.DATE_LEFT &lt;= TO_DATE(#{periodEnd, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+         ORDER BY H.EMPID
+    </select>
+
+    <!-- Port từ sqlGetPersonId (ExcelImportCtroller#importRecruitTempReward/#importRecruitTempDiscipline) dự án cũ. -->
+    <select id="selectPersonIdByEmpId" resultType="String">
+        SELECT MAX(E.PERSON_ID)
+          FROM HR_EMPLOYEE E
+         WHERE E.EMPID = #{empId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Port từ ExcelImportCtroller#importRecruitTempReward (bảng HR_REWARD) dự án cũ. -->
+    <insert id="insertReward" parameterType="com.ait.hrm.empinfo.dto.EmpInfoImportRow">
+        INSERT INTO HR_REWARD
+            (REWARD_NO, PERSON_ID, REWARD_DATE, REWARD_TYPE, OTHER_TYPE, REWARD_CNPY, REWARD, SCORE, REMARKS,
+             PERSONNEL_CARD_INQUIRY, CREATE_DATE, CREATED_BY, CREATED_IP, UPDATED_DATE, UPDATED_BY, UPDATED_IP, ACTIVITY)
+        VALUES
+            (HR_REWARD_SEQ.NEXTVAL,
+             #{personId, jdbcType=VARCHAR},
+             TO_DATE(#{rewardDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             #{rewardType, jdbcType=VARCHAR},
+             #{otherType, jdbcType=VARCHAR},
+             #{rewardCnpy, jdbcType=VARCHAR},
+             #{reward, jdbcType=VARCHAR},
+             #{score, jdbcType=VARCHAR},
+             #{remarks, jdbcType=VARCHAR},
+             #{personnelCardInquiry, jdbcType=VARCHAR},
+             SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+             SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+             1)
+    </insert>
+
+    <!--
+        Port từ ExcelImportCtroller#importRecruitTempDiscipline (bảng HR_PUNISHMENT) dự án cũ.
+        Bản cũ ghi cột UPDATED_DATE nhưng import khác (importRecruitPusnish) và HrPunishmentMapper dùng UPDATE_DATE
+        -> dùng UPDATE_DATE.
+    -->
+    <insert id="insertPunishment" parameterType="com.ait.hrm.empinfo.dto.EmpInfoImportRow">
+        INSERT INTO HR_PUNISHMENT
+            (PUNISH_NO, PERSON_ID, PUNISH_DATE, PUNISH_CODE, RELEASE_DATE, PUNISH_DEPARTMENT, PUNISH_REASON,
+             PAYCUT_START_DATE, PAYCUT_END_DATE, SCORE, REMARKS, PERSONNEL_CARD_INQUIRY,
+             CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP, ACTIVITY)
+        VALUES
+            (HR_PUNISHMENT_SEQ.NEXTVAL,
+             #{personId, jdbcType=VARCHAR},
+             TO_DATE(#{punishDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             #{punishCode, jdbcType=VARCHAR},
+             TO_DATE(#{releaseDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             #{punishDepartment, jdbcType=VARCHAR},
+             #{punishReason, jdbcType=VARCHAR},
+             TO_DATE(#{paycutStartDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             TO_DATE(#{paycutEndDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             #{score, jdbcType=VARCHAR},
+             #{remarks, jdbcType=VARCHAR},
+             #{personnelCardInquiry, jdbcType=VARCHAR},
+             SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+             SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+             1)
+    </insert>
+
+    <!-- Port từ ExcelImportCtroller#importEducationProcess (bảng tạm HR_EMPLOYEE_TEMP) dự án cũ. -->
+    <insert id="insertEducationTemp" parameterType="com.ait.hrm.empinfo.dto.EmpInfoImportRow">
+        INSERT INTO HR_EMPLOYEE_TEMP
+            (EMPLOYEE_TEMP_SEQ, EMPID, LOCAL_NAME, DEGREE_CODE, INSTITUTION_NAME, INSTITUTION_NAME_EN, START_DATE,
+             END_DATE, SUBJECT, SUBJECT_EN, SUBJECT_SECOND, EDU_DEG_NUM, CPNY_ID,
+             CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP, ACTIVITY)
+        VALUES
+            (EMPLOYEE_TEMP_SEQ.NEXTVAL,
+             #{empId, jdbcType=VARCHAR},
+             #{localName, jdbcType=VARCHAR},
+             #{degreeCode, jdbcType=VARCHAR},
+             #{institutionName, jdbcType=VARCHAR},
+             #{institutionNameEn, jdbcType=VARCHAR},
+             #{startDate, jdbcType=VARCHAR},
+             #{endDate, jdbcType=VARCHAR},
+             #{subject, jdbcType=VARCHAR},
+             #{subjectEn, jdbcType=VARCHAR},
+             #{subjectSecond, jdbcType=VARCHAR},
+             #{eduDegNum, jdbcType=VARCHAR},
+             #{cpnyId, jdbcType=VARCHAR},
+             SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+             SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+             1)
+    </insert>
+
+    <!-- Port từ procedure "personInfoImport" (sqlRecruitManage.xml) dự án cũ. -->
+    <update id="callPersonInfoImport" statementType="CALLABLE" parameterType="java.util.Map">
+        {call HR_EMPLOYEE_INFO_IMP(
+            #{adminID, jdbcType=VARCHAR, mode=IN},
+            #{adminIP, jdbcType=VARCHAR, mode=IN},
+            #{cpnyId, jdbcType=VARCHAR, mode=IN},
+            #{empIds, jdbcType=VARCHAR, mode=IN},
+            #{type, jdbcType=VARCHAR, mode=IN},
+            #{message, jdbcType=VARCHAR, mode=OUT})}
+    </update>
+</mapper>

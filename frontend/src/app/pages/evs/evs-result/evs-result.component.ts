@@ -15,7 +15,6 @@ import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import { AbilityItem, AffirmTargetAbilityService } from '../affirm-target-ability/affirm-target-ability.service';
 import { AffirmTargetDetail, AffirmTargetItem, AffirmTargetService } from '../affirm-target/affirm-target.service';
 import { EvsAffirmorSetupService } from '../evs-affirmor-setup/evs-affirmor-setup.service';
@@ -30,6 +29,7 @@ import {
   EvsResumeOption,
   SyCodeOption,
 } from './evs-result.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 const GRADE_KEYS = ['EX', 'VG', 'GD', 'NI', 'UN'];
 
@@ -51,12 +51,13 @@ interface DistRow {
  * xây ở viewAffirmTarget2/viewAffirmTarget2Ability - tránh viết lại ~800
  * dòng logic render chi tiết trùng lặp. Bộ lọc phòng ban dùng lại
  * EvsAffirmorSetupService.getAuthorizedDepartments/buildDeptTree, tìm nhân
- * viên dùng lại EmpSearchService dùng chung của module hrm/empinfo.
+ * viên dùng ô Mã NV/Họ tên dùng chung (shared/emp-search-input).
  */
 @Component({
   selector: 'app-evs-result',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -75,7 +76,6 @@ interface DistRow {
 export class EvsResultComponent implements OnInit {
   private readonly service = inject(EvsResultService);
   private readonly deptService = inject(EvsAffirmorSetupService);
-  private readonly empService = inject(EmpSearchService);
   private readonly affirmTargetService = inject(AffirmTargetService);
   private readonly affirmAbilityService = inject(AffirmTargetAbilityService);
   private readonly common = inject(EvsCommonService);
@@ -90,8 +90,8 @@ export class EvsResultComponent implements OnInit {
   protected readonly searchResumeSeq = signal<string | null>(null);
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
   protected readonly searchDeptNos = signal<string[]>([]);
-  protected readonly employeeOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly searchPersonId = signal<string | null>(null);
+  /** Mã nhân viên/Họ tên (ô tìm kiếm dùng chung app-emp-search-input). */
+  protected readonly searchKeyword = signal('');
   protected readonly statusOptions = signal<SyCodeOption[]>([]);
   protected readonly searchStatus = signal<string | null>(null);
   protected readonly gradeOptions = signal<EvsGradeOption[]>([]);
@@ -227,24 +227,6 @@ export class EvsResultComponent implements OnInit {
     return Number(this.stdRate()[`${gradeKey}_PCT`]) || 0;
   }
 
-  async onEmployeeSearch(keyword: string): Promise<void> {
-    const kw = keyword.trim();
-    if (!kw) {
-      this.employeeOptions.set([]);
-      return;
-    }
-    try {
-      this.employeeOptions.set(await this.empService.searchEmployees(kw));
-    } catch {
-      this.employeeOptions.set([]);
-    }
-  }
-
-  onEmployeeChange(personId: string | null): void {
-    this.searchPersonId.set(personId);
-    this.search();
-  }
-
   async search(): Promise<void> {
     const resumeSeq = this.searchResumeSeq();
     if (!resumeSeq) {
@@ -260,7 +242,7 @@ export class EvsResultComponent implements OnInit {
         await this.service.getList({
           resumeSeq,
           deptNos: this.searchDeptNos().join(','),
-          personId: this.searchPersonId() ?? '',
+          empSearch: this.searchKeyword().trim(),
           statusFilter: this.searchStatus() ?? '',
           evsType: this.evsType,
           evsGroups: this.searchEvsGroups().join(','),

@@ -34,6 +34,7 @@ import {
 } from './apply-att-batch.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 interface AttRowVm {
   rowKey: string;
   isNew: boolean;
@@ -137,6 +138,7 @@ function formatDuration(applyLength: string, dayHours: string, i18n: I18nService
   selector: 'app-apply-att-batch',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     ApplyDetailModalComponent,
@@ -430,12 +432,6 @@ export class ApplyAttBatchComponent implements OnInit {
   }
 
   // ── Employee picker (dùng chung cho lọc tìm kiếm / chọn NV dòng mới / thêm người duyệt) ──
-  openSearchEmployeePicker(): void {
-    this.pickerTarget = 'searchFilter';
-    this.activeRowKey = null;
-    this.pickerSearchResults.set([]);
-    this.pickerVisible.set(true);
-  }
 
   openRowEmployeePicker(rowKey: string): void {
     this.pickerTarget = 'rowEmployee';

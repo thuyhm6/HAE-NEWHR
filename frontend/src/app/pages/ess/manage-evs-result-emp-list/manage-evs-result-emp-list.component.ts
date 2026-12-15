@@ -23,6 +23,7 @@ import {
   ManageEvsResultEmpListService,
   SyCodeOption,
 } from './manage-evs-result-emp-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Trạng thái làm việc (SY_CODE 15118), lần đầu mở mặc định "Đang làm việc" (15119) như JSP cũ. */
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -39,6 +40,7 @@ const EMP_OFFICE_ACTIVE_CODE = '15119';
   selector: 'app-manage-evs-result-emp-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

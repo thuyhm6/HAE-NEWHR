@@ -21,6 +21,7 @@ import { ArPersonalListService } from '../../../ess/ar-personal-list/ar-personal
 import { AttendanceExForBatchService, SyCodeOption } from '../../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { CONTRACT_TYPE_PARENT_CODE, ContractInfoRow, ContractInfoService, EMP_OFFICE_PARENT_CODE } from '../contract-info.service';
 import { buildDeptTree, contractLength, formatDmy, parseDmy, quickFilterMatch } from '../contract-info.util';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 
 interface SearchRow extends ContractInfoRow {
   contractLen: string;
@@ -37,6 +38,7 @@ interface SearchRow extends ContractInfoRow {
   selector: 'app-contract-search',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

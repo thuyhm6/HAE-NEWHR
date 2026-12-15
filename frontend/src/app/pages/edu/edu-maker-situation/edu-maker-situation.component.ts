@@ -32,6 +32,7 @@ import { eduClassUnitLabel, eduCourseTitle } from '../shared/edu-labels';
 import { EduSyllabusModalComponent } from '../shared/edu-syllabus-modal/edu-syllabus-modal.component';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Tình hình đăng ký khóa đào tạo - port từ /edu/traineducation/makerSituation và
  * /edu/traineducation/makerSituationHUB (Hanwha_HTSV). Dùng chung component, phân biệt bằng
@@ -45,6 +46,7 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.c
   selector: 'app-edu-maker-situation',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

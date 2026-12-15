@@ -102,8 +102,13 @@ public class HrEmpinfoController {
     @Autowired
     private com.ait.util.AngularIndexService angularIndexService;
 
+    @Autowired
+    private com.ait.ess.viewDept.service.PersonalInfoEssService personalInfoEssService;
+
     /**
-     * Trang xem thông tin cá nhân nhân viên
+     * Hồ sơ tổng hợp nhân viên (HRM) - port EmpInfoCtroller#getPersonalInfo (hrm/empinfo/viewPersonalInfo.jsp)
+     * dự án cũ. JSP HRM gần như trùng JSP ESS viewPersonalInfoEss nên frontend dùng lại PersonalInfoEssComponent
+     * (chế độ 'hrm').
      */
     @GetMapping("/viewPersonalInfo")
     public String viewPersonalInfo(HttpServletResponse response) throws IOException {
@@ -112,12 +117,20 @@ public class HrEmpinfoController {
     }
 
     /**
-     * Hiển thị danh sách nhân viên nữ với DataTables
+     * Toàn bộ dữ liệu hồ sơ (1 request như bản cũ). personId rỗng = nhân viên đang đăng nhập
+     * (bản cũ: PERSON_ID mặc định admin.getPersonId()).
      */
-    @GetMapping("/viewTempEmpInfoList")
-    public String viewTempEmpInfoList(HttpServletResponse response) throws IOException {
-        angularIndexService.writeIndexHtml(response);
-        return null;
+    @GetMapping("/api/personalInfo/detail")
+    @ResponseBody
+    public ResponseEntity<com.ait.ess.viewDept.dto.PersonalInfoEssDtos.Detail> getPersonalInfoDetail(
+            @RequestParam(required = false) String personId, HttpSession session) {
+        String pid = personId == null || personId.trim().isEmpty() ? null : personId.trim();
+        if (pid == null) {
+            Object adminId = session.getAttribute("adminID");
+            pid = adminId == null ? null : adminId.toString();
+        }
+        log.info("Lay ho so tong hop HRM (viewPersonalInfo), personId={}", pid);
+        return ResponseEntity.ok(personalInfoEssService.getDetail(pid));
     }
 
     /**

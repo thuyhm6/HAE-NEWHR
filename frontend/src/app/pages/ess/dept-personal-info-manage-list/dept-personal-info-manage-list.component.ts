@@ -18,6 +18,7 @@ import { EmpPositionHistoryModalComponent } from '../../../shared/emp-position-h
 import { buildDeptTreeNodes, buildSqlMasterExportUrl, quickFilterRows } from '../../../shared/ess-list-utils';
 import { ManageEmpPositionInfoService, SyCodeOption } from '../manage-emp-position-info-list/manage-emp-position-info-list.service';
 import { DeptPersonalInfoFilter, DeptPersonalInfoManageListService, DeptPersonalInfoRow } from './dept-personal-info-manage-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 const EMP_TYPE_PARENT_CODE = '13864';
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -34,6 +35,7 @@ const NATIONALITY_PARENT_CODE = '870';
   selector: 'app-dept-personal-info-manage-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

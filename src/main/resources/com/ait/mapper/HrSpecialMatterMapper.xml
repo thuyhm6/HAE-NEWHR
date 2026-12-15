@@ -69,10 +69,12 @@
 
     <!-- Fragment 5: Keyword search conditions -->
     <sql id="keywordSearchConditions">
+        <!-- Loại tài khoản admin (EMPID 1111*). -->
+        AND NVL(he.EMPID, ' ') NOT LIKE '1111%'
         <if test="searchValue != null and searchValue != ''">
             AND (
-                CONVERTTOUNSIGN(UPPER(he.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchValue})) || '%'
-                OR he.EMPID LIKE '%' || #{searchValue} || '%'
+                CONVERTTOUNSIGN(UPPER(he.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{searchValue, jdbcType=VARCHAR})) || '%'
+                OR UPPER(he.EMPID) LIKE '%' || UPPER(#{searchValue, jdbcType=VARCHAR}) || '%'
                 OR hsm.SPECIAL_NO LIKE '%' || #{searchValue} || '%'
                 OR he.DEPTNO LIKE '%' || #{searchValue} || '%'
                 OR he.POSITION LIKE '%' || #{searchValue} || '%'
@@ -84,10 +86,14 @@
     <!-- Fragment 6: Advanced search conditions -->
     <sql id="advancedSearchConditions">
         <if test="localName != null and localName != ''">
-            AND CONVERTTOUNSIGN(UPPER(he.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{localName})) || '%'
+            AND CONVERTTOUNSIGN(UPPER(he.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{localName, jdbcType=VARCHAR})) || '%'
         </if>
+        <!-- Loại tài khoản admin (EMPID 1111*). -->
+        AND NVL(he.EMPID, ' ') NOT LIKE '1111%'
         <if test="empId != null and empId != ''">
-            AND he.EMPID LIKE '%' || #{empId} || '%'
+            <!-- Mã nhân viên/Họ tên (ô tìm kiếm dùng chung). -->
+            AND (UPPER(he.EMPID) LIKE '%' || UPPER(#{empId, jdbcType=VARCHAR}) || '%'
+                 OR CONVERTTOUNSIGN(UPPER(he.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empId, jdbcType=VARCHAR})) || '%')
         </if>
         <if test="deptNo != null and deptNo != ''">
             AND he.DEPTNO LIKE '%' || #{deptNo} || '%'
@@ -171,8 +177,8 @@
         <include refid="baseFromClause"/>
         <include refid="baseWhereClause"/>
         AND (
-            CONVERTTOUNSIGN(UPPER(he.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword})) || '%'
-            OR he.EMPID LIKE '%' || #{keyword} || '%'
+            CONVERTTOUNSIGN(UPPER(he.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
+            OR UPPER(he.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
             OR hsm.SPECIAL_NO LIKE '%' || #{keyword} || '%'
         )
         ORDER BY hsm.CREATE_DATE DESC

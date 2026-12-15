@@ -5,7 +5,9 @@
     <conversionRule conversionWord="cex" converterClass="com.ait.config.CompactExceptionConverter"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <!-- Cố định UTF-8 (không phụ thuộc file.encoding của server); console Windows phải ở code page 65001 - xem deploy-jeus.bat -->
         <encoder>
+            <charset>UTF-8</charset>
             <pattern>%d{HH:mm:ss.SSS} %-5level [%logger{30}] %msg%n%cex</pattern>
         </encoder>
     </appender>
@@ -23,13 +25,21 @@
         <appender-ref ref="CONSOLE"/>
     </appender>
 
+    <!--
+        Thư mục log: trước đây dùng đường dẫn tương đối "logs/" => phụ thuộc thư mục làm việc lúc chạy startup.bat
+        (vd. chạy từ bin\ thì log nằm ở bin\logs\, không phải <tomcat>\logs\).
+        Thứ tự ưu tiên: -DLOG_DIR=... > <tomcat>\logs (catalina.base) > ./logs (chạy local / JEUS như cũ).
+    -->
+    <property name="LOG_DIR" value="${LOG_DIR:-${catalina.base:-.}/logs}"/>
+
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>logs/hr-application.log</file>
+        <file>${LOG_DIR}/hr-application.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>logs/hr-application.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <fileNamePattern>${LOG_DIR}/hr-application.%d{yyyy-MM-dd}.log</fileNamePattern>
             <maxHistory>30</maxHistory>
         </rollingPolicy>
         <encoder>
+            <charset>UTF-8</charset>
             <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%logger{30}] %msg%n%cex</pattern>
         </encoder>
     </appender>

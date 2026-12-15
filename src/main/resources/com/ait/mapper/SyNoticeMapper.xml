@@ -7,7 +7,9 @@
     <resultMap id="NoticeResultMap" type="com.ait.sy.notice.dto.SyNoticeDto">
         <result property="id" column="ID"/>
         <result property="title" column="TITLE"/>
-        <result property="content" column="CONTENT" jdbcType="CLOB" javaType="java.lang.String"/>
+        <!-- Không ép jdbcType=CLOB: NOTICE_INFO.CONTENT thực tế là VARCHAR2 (getClob lỗi "getCLOB not implemented");
+             StringTypeHandler dùng getString() đọc được cả VARCHAR2 lẫn CLOB. -->
+        <result property="content" column="CONTENT"/>
         <result property="contentShort" column="CONTENT_SHORT"/>
         <result property="orderNo" column="ORDERNO"/>
         <result property="fromDate" column="FROM_DATE"/>
@@ -278,7 +280,7 @@
                SY.PERSONAL_DATA_CONFIRM_IP IP
           FROM SY_USER SY, HR_EMPLOYEE H
          WHERE SY.PERSON_ID = H.PERSON_ID
-           AND H.PERSON_ID NOT LIKE '1111111%'
+           <!-- Module Cài đặt hệ thống: giữ lại tài khoản admin (EMPID 1111*), không loại như bản cũ. -->
     </sql>
 
     <!-- Port từ select "getPersonalDataConfirmList" (sqlNoticeInfo.xml) dự án cũ. -->
@@ -286,7 +288,7 @@
         <include refid="personalDataConfirmColumns"/>
            AND SY.PERSONAL_DATA_CONFIRM_BY IS NOT NULL
         <if test="key != null and key != ''">
-           AND (H.EMPID LIKE '%' || #{key, jdbcType=VARCHAR} || '%'
+           AND (UPPER(H.EMPID) LIKE '%' || UPPER(#{key, jdbcType=VARCHAR}) || '%'
                 OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{key, jdbcType=VARCHAR})) || '%')
         </if>
         <if test="fromDate != null and fromDate != ''">

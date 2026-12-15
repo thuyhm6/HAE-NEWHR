@@ -144,6 +144,47 @@ Build Angular xuất ra `src/main/webapp/WEB-INF/classes/static/ng` (baseHref `/
 - Modal chi tiết đơn / chuỗi phê duyệt / header thông tin cá nhân: `shared/apply-detail-modal`, `shared/approver-chain`, `shared/ess-personal-head`.
 - Trước khi viết mới, tìm màn hình tương tự trong `pages/` và mapper tương tự trong `com/ait/mapper/`.
 
+### 5.6 Chuẩn giao diện (UI/UX) – BẮT BUỘC cho mọi màn hình
+Bộ class dùng chung `app-*` ở `frontend/src/_app-ui.scss` (nạp qua `styles.scss`). Trang mẫu: `pages/ess/my-leave-apply-list`.
+Khi port từ JSP cũ: **giữ nguyên chức năng** (nút, điều kiện, cột, logic), chỉ sắp lại bố cục theo chuẩn dưới đây.
+```html
+<div class="xxx-page app-page">
+  <nz-card class="xxx-search-card app-search-card" nzSize="small">
+    <form class="app-filter" (ngSubmit)="search()">          <!-- dùng div nếu control không có name -->
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="xxx-keyword">{{ i18n.t('...', '...') }}</label>
+        <input id="xxx-keyword" nz-input name="xxxKeyword" ... />
+      </div>
+      <div class="app-filter-check"><label nz-checkbox ...>...</label></div>   <!-- checkbox đứng riêng -->
+      <!-- Hàng nút chiếm trọn 1 dòng cuối khối tìm kiếm (kiểu HVV-VHR) -->
+      <div class="app-filter-actions app-filter-bar">
+        <button nz-button nzType="primary" type="submit">Tra cứu</button> [Xóa lọc]
+        <button type="button" ...>Thêm</button> [Lưu] [Xóa] [nút nghiệp vụ...]   <!-- trong form: luôn type="button" -->
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ n }}</span>
+        <span class="app-toolbar-spacer"></span>
+        <input nz-input class="app-quick-filter" [ngModelOptions]="{ standalone: true }" ... />  [Bản mẫu] [Import] [Xuất Excel] [In]
+      </div>
+    </form>
+  </nz-card>
+  <nz-card class="xxx-table-card app-table-card" nzSize="small">   <!-- chỉ chứa bảng -->
+    <nz-table nzSize="small" [nzScroll]="{ x: '...', y: '100%' }">...</nz-table>
+  </nz-card>
+</div>
+```
+Quy tắc:
+- **Vị trí nút** (kiểu HVV-VHR): **mọi nút nằm ở khối tìm kiếm**, trong hàng `app-filter-actions app-filter-bar` (chiếm trọn 1 dòng cuối form); khối bảng chỉ còn `nz-table`. Thứ tự: Tra cứu → Xóa lọc → **Thêm → Lưu → Xóa** → nút nghiệp vụ; sau `app-toolbar-spacer` là Lọc nhanh + Bản mẫu/Import/Xuất Excel/In. Nút trong `<form>` phải có `type="button"` (trừ Tra cứu); `ngModel` không có `name` thêm `[ngModelOptions]="{ standalone: true }"`. Trang ít điều kiện dạng form 1 hàng: đặt nút ngay sau nút Tra cứu. `app-toolbar` chỉ còn dùng cho từng tab (`app-tabs-fill`) và trang không có khối tìm kiếm.
+- **Nút chính** (`nzType="primary"`): Tra cứu, Lưu, Thực hiện tất cả. Xóa dùng `nzDanger`.
+- **Khối "Thực hiện tất cả"** (gán giá trị hàng loạt): `<nz-card class="xxx-fill-card app-card">` + `app-filter`, nút đặt trong `app-filter-actions`.
+- **Bảng trong trang**: `[nzScroll]="{ x, y: '100%' }"` (thead cố định, chỉ tbody cuộn; card bảng tối thiểu `--app-table-card-min-height` = 320px). **Bảng trong modal**: giữ chiều cao px/vh.
+- **Ô bảng** (bảng có nzScroll, đồng bộ HVV-VHR): 1 dòng, chữ dài cắt "..." theo `nzWidth` (`table-layout: fixed`), hover tự hiện tooltip (`shared/table-cell-title.service.ts`) → **luôn khai báo `nzWidth`** cho cột. Ô cần xuống dòng (ghi chú, nội dung dài) thêm class `app-wrap`.
+- **Độ rộng control**: mặc định theo `app-filter-item`; đổi bằng `app-w-xs|sm|md|lg|xl|full` – không tự đặt `style="width:..."`. Khoảng từ–đến: `<div class="app-range">` + `<span class="app-range-sep">-</span>`. Control + nút nhỏ đi kèm: `app-inline`.
+- **Không** dùng `nzSize="small"` cho nút/control ngoài bảng (chỉ dùng trong ô bảng và `nz-table`).
+- **Tiêu đề khối**: `app-section-title` (+ `app-section-extra` cho nút bên phải). Khối nội dung khác: `app-card`. Trang chia cột: `app-split` / `app-split-side` / `app-split-main`.
+- **Tabs chứa bảng**: `<nz-tabs class="xxx-table-card app-table-card app-tabs-fill">`, mỗi tab có `app-toolbar` + `nz-table` `y: '100%'`.
+- Chữ "Total:" cứng → `i18n.t('common.total', 'Tổng')` trong `app-toolbar-info`.
+- SCSS của trang chỉ chứa style **riêng** của trang (màu ô, cột đặc thù…); **không** khai báo lại card/toolbar/filter/padding trang. Màu dùng biến `--app-*` (vd. `var(--app-border)`, `var(--app-primary)`).
+- Ngoại lệ (trang dạng lịch, trang in, trang hub nhiều khung) phải ghi chú lý do ngay trong HTML/SCSS.
+
 ## 6. Bảo mật & phiên
 - Đăng nhập theo session (`currentHrUser` – `HrUserInfo`), kiểm tra tại `SecurityConfig.AuthenticationInterceptor`.
 - CSRF bật (`X-CSRF-TOKEN`). Menu lấy từ `GET /api/dashboard/menu-tree` (bảng SY_MENU, phân quyền theo role).

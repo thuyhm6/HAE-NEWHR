@@ -18,6 +18,7 @@ import { EmpSearchService, EmployeeSearchResult } from '../shared/emp-search.ser
 import { AddressRow, AddressSavePayload, AddressService } from './address.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 function toDateOrNull(value: string): Date | null {
   if (!value) return null;
   const d = new Date(value);
@@ -39,6 +40,7 @@ function toIsoDateOrUndefined(value: Date | null): string | undefined {
   selector: 'app-address',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -67,7 +69,6 @@ export class AddressComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly searchEmpId = signal('');
-  protected readonly searchLocalName = signal('');
   protected readonly searchAddressContent = signal('');
 
   protected readonly listLoading = signal(false);
@@ -96,7 +97,7 @@ export class AddressComponent implements OnInit {
     this.listLoading.set(true);
     try {
       this.rows.set(
-        await this.service.search(this.searchEmpId().trim(), this.searchLocalName().trim(), this.searchAddressContent().trim()),
+        await this.service.search(this.searchEmpId().trim(), '', this.searchAddressContent().trim()),
       );
     } catch {
       this.rows.set([]);
@@ -108,7 +109,6 @@ export class AddressComponent implements OnInit {
 
   clearSearch(): void {
     this.searchEmpId.set('');
-    this.searchLocalName.set('');
     this.searchAddressContent.set('');
     this.search();
   }

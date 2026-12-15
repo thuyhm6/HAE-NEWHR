@@ -1,56 +1,66 @@
-<div class="ver-page">
-  <div class="ver-search-card">
-    <div class="ver-search-field">
-      <span class="ver-inline-label">{{ i18n.t('evs.result.label.evaluationName', 'Tên đánh giá') }}</span>
-      <nz-select id="ver-resume" style="min-width: 220px" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
-        <nz-option *ngFor="let opt of resumeOptions()" [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
-      </nz-select>
-    </div>
-    <div class="ver-search-field">
-      <span class="ver-inline-label">{{ i18n.t('evs.result.label.empSearch', 'Mã NV / Họ tên') }}</span>
-      <nz-select
-        style="min-width: 220px"
-        [ngModel]="searchPersonId()"
-        (ngModelChange)="onEmployeeChange($event)"
-        nzShowSearch
-        nzAllowClear
-        [nzPlaceHolder]="i18n.t('evs.result.placeholder.selectEmployee', 'Chọn nhân viên...')"
-        (nzOnSearch)="onEmployeeSearch($event)"
-      >
-        <nz-option *ngFor="let emp of employeeOptions()" [nzValue]="emp.personId" [nzLabel]="(emp.empId ?? '') + ' - ' + (emp.localName ?? '')"></nz-option>
-      </nz-select>
-    </div>
-    <div class="ver-search-field">
-      <span class="ver-inline-label">{{ i18n.t('evs.result.label.dept', 'Phòng ban') }}</span>
-      <nz-tree-select
-        style="min-width: 200px"
-        [nzNodes]="deptTreeNodes()"
-        [ngModel]="searchDeptNos()"
-        (ngModelChange)="searchDeptNos.set($event); search()"
-        nzMultiple
-        nzCheckable
-        nzShowSearch
-        [nzPlaceHolder]="i18n.t('evs.result.placeholder.selectDept', 'Chọn phòng ban')"
-      ></nz-tree-select>
-    </div>
-    <div class="ver-search-field">
-      <span class="ver-inline-label">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</span>
-      <nz-select
-        id="ver-evs-group"
-        style="min-width: 200px"
-        nzMode="multiple"
-        nzAllowClear
-        [ngModel]="searchEvsGroups()"
-        (ngModelChange)="searchEvsGroups.set($event)"
-      >
-        <nz-option *ngFor="let g of evsGroupOptions()" [nzValue]="g.code" [nzLabel]="g.name"></nz-option>
-      </nz-select>
+<div class="ver-page app-page">
+  <div class="ver-search-card app-search-card">
+    <div class="app-filter">
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('evs.result.label.evaluationName', 'Tên đánh giá') }}</label>
+        <nz-select id="ver-resume" class="app-w-lg" [ngModel]="searchResumeSeq()" (ngModelChange)="onResumeChange($event)">
+          <nz-option *ngFor="let opt of resumeOptions()" [nzValue]="opt.seq" [nzLabel]="opt.resumeName ?? ''"></nz-option>
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="ver-emp-search">{{ i18n.t('evs.result.label.empSearch', 'Mã NV / Họ tên') }}</label>
+        <app-emp-search-input
+          inputId="ver-emp-search"
+          class="app-w-lg"
+          [ngModel]="searchKeyword()"
+          (ngModelChange)="searchKeyword.set($event)"
+          (keydown.enter)="search()"
+          (picked)="search()"
+        />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('evs.result.label.dept', 'Phòng ban') }}</label>
+        <nz-tree-select class="app-w-md"
+          [nzNodes]="deptTreeNodes()"
+          [ngModel]="searchDeptNos()"
+          (ngModelChange)="searchDeptNos.set($event); search()"
+          nzMultiple
+          nzCheckable
+          nzShowSearch
+          [nzPlaceHolder]="i18n.t('evs.result.placeholder.selectDept', 'Chọn phòng ban')"
+        ></nz-tree-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAQUN.a', 'Nhóm đánh giá') }}</label>
+        <nz-select
+          id="ver-evs-group" class="app-w-md"
+          nzMode="multiple"
+          nzAllowClear
+          [ngModel]="searchEvsGroups()"
+          (ngModelChange)="searchEvsGroups.set($event)"
+        >
+          <nz-option *ngFor="let g of evsGroupOptions()" [nzValue]="g.code" [nzLabel]="g.name"></nz-option>
+        </nz-select>
+      </div>
+      <div class="app-filter-actions app-filter-bar">
+        <button id="ver-search-btn" nz-button nzType="primary" (click)="search()"><span nz-icon nzType="search"></span>{{ i18n.t('evs.result.btn.search', 'Tra cứu') }}</button>
+        <!-- Nút thao tác dữ liệu (trước đây ở toolbar phía trên bảng) - bố trí kiểu HVV-VHR -->
+        <button nz-button nzType="primary" [nzLoading]="saving()" (click)="save()"><span nz-icon nzType="save"></span>{{ i18n.t('evs.result.btn.save', 'Lưu') }}</button>
+        <button nz-button [nzLoading]="copyingGrade()" (click)="copyGrade()"><span nz-icon nzType="copy"></span>{{ i18n.t('evs.result.btn.copyGrade', 'Sao chép cấp đánh giá') }}</button>
+        <span class="app-toolbar-info">{{ i18n.t('evs.result.label.total', 'Tổng') }}: <strong>{{ totalCount() }}</strong></span>
+        <span class="app-toolbar-spacer"></span>
+        <input class="app-quick-filter" nz-input [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" [placeholder]="i18n.t('evs.result.quickFilter', 'Lọc nhanh')" />
+        <button nz-button (click)="downloadTemplate()"><span nz-icon nzType="file-text"></span>{{ i18n.t('evs.result.btn.template', 'Bản mẫu') }}</button>
+        <input #verImportFile id="ver-import-file" type="file" accept=".xlsx,.xls" hidden (change)="onImportFile($event)" />
+        <button nz-button [nzLoading]="importing()" (click)="verImportFile.click()"><span nz-icon nzType="paper-clip"></span>{{ i18n.t('evs.result.btn.insertFile', 'Chèn file') }}</button>
+        <button nz-button (click)="exportExcel()"><span nz-icon nzType="file-excel"></span>{{ i18n.t('evs.result.btn.exportExcel', 'Xuất Excel') }}</button>
+      </div>
     </div>
   </div>
 
   <div class="ver-stats-row">
-    <div class="ver-card ver-standard-card">
-      <div class="ver-card-title">{{ i18n.t('evs.result.panel.standard', 'Tiêu chuẩn cơ bản') }}</div>
+    <div class="ver-standard-card app-card">
+      <div class="app-section-title">{{ i18n.t('evs.result.panel.standard', 'Tiêu chuẩn cơ bản') }}</div>
       <table class="ver-dist-table">
         <thead>
           <tr>
@@ -108,12 +118,12 @@
       </table>
     </div>
 
-    <div class="ver-card ver-progress-card">
+    <div class="ver-progress-card app-card">
       <div class="ver-progress-header">
-        <span class="ver-card-title">{{ i18n.t('evs.result.panel.statusProgress', 'Trạng thái tiến hành') }}</span>
+        <span class="app-section-title">{{ i18n.t('evs.result.panel.statusProgress', 'Trạng thái tiến hành') }}</span>
         <div class="ver-btn-group">
-          <button nz-button nzSize="small" [nzLoading]="sendingEmail()" (click)="sendEmail()">{{ i18n.t('evs.result.btn.email', 'Email') }}</button>
-          <button nz-button nzDanger nzSize="small" [nzLoading]="evaluatingEnd()" (click)="evaluateEnd()">
+          <button nz-button [nzLoading]="sendingEmail()" (click)="sendEmail()">{{ i18n.t('evs.result.btn.email', 'Email') }}</button>
+          <button nz-button nzDanger [nzLoading]="evaluatingEnd()" (click)="evaluateEnd()">
             {{ i18n.t('evs.result.btn.evaluateEnd', 'Đánh giá kết thúc') }}
           </button>
         </div>
@@ -123,14 +133,14 @@
         <nz-select style="min-width: 140px" nzSize="small" [ngModel]="searchStatus()" (ngModelChange)="searchStatus.set($event)" nzAllowClear>
           <nz-option *ngFor="let opt of statusOptions()" [nzValue]="opt.codeNo" [nzLabel]="opt.codeName ?? opt.codeNo"></nz-option>
         </nz-select>
-        <button nz-button nzType="default" nzSize="small" [nzLoading]="changingStatus()" (click)="changeStatus()">
+        <button nz-button nzType="default" [nzLoading]="changingStatus()" (click)="changeStatus()">
           {{ i18n.t('evs.result.btn.changeStatus', 'Thay đổi trạng thái') }}
         </button>
-        <button id="ver-print-btn" nz-button nzSize="small" [nzLoading]="printLoading()" (click)="openPrint()">
+        <button id="ver-print-btn" nz-button [nzLoading]="printLoading()" (click)="openPrint()">
           <span nz-icon nzType="printer"></span>{{ i18n.t('evs.viewEvsResult.PINGJIABIAOCHAXUNJIDAYIN.a', 'Tra cứu và in') }}
         </button>
       </div>
-      <div class="ver-card-title">{{ i18n.t('evs.result.panel.progress', 'Tình trạng đánh giá giai đoạn') }}</div>
+      <div class="app-section-title">{{ i18n.t('evs.result.panel.progress', 'Tình trạng đánh giá giai đoạn') }}</div>
       <table class="ver-dist-table">
         <thead>
           <tr>
@@ -156,29 +166,8 @@
     </div>
   </div>
 
-  <div class="ver-toolbar">
-    <span class="ver-total-label">{{ i18n.t('evs.result.label.total', 'Tổng') }}: <strong>{{ totalCount() }}</strong></span>
-    <div class="ver-quick-filter">
-      <span class="ver-inline-label">{{ i18n.t('evs.result.quickFilter', 'Lọc nhanh') }}</span>
-      <input
-        nz-input
-        nzSize="small"
-        style="width: 140px"
-        [ngModel]="quickFilter()"
-        (ngModelChange)="quickFilter.set($event)"
-        [placeholder]="i18n.t('evs.result.placeholder.keyword', 'Từ khóa...')"
-      />
-    </div>
-    <button nz-button nzType="primary" nzSize="small" (click)="search()"><span nz-icon nzType="search"></span>{{ i18n.t('evs.result.btn.search', 'Tra cứu') }}</button>
-    <button nz-button nzSize="small" (click)="downloadTemplate()"><span nz-icon nzType="file-text"></span>{{ i18n.t('evs.result.btn.template', 'Bản mẫu') }}</button>
-    <input #verImportFile id="ver-import-file" type="file" accept=".xlsx,.xls" hidden (change)="onImportFile($event)" />
-    <button nz-button nzSize="small" [nzLoading]="importing()" (click)="verImportFile.click()"><span nz-icon nzType="paper-clip"></span>{{ i18n.t('evs.result.btn.insertFile', 'Chèn file') }}</button>
-    <button nz-button nzSize="small" [nzLoading]="copyingGrade()" (click)="copyGrade()"><span nz-icon nzType="copy"></span>{{ i18n.t('evs.result.btn.copyGrade', 'Sao chép cấp đánh giá') }}</button>
-    <button nz-button nzType="primary" nzSize="small" [nzLoading]="saving()" (click)="save()"><span nz-icon nzType="save"></span>{{ i18n.t('evs.result.btn.save', 'Lưu') }}</button>
-    <button nz-button nzSize="small" (click)="exportExcel()"><span nz-icon nzType="file-excel"></span>{{ i18n.t('evs.result.btn.exportExcel', 'Xuất Excel') }}</button>
-  </div>
 
-  <div class="ver-card ver-table-card">
+  <div class="ver-table-card app-table-card">
     <nz-table [nzData]="filteredRows()" [nzLoading]="loading()" [nzFrontPagination]="false" nzSize="small" nzBordered [nzScroll]="{ x: '2200px', y: '100%' }">
       <thead>
         <tr>
@@ -288,7 +277,7 @@
 
     <!-- Performance -->
     <ng-container *ngIf="evsType !== 'ability'">
-      <div class="ver-card-title">{{ i18n.t('evs.viewAffirmTarget2.modal.objectiveTitle', 'Objective Confirm') }}</div>
+      <div class="app-section-title">{{ i18n.t('evs.viewAffirmTarget2.modal.objectiveTitle', 'Objective Confirm') }}</div>
 
       <div class="ver-section-title">{{ i18n.t('evs.viewAffirmTarget2.modal.strategicTarget', 'Mục tiêu chiến lược') }}</div>
       <table class="ver-info-table mb-2">
@@ -353,7 +342,7 @@
 
     <!-- Ability -->
     <ng-container *ngIf="evsType === 'ability'">
-      <div class="ver-card-title">{{ i18n.t('evs.viewAffirmTarget2Ability.modal.abilityTitle', 'Đánh giá năng lực lần 2') }}</div>
+      <div class="app-section-title">{{ i18n.t('evs.viewAffirmTarget2Ability.modal.abilityTitle', 'Đánh giá năng lực lần 2') }}</div>
       <table class="ver-info-table mb-2">
         <thead>
           <tr>

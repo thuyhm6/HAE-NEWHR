@@ -31,6 +31,7 @@ import {
 } from './card-record.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 interface RowVm {
   raw: CardRecordRow;
   checked: boolean;
@@ -62,6 +63,7 @@ function isAutoSource(insertBy: string | undefined): boolean {
   selector: 'app-card-record',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

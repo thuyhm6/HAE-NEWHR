@@ -23,6 +23,7 @@ import {
   MonthDetailListService,
   MonthDetailRow,
 } from './month-detail-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Mã báo cáo theo bản gốc: 306 = Xuất Excel, 367 = Xuất Excel Days (SQL Master), 314 = Công tính lương */
 const EXCEL_REPORT_CODE = '306';
@@ -235,6 +236,7 @@ const NO_COLUMN_WIDTH = 50;
   selector: 'app-month-detail-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

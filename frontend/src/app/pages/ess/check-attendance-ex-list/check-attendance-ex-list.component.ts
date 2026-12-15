@@ -27,6 +27,7 @@ import {
 } from './check-attendance-ex-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 interface ItemNoOption {
   value: string;
   labelKey: string;
@@ -64,6 +65,7 @@ function lastDayOfBillingCycle(): Date {
   selector: 'app-check-attendance-ex-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     ApplyDetailModalComponent,

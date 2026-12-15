@@ -17,6 +17,7 @@ import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/
 import { I18nService } from '../../../i18n/i18n.service';
 import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { CardTemporaryRow, CardTemporaryService } from './card-temporary.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /**
  * Thẻ chấm công tạm thời - port lại từ
@@ -32,6 +33,7 @@ import { CardTemporaryRow, CardTemporaryService } from './card-temporary.service
   selector: 'app-card-temporary',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

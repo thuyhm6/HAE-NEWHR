@@ -1,0 +1,330 @@
+<div class="eis-page app-page">
+  <nz-card class="eis-search-card app-search-card" nzSize="small">
+    <form class="app-filter" (ngSubmit)="search()">
+      @if (has('mainLiaisonOffice')) {
+        <!-- emergencyAddressSearch.jsp: Liên hệ chính (Tất cả / Nơi liên hệ chính) -->
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-main-liaison'">{{ i18n.t('hrm.empinfo.MAIN_CONTACT_AREA', 'Liên hệ chính') }}</label>
+          <nz-radio-group [id]="p + '-main-liaison'" name="eisMainLiaison" [ngModel]="mainLiaisonOffice()" (ngModelChange)="mainLiaisonOffice.set($event)">
+            <label nz-radio nzValue="">{{ i18n.t('ess.infoApply.whole', 'Tất cả') }}</label>
+            <label nz-radio nzValue="Y">{{ i18n.t('hrm.empinfo.ZHUYAOLIANLUOCHU', 'Nơi liên hệ chính') }}</label>
+          </nz-radio-group>
+        </div>
+      }
+      <div class="app-filter-item">
+        <label class="app-filter-label" [for]="p + '-keyword'">{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</label>
+        <app-emp-search-input [inputId]="p + '-keyword'" name="eisKeyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" [for]="p + '-dept'">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
+        <nz-tree-select
+          [nzId]="p + '-dept'"
+          class="app-w-lg"
+          name="eisDept"
+          [nzNodes]="deptTreeNodes()"
+          nzShowSearch
+          nzAllowClear
+          [nzDropdownStyle]="{ 'max-height': '360px' }"
+          [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+          [ngModel]="deptNo()"
+          (ngModelChange)="deptNo.set($event)"
+        ></nz-tree-select>
+      </div>
+      <div class="app-filter-check">
+        <label nz-checkbox [id]="p + '-lower-dept'" name="eisLowerDept" [ngModel]="lowerDept()" (ngModelChange)="lowerDept.set($event)">
+          {{ i18n.t('hrm.empinfo.Department_include', 'Gồm phòng ban dưới') }}
+        </label>
+      </div>
+
+      @if (has('typeCodes') && cfg.typeCodes) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-type-codes'">{{ i18n.t(cfg.typeCodes.key, cfg.typeCodes.fallback) }}</label>
+          <nz-select
+            [nzId]="p + '-type-codes'"
+            class="app-w-lg"
+            name="eisTypeCodes"
+            nzMode="multiple"
+            nzAllowClear
+            nzShowSearch
+            [nzMaxTagCount]="2"
+            [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+            [ngModel]="typeCodes()"
+            (ngModelChange)="typeCodes.set($event)"
+          >
+            @for (opt of typeCodeOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
+          </nz-select>
+        </div>
+      }
+
+      @if (has('period') && cfg.period) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-period-start'">{{ i18n.t(cfg.period.key, cfg.period.fallback) }}</label>
+          <div class="app-range">
+            @if (cfg.period.monthPicker) {
+              <nz-date-picker [nzId]="p + '-period-start'" nzMode="month" nzFormat="MM/yyyy" name="eisPeriodStart" [ngModel]="periodStart()" (ngModelChange)="periodStart.set($event)"></nz-date-picker>
+              <span class="app-range-sep">~</span>
+              <nz-date-picker [nzId]="p + '-period-end'" nzMode="month" nzFormat="MM/yyyy" name="eisPeriodEnd" [ngModel]="periodEnd()" (ngModelChange)="periodEnd.set($event)"></nz-date-picker>
+            } @else {
+              <nz-date-picker [nzId]="p + '-period-start'" nzFormat="dd/MM/yyyy" name="eisPeriodStart" [ngModel]="periodStart()" (ngModelChange)="periodStart.set($event)"></nz-date-picker>
+              <span class="app-range-sep">~</span>
+              <nz-date-picker [nzId]="p + '-period-end'" nzFormat="dd/MM/yyyy" name="eisPeriodEnd" [ngModel]="periodEnd()" (ngModelChange)="periodEnd.set($event)"></nz-date-picker>
+            }
+          </div>
+        </div>
+      }
+
+      @if (has('finalDegree')) {
+        <div class="app-filter-check">
+          <label nz-checkbox [id]="p + '-final-degree'" name="eisFinalDegree" [ngModel]="finalDegree()" (ngModelChange)="finalDegree.set($event)">
+            {{ i18n.t('hrm.recruitManage.FINAL_DEGREE_WHETHER', 'Công nhận') }}
+          </label>
+        </div>
+      }
+      @if (has('famName')) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-fam-name'">{{ i18n.t('hrm.empinfo.family_name', 'Tên người thân') }}</label>
+          <input nz-input [id]="p + '-fam-name'" name="eisFamName" [ngModel]="famName()" (ngModelChange)="famName.set($event)" />
+        </div>
+      }
+      @if (has('cpnyName')) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-cpny-name'">{{ i18n.t('hrm.empinfo.COMPANY_NAME', 'Tên công ty') }}</label>
+          <input nz-input [id]="p + '-cpny-name'" name="eisCpnyName" [ngModel]="cpnyName()" (ngModelChange)="cpnyName.set($event)" />
+        </div>
+      }
+      @if (has('position')) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-position'">{{ i18n.t('hrm.empinfo.POSITION_NO_NAME', 'Chức vụ') }}</label>
+          <input nz-input [id]="p + '-position'" name="eisPosition" [ngModel]="position()" (ngModelChange)="position.set($event)" />
+        </div>
+      }
+      @if (has('institutionName')) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-institution'">{{ i18n.t('hrm.recruitManage.INSTITUTION_NAME', 'Tên trường') }}</label>
+          <input nz-input [id]="p + '-institution'" name="eisInstitution" [ngModel]="institutionName()" (ngModelChange)="institutionName.set($event)" />
+        </div>
+      }
+      @if (has('subject')) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-subject'">{{ i18n.t('hrm.recruitManage.SUBJECT', 'Chuyên ngành') }}</label>
+          <input nz-input [id]="p + '-subject'" name="eisSubject" [ngModel]="subject()" (ngModelChange)="subject.set($event)" />
+        </div>
+      }
+      @if (has('qualName')) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-qual-name'">{{ i18n.t('hr.viewCondSql.title.ZIGEZHENGSHU', 'Chứng chỉ') }}</label>
+          <input nz-input [id]="p + '-qual-name'" name="eisQualName" [ngModel]="qualName()" (ngModelChange)="qualName.set($event)" />
+        </div>
+      }
+      @if (has('qualLevel')) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-qual-level'">{{ i18n.t('hrm.empinfo.Qualification_grade', 'Cấp chứng chỉ') }}</label>
+          <input nz-input [id]="p + '-qual-level'" name="eisQualLevel" [ngModel]="qualLevel()" (ngModelChange)="qualLevel.set($event)" />
+        </div>
+      }
+      @if (has('addressContent')) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-address'">{{ i18n.t('org.title.ADDRESS', 'Địa chỉ') }}</label>
+          <input nz-input class="app-w-lg" [id]="p + '-address'" name="eisAddress" [ngModel]="addressContent()" (ngModelChange)="addressContent.set($event)" />
+        </div>
+      }
+
+      <div class="app-filter-item">
+        <label class="app-filter-label" [for]="p + '-start-date'">{{ i18n.t(cfg.dateStartedLabel.key, cfg.dateStartedLabel.fallback) }}</label>
+        <div class="app-range">
+          <nz-date-picker [nzId]="p + '-start-date'" nzFormat="dd/MM/yyyy" name="eisStartDate" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)"></nz-date-picker>
+          <span class="app-range-sep">~</span>
+          <nz-date-picker [nzId]="p + '-end-date'" nzFormat="dd/MM/yyyy" name="eisEndDate" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)"></nz-date-picker>
+        </div>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" [for]="p + '-post-family'">{{ i18n.t('hrm.empinfo.POST_FAMILY', 'Nhóm nhân viên') }}</label>
+        <nz-select
+          [nzId]="p + '-post-family'"
+          class="app-w-lg"
+          name="eisPostFamily"
+          nzMode="multiple"
+          nzAllowClear
+          nzShowSearch
+          [nzMaxTagCount]="2"
+          [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+          [ngModel]="postFamily()"
+          (ngModelChange)="onPostFamilyChange($event)"
+        >
+          @for (opt of postFamilyOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" [for]="p + '-grade'">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</label>
+        <nz-select
+          [nzId]="p + '-grade'"
+          class="app-w-lg"
+          name="eisGrade"
+          nzMode="multiple"
+          nzAllowClear
+          nzShowSearch
+          [nzMaxTagCount]="2"
+          [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+          [ngModel]="gradeNo()"
+          (ngModelChange)="gradeNo.set($event)"
+        >
+          @for (opt of gradeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      @if (cfg.hasMainBusiness) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-main-business'">{{ i18n.t('hrm.empinfo.MAIN_BUSINESS_NAME', 'Công việc') }}</label>
+          <nz-select
+            [nzId]="p + '-main-business'"
+            class="app-w-lg"
+            name="eisMainBusiness"
+            nzMode="multiple"
+            nzAllowClear
+            nzShowSearch
+            [nzMaxTagCount]="2"
+            [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+            [ngModel]="mainBusiness()"
+            (ngModelChange)="mainBusiness.set($event)"
+          >
+            @for (opt of mainBusinessOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
+          </nz-select>
+        </div>
+      }
+      @if (cfg.hasEmpType) {
+        <div class="app-filter-item">
+          <label class="app-filter-label" [for]="p + '-emp-type'">{{ i18n.t('hrm.empinfo.EMP_TYPE_CODE_NAME', 'Loại nhân viên') }}</label>
+          <nz-select
+            [nzId]="p + '-emp-type'"
+            class="app-w-lg"
+            name="eisEmpType"
+            nzMode="multiple"
+            nzAllowClear
+            nzShowSearch
+            [nzMaxTagCount]="2"
+            [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+            [ngModel]="empTypeCode()"
+            (ngModelChange)="empTypeCode.set($event)"
+          >
+            @for (opt of empTypeOptions(); track opt.codeNo) {
+              <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+            }
+          </nz-select>
+        </div>
+      }
+      <div class="app-filter-item">
+        <label class="app-filter-label" [for]="p + '-emp-office'">{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái') }}</label>
+        <nz-select
+          [nzId]="p + '-emp-office'"
+          class="app-w-lg"
+          name="eisEmpOffice"
+          nzMode="multiple"
+          nzAllowClear
+          nzShowSearch
+          [nzMaxTagCount]="2"
+          [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+          [ngModel]="empOffice()"
+          (ngModelChange)="empOffice.set($event)"
+        >
+          @for (opt of empOfficeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+
+      <div class="app-filter-actions app-filter-bar">
+        <button [id]="p + '-search-btn'" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('button.search', 'Tra cứu') }}
+        </button>
+        <button [id]="p + '-clear-btn'" nz-button type="button" (click)="clearFilter()">
+          <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
+        </button>
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}</span>
+        <span class="app-toolbar-spacer"></span>
+        <input
+          [id]="p + '-quick-filter'"
+          class="app-quick-filter"
+          nz-input
+          [placeholder]="i18n.t('ess.message.rapid_screening', 'Lọc nhanh')"
+          [ngModel]="quickFilter()"
+          (ngModelChange)="quickFilter.set($event)"
+          [ngModelOptions]="{ standalone: true }"
+        />
+        @if (cfg.importable) {
+          <button [id]="p + '-template-btn'" nz-button type="button" (click)="downloadTemplate()">
+            <span nz-icon nzType="download"></span>{{ i18n.t('hrm.contract.Download_templates', 'Bản mẫu') }}
+          </button>
+          <button [id]="p + '-import-btn'" nz-button type="button" [nzLoading]="importing()" (click)="eisImportInput.click()">
+            <span nz-icon nzType="upload"></span>{{ i18n.t('hrm.contract.Excel_import', 'Chèn file') }}
+          </button>
+          <input #eisImportInput [id]="p + '-import-file'" type="file" accept=".xlsx" hidden (change)="onImportFile($event)" />
+        }
+        <button [id]="p + '-export-btn'" nz-button type="button" (click)="exportExcel()">
+          <span nz-icon nzType="file-excel"></span>{{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+        </button>
+      </div>
+    </form>
+  </nz-card>
+
+  <nz-card class="eis-table-card app-table-card" nzSize="small">
+    <nz-table
+      [id]="p + '-table'"
+      #eisTable
+      nzBordered
+      nzSize="small"
+      [nzData]="filteredRows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="eisTotalTpl"
+      [nzScroll]="{ x: scrollX, y: '100%' }"
+      [nzNoResult]="i18n.t('ess.message.NOT_FOUND_DATA', 'Không tìm thấy dữ liệu!')"
+    >
+      <thead>
+        <tr>
+          <th nzWidth="60px" nzAlign="center">No.</th>
+          @for (col of cfg.columns; track col.key + $index; let ci = $index) {
+            <th [nzWidth]="col.width" [nzAlign]="col.type === 'date' || col.type === 'check' ? 'center' : null" [nzSortFn]="sortFns[ci]">
+              {{ colTitle(col) }}
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of eisTable.data; track $index; let idx = $index) {
+          <tr>
+            <td nzAlign="center">{{ (eisTable.nzPageIndex - 1) * eisTable.nzPageSize + idx + 1 }}</td>
+            @for (col of cfg.columns; track col.key + $index) {
+              @switch (col.type) {
+                @case ('link') {
+                  <td><a class="eis-link" (click)="openEmployee(row)">{{ cellText(row, col) }}</a></td>
+                }
+                @case ('check') {
+                  <td nzAlign="center"><label nz-checkbox nzDisabled [ngModel]="row[col.key] === 'Y'" [ngModelOptions]="{ standalone: true }"></label></td>
+                }
+                @case ('date') {
+                  <td nzAlign="center">{{ cellText(row, col) }}</td>
+                }
+                @case ('wrap') {
+                  <td class="app-wrap">{{ cellText(row, col) }}</td>
+                }
+                @default {
+                  <td>{{ cellText(row, col) }}</td>
+                }
+              }
+            }
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+    <ng-template #eisTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
+  </nz-card>
+</div>

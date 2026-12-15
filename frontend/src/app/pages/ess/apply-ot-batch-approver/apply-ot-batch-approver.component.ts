@@ -40,6 +40,7 @@ import {
   OtBatchApproverSaveItem,
   OtValidateInfo,
 } from './apply-ot-batch-approver.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface RowVm {
   rowKey: string;
@@ -174,6 +175,7 @@ function addDays(date: Date, days: number): Date {
   selector: 'app-apply-ot-batch-approver',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     ApplyDetailModalComponent,

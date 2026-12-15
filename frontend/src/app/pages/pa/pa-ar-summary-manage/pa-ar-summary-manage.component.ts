@@ -25,6 +25,7 @@ import {
 } from './pa-ar-summary-manage.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 type SortableKey = keyof Pick<
   PaArSummaryRow,
   'empId' | 'localName' | 'deptName' | 'postGrade' | 'itemName' | 'remark' | 'updatedBy'
@@ -57,6 +58,7 @@ function toNumber(v: unknown): number | null {
   selector: 'app-pa-ar-summary-manage',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

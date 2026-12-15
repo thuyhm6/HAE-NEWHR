@@ -16,6 +16,7 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { PersonalDataConfirmListService, PersonalDataConfirmRow } from './personal-data-confirm-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Nội dung mục 3 (10 mục đích) / mục 5 (3 ý) của phiếu - key có sẵn personalDataConfirm.* (popup xác nhận ở app-shell). */
 const SECTION3_ITEMS = [
@@ -116,6 +117,7 @@ const PRINT_SCRIPT = `
   selector: 'app-personal-data-confirm-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

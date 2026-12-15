@@ -28,6 +28,7 @@ import {
   EMP_OFFICE_PARENT_CODE,
   EMP_TYPE_PARENT_CODE,
 } from './coord-apply-attendance-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 function addDays(base: Date, days: number): Date {
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
@@ -45,6 +46,7 @@ function addDays(base: Date, days: number): Date {
   selector: 'app-coord-apply-attendance-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

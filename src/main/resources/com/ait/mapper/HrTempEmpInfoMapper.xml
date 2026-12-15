@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    Sự việc đặc biệt (/hrm/empinfo/viewTempEmpInfoList) - port từ hrm/sqlEmpInfo.xml dự án cũ.
+    #{cpnyId}, #{lang}, #{adminID}, #{adminIP} do LanguageParameterInterceptor tự inject.
+-->
+<mapper namespace="com.ait.hrm.empinfo.mapper.HrTempEmpInfoMapper">
+
+    <resultMap id="TempEmpInfoResultMap" type="com.ait.hrm.empinfo.dto.TempEmpInfoDto">
+        <result column="SPECIAL_NO" property="specialNo" jdbcType="VARCHAR" />
+        <result column="PERSON_ID" property="personId" jdbcType="VARCHAR" />
+        <result column="EMPID" property="empId" jdbcType="VARCHAR" />
+        <result column="LOCAL_NAME" property="localName" jdbcType="VARCHAR" />
+        <result column="DEPTNAME" property="deptName" jdbcType="VARCHAR" />
+        <result column="POST_GRADE_NO_NAME_TITLE" property="postGradeName" jdbcType="VARCHAR" />
+        <result column="INFOR_DIS_CODE" property="inforDisCode" jdbcType="VARCHAR" />
+        <result column="INFOR_DIS_CODE_NAME" property="inforDisCodeName" jdbcType="VARCHAR" />
+        <result column="START_DATE" property="startDate" jdbcType="VARCHAR" />
+        <result column="END_DATE" property="endDate" jdbcType="VARCHAR" />
+        <result column="SPECIAL_CONTENT" property="specialContent" jdbcType="VARCHAR" />
+        <result column="CREATED_BY" property="createdBy" jdbcType="VARCHAR" />
+        <result column="CREATE_DATE" property="createDate" jdbcType="VARCHAR" />
+        <result column="UPDATED_BY" property="updatedBy" jdbcType="VARCHAR" />
+        <result column="UPDATE_DATE" property="updateDate" jdbcType="VARCHAR" />
+    </resultMap>
+
+    <sql id="selectColumns">
+        SELECT S.SPECIAL_NO,
+               S.PERSON_ID,
+               TO_CHAR(S.START_DATE, 'DD/MM/YYYY') START_DATE,
+               TO_CHAR(S.END_DATE, 'DD/MM/YYYY') END_DATE,
+               TO_CHAR(S.UPDATE_DATE, 'DD/MM/YYYY HH24:MI:SS') UPDATE_DATE,
+               (SELECT E.LOCAL_NAME FROM HR_EMPLOYEE E WHERE E.PERSON_ID = S.UPDATED_BY) UPDATED_BY,
+               TO_CHAR(S.CREATE_DATE, 'DD/MM/YYYY HH24:MI:SS') CREATE_DATE,
+               (SELECT E.LOCAL_NAME FROM HR_EMPLOYEE E WHERE E.PERSON_ID = S.CREATED_BY) CREATED_BY,
+               S.INFOR_DIS_CODE,
+               GET_GLOBAL_NAME(S.INFOR_DIS_CODE, #{lang, jdbcType=VARCHAR}) INFOR_DIS_CODE_NAME,
+               S.SPECIAL_CONTENT,
+               H.EMPID,
+               GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NO_NAME_TITLE,
+               GET_DEPT_NAME(H.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
+               H.LOCAL_NAME
+          FROM HR_SPECIAL_MATTER S, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = S.PERSON_ID
+           AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+           AND S.ACTIVITY = '1'
+           AND S.PERSON_ID NOT LIKE '%111111%'
+           AND H.EMPID NOT LIKE '1111%'
+    </sql>
+
+    <!--
+        Port từ select "viewSpecialMatter" (sqlEmpInfo.xml) dự án cũ.
+        - Từ khóa theo chuẩn ô "Mã nhân viên/Họ tên" dùng chung (bỏ vế ENGLISH_NAME).
+        - Phòng ban: gồm cả phòng ban con (START WITH ... CONNECT BY) như bản cũ.
+        - Khoảng ngày so với END_DATE; không nhập cả 2 ngày thì chỉ lấy bản ghi còn hiệu lực hôm nay.
+    -->
+    <select id="selectList" parameterType="com.ait.hrm.empinfo.dto.TempEmpInfoDto" resultMap="TempEmpInfoResultMap">
+        <include refid="selectColumns" />
+        <if test="searchInforDisCode != null and searchInforDisCode != ''">
+           AND S.INFOR_DIS_CODE = #{searchInforDisCode, jdbcType=VARCHAR}
+        </if>
+        <if test="keyword != null and keyword != ''">
+           AND (UPPER(H.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+        </if>
+        <if test="deptNo != null and deptNo != ''">
+           AND EXISTS (SELECT 1
+                         FROM HR_DEPARTMENT D
+                        WHERE D.DEPTNO = H.DEPTNO
+                        START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+                      CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+        </if>
+        <if test="searchStartDate != null and searchStartDate != ''">
+           AND TRUNC(S.END_DATE) &gt;= TO_DATE(#{searchStartDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="searchEndDate != null and searchEndDate != ''">
+           AND TRUNC(S.END_DATE) &lt;= TO_DATE(#{searchEndDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="(searchStartDate == null or searchStartDate == '') and (searchEndDate == null or searchEndDate == '')">
+           AND TRUNC(SYSDATE) BETWEEN TRUNC(S.START_DATE) AND TRUNC(S.END_DATE)
+        </if>
+         ORDER BY H.EMPID, S.START_DATE DESC
+    </select>
+
+    <!-- Port từ select "viewSpecialMatter" (nhánh SPECIAL_NO, dùng cho updateTempEmpInfo) dự án cũ. -->
+    <select id="selectBySpecialNo" resultMap="TempEmpInfoResultMap">
+        <include refid="selectColumns" />
+           AND S.SPECIAL_NO = #{specialNo, jdbcType=VARCHAR}
+    </select>
+
+    <!--
+        Số thứ tự mới (selectKey của bản cũ). Không dùng <selectKey> vì LanguageParameterInterceptor đổi tham số
+        bean thành Map ở tầng Executor nên khóa sinh ra không ghi ngược được vào request.
+    -->
+    <select id="selectNextSpecialNo" resultType="String">
+        SELECT TO_CHAR(HR_SPECIAL_MATTER_SEQ.NEXTVAL) FROM DUAL
+    </select>
+
+    <!-- Port từ insert "insertSpecialMatter" (sqlEmpInfo.xml) dự án cũ. -->
+    <insert id="insert" parameterType="com.ait.hrm.empinfo.dto.TempEmpInfoSaveRequest">
+        INSERT INTO HR_SPECIAL_MATTER
+            (SPECIAL_NO,
+             PERSON_ID,
+             ACTIVITY,
+             CREATE_DATE,
+             CREATED_BY,
+             CREATED_IP,
+             START_DATE,
+             INFOR_DIS_CODE,
+             END_DATE,
+             SPECIAL_CONTENT)
+        VALUES
+            (#{specialNo, jdbcType=VARCHAR},
+             #{personId, jdbcType=VARCHAR},
+             '1',
+             SYSDATE,
+             #{adminID, jdbcType=VARCHAR},
+             #{adminIP, jdbcType=VARCHAR},
+             TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             #{inforDisCode, jdbcType=VARCHAR},
+             TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             #{specialContent, jdbcType=VARCHAR})
+    </insert>
+
+    <!-- Port từ update "editSpecialMatter" (sqlEmpInfo.xml) dự án cũ. -->
+    <update id="update" parameterType="com.ait.hrm.empinfo.dto.TempEmpInfoSaveRequest">
+        UPDATE HR_SPECIAL_MATTER
+           SET INFOR_DIS_CODE = #{inforDisCode, jdbcType=VARCHAR},
+               END_DATE = TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               SPECIAL_CONTENT = #{specialContent, jdbcType=VARCHAR},
+               START_DATE = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND SPECIAL_NO = #{specialNo, jdbcType=VARCHAR}
+    </update>
+
+    <!-- Port từ update "deleteSpecialMatter" (sqlEmpInfo.xml) dự án cũ - xóa mềm. -->
+    <update id="softDelete">
+        UPDATE HR_SPECIAL_MATTER
+           SET ACTIVITY = '0',
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE SPECIAL_NO = #{specialNo, jdbcType=VARCHAR}
+    </update>
+</mapper>

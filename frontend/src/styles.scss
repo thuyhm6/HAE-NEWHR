@@ -1,5 +1,8 @@
 /* You can add global styles to this file, and also import other style files */
 
+/* Bộ class UI dùng chung app-* (khuôn chuẩn cho mọi màn hình) - xem _app-ui.scss + CLAUDE.md mục 5.6 */
+@use 'app-ui';
+
 .ant-layout-header {
     height: 50px;
     color: rgba(0, 0, 0, .85);
@@ -12,9 +15,8 @@
     padding: 0 16px;
 }
 
-.ant-table {
-    line-height: 1;
-}
+/* Bỏ ".ant-table { line-height: 1 }" cũ: dòng bảng chỉ cao ~22px, chữ dính sát nhau. Giữ line-height
+   mặc định của antd (~1.57) + padding 4px => dòng ~30px, đồng bộ HVV-VHR. */
 .ant-card-body {
     padding: 6px 16px;
 }
@@ -127,10 +129,15 @@ router-outlet + * {
  * khác là cuộn trong phạm vi card thay vì cuộn cả trang. Khi trang nào được thêm nzScroll.y sau này
  * sẽ tự động lên hiệu ứng thead cố định đầy đủ mà không cần sửa gì thêm ở đây.
  */
+/*
+ * min-height: khi khối tìm kiếm cao / màn hình thấp, bảng không bị ép còn vài dòng - giữ tối thiểu
+ * --app-table-card-min-height, phần dư thì vùng nội dung của shell (.hae-dashboard-content-body) cuộn.
+ * Trang nào cần khác thì khai báo lại biến trong scss của trang (vd. :host { --app-table-card-min-height: 200px; }).
+ */
 [class$="-table-card"],
 [class*="-table-card "] {
     flex: 1;
-    min-height: 0;
+    min-height: var(--app-table-card-min-height, 320px);
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -355,6 +362,20 @@ input.ant-input:not(.ant-input-sm):not(.ant-input-lg) {
 }
 .ant-table-tbody > tr.ant-table-row:hover > td {
     background: var(--app-table-row-hover-bg);
+}
+
+/* Ô dữ liệu dài (tên phòng ban, lý do...) cắt "..." thay vì xuống dòng làm dòng cao thấp lệch nhau
+   (giống HVV-VHR). Cần table-layout: fixed để ô tôn trọng đúng nzWidth thay vì tự nới theo nội dung.
+   Chỉ áp dụng bảng có [nzScroll] (fixed-header / fixed-column). Nội dung đầy đủ hiện khi hover: tooltip
+   tự gắn bởi app/shared/table-cell-title.service.ts (không cần [title] ở từng <td>).
+   :where() => độ ưu tiên 0: style riêng của trang (white-space: pre-wrap...) và class app-wrap luôn thắng. */
+:where(.ant-table-fixed-header, .ant-table-fixed-column) :where(.ant-table-thead > tr > th, .ant-table-tbody > tr > td) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+:where(.ant-table-header, .ant-table-body) > table {
+    table-layout: fixed;
 }
 
 /* Kéo đổi độ rộng cột cho mọi nz-table - xem app/shared/table-column-resize.service.ts */

@@ -17,6 +17,7 @@ import { EmpSearchService, EmployeeSearchResult } from '../shared/emp-search.ser
 import { EducationRow, EducationSavePayload, EducationService } from './education.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Quá trình học tập - port lại từ hrm/empinfo/educationSearch.html (đã xoá).
  * Backend GET /hrm/empinfo/api/education trả về mảng phẳng (không phân
@@ -27,6 +28,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../co
   selector: 'app-education',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -54,7 +56,6 @@ export class EducationComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly searchEmpId = signal('');
-  protected readonly searchLocalName = signal('');
   protected readonly searchInstitutionName = signal('');
 
   protected readonly listLoading = signal(false);
@@ -95,7 +96,7 @@ export class EducationComponent implements OnInit {
     this.listLoading.set(true);
     try {
       this.rows.set(
-        await this.service.search(this.searchEmpId().trim(), this.searchLocalName().trim(), this.searchInstitutionName().trim()),
+        await this.service.search(this.searchEmpId().trim(), '', this.searchInstitutionName().trim()),
       );
     } catch {
       this.rows.set([]);
@@ -107,7 +108,6 @@ export class EducationComponent implements OnInit {
 
   clearSearch(): void {
     this.searchEmpId.set('');
-    this.searchLocalName.set('');
     this.searchInstitutionName.set('');
     this.search();
   }

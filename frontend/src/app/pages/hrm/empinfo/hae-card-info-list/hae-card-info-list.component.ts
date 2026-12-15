@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -33,6 +35,7 @@ import {
 import { buildSqlMasterExportUrl } from '../../../../shared/ess-list-utils';
 import { HaeCardSheetComponent } from './hae-card-sheet.component';
 import { printHaeCards } from './hae-card-sheet.styles';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 
 /**
  * Thẻ nhân sự HAE (/hrm/empinfo/viewHAECardInfoList) - port lại từ
@@ -47,6 +50,7 @@ import { printHaeCards } from './hae-card-sheet.styles';
   selector: 'app-hae-card-info-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzAlertModule,
@@ -73,6 +77,8 @@ export class HaeCardInfoListComponent implements OnInit {
   private readonly deptService = inject(ArPersonalListService);
   private readonly codeService = inject(AttendanceExForBatchService);
   private readonly message = inject(NzMessageService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Bộ lọc
   protected readonly keyword = signal('');
@@ -116,6 +122,15 @@ export class HaeCardInfoListComponent implements OnInit {
     } catch {
       // Danh mục lỗi không chặn việc tra cứu chính.
     }
+    // Mở từ Hồ sơ nhân viên (nút "Thẻ nhân sự" - /hrm/empinfo/viewPersonalInfo) kèm ?seach_KEY=<mã NV>:
+    // điền sẵn ô Mã NV/Họ tên và tra cứu luôn như bản cũ. Tab tái sử dụng -> theo dõi đổi query.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const key = params.get('seach_KEY');
+      if (key && key !== this.keyword()) {
+        this.keyword.set(key);
+        void this.search();
+      }
+    });
   }
 
   protected codeLabel(opt: SyCodeOption): string {

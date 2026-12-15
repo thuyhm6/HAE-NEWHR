@@ -24,6 +24,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AttendanceSearchFilter, AttendanceSearchRow, AttendanceSearchService, ItemOption, SyncCleverseTestResponse, durationLabel, weekLabel } from './attendance-search.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 function yesterday(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
@@ -50,6 +51,7 @@ function todayStr(): Date {
   selector: 'app-attendance-search',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

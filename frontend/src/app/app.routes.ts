@@ -969,45 +969,76 @@ export const routes: Routes = [
       },
       // ===== Module `hrm` - Batch 3 (empinfo, phần 1/nhiều) =====
       {
-        // /hrm/empinfo/educationSearch - xem
-        // HrEmpinfoController#viewEducationSearch(). CRUD quá trình học tập.
+        // /hrm/empinfo/educationSearch - xem HrEmpinfoController#viewEducationSearch(). Học vấn (+ Bản mẫu/Import).
+        // Port hrm/empinfo/educationSearch.jsp (tra cứu, component dùng chung info-search, kind=education).
         path: 'hrm/empinfo/educationSearch',
+        data: { kind: 'education' },
         loadComponent: () =>
-          import('./pages/hrm/empinfo/education/education.component').then(
-            (m) => m.EducationComponent,
-          ),
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
       },
       {
-        // /hrm/empinfo/addressSearch - xem
-        // HrEmpinfoController#viewAddressSearch(). CRUD tra cứu địa chỉ.
+        // /hrm/empinfo/addressSearch - xem HrEmpinfoController#viewAddressSearch(). Địa chỉ.
+        // Port hrm/empinfo/addressSearch.jsp (tra cứu, component dùng chung info-search, kind=address).
         path: 'hrm/empinfo/addressSearch',
+        data: { kind: 'address' },
         loadComponent: () =>
-          import('./pages/hrm/empinfo/address/address.component').then((m) => m.AddressComponent),
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
       },
       {
-        // /hrm/empinfo/familySearch - xem
-        // HrEmpinfoController#viewFamilySearch(). CRUD thông tin người thân.
+        // /hrm/empinfo/familySearch - xem HrEmpinfoController#viewFamilySearch(). Gia đình.
+        // Port hrm/empinfo/familySearch.jsp (tra cứu, component dùng chung info-search, kind=family).
         path: 'hrm/empinfo/familySearch',
+        data: { kind: 'family' },
         loadComponent: () =>
-          import('./pages/hrm/empinfo/family/family.component').then((m) => m.FamilyComponent),
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
       },
       {
-        // /hrm/empinfo/emergencyAddressSearch - xem
-        // HrEmpinfoController#viewEmergencyAddressSearch(). CRUD địa chỉ khẩn cấp.
+        // /hrm/empinfo/emergencyAddressSearch - xem HrEmpinfoController#viewEmergencyAddressSearch(). Liên hệ khẩn cấp.
+        // Port hrm/empinfo/emergencyAddressSearch.jsp (tra cứu, component dùng chung info-search, kind=emergencyAddress).
         path: 'hrm/empinfo/emergencyAddressSearch',
+        data: { kind: 'emergencyAddress' },
         loadComponent: () =>
-          import('./pages/hrm/empinfo/emergency-address/emergency-address.component').then(
-            (m) => m.EmergencyAddressComponent,
-          ),
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
       },
       {
-        // /hrm/empinfo/recognitionSearch - xem
-        // HrEmpinfoController#recognitionSearch(). CRUD khen thưởng.
+        // /hrm/empinfo/recognitionSearch - xem HrEmpinfoController#recognitionSearch(). Khen thưởng (+ Bản mẫu/Import).
+        // Port hrm/empinfo/recognitionSearch.jsp (tra cứu, component dùng chung info-search, kind=recognition).
         path: 'hrm/empinfo/recognitionSearch',
+        data: { kind: 'recognition' },
         loadComponent: () =>
-          import('./pages/hrm/empinfo/recognition/recognition.component').then(
-            (m) => m.RecognitionComponent,
-          ),
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
+      },
+      {
+        // /hrm/empinfo/experienceSearch - xem HrEmpInfoSearchController#viewExperienceSearch(). Kinh nghiệm làm việc.
+        // Port hrm/empinfo/experienceSearch.jsp (tra cứu, component dùng chung info-search, kind=experience).
+        path: 'hrm/empinfo/experienceSearch',
+        data: { kind: 'experience' },
+        loadComponent: () =>
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
+      },
+      {
+        // /hrm/empinfo/retireSearch - xem HrEmpInfoSearchController#viewRetireSearch(). Thôi việc.
+        // Port hrm/empinfo/retireSearch.jsp (tra cứu, component dùng chung info-search, kind=retire).
+        path: 'hrm/empinfo/retireSearch',
+        data: { kind: 'retire' },
+        loadComponent: () =>
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
+      },
+      {
+        // /hrm/empinfo/gradeSearch - xem HrEmpInfoSearchController#viewGradeSearch(). Chức vụ.
+        // Port hrm/empinfo/gradeSearch.jsp (tra cứu, component dùng chung info-search, kind=grade).
+        path: 'hrm/empinfo/gradeSearch',
+        data: { kind: 'grade' },
+        loadComponent: () =>
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
+      },
+      {
+        // /hrm/empinfo/bidSearch - xem HrEmpInfoSearchController#viewBidSearch(). Chứng chỉ.
+        // Port hrm/empinfo/bidSearch.jsp (tra cứu, component dùng chung info-search, kind=bid).
+        path: 'hrm/empinfo/bidSearch',
+        data: { kind: 'bid' },
+        loadComponent: () =>
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
       },
       {
         // /hrm/empinfo/viewQualification - xem
@@ -1021,13 +1052,12 @@ export const routes: Routes = [
           ),
       },
       {
-        // /hrm/empinfo/punishmentSearch - xem
-        // HrEmpinfoController#punishmentSearch(). CRUD kỷ luật.
+        // /hrm/empinfo/punishmentSearch - xem HrEmpinfoController#punishmentSearch(). Kỷ luật (+ Bản mẫu/Import).
+        // Port hrm/empinfo/punishmentSearch.jsp (tra cứu, component dùng chung info-search, kind=punishment).
         path: 'hrm/empinfo/punishmentSearch',
+        data: { kind: 'punishment' },
         loadComponent: () =>
-          import('./pages/hrm/empinfo/punishment/punishment.component').then(
-            (m) => m.PunishmentComponent,
-          ),
+          import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
       },
       {
         // /hrm/empinfo/viewWorkInformation - xem
@@ -1039,24 +1069,20 @@ export const routes: Routes = [
           ),
       },
       {
-        // /hrm/empinfo/viewPersonalInfo - xem
-        // HrEmpinfoController#viewPersonalInfo(). Hồ sơ nhân viên (chỉ xem,
-        // không CRUD) - tìm kiếm nhân viên + các tab thông tin cơ bản/công
-        // việc/học tập/khen thưởng-kỷ luật (2 tab đánh giá/đặc biệt luôn
-        // trống ở bản gốc do không có API cấp dữ liệu).
+        // /hrm/empinfo/viewPersonalInfo - xem HrEmpinfoController#viewPersonalInfo().
+        // Hồ sơ tổng hợp nhân viên - port hrm/empinfo/viewPersonalInfo.jsp; JSP gần như trùng
+        // ess/viewDept/viewPersonalInfoEss.jsp nên dùng lại PersonalInfoEssComponent ở chế độ 'hrm'.
         path: 'hrm/empinfo/viewPersonalInfo',
+        data: { mode: 'hrm' },
         loadComponent: () =>
-          import('./pages/hrm/empinfo/personal-info/personal-info.component').then(
-            (m) => m.PersonalInfoComponent,
+          import('./pages/ess/personal-info-ess/personal-info-ess.component').then(
+            (m) => m.PersonalInfoEssComponent,
           ),
       },
       {
-        // /hrm/empinfo/viewTempEmpInfoList - xem
-        // HrEmpinfoController#viewTempEmpInfoList(). Quản lý nhân viên nữ
-        // (CRUD đầy đủ qua bảng HR_SPECIAL_MATTER, DataTables server-side).
-        // Bug thật đã sửa: bộ lọc Hoạt động/Trạng thái OT gửi
-        // 'ACTIVE'/'INACTIVE' và 'Y'/'N' trong khi cột là NUMBER, luôn ném
-        // ORA-01722 - dùng đúng '1'/'0' khớp kiểu cột.
+        // /hrm/empinfo/viewTempEmpInfoList - xem HrTempEmpInfoController#viewTempEmpInfoList().
+        // Sự việc đặc biệt (HR_SPECIAL_MATTER) - port hrm/empinfo/viewTempEmpInfoList.jsp
+        // (+ addTempEmpInfoList.jsp, updateTempEmpInfo.jsp).
         path: 'hrm/empinfo/viewTempEmpInfoList',
         loadComponent: () =>
           import('./pages/hrm/empinfo/temp-emp-info-list/temp-emp-info-list.component').then(

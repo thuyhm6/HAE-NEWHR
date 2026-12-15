@@ -43,11 +43,15 @@
         FROM AR_SHIFTGROUP_MANAGEMENT s
         LEFT JOIN HR_EMPLOYEE e ON e.PERSON_ID = s.PERSON_ID
         WHERE e.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+          <!-- Loại tài khoản admin (EMPID 1111*). -->
+          AND NVL(e.EMPID, ' ') NOT LIKE '1111%'
           <if test="empId != null and empId != ''">
-              AND UPPER(e.EMPID) LIKE '%' || UPPER(#{empId}) || '%'
+              <!-- Mã nhân viên/Họ tên (ô tìm kiếm dùng chung). -->
+              AND (UPPER(e.EMPID) LIKE '%' || UPPER(#{empId, jdbcType=VARCHAR}) || '%'
+                   OR CONVERTTOUNSIGN(UPPER(e.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empId, jdbcType=VARCHAR})) || '%')
           </if>
           <if test="empName != null and empName != ''">
-              AND CONVERTTOUNSIGN(UPPER(e.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empName})) || '%'
+              AND CONVERTTOUNSIGN(UPPER(e.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empName, jdbcType=VARCHAR})) || '%'
           </if>
         ORDER BY s.START_DATE DESC, e.EMPID
     </select>

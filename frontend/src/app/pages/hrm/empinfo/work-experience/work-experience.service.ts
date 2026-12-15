@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+/** Bản ghi HR_WORK_EXPERIENCE (model HrWorkExperience). Ngày START_DATE/END_DATE dạng DD/MM/YYYY. */
 export interface WorkExperienceRow {
   workExpNo?: number;
   personId?: string;
@@ -16,21 +17,25 @@ export interface WorkExperienceRow {
   remark?: string;
   empId?: string;
   localName?: string;
+  // Các cột không có trên form - giữ nguyên giá trị khi sửa (update ghi đè toàn bộ cột).
+  witness?: string;
+  cellphone?: string;
+  ageLimit?: number;
+  workAddress?: string;
+  seniorityResponse?: string;
+  cpnyEnglishName?: string;
+  proCpnyPhone?: string;
+  overseas?: string;
+  nationality?: string;
+  startMonth?: string;
+  endMonth?: string;
+  orderNo?: number;
 }
 
-export interface WorkExperienceSavePayload {
-  workExpNo?: number | null;
+export type WorkExperienceSavePayload = Omit<WorkExperienceRow, 'empId' | 'localName'> & {
   personId: string;
   cpnyName: string;
-  deptName?: string;
-  position?: string;
-  duty?: string;
-  startDate?: string;
-  endDate?: string;
-  payYear?: string;
-  resignReason?: string;
-  remark?: string;
-}
+};
 
 interface ActionResponse {
   message?: string;
@@ -39,10 +44,7 @@ interface ActionResponse {
 
 const BASE_URL = '/hrm/empinfo/api/work-experience';
 
-/**
- * Port lại nguyên vẹn API /hrm/empinfo/api/work-experience đã có sẵn ở
- * HrEmpinfoController (viewWorkInformation.html cũ, đã xoá).
- */
+/** API /hrm/empinfo/api/work-experience (HrEmpinfoController - viewWorkInformation). */
 @Injectable({ providedIn: 'root' })
 export class WorkExperienceService {
   private readonly http = inject(HttpClient);

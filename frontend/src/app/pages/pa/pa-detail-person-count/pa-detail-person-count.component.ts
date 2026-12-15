@@ -21,6 +21,7 @@ import {
   paFormatNumber,
   paScheduleLabel,
 } from '../shared/pa-salary-check.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** 3 bảng theo ITEM_TYPE giống bản gốc: chi trả / khấu trừ / bảo hiểm công ty */
 const PDPC_GROUPS = [
@@ -38,7 +39,7 @@ const PDPC_GROUPS = [
 @Component({
   selector: 'app-pa-detail-person-count',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-detail-person-count.component.html',
   styleUrl: './pa-detail-person-count.component.scss',
 })

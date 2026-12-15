@@ -19,6 +19,7 @@ import { EmpSearchService, EmployeeSearchResult } from '../../hrm/empinfo/shared
 import { OrgChangeProcessService, RESUME_CONFIRMED, ResumeOption } from '../org-change-process.service';
 import { exportRowsToXlsx, printElement } from '../org-table-export.util';
 import { DeptManagerCheckRow, OrgDeptManagerCheckService } from './org-dept-manager-check.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Dòng đang sửa trên màn hình (giữ giá trị gốc để biết dòng nào đã đổi). */
 interface EditRow extends DeptManagerCheckRow {
@@ -40,6 +41,7 @@ interface EditRow extends DeptManagerCheckRow {
   selector: 'app-org-dept-manager-check',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

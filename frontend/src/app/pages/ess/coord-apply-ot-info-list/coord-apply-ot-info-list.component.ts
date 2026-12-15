@@ -27,6 +27,7 @@ import {
   EMP_TYPE_PARENT_CODE,
   OT_TYPE_PARENT_CODE,
 } from './coord-apply-ot-info-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Dòng hiển thị: thêm cột tính sẵn (thứ, thời gian làm việc, thời lượng) để lọc nhanh / sắp xếp / xuất Excel. */
 interface ViewRow extends CoordApplyOtInfoRow {
@@ -45,6 +46,7 @@ interface ViewRow extends CoordApplyOtInfoRow {
   selector: 'app-coord-apply-ot-info-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

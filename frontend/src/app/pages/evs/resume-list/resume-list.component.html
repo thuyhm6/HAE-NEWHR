@@ -1,37 +1,25 @@
-<div class="erl-page">
-  <!-- Thanh công cụ: Tra cứu / Thêm / Xóa / Lưu / Xuất Excel như viewResumeList.jsp bản cũ -->
-  <div class="erl-search-card">
-    <div class="erl-search-row">
-      <label class="erl-inline-label" for="erl-search-year">{{ i18n.t('evs.manage.viewResumeList.label.evsYear', 'Năm đánh giá') }}</label>
-      <nz-input-number id="erl-search-year" [ngModel]="searchYear()" (ngModelChange)="searchYear.set($event)" [nzMin]="2000" [nzMax]="2099" style="width:110px"></nz-input-number>
-
-      <label class="erl-inline-label" for="erl-search-cycle">{{ i18n.t('evs.manage.viewResumeList.label.evsCycle', 'Chu kỳ') }}</label>
-      <nz-select id="erl-search-cycle" [ngModel]="searchCycle()" (ngModelChange)="searchCycle.set($event)" style="width:180px" nzAllowClear [nzPlaceHolder]="i18n.t('evs.manage.viewResumeList.label.allOption', '-- Tất cả --')">
-        @for (opt of cycleOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
-      </nz-select>
-
-      <button id="erl-search-btn" nz-button nzType="primary" nzSize="small" (click)="search()">
-        <span nz-icon nzType="search"></span> {{ i18n.t('evs.manage.viewResumeList.btn.search', 'Tra cứu') }}
-      </button>
-      <button id="erl-clear-btn" nz-button nzSize="small" (click)="clearSearch()">
-        <span nz-icon nzType="close-circle"></span> {{ i18n.t('evs.manage.viewResumeList.btn.clearFilter', 'Xóa lọc') }}
-      </button>
-
-      <span class="erl-toolbar-spacer"></span>
-
-      <button id="erl-add-btn" nz-button nzSize="small" (click)="newForm()">
-        <span nz-icon nzType="plus-circle"></span> {{ i18n.t('button.add', 'Thêm') }}
-      </button>
-      <button id="erl-delete-btn" nz-button nzSize="small" nzDanger [disabled]="isNew()" (click)="deleteCurrent()">
-        <span nz-icon nzType="delete"></span> {{ i18n.t('button.delete', 'Xóa') }}
-      </button>
-      <button id="erl-save-btn" nz-button nzType="primary" nzSize="small" [nzLoading]="saving()" (click)="save()">
-        <span nz-icon nzType="save"></span> {{ i18n.t('button.sys.affirm.save', 'Lưu') }}
-      </button>
-      <!-- Xuất Excel: autoExcel SQL_SEQMEAN=60 của bản cũ -->
-      <a id="erl-export-btn" nz-button nzSize="small" [href]="exportUrl()">
-        <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
-      </a>
+<div class="erl-page app-page">
+  <!-- Điều kiện tra cứu; các nút Thêm/Lưu/Xóa/Xuất Excel (viewResumeList.jsp) nằm ở toolbar khung chi tiết -->
+  <div class="erl-search-card app-search-card">
+    <div class="app-filter">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="erl-search-year">{{ i18n.t('evs.manage.viewResumeList.label.evsYear', 'Năm đánh giá') }}</label>
+        <nz-input-number id="erl-search-year" [ngModel]="searchYear()" (ngModelChange)="searchYear.set($event)" [nzMin]="2000" [nzMax]="2099" class="app-w-xs"></nz-input-number>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="erl-search-cycle">{{ i18n.t('evs.manage.viewResumeList.label.evsCycle', 'Chu kỳ') }}</label>
+        <nz-select id="erl-search-cycle" [ngModel]="searchCycle()" (ngModelChange)="searchCycle.set($event)" class="app-w-md" nzAllowClear [nzPlaceHolder]="i18n.t('evs.manage.viewResumeList.label.allOption', '-- Tất cả --')">
+          @for (opt of cycleOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+        </nz-select>
+      </div>
+      <div class="app-filter-actions">
+        <button id="erl-search-btn" nz-button nzType="primary" (click)="search()">
+          <span nz-icon nzType="search"></span> {{ i18n.t('evs.manage.viewResumeList.btn.search', 'Tra cứu') }}
+        </button>
+        <button id="erl-clear-btn" nz-button (click)="clearSearch()">
+          <span nz-icon nzType="close-circle"></span> {{ i18n.t('evs.manage.viewResumeList.btn.clearFilter', 'Xóa lọc') }}
+        </button>
+      </div>
     </div>
   </div>
 
@@ -42,7 +30,7 @@
         @if (!listCollapsed()) {
           <span>{{ i18n.t('evs.viewResumeList.PINGJIAMING.a', 'Tên đánh giá') }}</span>
         }
-        <button id="erl-collapse-btn" nz-button nzType="text" nzSize="small" (click)="listCollapsed.set(!listCollapsed())">
+        <button id="erl-collapse-btn" nz-button nzType="text" (click)="listCollapsed.set(!listCollapsed())">
           <span nz-icon [nzType]="listCollapsed() ? 'double-right' : 'double-left'"></span>
         </button>
       </div>
@@ -79,6 +67,21 @@
 
     <!-- Khung phải: viewAddResumeInfo - form chi tiết + file đính kèm -->
     <div class="erl-detail-panel">
+      <div class="app-toolbar">
+        <button id="erl-add-btn" nz-button (click)="newForm()">
+          <span nz-icon nzType="plus-circle"></span> {{ i18n.t('button.add', 'Thêm') }}
+        </button>
+        <button id="erl-save-btn" nz-button nzType="primary" [nzLoading]="saving()" (click)="save()">
+          <span nz-icon nzType="save"></span> {{ i18n.t('button.sys.affirm.save', 'Lưu') }}
+        </button>
+        <button id="erl-delete-btn" nz-button nzDanger [disabled]="isNew()" (click)="deleteCurrent()">
+          <span nz-icon nzType="delete"></span> {{ i18n.t('button.delete', 'Xóa') }}
+        </button>
+        <span class="app-toolbar-spacer"></span>
+        <a id="erl-export-btn" nz-button [href]="exportUrl()">
+          <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+        </a>
+      </div>
       <nz-spin [nzSpinning]="detailLoading()">
         <table class="erl-form-table">
           <tbody>
@@ -158,10 +161,10 @@
         <div class="erl-attach">
           <div class="erl-attach-toolbar">
             <input #erlFileInput id="erl-file-input" type="file" multiple hidden (change)="onFilesSelected($event)" />
-            <button id="erl-attach-btn" nz-button nzSize="small" [nzLoading]="uploading()" (click)="erlFileInput.click()">
+            <button id="erl-attach-btn" nz-button [nzLoading]="uploading()" (click)="erlFileInput.click()">
               <span nz-icon nzType="paper-clip"></span> {{ i18n.t('hrm.recruitManage.ATTACHED_FILE', 'Đính kèm file') }}
             </button>
-            <button id="erl-attach-delete-btn" nz-button nzSize="small" nzDanger (click)="deleteFiles()">
+            <button id="erl-attach-delete-btn" nz-button nzDanger (click)="deleteFiles()">
               <span nz-icon nzType="delete"></span> {{ i18n.t('button.delete', 'Xóa') }}
             </button>
           </div>

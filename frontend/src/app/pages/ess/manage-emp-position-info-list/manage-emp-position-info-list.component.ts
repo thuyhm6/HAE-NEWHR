@@ -31,6 +31,7 @@ import {
   ManageEmpPositionInfoService,
   SyCodeOption,
 } from './manage-emp-position-info-list.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 const EMP_TYPE_PARENT_CODE = '13864';
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -60,6 +61,7 @@ const EXPORT_BUTTONS: ExportButton[] = [
   selector: 'app-manage-emp-position-info-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

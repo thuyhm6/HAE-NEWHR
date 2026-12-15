@@ -21,6 +21,7 @@ import { ArPersonalListService, SyCodeOption } from '../../ess/ar-personal-list/
 import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { AttendanceKeeperRow, AttendanceKeeperService, KeeperDeptNode } from './attendance-keeper.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Trạng thái làm việc (SY_CODE) - seach_EMP_OFFICE của JSP cũ. */
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -37,6 +38,7 @@ const EMP_OFFICE_PARENT_CODE = '15118';
   selector: 'app-attendance-keeper',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,

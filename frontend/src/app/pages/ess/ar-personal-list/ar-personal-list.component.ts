@@ -28,6 +28,7 @@ import {
 } from './ar-personal-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 const EMP_TYPE_PARENT_CODE = '13864';
 /** Số cột cố định trước các cột chấm công động: STT, Mã NV, Họ tên, Phòng ban. */
 const STICKY_COLUMN_COUNT = 4;
@@ -43,6 +44,7 @@ const STICKY_COLUMN_COUNT = 4;
   selector: 'app-ar-personal-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

@@ -28,6 +28,7 @@ import {
   AttendanceExRow,
   AuthorizedDeptNode,
 } from './attendance-ex-for-batch.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface ExRowVm {
   raw: AttendanceExRow;
@@ -84,6 +85,7 @@ function isIntInRange(value: string, min: number, max: number): boolean {
   selector: 'app-attendance-ex-for-batch',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     ApplyDetailModalComponent,

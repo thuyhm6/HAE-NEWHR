@@ -22,6 +22,7 @@ import {
 } from './ess-apply-info.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 interface CompareRow {
   label: string;
   newVal: string;
@@ -160,6 +161,7 @@ function readField(data: Record<string, unknown> | null | undefined, field: stri
   selector: 'app-ess-apply-info',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

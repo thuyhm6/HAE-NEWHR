@@ -15,6 +15,7 @@ import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirm
 import { PaArSummaryManageService, PaArSummaryScheduleOption } from '../pa-ar-summary-manage/pa-ar-summary-manage.service';
 import { PA_RESULT_AMOUNT_COLUMNS, PaResultColumn, formatPaResultCell } from '../shared/pa-result-columns';
 import { PaResultRow, PaSalaryResultService } from '../shared/pa-salary-result.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** Cột thông tin nhân viên (9 cột đầu cố định bên trái ở bản gốc - fixedColumns.leftColumns = 9) */
 const PPRL_INFO_COLUMNS: PaResultColumn[] = [
@@ -48,6 +49,7 @@ function pprlSortValue(field: string, v: unknown): string | number {
   selector: 'app-pa-pay-result-list',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

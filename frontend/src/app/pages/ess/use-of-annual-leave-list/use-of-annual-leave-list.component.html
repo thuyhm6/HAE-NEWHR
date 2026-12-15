@@ -1,101 +1,109 @@
-<div class="uoal-page">
-  <nz-card class="uoal-search-card" nzSize="small">
-    <div class="uoal-filter-grid">
-      <label for="uoal-keyword">{{ i18n.t('ess.infoApply.NAME_EMPID', 'Mã nhân viên/Họ tên') }}</label>
-      <input id="uoal-keyword" nz-input [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keyup.enter)="search()" />
-
-      <label for="uoal-dept">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
-      <nz-tree-select
-        id="uoal-dept"
-        [nzNodes]="deptTreeNodes()"
-        nzCheckable
-        nzShowSearch
-        nzAllowClear
-        [nzMaxTagCount]="2"
-        [nzDropdownMatchSelectWidth]="false"
-        [ngModel]="selectedDeptCodes()"
-        (ngModelChange)="selectedDeptCodes.set($event ?? [])"
-      ></nz-tree-select>
-
-      <label for="uoal-emp-office">{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái') }}</label>
-      <nz-select id="uoal-emp-office" nzAllowClear [ngModel]="empOffice()" (ngModelChange)="empOffice.set($event)">
-        @for (opt of empOfficeOptions(); track opt.codeNo) {
-          <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
-        }
-      </nz-select>
-
-      <label for="uoal-year">{{ i18n.t('pa.payear.title.payear', 'Năm') }}</label>
-      <nz-date-picker id="uoal-year" nzMode="year" nzFormat="yyyy" [nzAllowClear]="false" [ngModel]="varYear()" (ngModelChange)="varYear.set($event)"></nz-date-picker>
-
-      <label for="uoal-emp-type">{{ i18n.t('org.title.EMP_TYPE', 'Loại nhân viên') }}</label>
-      <nz-select id="uoal-emp-type" nzAllowClear [ngModel]="empTypeCode()" (ngModelChange)="empTypeCode.set($event)">
-        @for (opt of empTypeOptions(); track opt.codeNo) {
-          <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
-        }
-      </nz-select>
+<div class="uoal-page app-page">
+  <nz-card class="uoal-search-card app-search-card" nzSize="small">
+    <div class="app-filter">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="uoal-keyword">{{ i18n.t('ess.infoApply.NAME_EMPID', 'Mã nhân viên/Họ tên') }}</label>
+        <app-emp-search-input inputId="uoal-keyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keyup.enter)="search()" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="uoal-dept">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
+        <nz-tree-select
+          id="uoal-dept"
+          [nzNodes]="deptTreeNodes()"
+          nzCheckable
+          nzShowSearch
+          nzAllowClear
+          [nzMaxTagCount]="2"
+          [nzDropdownMatchSelectWidth]="false"
+          [ngModel]="selectedDeptCodes()"
+          (ngModelChange)="selectedDeptCodes.set($event ?? [])"
+        ></nz-tree-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="uoal-emp-office">{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái') }}</label>
+        <nz-select id="uoal-emp-office" nzAllowClear [ngModel]="empOffice()" (ngModelChange)="empOffice.set($event)">
+          @for (opt of empOfficeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="uoal-year">{{ i18n.t('pa.payear.title.payear', 'Năm') }}</label>
+        <nz-date-picker id="uoal-year" nzMode="year" nzFormat="yyyy" [nzAllowClear]="false" [ngModel]="varYear()" (ngModelChange)="varYear.set($event)"></nz-date-picker>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="uoal-emp-type">{{ i18n.t('org.title.EMP_TYPE', 'Loại nhân viên') }}</label>
+        <nz-select id="uoal-emp-type" nzAllowClear [ngModel]="empTypeCode()" (ngModelChange)="empTypeCode.set($event)">
+          @for (opt of empTypeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-actions app-filter-bar">
+        <button id="uoal-search-btn" nz-button nzType="primary" [nzLoading]="loading()" (click)="search()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('org.title.SELECT', 'Tra cứu') }}
+        </button>
+        <!-- Nút thao tác dữ liệu (trước đây ở toolbar phía trên bảng) - bố trí kiểu HVV-VHR -->
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ rows().length }}</span>
+        <span class="app-toolbar-spacer"></span>
+        <input id="uoal-quick-filter" nz-input class="app-quick-filter" [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')" [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" />
+        <button id="uoal-export-btn" nz-button [disabled]="!filteredRows().length" (click)="exportExcel()">
+          <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
+        </button>
+      </div>
     </div>
   </nz-card>
 
-  <div class="uoal-toolbar">
-    <span class="uoal-total">Total: {{ rows().length }}</span>
-    <div class="uoal-toolbar-actions">
-      <input id="uoal-quick-filter" nz-input class="uoal-quick-filter" [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')" [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" />
-      <button id="uoal-search-btn" nz-button nzType="primary" [nzLoading]="loading()" (click)="search()">
-        <span nz-icon nzType="search"></span>{{ i18n.t('org.title.SELECT', 'Tra cứu') }}
-      </button>
-      <button id="uoal-export-btn" nz-button [disabled]="!filteredRows().length" (click)="exportExcel()">
-        <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
-      </button>
-    </div>
-  </div>
+  <nz-card class="uoal-table-card app-table-card" nzSize="small">
 
-  <nz-table
-    #uoalTable
-    id="uoal-table"
-    nzBordered
-    nzSize="small"
-    [nzData]="filteredRows()"
-    [nzLoading]="loading()"
-    [nzPageSize]="defaultPageSize"
-    [nzPageSizeOptions]="pageSizeOptions"
-    nzShowSizeChanger
-    [nzScroll]="{ x: '1500px', y: 'calc(100vh - 360px)' }"
-  >
-    <thead>
-      <tr>
-        <th nzWidth="50px">NO</th>
-        <th [nzSortFn]="sortText('empId')">{{ i18n.t('org.title.EMPID', 'Mã nhân viên') }}</th>
-        <th [nzSortFn]="sortText('localName')">{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
-        <th [nzSortFn]="sortText('deptName')" [nzFilters]="deptFilters()" [nzFilterFn]="deptFilterFn" [nzFilterMultiple]="false">
-          {{ i18n.t('ess.infoApply.DEPT_NAME', 'Phòng ban') }}
-        </th>
-        <th [nzSortFn]="sortDate('dateStarted')">{{ i18n.t('org.title.DATE_STARTED', 'Ngày vào làm') }}</th>
-        <th [nzSortFn]="sortNumber('lastYearVac')">{{ i18n.t('ar.viewVacEmpList.YINIANNIANJIA.b', 'Còn lại năm ngoái') }}</th>
-        <th [nzSortFn]="sortNumber('totalVac')">{{ i18n.t('ess.infoApply.sum_year_leave_days', 'Tổng phép năm') }}</th>
-        <th [nzSortFn]="sortNumber('totVacCnt')">{{ i18n.t('ar.viewVacEmpList.SHENGCHENGNIANJIA.b', 'Tạo phép năm') }}</th>
-        <th [nzSortFn]="sortNumber('addVac')">{{ i18n.t('ar.viewVacEmpList.TESHUNIANJIA.b', 'Đặc biệt') }}</th>
-        <th [nzSortFn]="sortNumber('usedVac')">{{ i18n.t('ess.infoApply.nianjiashiyong', 'Đã nghỉ') }}</th>
-        <th [nzSortFn]="sortNumber('remainVac')">{{ i18n.t('ess.infoApply.nianjiashengyu', 'Còn lại') }}</th>
-        <th [nzSortFn]="sortText('remark')">{{ i18n.t('org.title.REMARK', 'Ghi chú') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (r of uoalTable.data; track $index) {
+    <nz-table
+      #uoalTable
+      id="uoal-table"
+      nzBordered
+      nzSize="small"
+      [nzData]="filteredRows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
+      [nzPageSizeOptions]="pageSizeOptions"
+      nzShowSizeChanger
+      [nzScroll]="{ x: '1500px', y: '100%' }"
+    >
+      <thead>
         <tr>
-          <td>{{ (uoalTable.nzPageIndex - 1) * uoalTable.nzPageSize + $index + 1 }}</td>
-          <td>{{ r.empId }}</td>
-          <td>{{ r.localName }}</td>
-          <td>{{ r.deptName }}</td>
-          <td>{{ r.dateStarted }}</td>
-          <td>{{ num(r.lastYearVac) }}</td>
-          <td>{{ num(r.totalVac) }}</td>
-          <td>{{ num(r.totVacCnt) }}</td>
-          <td>{{ num(r.addVac) }}</td>
-          <td>{{ num(r.usedVac) }}</td>
-          <td>{{ num(r.remainVac) }}</td>
-          <td>{{ r.remark }}</td>
+          <th nzWidth="50px">NO</th>
+          <th [nzSortFn]="sortText('empId')">{{ i18n.t('org.title.EMPID', 'Mã nhân viên') }}</th>
+          <th [nzSortFn]="sortText('localName')">{{ i18n.t('org.title.LOCAL_NAME', 'Họ tên') }}</th>
+          <th [nzSortFn]="sortText('deptName')" [nzFilters]="deptFilters()" [nzFilterFn]="deptFilterFn" [nzFilterMultiple]="false">
+            {{ i18n.t('ess.infoApply.DEPT_NAME', 'Phòng ban') }}
+          </th>
+          <th [nzSortFn]="sortDate('dateStarted')">{{ i18n.t('org.title.DATE_STARTED', 'Ngày vào làm') }}</th>
+          <th [nzSortFn]="sortNumber('lastYearVac')">{{ i18n.t('ar.viewVacEmpList.YINIANNIANJIA.b', 'Còn lại năm ngoái') }}</th>
+          <th [nzSortFn]="sortNumber('totalVac')">{{ i18n.t('ess.infoApply.sum_year_leave_days', 'Tổng phép năm') }}</th>
+          <th [nzSortFn]="sortNumber('totVacCnt')">{{ i18n.t('ar.viewVacEmpList.SHENGCHENGNIANJIA.b', 'Tạo phép năm') }}</th>
+          <th [nzSortFn]="sortNumber('addVac')">{{ i18n.t('ar.viewVacEmpList.TESHUNIANJIA.b', 'Đặc biệt') }}</th>
+          <th [nzSortFn]="sortNumber('usedVac')">{{ i18n.t('ess.infoApply.nianjiashiyong', 'Đã nghỉ') }}</th>
+          <th [nzSortFn]="sortNumber('remainVac')">{{ i18n.t('ess.infoApply.nianjiashengyu', 'Còn lại') }}</th>
+          <th [nzSortFn]="sortText('remark')">{{ i18n.t('org.title.REMARK', 'Ghi chú') }}</th>
         </tr>
-      }
-    </tbody>
-  </nz-table>
+      </thead>
+      <tbody>
+        @for (r of uoalTable.data; track $index) {
+          <tr>
+            <td>{{ (uoalTable.nzPageIndex - 1) * uoalTable.nzPageSize + $index + 1 }}</td>
+            <td>{{ r.empId }}</td>
+            <td>{{ r.localName }}</td>
+            <td>{{ r.deptName }}</td>
+            <td>{{ r.dateStarted }}</td>
+            <td>{{ num(r.lastYearVac) }}</td>
+            <td>{{ num(r.totalVac) }}</td>
+            <td>{{ num(r.totVacCnt) }}</td>
+            <td>{{ num(r.addVac) }}</td>
+            <td>{{ num(r.usedVac) }}</td>
+            <td>{{ num(r.remainVac) }}</td>
+            <td>{{ r.remark }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </nz-card>
 </div>

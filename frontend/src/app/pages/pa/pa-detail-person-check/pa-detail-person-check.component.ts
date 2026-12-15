@@ -15,6 +15,7 @@ import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirm
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PaSalaryCheckService, PaSalaryDetailInfoRow, paFormatNumber, paScheduleLabel } from '../shared/pa-salary-check.service';
 import { PaSalaryEmpRow, PaSalaryResultService } from '../shared/pa-salary-result.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /**
  * Kiểm tra cá nhân (/pa/workManagement/detailPersonCountInfoLeft) - port từ
@@ -25,7 +26,7 @@ import { PaSalaryEmpRow, PaSalaryResultService } from '../shared/pa-salary-resul
 @Component({
   selector: 'app-pa-detail-person-check',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, NzTableModule, NzTreeSelectModule],
+  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, NzTableModule, NzTreeSelectModule],
   templateUrl: './pa-detail-person-check.component.html',
   styleUrl: './pa-detail-person-check.component.scss',
 })

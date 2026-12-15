@@ -28,6 +28,7 @@ import { EduEmpPickerComponent } from '../shared/edu-emp-picker/edu-emp-picker.c
 import { ETM_ERR_NO_PERSON, EduTeacherManagerRow, EduTeacherManagerService } from './edu-teacher-manager.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Quản lý giảng viên - port từ /edu/traineducation/teacherManager (Hanwha_HTSV:
  * teacherManager.jsp / addTeacherManager.jsp / teacherManagerInfo.jsp / queryTeacher.jsp).
@@ -40,6 +41,7 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.c
   selector: 'app-edu-teacher-manager',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

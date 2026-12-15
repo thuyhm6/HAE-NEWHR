@@ -46,14 +46,18 @@
         LEFT JOIN HR_EMPLOYEE t2 ON t1.PERSON_ID = t2.PERSON_ID
         LEFT JOIN HR_DEPARTMENT t3 ON t2.DEPTNO = t3.DEPTNO
         WHERE 1=1 AND (t1.ACTIVITY = 1 OR t1.ACTIVITY IS NULL)
+        <!-- Loại tài khoản admin (EMPID 1111*). -->
+        AND NVL(t2.EMPID, ' ') NOT LIKE '1111%'
         <if test="empId != null and empId != ''">
-            AND t2.EMPID LIKE '%' || #{empId} || '%'
+            <!-- Mã nhân viên/Họ tên (ô tìm kiếm dùng chung). -->
+            AND (UPPER(t2.EMPID) LIKE '%' || UPPER(#{empId, jdbcType=VARCHAR}) || '%'
+                 OR CONVERTTOUNSIGN(UPPER(t2.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empId, jdbcType=VARCHAR})) || '%')
         </if>
         <if test="personId != null and personId != ''">
             AND t1.PERSON_ID = #{personId}
         </if>
         <if test="localName != null and localName != ''">
-            AND CONVERTTOUNSIGN(UPPER(t2.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{localName})) || '%'
+            AND CONVERTTOUNSIGN(UPPER(t2.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{localName, jdbcType=VARCHAR})) || '%'
         </if>
         <if test="emerName != null and emerName != ''">
             AND t1.EMER_NAME LIKE '%' || #{emerName} || '%'

@@ -67,11 +67,15 @@
         INNER JOIN hr_employee e ON wx.PERSON_ID = e.PERSON_ID
         WHERE wx.ACTIVITY = 1
           AND e.ACTIVITY = 1
+        <!-- Loại tài khoản admin (EMPID 1111*). -->
+        AND e.EMPID NOT LIKE '1111%'
         <if test="empId != null and empId != ''">
-            AND e.EMPID LIKE '%' || #{empId} || '%'
+            <!-- Mã nhân viên/Họ tên (ô tìm kiếm dùng chung). -->
+            AND (UPPER(e.EMPID) LIKE '%' || UPPER(#{empId, jdbcType=VARCHAR}) || '%'
+                 OR CONVERTTOUNSIGN(UPPER(e.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empId, jdbcType=VARCHAR})) || '%')
         </if>
         <if test="localName != null and localName != ''">
-            AND CONVERTTOUNSIGN(UPPER(e.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{localName})) || '%'
+            AND CONVERTTOUNSIGN(UPPER(e.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{localName, jdbcType=VARCHAR})) || '%'
         </if>
         <if test="companyName != null and companyName != ''">
             AND wx.CPNY_NAME LIKE '%' || #{companyName} || '%'
@@ -105,7 +109,8 @@
             #{duty}, #{payYear}, #{resignReason}, #{witness}, #{cellphone},
             #{ageLimit}, #{workAddress}, #{seniorityResponse}, #{remark},
             #{cpnyEnglishName}, #{proCpnyPhone}, #{overseas}, #{nationality},
-            #{startMonth}, #{endMonth}, #{startDate}, #{endDate}, #{orderNo},
+            #{startMonth}, #{endMonth},
+            TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), #{orderNo},
             SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}, 1
         )
     </insert>
@@ -131,8 +136,8 @@
             NATIONALITY = #{nationality},
             START_MONTH = #{startMonth},
             END_MONTH = #{endMonth},
-            START_DATE = #{startDate},
-            END_DATE = #{endDate},
+            START_DATE = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+            END_DATE = TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
             ORDERNO = #{orderNo},
             UPDATE_DATE = SYSDATE,
             UPDATED_BY = #{adminID, jdbcType=VARCHAR},

@@ -18,6 +18,7 @@ import { EmpSearchService, EmployeeSearchResult } from '../shared/emp-search.ser
 import { QualificationRow, QualificationSavePayload, QualificationService } from './qualification.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 function toDateOrNull(value: string): Date | null {
   if (!value) return null;
   const d = new Date(value);
@@ -40,6 +41,7 @@ function toIsoDateOrUndefined(value: Date | null): string | undefined {
   selector: 'app-qualification',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -68,7 +70,6 @@ export class QualificationComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly searchEmpId = signal('');
-  protected readonly searchLocalName = signal('');
   protected readonly searchQualName = signal('');
 
   protected readonly listLoading = signal(false);
@@ -104,7 +105,7 @@ export class QualificationComponent implements OnInit {
     this.listLoading.set(true);
     try {
       this.rows.set(
-        await this.service.search(this.searchEmpId().trim(), this.searchLocalName().trim(), this.searchQualName().trim()),
+        await this.service.search(this.searchEmpId().trim(), '', this.searchQualName().trim()),
       );
     } catch {
       this.rows.set([]);
@@ -116,7 +117,6 @@ export class QualificationComponent implements OnInit {
 
   clearSearch(): void {
     this.searchEmpId.set('');
-    this.searchLocalName.set('');
     this.searchQualName.set('');
     this.search();
   }

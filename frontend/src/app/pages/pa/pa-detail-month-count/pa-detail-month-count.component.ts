@@ -15,6 +15,7 @@ import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirm
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PaSalaryDetailPanelComponent } from '../shared/pa-salary-detail-panel/pa-salary-detail-panel.component';
 import { PaSalaryDetailItem, PaSalaryEmpRow, PaSalaryResultService } from '../shared/pa-salary-result.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 type PdmcSortKey = keyof Pick<PaSalaryEmpRow, 'empId' | 'localName' | 'deptName' | 'postFamilyName' | 'postGradeName' | 'positionName'>;
 type PdmcNumKey = keyof Pick<PaSalaryEmpRow, 'incomeBeforeTax' | 'withholdTotal' | 'realWages'>;
@@ -28,6 +29,7 @@ type PdmcNumKey = keyof Pick<PaSalaryEmpRow, 'incomeBeforeTax' | 'withholdTotal'
   selector: 'app-pa-detail-month-count',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

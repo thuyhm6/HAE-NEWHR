@@ -17,6 +17,7 @@ import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/
 import { DYNAMIC_GROUP_NO, DynamicGroupRow, DynamicGroupService } from './dynamic-group.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Quản lý danh sách "Nhân viên đặc biệt" - port lại từ
  * ar/attendanceSettings/viewDynamicGroup.html (đã xoá). Chỉ Thêm (qua picker
@@ -27,6 +28,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   selector: 'app-dynamic-group',
   standalone: true,
   imports: [
+    EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,

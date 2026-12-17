@@ -1,8 +1,10 @@
 package com.ait.hrm.empinfo.controller;
 
 import com.ait.exception.BaseException;
+import com.ait.hrm.empinfo.dto.EmpInfoRecordDto;
 import com.ait.hrm.empinfo.dto.EmpInfoSearchRequest;
 import com.ait.hrm.empinfo.dto.EmpInfoSearchRowDto;
+import com.ait.hrm.empinfo.service.HrEmpInfoRecordService;
 import com.ait.hrm.empinfo.service.HrEmpInfoSearchService;
 import com.ait.util.AngularIndexService;
 import org.slf4j.Logger;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -46,6 +49,9 @@ public class HrEmpInfoSearchController {
     private HrEmpInfoSearchService service;
 
     @Autowired
+    private HrEmpInfoRecordService recordService;
+
+    @Autowired
     private AngularIndexService angularIndexService;
 
     @GetMapping("/experienceSearch")
@@ -68,6 +74,20 @@ public class HrEmpInfoSearchController {
 
     @GetMapping("/bidSearch")
     public String viewBidSearch(HttpServletResponse response) throws IOException {
+        angularIndexService.writeIndexHtml(response);
+        return null;
+    }
+
+    /** Tra cứu chứng chỉ ngoại ngữ - port EmpInfoCtroller#ForeignLanguageSearch (kind = language). */
+    @GetMapping("/ForeignLanguageSearch")
+    public String viewForeignLanguageSearch(HttpServletResponse response) throws IOException {
+        angularIndexService.writeIndexHtml(response);
+        return null;
+    }
+
+    /** Tra cứu xác nhận cam kết tuân thủ - port EmpInfoCtroller#ComplianceSearch (kind = compliance). */
+    @GetMapping("/ComplianceSearch")
+    public String viewComplianceSearch(HttpServletResponse response) throws IOException {
         angularIndexService.writeIndexHtml(response);
         return null;
     }
@@ -135,5 +155,65 @@ public class HrEmpInfoSearchController {
             result.put("message", "Lỗi hệ thống khi import.");
             return ResponseEntity.ok(result);
         }
+    }
+
+    // ===================== Thêm / Sửa / Xóa (modal dùng chung theo kind) =====================
+
+    /** Chi tiết 1 bản ghi để mở modal Sửa. */
+    @GetMapping("/api/infoSearch/record")
+    @ResponseBody
+    public ResponseEntity<?> getRecord(@RequestParam("kind") String kind, @RequestParam("recordNo") String recordNo) {
+        try {
+            return ResponseEntity.ok(recordService.getRecord(kind, recordNo));
+        } catch (BaseException e) {
+            return ResponseEntity.badRequest().body(fail(e.getErrorCode(), e.getUserMessage()));
+        }
+    }
+
+    /**
+     * Thêm (recordNo rỗng) / Sửa. Multipart: part "data" = JSON {@link EmpInfoRecordDto}; part "file" (tùy chọn)
+     * = file đính kèm chứng chỉ ngoại ngữ.
+     */
+    @PostMapping("/api/infoSearch/record/save")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> saveRecord(@RequestPart("data") EmpInfoRecordDto data,
+                                                          @RequestPart(value = "file", required = false) MultipartFile file) {
+        try {
+            String recordNo = recordService.save(data, file);
+            Map<String, Object> result = new HashMap<>();
+            result.put("success", true);
+            result.put("messageKey", "common.saveSuccess");
+            result.put("message", "Lưu thành công.");
+            result.put("recordNo", recordNo);
+            return ResponseEntity.ok(result);
+        } catch (BaseException e) {
+            return ResponseEntity.ok(fail(e.getErrorCode(), e.getUserMessage()));
+        }
+    }
+
+    /** Xóa các dòng đã tick: body {"recordNos": ["1", "2"]}. */
+    @PostMapping("/api/infoSearch/record/delete/{kind}")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> deleteRecords(@PathVariable String kind,
+                                                             @RequestBody Map<String, List<String>> body) {
+        try {
+            int count = recordService.delete(kind, body == null ? null : body.get("recordNos"));
+            Map<String, Object> result = new HashMap<>();
+            result.put("success", true);
+            result.put("messageKey", "common.deleteSuccess");
+            result.put("message", "Xóa thành công.");
+            result.put("count", count);
+            return ResponseEntity.ok(result);
+        } catch (BaseException e) {
+            return ResponseEntity.ok(fail(e.getErrorCode(), e.getUserMessage()));
+        }
+    }
+
+    private static Map<String, Object> fail(String messageKey, String message) {
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", false);
+        result.put("messageKey", messageKey);
+        result.put("message", message);
+        return result;
     }
 }

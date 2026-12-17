@@ -18,6 +18,8 @@ public final class PersonalInfoEssDtos {
     /** Toàn bộ dữ liệu trang (giống model mà controller cũ đẩy ra JSP). */
     @Data
     public static class Detail {
+        /** true = người đăng nhập là HR nên được sửa (chỉ trang HRM gán, trang ESS luôn false). */
+        private boolean canEdit;
         private BasicInfo personInfo;
         private List<MenuTab> menuList = new ArrayList<>();
         private List<Emergency> emergencyList = new ArrayList<>();
@@ -87,6 +89,8 @@ public final class PersonalInfoEssDtos {
         private String taxCode;
         private String workShiftName;
         private String workAsName;
+        /** Ngày thăng chức tiêu chuẩn (HR_EMPLOYEE.PROMOTION_DAY - VARCHAR2 DD/MM/YYYY). */
+        private String promotionDay;
     }
 
     /** Tab (menu cấp 3 dưới SY_MENU 2539). */
@@ -99,6 +103,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Emergency {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String emerTypeName;
         private String emerName;
         private String emerPhone;
@@ -110,6 +116,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Address {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String addressTypeName;
         private String effectiveStartDate;
         private String addressContent;
@@ -117,6 +125,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Family {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String famTypeName;
         private String famName;
         private String famBorndate;
@@ -129,6 +139,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class StartPoint {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String startDate;
         private String transCodeName;
         private String transResourceName;
@@ -147,6 +159,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Contract {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String contractTypeName;
         private String totalPeriod;
         private String startContractDate;
@@ -155,6 +169,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Experience {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String cpnyName;
         private String startDate;
         private String endDate;
@@ -166,6 +182,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Education {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String institutionName;
         private String degreeName;
         private String subject;
@@ -175,6 +193,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Qualification {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String qualName;
         private String qualLevel;
         private String dateObtained;
@@ -185,6 +205,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Language {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String languageType;
         private String combinedName;
         private String listenName;
@@ -195,6 +217,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Train {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String trainAddress;
         private String trainDiffName;
         private String courseName;
@@ -210,6 +234,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Reward {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String rewardTypeName;
         private String rewardDate;
         private String rewardCnpy;
@@ -218,6 +244,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Punishment {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String punishDate;
         private String punishCodeName;
         private String releaseDate;
@@ -249,6 +277,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class SpecialMatter {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String registrationDate;
         private String inforDisName;
         private String generationTitle;
@@ -259,6 +289,8 @@ public final class PersonalInfoEssDtos {
 
     @Data
     public static class Passport {
+        /** Khóa bản ghi để mở modal Sửa (trang HRM). */
+        private String recordNo;
         private String relationName;
         private String relation;
         private String certificateTypeName;

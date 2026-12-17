@@ -212,8 +212,8 @@ Tôi đang thực hiện việc chuyển đổi dự án HR ở dự án D:\Java
 
 tương tự như /ess/viewDept/monthCountInfoList hãy tạo cho tôi giao diện menu /hrm/approve/hrCountInfoList, chỉ là giao diện anfy giảnh cho người quản lý HR có thể xem được toàn công ty.
 
-Thêm cho tôi giao diện /hrm/approve/ManageCountInfoList - Quản lý thống kê nhân sự. Chức năng này lấy ra danh sách nhân viên, và hiển thị ra các thông tin thống kê nhân sự, với các cột: STT, Họ và tên, ID, Chức vụ, Team, Part, Cell, Ngày nghỉ việc, Ngày vào công ty, Loại hợp đồng hiện tại. Ngoài ra thêm cho tôi chức năng "Chọn thêm cột hiển thị" để người quản lý HR có thể chọn thêm các cột hiển thị ra ngoài giao diện, và chức năng "Xuất excel" để xuất ra file excel. Dữ liệu lấy từ bảng HR_EMPLOYEE, HR_PERSONAL_INFO, HR_EDUCATION, hr_emergency_address, hr_address_matters, hr_family, ...
-
+Thêm cho tôi giao diện /sys/rightsManagement/viewLoginInfo - Quản lý thông tin đăng nhập của nhân viên, để hiển thị ra thông tin đăng nhập của nhân viên, khi bấm vào phiên đăng nhập đó thì hiện ra thao tác của nhân viên đó ở từng giao diện.
+Thêm cho tôi giao diện /sys/essParam/viewEssParamList - Quản lý Tham số hệ thống. Lưu các thông số liên quan đến đồng bộ Cleverse, đọc dữ liệu quẹt thẻ. khi tôi thay đổi cấu hình ở đây thì khi khởi động lại hệ thống thì các cấu hình này sẽ được áp dụng.
 
 Rà soát lại tất cả các giao diện có điều kiện tìm kiếm liên quan đến Mã nhân viên và Tên nhân viên. hãy gộp lại thành Mã nhân viên/Họ tên sử dụng script (UPPER(EMPID) LIKE '%' || UPPER('Key') || '%' OR CONVERTTOUNSIGN(UPPER(LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER('Key')) || '%') để tìm kiếm, bên cạnh ô nhập từ khóa sẽ có 1 nút tìm kiếm (biểu tượng kính lúp), khi nhập từ khóa bấm vào thì sẽ hiện ra popup danh sách nhân viên tìm được, popup này có điều kiện tìm kiếm gồm Mã nhân viên/Họ tên, Bộ phận, Trạng thái (Đang làm, nghỉ việc), neus popup chỉ tìm được 1 nhân viên, thì áp ụng luôn nhân viên đó vào ô nhập từ khóa. Ở tất cả cá giao diện đều áp dụng kiểu này. tiếp theo, ở tất cả các module đều bỏ EMPID like '1111' (vì đây là tài khoản admin). chỉ module liên quan đến Cài đặt hệ thống thì giữ lại việc tìm ra admin.
 
@@ -221,4 +221,49 @@ Tôi đang thực hiện việc chuyển đổi dự án HR ở dự án D:\Java
 
 -----
 
+
+
 Tôi đang thực hiện việc chuyển đổi dự án HR ở dự án D:\Java\WorkSpace\Hanwha_HAE sang dự án này. Chỉnh sửa lại cho tôi giao diện /hrm/empinfo/viewWorkInformation, /hrm/empinfo/emergencyAddressSearch, /hrm/empinfo/addressSearch, /hrm/empinfo/familySearch, /hrm/empinfo/experienceSearch, /hrm/empinfo/retireSearch, /hrm/empinfo/educationSearch, /hrm/empinfo/gradeSearch,/hrm/empinfo/recognitionSearch, /hrm/empinfo/punishmentSearch và /hrm/empinfo/bidSearch với dạng Angular + NG-ZORRO  (Frontend). chức năng giống như ở dự án D:\Java\WorkSpace\Hanwha_HAE. chỉ là giao diện được chuyển sang Angular + NG-ZORRO  (Frontend) và tương thích với dự án mới này.
+
+
+
+
+Tôi đang thực hiện việc chuyển đổi dự án HR ở dự án D:\Java\WorkSpace\Hanwha_HAE sang dự án này. Chỉnh sửa lại cho tôi giao diện /hrm/empinfo/ComplianceSearch và /hrm/empinfo/ForeignLanguageSearch với dạng Angular + NG-ZORRO  (Frontend). chức năng giống như ở dự án D:\Java\WorkSpace\Hanwha_HAE. chỉ là giao diện được chuyển sang Angular + NG-ZORRO  (Frontend) và tương thích với dự án mới này.
+
+
+Chỉnh sửa lại cho tôi giao diện /hrm/empinfo/viewWorkInformation, /hrm/empinfo/emergencyAddressSearch, /hrm/empinfo/addressSearch, /hrm/empinfo/familySearch, /hrm/empinfo/experienceSearch, /hrm/empinfo/retireSearch, /hrm/empinfo/educationSearch, /hrm/empinfo/gradeSearch,/hrm/empinfo/recognitionSearch, /hrm/empinfo/punishmentSearch, /hrm/empinfo/ComplianceSearch, /hrm/empinfo/ForeignLanguageSearch và /hrm/empinfo/bidSearch. thêm chức năng thêm mới, sửa, xóa, tìm kiếm, phân trang, xuất excel vào các giao diện này. muốn sửa thì bấm vào 1 dòng trong danh sách, khi bấm vào thì hiện ra modal để sửa, muốn xóa thì tick vào 1 dòng trong danh sách, sau đó bấm nút xóa, muốn thêm mới thì bấm nút thêm mới.
+
+ở giao diện /hrm/empinfo/viewPersonalInfo, thêm chức năng sửa cho tôi ở từng phần. Phần Thông tin cơ bản và Thông tin cá nhân thì có nút Sửa để sửa dữ liệu, khi bấm vào thì hiện ra modal để sửa dữ liệu, sau khi sửa xong thì bấm Lưu để lưu lại, Phần Thoogn tin cơ bản thì thêm cho tôi trường "Ngày thăng chức tiêu chuẩn", trường này chính là PROMOTION_DAY của bảng hr_employee, nó đang ở dang VARCHAR2, và định dang đang là DD/MM/YYYY. các phần khác thì hieenjt hoogn tin theo dòng, khi bấm vào 1 dòng thì hiện ra modal để sửa dữ liệu, sau khi sửa xong thì bấm Lưu để lưu lại.
+
+
+khi vào gfiao diện /hrm/empinfo/viewPersonalInfo thì có lỗi 19:04:06.528 ERROR [c.a.config.SqlOnlyInterceptor] SQL Failed  | mapper=com.ait.ess.viewDept.mapper.PersonalInfoEssMapper.selectBasicInfo | caller=com.ait.ess.viewDept.service.impl.PersonalInfoEssServiceImpl.getDetail(PersonalInfoEssServiceImpl.java:34) | command=SELECT | took=327 ms | params=[lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', personId='11111112', cpnyId='HAE'] | sql=SELECT H.PERSON_ID, H.EMPID, H.LOCAL_NAME, H.ENGLISH_NAME, D.ORG_NAME_LOCAL DEPTNO_NAME, GET_GLOBAL_NAME(H.POST_GRADE_NO, 'vi') POST_GRADE_NO_NAME, GET_GLOBAL_NAME(H.MAIN_BUSINESS, 'vi') MAIN_BUSINESS_NAME, GET_GLOBAL_NAME(H.POSITION_NO, 'vi') POSITION_NO_NAME, GET_GLOBAL_NAME(H.COST_CENTER, 'vi') COST_CENTER_NAME, GET_GLOBAL_NAME(H.PAY_STEP_NO, 'vi') PAY_STEP_NO_NAME, GET_GLOBAL_NAME(H.EMP_TYPE_CODE, 'vi') EMP_TYPE_NAME, GET_UPDATED_INFO(D.MANAGER_EMP_ID) HEAD_DEPARTMENT, TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED, GET_GLOBAL_NAME(H.EMP_OFFICE, 'vi') EMP_OFFICE_NAME, H.EXPERIENCE, TRUNC(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), H.DATE_STARTED) / 12) WORK_TIME, TRUNC(MOD(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), H.DATE_STARTED), 12)) WORK_TIME_MONTH, NVL(P.PHOTO_PATH, '/resources/photo/default.jpg') PHOTO_PATH, P.IDCARD_NO, P.IDCARD_START_DATE AS IDCARD_START_DATE, P.ISSUING_AUTHORITY, P.REG_PLACE, TO_CHAR(P.DOB, 'DD/MM/YYYY') DOB, TRUNC(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), P.DOB) / 12) AGE, TRUNC(MOD(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), P.DOB), 12)) AGE_MONTH, P.ORIGIN, GET_GLOBAL_NAME(P.SEXCODE, 'vi') SEXCODE_NAME, (SELECT A.INSTITUTION_NAME FROM (SELECT E.INSTITUTION_NAME FROM HR_EDUCATION E WHERE E.PERSON_ID = H.PERSON_ID AND E.ACTIVITY = 1 ORDER BY E.END_DATE DESC) A WHERE ROWNUM = 1) INSTITUTION_NAME, GET_GLOBAL_NAME((SELECT MAX(HE.DEGREE_CODE) FROM HR_EDUCATION HE WHERE HE.PERSON_ID = H.PERSON_ID), 'vi') DEGREE_CODE, GET_GLOBAL_NAME(P.NATIONALITY_CODE, 'vi') NATIONALITY_NAME, GET_GLOBAL_NAME(P.NATION_CODE, 'vi') NATION_NAME, P.CELLPHONE, P.EMAIL_SECOND, GET_GLOBAL_NAME(P.MARITAL_STATUS_CODE, 'vi') MARITAL_STATUS_NAME, TO_CHAR(P.WEDDING_DATE, 'DD/MM/YYYY') WEDDING_DATE, GET_GLOBAL_NAME(P.EXIST_SINGLE, 'vi') EXIST_SINGLE_NAME, P.SING_ID, P.OFFICE_PHONE, P.EMAIL, P.HOME_PHONE, P.HEIGHT, P.WEIGHT, GET_GLOBAL_NAME(P.RESIDENTIAL_DISTINCTION, 'vi') RESIDENTIAL_DISTINCTION_NAME, H.TAX_CODE, GET_GLOBAL_NAME(H.WORK_SHIFT, 'vi') WORK_SHIFT_NAME, GET_GLOBAL_NAME(H.WORK_AS, 'vi') WORK_AS_NAME FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P, HR_DEPARTMENT D WHERE H.PERSON_ID = P.PERSON_ID(+) AND H.PERSON_ID = '11111112' AND H.ACTIVITY = '1' AND H.CPNY_ID = 'HAE' AND H.CPNY_ID = D.CPNY_ID AND H.DEPTNO = D.DEPTNO | errorType=java.lang.reflect.InvocationTargetException | error=null
+Caused by: oracle.jdbc.OracleDatabaseException: ORA-00904: "H"."PERSON_ID": invalid identifier
+
+	at at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:636)
+T4CTTIoer11.java:636
+Caused by: java.sql.SQLSyntaxErrorException: ORA-00904: "H"."PERSON_ID": invalid identifier
+
+	at at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:629)
+T4CTTIoer11.java:629
+java.lang.reflect.InvocationTargetException
+	at at jdk.internal.reflect.GeneratedMethodAccessor25.invoke(Unknown Source)
+19:04:06.535 ERROR [c.a.e.v.s.i.PersonalInfoEssServiceImpl] Loi lay ho so tong hop, personId=11111112
+Caused by: oracle.jdbc.OracleDatabaseException: ORA-00904: "H"."PERSON_ID": invalid identifier
+
+	at at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:636)
+T4CTTIoer11.java:636
+Caused by: java.sql.SQLSyntaxErrorException: ORA-00904: "H"."PERSON_ID": invalid identifier
+
+	at at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:629)
+T4CTTIoer11.java:629
+org.springframework.jdbc.BadSqlGrammarException: 
+### Error querying database.  Cause: java.sql.SQLSyntaxErrorException: ORA-00904: "H"."PERSON_ID": invalid identifier
+
+### The error may exist in file [D:\AIT\NEW_HR\HAE-VHR\src\main\webapp\WEB-INF\classes\com\ait\mapper\PersonalInfoEssMapper.xml]
+### The error may involve defaultParameterMap
+### The error occurred while setting parameters
+
+
+Ở app-emp-search-input popup tìm kiếm nhân viên khi bấm vào biểu tượng kính lúp để ra danh sách nhân viên, hãy sắp xếp Mã nhân viên (EMPID) theo thứ tự tăng dần giúp tôi.
+
+Ở chức năng đọc dữ liệu quẹt thẻ, nếu tôi bấm vào Đọc dữ liệu quẹt thẻ thì dữ liệu đọc được về, nhưng việc tự động đọc lại có vẻ không chạy được, hãy xem lại giúp tôi việc đọc tự động dữ liệu quẹt thẻ.

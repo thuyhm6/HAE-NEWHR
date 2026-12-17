@@ -50,4 +50,8 @@ public class EmpInfoSearchRequest {
     private String qualName;
     private String qualLevel;
     private String addressContent;
+
+    // ----- ComplianceSearch: Loại cam kết (SY_LOGIN_COMMIT_INFO.ACTIVITY, SY_CODE 123221) + Năm (YYYY) -----
+    private String activity;
+    private String year;
 }

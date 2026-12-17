@@ -1,0 +1,159 @@
+<!-- Modal Thêm / Sửa dùng chung các trang tra cứu /hrm/empinfo/*Search và trang hồ sơ viewPersonalInfo (form theo info-record.config.ts). -->
+<nz-modal
+  [nzVisible]="visible()"
+  [nzTitle]="title()"
+  [nzWidth]="860"
+  [nzMaskClosable]="false"
+  (nzOnCancel)="close()"
+  [nzFooter]="recFooter"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="loading()">
+      <div class="app-form-grid app-form-cols-2">
+        <!-- Nhân viên: Thêm = chọn qua ô Mã NV/Họ tên dùng chung; Sửa = chỉ đọc -->
+        <label class="app-form-label is-required" [for]="p() + '-emp'">{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</label>
+        @if (isEdit()) {
+          <input nz-input [id]="p() + '-emp'" [value]="form().empId ?? ''" readonly />
+        } @else {
+          <app-emp-search-input
+            [inputId]="p() + '-emp'"
+            [ngModel]="empKeyword()"
+            (ngModelChange)="onEmpKeywordChange($event)"
+            [ngModelOptions]="{ standalone: true }"
+            (picked)="onEmpPicked($event)"
+          />
+        }
+        @if (!cfg().hideEmpInfo) {
+          <label class="app-form-label" [for]="p() + '-name'">{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</label>
+          <input nz-input [id]="p() + '-name'" [value]="form().localName ?? ''" readonly />
+
+          <label class="app-form-label" [for]="p() + '-dept'">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
+          <input nz-input class="app-form-span" [id]="p() + '-dept'" [value]="form().deptName ?? ''" readonly />
+        }
+
+        @for (f of cfg().fields; track f.key) {
+          <label
+            class="app-form-label"
+            [class.is-required]="f.required"
+            [class.is-top]="f.type === 'textarea'"
+            [class.eis-rec-row-start]="f.full"
+            [for]="p() + '-' + f.key"
+            >{{ label(f) }}</label
+          >
+          @if (f.readonly) {
+            <input nz-input [class.app-form-span]="f.full" [id]="p() + '-' + f.key" [value]="value(f)" readonly />
+          } @else {
+            @switch (f.type) {
+              @case ('dept') {
+                <nz-tree-select
+                  [class.app-form-span]="f.full"
+                  [nzId]="p() + '-' + f.key"
+                  [nzNodes]="deptNodes()"
+                  nzShowSearch
+                  nzAllowClear
+                  [nzDropdownStyle]="{ 'max-height': '360px' }"
+                  [nzPlaceHolder]="i18n.t('common.select', 'Chọn')"
+                  [ngModel]="value(f) || null"
+                  (ngModelChange)="setValue(f, $event)"
+                  [ngModelOptions]="{ standalone: true }"
+                ></nz-tree-select>
+              }
+              @case ('textarea') {
+                <textarea
+                  nz-input
+                  rows="3"
+                  [class.app-form-span]="f.full"
+                  [id]="p() + '-' + f.key"
+                  [attr.maxlength]="f.maxLength ?? null"
+                  [ngModel]="value(f)"
+                  (ngModelChange)="setValue(f, $event)"
+                  [ngModelOptions]="{ standalone: true }"
+                ></textarea>
+              }
+              @case ('code') {
+                <nz-select
+                  [class.app-form-span]="f.full"
+                  [nzId]="p() + '-' + f.key"
+                  nzAllowClear
+                  nzShowSearch
+                  [nzPlaceHolder]="i18n.t('common.select', 'Chọn')"
+                  [ngModel]="value(f) || null"
+                  (ngModelChange)="setValue(f, $event)"
+                  [ngModelOptions]="{ standalone: true }"
+                >
+                  @for (opt of optionsOf(f); track opt.codeNo) {
+                    <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+                  }
+                </nz-select>
+              }
+              @case ('date') {
+                <nz-date-picker
+                  [class.app-form-span]="f.full"
+                  [nzId]="p() + '-' + f.key"
+                  nzFormat="dd/MM/yyyy"
+                  [ngModel]="dateOf(f)"
+                  (ngModelChange)="setDate(f, $event)"
+                  [ngModelOptions]="{ standalone: true }"
+                ></nz-date-picker>
+              }
+              @case ('month') {
+                <nz-date-picker
+                  [class.app-form-span]="f.full"
+                  [nzId]="p() + '-' + f.key"
+                  nzMode="month"
+                  nzFormat="MM/yyyy"
+                  [ngModel]="dateOf(f)"
+                  (ngModelChange)="setDate(f, $event)"
+                  [ngModelOptions]="{ standalone: true }"
+                ></nz-date-picker>
+              }
+              @case ('check') {
+                <label
+                  nz-checkbox
+                  [class.app-form-span]="f.full"
+                  [id]="p() + '-' + f.key"
+                  [ngModel]="checked(f)"
+                  (ngModelChange)="setChecked(f, $event)"
+                  [ngModelOptions]="{ standalone: true }"
+                ></label>
+              }
+              @case ('file') {
+                <!-- File chứng chỉ (ESS_FILE 'hrLanguageLevel'); chọn file khi sửa = đính kèm thêm (giữ file cũ). -->
+                <div class="app-inline" [class.app-form-span]="f.full">
+                  <button nz-button type="button" [id]="p() + '-' + f.key" (click)="recFileInput.click()">
+                    <span nz-icon nzType="paper-clip"></span>{{ i18n.t('eis.field.chooseFile', 'Chọn file') }}
+                  </button>
+                  <input #recFileInput type="file" hidden accept=".pdf,.jpg,.jpeg,.png,.gif,.bmp,.doc,.docx,.xls,.xlsx,.zip" (change)="onFileChange($event)" />
+                  @if (file()) {
+                    <span>{{ file()!.name }}</span>
+                  } @else if (form().fileNo) {
+                    <a [href]="fileUrl + form().fileNo" target="_blank" rel="noopener">{{ form().fileName }}</a>
+                  }
+                </div>
+              }
+              @default {
+                <input
+                  nz-input
+                  [class.app-form-span]="f.full"
+                  [id]="p() + '-' + f.key"
+                  [attr.maxlength]="f.maxLength ?? null"
+                  [attr.inputmode]="f.type === 'number' ? 'decimal' : null"
+                  [ngModel]="value(f)"
+                  (ngModelChange)="setValue(f, $event)"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+              }
+            }
+          }
+        }
+      </div>
+    </nz-spin>
+  </ng-container>
+</nz-modal>
+
+<ng-template #recFooter>
+  <button nz-button type="button" (click)="close()">{{ i18n.t('public.title.cancle', 'Hủy bỏ') }}</button>
+  <button nz-button nzType="primary" type="button" [nzLoading]="saving()" [disabled]="loading()" (click)="save()">
+    {{ i18n.t('public.title.submit', 'Lưu') }}
+  </button>
+</ng-template>

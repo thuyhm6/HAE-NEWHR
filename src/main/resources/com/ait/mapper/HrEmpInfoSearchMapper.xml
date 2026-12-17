@@ -12,6 +12,7 @@
 <mapper namespace="com.ait.hrm.empinfo.mapper.HrEmpInfoSearchMapper">
 
     <resultMap id="EmpInfoSearchRowMap" type="com.ait.hrm.empinfo.dto.EmpInfoSearchRowDto">
+        <result property="recordNo" column="RECORD_NO" />
         <result property="personId" column="PERSON_ID" />
         <result property="empId" column="EMPID" />
         <result property="localName" column="LOCAL_NAME" />
@@ -82,6 +83,23 @@
         <result property="dateLeft" column="DATE_LEFT" />
         <result property="cellphone" column="CELLPHONE" />
         <result property="lizhiReasonName" column="LIZHIREASON_NAME" />
+        <result property="languageTypeName" column="LANGUAGE_TYPE_NAME" />
+        <result property="combinedName" column="COMBINED_NAME" />
+        <result property="issuedDate" column="ISSUED_DATE" />
+        <result property="expiryDate" column="EXPIRY_DATE" />
+        <result property="say" column="SAY" />
+        <result property="fileNo" column="FILE_NO" />
+        <result property="fileName" column="FILE_NAME" />
+        <result property="createDate" column="CREATE_DATE" />
+        <result property="team" column="TEAM" />
+        <result property="part" column="PART" />
+        <result property="cell" column="CELL" />
+        <result property="positionName" column="POSITION_NAME" />
+        <result property="year" column="YEAR" />
+        <result property="activityName" column="ACTIVITY_NAME" />
+        <result property="signedTime" column="SIGNED_TIME" />
+        <result property="ip" column="IP" />
+        <result property="commitNo" column="COMMIT_NO" />
     </resultMap>
 
     <!-- Cột nhân viên dùng chung (alias H = HR_EMPLOYEE). -->
@@ -148,6 +166,7 @@
     <!-- Port từ select "emergencyAddress" (sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectEmergencyAddress" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(A.EMERGENCY_NO) RECORD_NO,
                GET_GLOBAL_NAME(A.EMER_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMER_TYPE_NAME,
                A.EMER_NAME,
                A.MAIN_LIAISON_OFFICE,
@@ -169,6 +188,7 @@
     <!-- Port từ select "familySearch" (sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectFamily" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(F.FAMILY_NO) RECORD_NO,
                GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
                GET_GLOBAL_NAME(P.SEXCODE, #{lang, jdbcType=VARCHAR}) SEX_NAME,
                TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
@@ -197,6 +217,7 @@
     <!-- Port từ select "experienceSearch" (sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectExperience" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(W.WORK_EXPER_NO) RECORD_NO,
                TO_CHAR(W.START_DATE, 'DD/MM/YYYY') START_DATE,
                TO_CHAR(W.END_DATE, 'DD/MM/YYYY') END_DATE,
                W.CPNY_NAME,
@@ -226,6 +247,7 @@
     <!-- Port từ select "educationSearch" (sqlEmpInfo.xml) dự án cũ. START_DATE/END_DATE lưu chuỗi MM/YYYY. -->
     <select id="selectEducation" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(E.EDUC_NO) RECORD_NO,
                GET_GLOBAL_NAME(E.DEGREE_CODE, #{lang, jdbcType=VARCHAR}) DEGREE_NAME,
                E.START_DATE,
                E.END_DATE,
@@ -260,6 +282,7 @@
     <!-- Port từ select "bidSearch" (sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectBid" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(Q.QUAL_NO) RECORD_NO,
                Q.QUAL_NAME,
                TO_CHAR(Q.DATE_OBTAINED, 'DD/MM/YYYY') DATE_OBTAINED,
                TO_CHAR(Q.VALIDITY_DATE, 'DD/MM/YYYY') VALIDITY_DATE,
@@ -288,6 +311,7 @@
     <!-- Port từ select "gradeSearch" (sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectGrade" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(H.PERSON_ID) RECORD_NO,
                GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NO_NAME,
                TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
                SUBSTR(H.PROMOTION_DAY, 0, 7) PROMOTION_DAY
@@ -300,11 +324,13 @@
     <!-- Port từ select "addressSearch" (sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectAddress" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(A.ADDRESS_NO) RECORD_NO,
                GET_GLOBAL_NAME(A.ADDRESS_TYPE, #{lang, jdbcType=VARCHAR}) ADDRESS_TYPE_NAME,
                TO_CHAR(A.EFFECTIVE_START_DATE, 'DD/MM/YYYY') EFFECTIVE_START_DATE,
                A.ADDRESS_CONTENT
           FROM HR_EMPLOYEE H, HR_ADDRESS_MATTERS A
          WHERE H.PERSON_ID = A.PERSON_ID
+           AND NVL(TO_CHAR(A.ACTIVITY), '1') = '1'
         <include refid="commonWhere" />
         <if test="addressContent != null and addressContent != ''">
            AND CONVERTTOUNSIGN(UPPER(A.ADDRESS_CONTENT)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{addressContent, jdbcType=VARCHAR})) || '%'
@@ -315,6 +341,7 @@
     <!-- Port từ select "recognitionSearch" (sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectRecognition" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(R.REWARD_NO) RECORD_NO,
                GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
                GET_GLOBAL_NAME(H.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE_NAME,
                TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
@@ -343,6 +370,7 @@
     <!-- Port từ select "punishmentSearch" (sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectPunishment" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(P.PUNISH_NO) RECORD_NO,
                GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
                GET_GLOBAL_NAME(H.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE_NAME,
                TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
@@ -374,6 +402,7 @@
     <!-- Port từ select "retireSearch" (sqlEmpInfo.xml) dự án cũ: chỉ NV đã nghỉ (EMP_OFFICE = '15120'). -->
     <select id="selectRetire" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
         SELECT <include refid="empColumns" />,
+               TO_CHAR(H.PERSON_ID) RECORD_NO,
                TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED,
                TO_CHAR(H.DATE_LEFT, 'DD/MM/YYYY') DATE_LEFT,
                P.CELLPHONE,
@@ -390,6 +419,69 @@
            AND H.DATE_LEFT &lt;= TO_DATE(#{periodEnd, jdbcType=VARCHAR}, 'DD/MM/YYYY')
         </if>
          ORDER BY H.EMPID
+    </select>
+
+    <!--
+        Port từ select "foreignLanguageSearch" (sqlEmpInfo.xml) dự án cũ - chứng chỉ ngoại ngữ.
+        Giữ như bản cũ: chỉ lấy bản ghi có file đính kèm (nối ESS_FILE, APPLY_TYPE = 'hrLanguageLevel'),
+        khoảng ngày lọc theo NGÀY TẠO (CREATE_DATE) của HR_LANGUAGE_LEVEL.
+    -->
+    <select id="selectForeignLanguage" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               TO_CHAR(L.LANGUAGE_NO) RECORD_NO,
+               GET_GLOBAL_NAME(L.LANGUAGE_TYPE, #{lang, jdbcType=VARCHAR}) LANGUAGE_TYPE_NAME,
+               GET_GLOBAL_NAME(L.COMBINED, #{lang, jdbcType=VARCHAR}) COMBINED_NAME,
+               TO_CHAR(L.ISSUED_DATE, 'DD/MM/YYYY') ISSUED_DATE,
+               TO_CHAR(L.EXPIRY_DATE, 'DD/MM/YYYY') EXPIRY_DATE,
+               L.SAY,
+               L.REMARK,
+               ESS.FILE_NO,
+               ESS.FILE_NAME,
+               TO_CHAR(L.CREATE_DATE, 'DD/MM/YYYY') CREATE_DATE
+          FROM HR_EMPLOYEE H, HR_LANGUAGE_LEVEL L, ESS_FILE ESS
+         WHERE H.PERSON_ID = L.PERSON_ID
+           AND L.ACTIVITY = 1
+           AND L.LANGUAGE_NO = ESS.APPLY_NO
+           AND ESS.APPLY_TYPE = 'hrLanguageLevel'
+        <include refid="commonWhere" />
+        <if test="periodStart != null and periodStart != ''">
+           AND TRUNC(L.CREATE_DATE) &gt;= TO_DATE(#{periodStart, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+        <if test="periodEnd != null and periodEnd != ''">
+           AND TRUNC(L.CREATE_DATE) &lt;= TO_DATE(#{periodEnd, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+        </if>
+    </select>
+
+    <!--
+        Port từ select "ComplianceSearch" (sqlEmpInfo.xml) dự án cũ - xác nhận cam kết tuân thủ khi đăng nhập
+        (SY_LOGIN_COMMIT_INFO): mỗi nhân viên / loại cam kết lấy lần xác nhận mới nhất.
+    -->
+    <select id="selectCompliance" parameterType="com.ait.hrm.empinfo.dto.EmpInfoSearchRequest" resultMap="EmpInfoSearchRowMap">
+        SELECT <include refid="empColumns" />,
+               TO_CHAR(SY.NO) RECORD_NO,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '2'), #{lang, jdbcType=VARCHAR}) TEAM,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3'), #{lang, jdbcType=VARCHAR}) PART,
+               GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4'), #{lang, jdbcType=VARCHAR}) CELL,
+               GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NAME,
+               TO_CHAR(SY.LOGIN_DATE, 'YYYY') YEAR,
+               GET_GLOBAL_NAME(SY.ACTIVITY, #{lang, jdbcType=VARCHAR}) ACTIVITY_NAME,
+               TO_CHAR(SY.LOGIN_DATE, 'DD/MM/YYYY HH24:MI') SIGNED_TIME,
+               SY.NO COMMIT_NO,
+               SY.IP
+          FROM HR_EMPLOYEE H, SY_LOGIN_COMMIT_INFO SY
+         WHERE H.PERSON_ID = SY.PERSON_ID
+           AND SY.LOGIN_DATE = (SELECT MAX(S.LOGIN_DATE)
+                                  FROM SY_LOGIN_COMMIT_INFO S
+                                 WHERE S.PERSON_ID = SY.PERSON_ID
+                                   AND S.ACTIVITY = SY.ACTIVITY)
+        <include refid="commonWhere" />
+        <if test="activity != null and activity != ''">
+           AND SY.ACTIVITY = #{activity, jdbcType=VARCHAR}
+        </if>
+        <if test="year != null and year != ''">
+           AND TO_CHAR(SY.LOGIN_DATE, 'YYYY') = #{year, jdbcType=VARCHAR}
+        </if>
+         ORDER BY SY.PERSON_ID, SY.LOGIN_DATE
     </select>
 
     <!-- Port từ sqlGetPersonId (ExcelImportCtroller#importRecruitTempReward/#importRecruitTempDiscipline) dự án cũ. -->
@@ -483,5 +575,890 @@
             #{empIds, jdbcType=VARCHAR, mode=IN},
             #{type, jdbcType=VARCHAR, mode=IN},
             #{message, jdbcType=VARCHAR, mode=OUT})}
+    </update>
+
+    <!-- =====================================================================
+         Thêm / Sửa / Xóa từ các trang tra cứu (modal dùng chung, theo kind) - chức năng mới, dự án cũ chỉ tra cứu.
+         Mọi câu ghi đều giới hạn nhân viên thuộc công ty đang đăng nhập (cpnyId do interceptor inject):
+         INSERT ... SELECT FROM HR_EMPLOYEE / UPDATE ... AND PERSON_ID IN (...) -> service kiểm tra số dòng = 1.
+         ===================================================================== -->
+
+    <resultMap id="EmpInfoRecordMap" type="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        <result property="recordNo" column="RECORD_NO" />
+        <result property="personId" column="PERSON_ID" />
+        <result property="empId" column="EMPID" />
+        <result property="localName" column="LOCAL_NAME" />
+        <result property="deptName" column="DEPT_NAME" />
+        <result property="emerTypeCode" column="EMER_TYPE_CODE" />
+        <result property="emerName" column="EMER_NAME" />
+        <result property="mainLiaisonOffice" column="MAIN_LIAISON_OFFICE" />
+        <result property="emerPhone" column="EMER_PHONE" />
+        <result property="emerCellphone" column="EMER_CELLPHONE" />
+        <result property="emerEmail" column="EMER_EMAIL" />
+        <result property="emerAddress" column="EMER_ADDRESS" />
+        <result property="famTypeCode" column="FAM_TYPE_CODE" />
+        <result property="famName" column="FAM_NAME" />
+        <result property="famBorndate" column="FAM_BORNDATE" />
+        <result property="gender" column="GENDER" />
+        <result property="famPhone" column="FAM_PHONE" />
+        <result property="famFamilyPhone" column="FAM_FAMILY_PHONE" />
+        <result property="famEducation" column="FAM_EDUCATION" />
+        <result property="ocupation" column="OCUPATION" />
+        <result property="famCompanyName" column="FAM_COMPANY_NAME" />
+        <result property="startDate" column="START_DATE" />
+        <result property="endDate" column="END_DATE" />
+        <result property="cpnyName" column="CPNY_NAME" />
+        <result property="position" column="POSITION" />
+        <result property="payYear" column="PAY_YEAR" />
+        <result property="workAddress" column="WORK_ADDRESS" />
+        <result property="remark" column="REMARK" />
+        <result property="degreeCode" column="DEGREE_CODE" />
+        <result property="institutionName" column="INSTITUTION_NAME" />
+        <result property="institutionNameEn" column="INSTITUTION_NAME_EN" />
+        <result property="subject" column="SUBJECT" />
+        <result property="subjectEn" column="SUBJECT_EN" />
+        <result property="finalDegree" column="FINAL_DEGREE" />
+        <result property="qualName" column="QUAL_NAME" />
+        <result property="dateObtained" column="DATE_OBTAINED" />
+        <result property="validityDate" column="VALIDITY_DATE" />
+        <result property="qualLevel" column="QUAL_LEVEL" />
+        <result property="qualInstitute" column="QUAL_INSTITUTE" />
+        <result property="qualRemark" column="QUAL_REMARK" />
+        <result property="addressType" column="ADDRESS_TYPE" />
+        <result property="effectiveStartDate" column="EFFECTIVE_START_DATE" />
+        <result property="addressContent" column="ADDRESS_CONTENT" />
+        <result property="rewardType" column="REWARD_TYPE" />
+        <result property="rewardDate" column="REWARD_DATE" />
+        <result property="rewardCnpy" column="REWARD_CNPY" />
+        <result property="reward" column="REWARD" />
+        <result property="rewardTypeCode" column="REWARD_TYPE_CODE" />
+        <result property="punishCode" column="PUNISH_CODE" />
+        <result property="punishDate" column="PUNISH_DATE" />
+        <result property="punishDepartment" column="PUNISH_DEPARTMENT" />
+        <result property="paycutStartDate" column="PAYCUT_START_DATE" />
+        <result property="paycutEndDate" column="PAYCUT_END_DATE" />
+        <result property="releaseDate" column="RELEASE_DATE" />
+        <result property="punishReason" column="PUNISH_REASON" />
+        <result property="score" column="SCORE" />
+        <result property="remarks" column="REMARKS" />
+        <result property="personnelCardInquiry" column="PERSONNEL_CARD_INQUIRY" />
+        <result property="languageType" column="LANGUAGE_TYPE" />
+        <result property="combined" column="COMBINED" />
+        <result property="issuedDate" column="ISSUED_DATE" />
+        <result property="expiryDate" column="EXPIRY_DATE" />
+        <result property="say" column="SAY" />
+        <result property="fileNo" column="FILE_NO" />
+        <result property="fileName" column="FILE_NAME" />
+        <result property="englishName" column="ENGLISH_NAME" />
+        <result property="deptNo" column="DEPT_NO" />
+        <result property="deptNoName" column="DEPT_NO_NAME" />
+        <result property="postFamily" column="POST_FAMILY" />
+        <result property="postFamilyName" column="POST_FAMILY_NAME" />
+        <result property="postGradeNo" column="POST_GRADE_NO" />
+        <result property="postGradeName" column="POST_GRADE_NAME" />
+        <result property="mainBusiness" column="MAIN_BUSINESS" />
+        <result property="mainBusinessName" column="MAIN_BUSINESS_NAME" />
+        <result property="positionNo" column="POSITION_NO" />
+        <result property="positionName" column="POSITION_NAME" />
+        <result property="costCenter" column="COST_CENTER" />
+        <result property="costCenterName" column="COST_CENTER_NAME" />
+        <result property="payStepNo" column="PAY_STEP_NO" />
+        <result property="payStepName" column="PAY_STEP_NAME" />
+        <result property="empTypeCode" column="EMP_TYPE_CODE" />
+        <result property="empTypeName" column="EMP_TYPE_NAME" />
+        <result property="workShift" column="WORK_SHIFT" />
+        <result property="workShiftName" column="WORK_SHIFT_NAME" />
+        <result property="workAs" column="WORK_AS" />
+        <result property="workAsName" column="WORK_AS_NAME" />
+        <result property="dateStarted" column="DATE_STARTED" />
+        <result property="promotionDay" column="PROMOTION_DAY" />
+        <result property="transCode" column="TRANS_CODE" />
+        <result property="transCodeName" column="TRANS_CODE_NAME" />
+        <result property="transResource" column="TRANS_RESOURCE" />
+        <result property="transResourceName" column="TRANS_RESOURCE_NAME" />
+        <result property="empOfficeName" column="EMP_OFFICE_NAME" />
+        <result property="idcardNo" column="IDCARD_NO" />
+        <result property="idcardStartDate" column="IDCARD_START_DATE" />
+        <result property="issuingAuthority" column="ISSUING_AUTHORITY" />
+        <result property="regPlace" column="REG_PLACE" />
+        <result property="dob" column="DOB" />
+        <result property="origin" column="ORIGIN" />
+        <result property="sexCode" column="SEX_CODE" />
+        <result property="nationalityCode" column="NATIONALITY_CODE" />
+        <result property="nationCode" column="NATION_CODE" />
+        <result property="cellphone" column="CELLPHONE" />
+        <result property="emailSecond" column="EMAIL_SECOND" />
+        <result property="maritalStatusCode" column="MARITAL_STATUS_CODE" />
+        <result property="weddingDate" column="WEDDING_DATE" />
+        <result property="homePhone" column="HOME_PHONE" />
+        <result property="officePhone" column="OFFICE_PHONE" />
+        <result property="email" column="EMAIL" />
+        <result property="height" column="HEIGHT" />
+        <result property="weight" column="WEIGHT" />
+        <result property="residentialDistinction" column="RESIDENTIAL_DISTINCTION" />
+        <result property="taxCode" column="TAX_CODE" />
+        <result property="contractTypeCode" column="CONTRACT_TYPE_CODE" />
+        <result property="totalPeriod" column="TOTAL_PERIOD" />
+        <result property="courseName" column="COURSE_NAME" />
+        <result property="trainAddress" column="TRAIN_ADDRESS" />
+        <result property="evaResult" column="EVA_RESULT" />
+        <result property="registrationDate" column="REGISTRATION_DATE" />
+        <result property="inforDisCode" column="INFOR_DIS_CODE" />
+        <result property="generationTitle" column="GENERATION_TITLE" />
+        <result property="specialContent" column="SPECIAL_CONTENT" />
+        <result property="relationName" column="RELATION_NAME" />
+        <result property="relation" column="RELATION" />
+        <result property="certificateTypeCode" column="CERTIFICATE_TYPE_CODE" />
+        <result property="certificateNum" column="CERTIFICATE_NUM" />
+        <result property="certificateDate" column="CERTIFICATE_DATE" />
+        <result property="officeCode" column="OFFICE_CODE" />
+        <result property="emerPhoneSecond" column="EMER_PHONE_SECOND" />
+        <result property="famEmail" column="FAM_EMAIL" />
+        <result property="famAddress" column="FAM_ADDRESS" />
+        <result property="workDeptName" column="WORK_DEPT_NAME" />
+        <result property="qualCardNo" column="QUAL_CARD_NO" />
+        <result property="listen" column="LISTEN" />
+        <result property="read" column="READ" />
+        <result property="write" column="WRITE" />
+    </resultMap>
+
+    <sql id="recEmpColumns">
+        H.PERSON_ID,
+        H.EMPID,
+        H.LOCAL_NAME,
+        GET_DEPT_NAME(H.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NAME
+    </sql>
+
+    <!-- Nhân viên thuộc công ty đang đăng nhập (dùng trong UPDATE/DELETE). -->
+    <sql id="inCompany">
+           AND PERSON_ID IN (SELECT E.PERSON_ID FROM HR_EMPLOYEE E WHERE E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR})
+    </sql>
+
+    <!-- Chi tiết 1 bản ghi để mở modal Sửa (giá trị mã gốc, ngày đã format). -->
+    <select id="selectRecord" resultMap="EmpInfoRecordMap">
+        <choose>
+            <when test='kind == "emergencyAddress"'>
+        SELECT TO_CHAR(A.EMERGENCY_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               A.EMER_TYPE_CODE, A.EMER_NAME, A.MAIN_LIAISON_OFFICE, A.EMER_PHONE, A.EMER_PHONE_SECOND, A.EMER_CELLPHONE, A.EMER_EMAIL, A.EMER_ADDRESS
+          FROM HR_EMERGENCY_ADDRESS A, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = A.PERSON_ID
+           AND A.EMERGENCY_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "family"'>
+        SELECT TO_CHAR(F.FAMILY_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               F.FAM_TYPE_CODE, F.FAM_NAME, TO_CHAR(F.FAM_BORNDATE, 'DD/MM/YYYY') FAM_BORNDATE, F.GENDER, F.FAM_PHONE,
+               F.FAM_FAMILY_PHONE, F.FAM_EDUCATION, F.OCUPATION, F.FAM_COMPANY_NAME, F.FAM_EMAIL, F.FAM_ADDRESS, F.REMARKS
+          FROM HR_FAMILY F, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = F.PERSON_ID
+           AND F.FAMILY_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "experience"'>
+        SELECT TO_CHAR(W.WORK_EXPER_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               TO_CHAR(W.START_DATE, 'DD/MM/YYYY') START_DATE, TO_CHAR(W.END_DATE, 'DD/MM/YYYY') END_DATE,
+               W.CPNY_NAME, W.POSITION, TO_CHAR(W.PAY_YEAR) PAY_YEAR, W.WORK_ADDRESS, W.DEPT_NAME WORK_DEPT_NAME, W.REMARK
+          FROM HR_WORK_EXPERIENCE W, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = W.PERSON_ID
+           AND W.WORK_EXPER_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "education"'>
+        SELECT TO_CHAR(ED.EDUC_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               ED.DEGREE_CODE, ED.START_DATE, ED.END_DATE, ED.INSTITUTION_NAME, ED.INSTITUTION_NAME_EN,
+               ED.SUBJECT, ED.SUBJECT_EN, ED.FINAL_DEGREE_WHETHER FINAL_DEGREE
+          FROM HR_EDUCATION ED, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = ED.PERSON_ID
+           AND ED.EDUC_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "bid"'>
+        SELECT TO_CHAR(Q.QUAL_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               Q.QUAL_NAME, TO_CHAR(Q.DATE_OBTAINED, 'DD/MM/YYYY') DATE_OBTAINED,
+               TO_CHAR(Q.VALIDITY_DATE, 'DD/MM/YYYY') VALIDITY_DATE, Q.QUAL_LEVEL, Q.QUAL_INSTITUTE, Q.QUAL_CARD_NO, Q.QUAL_REMARK
+          FROM HR_QUALIFICATION Q, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = Q.PERSON_ID
+           AND Q.QUAL_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "address"'>
+        SELECT TO_CHAR(A.ADDRESS_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               A.ADDRESS_TYPE, TO_CHAR(A.EFFECTIVE_START_DATE, 'DD/MM/YYYY') EFFECTIVE_START_DATE, A.ADDRESS_CONTENT
+          FROM HR_ADDRESS_MATTERS A, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = A.PERSON_ID
+           AND A.ADDRESS_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "recognition"'>
+        SELECT TO_CHAR(R.REWARD_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               R.REWARD_TYPE, TO_CHAR(R.REWARD_DATE, 'DD/MM/YYYY') REWARD_DATE, R.REWARD_CNPY, R.REWARD,
+               TO_CHAR(R.SCORE) SCORE, R.REWARD_TYPE_CODE, R.REMARKS, R.PERSONNEL_CARD_INQUIRY
+          FROM HR_REWARD R, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = R.PERSON_ID
+           AND R.REWARD_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "punishment"'>
+        SELECT TO_CHAR(P.PUNISH_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               P.PUNISH_CODE, TO_CHAR(P.PUNISH_DATE, 'DD/MM/YYYY') PUNISH_DATE, P.PUNISH_DEPARTMENT,
+               TO_CHAR(P.PAYCUT_START_DATE, 'DD/MM/YYYY') PAYCUT_START_DATE,
+               TO_CHAR(P.PAYCUT_END_DATE, 'DD/MM/YYYY') PAYCUT_END_DATE,
+               TO_CHAR(P.RELEASE_DATE, 'DD/MM/YYYY') RELEASE_DATE, P.PUNISH_REASON, TO_CHAR(P.SCORE) SCORE,
+               P.REMARKS, P.PERSONNEL_CARD_INQUIRY
+          FROM HR_PUNISHMENT P, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = P.PERSON_ID
+           AND P.PUNISH_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <!-- ===== Các loại chỉ sửa từ trang hồ sơ viewPersonalInfo ===== -->
+            <when test='kind == "basicInfo"'>
+        SELECT H.PERSON_ID RECORD_NO, <include refid="recEmpColumns" />,
+               H.ENGLISH_NAME, H.DEPTNO DEPT_NO, GET_DEPT_NAME(H.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NO_NAME,
+               H.POST_FAMILY, GET_GLOBAL_NAME(H.POST_FAMILY, #{lang, jdbcType=VARCHAR}) POST_FAMILY_NAME,
+               H.POST_GRADE_NO, GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME,
+               H.MAIN_BUSINESS, GET_GLOBAL_NAME(H.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS_NAME,
+               H.POSITION_NO, GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NAME,
+               H.EMP_TYPE_CODE, GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
+               H.PAY_STEP_NO, GET_GLOBAL_NAME(H.PAY_STEP_NO, #{lang, jdbcType=VARCHAR}) PAY_STEP_NAME,
+               H.WORK_SHIFT, GET_GLOBAL_NAME(H.WORK_SHIFT, #{lang, jdbcType=VARCHAR}) WORK_SHIFT_NAME,
+               H.WORK_AS, GET_GLOBAL_NAME(H.WORK_AS, #{lang, jdbcType=VARCHAR}) WORK_AS_NAME,
+               H.COST_CENTER, GET_DEPT_NAME(H.COST_CENTER, #{lang, jdbcType=VARCHAR}) COST_CENTER_NAME,
+               TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED, H.PROMOTION_DAY
+          FROM HR_EMPLOYEE H
+         WHERE H.PERSON_ID = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "personalInfo"'>
+        SELECT H.PERSON_ID RECORD_NO, <include refid="recEmpColumns" />,
+               P.IDCARD_NO, P.IDCARD_START_DATE, P.ISSUING_AUTHORITY, P.REG_PLACE, TO_CHAR(P.DOB, 'DD/MM/YYYY') DOB, P.ORIGIN,
+               P.SEXCODE SEX_CODE, P.NATIONALITY_CODE, P.NATION_CODE, P.CELLPHONE, P.EMAIL_SECOND, P.MARITAL_STATUS_CODE,
+               TO_CHAR(P.WEDDING_DATE, 'DD/MM/YYYY') WEDDING_DATE, P.HOME_PHONE, P.OFFICE_PHONE, P.EMAIL, P.HEIGHT, P.WEIGHT,
+               P.RESIDENTIAL_DISTINCTION, H.TAX_CODE
+          FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P
+         WHERE H.PERSON_ID = P.PERSON_ID(+)
+           AND H.PERSON_ID = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "startPoint"'>
+        <!-- START_DATE là chuỗi, dữ liệu cũ có thể dạng DD.MM.YYYY. -->
+        SELECT TO_CHAR(X.SEQ) RECORD_NO, <include refid="recEmpColumns" />,
+               REPLACE(X.START_DATE, '.', '/') START_DATE, X.TRANS_CODE, GET_GLOBAL_NAME(X.TRANS_CODE, #{lang, jdbcType=VARCHAR}) TRANS_CODE_NAME,
+               X.TRANS_RESOURCE, GET_GLOBAL_NAME(X.TRANS_RESOURCE, #{lang, jdbcType=VARCHAR}) TRANS_RESOURCE_NAME,
+               X.DEPTNO DEPT_NO, GET_DEPT_NAME(X.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPT_NO_NAME,
+               X.POST_FAMILY, GET_GLOBAL_NAME(X.POST_FAMILY, #{lang, jdbcType=VARCHAR}) POST_FAMILY_NAME,
+               X.POST_GRADE_NO, GET_GLOBAL_NAME(X.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME,
+               X.MAIN_BUSINESS, GET_GLOBAL_NAME(X.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS_NAME,
+               X.POSITION_NO, GET_GLOBAL_NAME(X.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NAME,
+               X.EMP_TYPE_CODE, GET_GLOBAL_NAME(X.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
+               X.COST_CENTER, GET_DEPT_NAME(X.COST_CENTER, #{lang, jdbcType=VARCHAR}) COST_CENTER_NAME,
+               GET_GLOBAL_NAME(X.EMP_OFFICE, #{lang, jdbcType=VARCHAR}) EMP_OFFICE_NAME, X.REMARK
+          FROM HR_EXPERIENCE_INSIDE X, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = X.PERSON_ID
+           AND X.ACTIVITY IN ('1', '0')
+           AND X.SEQ = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "contract"'>
+        SELECT TO_CHAR(C.CONTRACT_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               C.CONTRACT_TYPE_CODE, TO_CHAR(C.TOTAL_PERIOD) TOTAL_PERIOD,
+               TO_CHAR(C.START_CONTRACT_DATE, 'DD/MM/YYYY') START_DATE, TO_CHAR(C.END_CONTRACT_DATE, 'DD/MM/YYYY') END_DATE
+          FROM HR_CONTRACT C, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = C.PERSON_ID
+           AND C.CONTRACT_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "training"'>
+        SELECT TO_CHAR(F.FREE_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               C.COURSE_NAME_CODE COURSE_NAME, B.TRAIN_ADDRESS, TO_CHAR(B.IMPLE_START_DATE, 'DD/MM/YYYY') START_DATE,
+               TO_CHAR(B.IMPLE_END_DATE, 'DD/MM/YYYY') END_DATE, F.EVA_RESULT
+          FROM EDU_FREE_EMPLOYEE F, EDU_BASIC_INFORMATION B, EDU_PLAN_MANAGER P, EDU_COURSE_MANAGER C, HR_EMPLOYEE H
+         WHERE H.EMPID = F.EMPID
+           AND F.BASIC_NO = B.BASIC_NO
+           AND B.PLAN_NO = P.PLAN_NO
+           AND P.COURSE_NO = C.COURSE_NO
+           AND F.FREE_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "specialMatter"'>
+        SELECT TO_CHAR(S.SPECIAL_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               TO_CHAR(S.REGISTRATION_DATE, 'DD/MM/YYYY') REGISTRATION_DATE, S.INFOR_DIS_CODE, S.GENERATION_TITLE,
+               TO_CHAR(S.START_DATE, 'DD/MM/YYYY') START_DATE, TO_CHAR(S.END_DATE, 'DD/MM/YYYY') END_DATE, S.SPECIAL_CONTENT
+          FROM HR_SPECIAL_MATTER S, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = S.PERSON_ID
+           AND S.SPECIAL_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <when test='kind == "passport"'>
+        SELECT TO_CHAR(PP.PASSPER_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               PP.RELATION_NAME, PP.RELATION, PP.CERTIFICATE_TYPE_CODE, PP.CERTIFICATE_NUM,
+               TO_CHAR(PP.CERTIFICATE_DATE, 'DD/MM/YYYY') CERTIFICATE_DATE, PP.OFFICE_CODE, PP.REMARK
+          FROM HR_PASSPORT_PERSON PP, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = PP.PERSON_ID
+           AND PP.PASSPER_NO = #{recordNo, jdbcType=VARCHAR}
+            </when>
+            <otherwise>
+        SELECT TO_CHAR(L.LANGUAGE_NO) RECORD_NO, <include refid="recEmpColumns" />,
+               L.LANGUAGE_TYPE, L.COMBINED, TO_CHAR(L.ISSUED_DATE, 'DD/MM/YYYY') ISSUED_DATE,
+               TO_CHAR(L.EXPIRY_DATE, 'DD/MM/YYYY') EXPIRY_DATE, L.SAY, L.LISTEN, L.READ, L.WRITE, L.REMARK,
+               (SELECT TO_CHAR(MAX(F.FILE_NO))
+                  FROM ESS_FILE F
+                 WHERE F.APPLY_NO = L.LANGUAGE_NO
+                   AND F.APPLY_TYPE = 'hrLanguageLevel') FILE_NO,
+               (SELECT MAX(F.FILE_NAME) KEEP (DENSE_RANK LAST ORDER BY F.FILE_NO)
+                  FROM ESS_FILE F
+                 WHERE F.APPLY_NO = L.LANGUAGE_NO
+                   AND F.APPLY_TYPE = 'hrLanguageLevel') FILE_NAME
+          FROM HR_LANGUAGE_LEVEL L, HR_EMPLOYEE H
+         WHERE H.PERSON_ID = L.PERSON_ID
+           AND L.LANGUAGE_NO = #{recordNo, jdbcType=VARCHAR}
+            </otherwise>
+        </choose>
+           AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- LANGUAGE_NO mới (hr_lang_seq như queryLanguageNo bản cũ) - lấy riêng vì interceptor đổi param sang Map nên selectKey không ghi ngược DTO. -->
+    <select id="selectNextLanguageNo" resultType="String">
+        SELECT TO_CHAR(HR_LANG_SEQ.NEXTVAL) FROM DUAL
+    </select>
+
+    <!-- ===== Liên hệ khẩn cấp (HR_EMERGENCY_ADDRESS) ===== -->
+    <insert id="insertEmergencyAddressRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_EMERGENCY_ADDRESS
+            (EMERGENCY_NO, PERSON_ID, EMER_TYPE_CODE, EMER_NAME, MAIN_LIAISON_OFFICE, EMER_PHONE, EMER_PHONE_SECOND, EMER_CELLPHONE,
+             EMER_EMAIL, EMER_ADDRESS, ACTIVITY, CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT HR_EMERGENCY_ADDRESS_SEQ.NEXTVAL, E.PERSON_ID,
+               #{emerTypeCode, jdbcType=VARCHAR}, #{emerName, jdbcType=VARCHAR}, #{mainLiaisonOffice, jdbcType=VARCHAR},
+               #{emerPhone, jdbcType=VARCHAR}, #{emerPhoneSecond, jdbcType=VARCHAR}, #{emerCellphone, jdbcType=VARCHAR}, #{emerEmail, jdbcType=VARCHAR},
+               #{emerAddress, jdbcType=VARCHAR}, 1,
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updateEmergencyAddressRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_EMERGENCY_ADDRESS
+           SET EMER_TYPE_CODE = #{emerTypeCode, jdbcType=VARCHAR},
+               EMER_NAME = #{emerName, jdbcType=VARCHAR},
+               MAIN_LIAISON_OFFICE = #{mainLiaisonOffice, jdbcType=VARCHAR},
+               EMER_PHONE = #{emerPhone, jdbcType=VARCHAR},
+               EMER_PHONE_SECOND = #{emerPhoneSecond, jdbcType=VARCHAR},
+               EMER_CELLPHONE = #{emerCellphone, jdbcType=VARCHAR},
+               EMER_EMAIL = #{emerEmail, jdbcType=VARCHAR},
+               EMER_ADDRESS = #{emerAddress, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE EMERGENCY_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deleteEmergencyAddressRecord">
+        UPDATE HR_EMERGENCY_ADDRESS
+           SET ACTIVITY = 0, UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE EMERGENCY_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Gia đình (HR_FAMILY) - AGE tính theo ngày sinh ===== -->
+    <insert id="insertFamilyRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_FAMILY
+            (FAMILY_NO, PERSON_ID, FAM_TYPE_CODE, FAM_NAME, FAM_BORNDATE, AGE, GENDER, FAM_PHONE, FAM_FAMILY_PHONE,
+             FAM_EDUCATION, OCUPATION, FAM_COMPANY_NAME, FAM_EMAIL, FAM_ADDRESS, REMARKS, ACTIVITY,
+             CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT HR_FAMILY_SEQ.NEXTVAL, E.PERSON_ID,
+               #{famTypeCode, jdbcType=VARCHAR}, #{famName, jdbcType=VARCHAR},
+               TO_DATE(#{famBorndate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               TRUNC(MONTHS_BETWEEN(SYSDATE, TO_DATE(#{famBorndate, jdbcType=VARCHAR}, 'DD/MM/YYYY')) / 12),
+               #{gender, jdbcType=VARCHAR}, #{famPhone, jdbcType=VARCHAR}, #{famFamilyPhone, jdbcType=VARCHAR},
+               #{famEducation, jdbcType=VARCHAR}, #{ocupation, jdbcType=VARCHAR}, #{famCompanyName, jdbcType=VARCHAR},
+               #{famEmail, jdbcType=VARCHAR}, #{famAddress, jdbcType=VARCHAR}, #{remarks, jdbcType=VARCHAR}, 1,
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updateFamilyRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_FAMILY
+           SET FAM_TYPE_CODE = #{famTypeCode, jdbcType=VARCHAR},
+               FAM_NAME = #{famName, jdbcType=VARCHAR},
+               FAM_BORNDATE = TO_DATE(#{famBorndate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               AGE = NVL(TRUNC(MONTHS_BETWEEN(SYSDATE, TO_DATE(#{famBorndate, jdbcType=VARCHAR}, 'DD/MM/YYYY')) / 12), AGE),
+               GENDER = #{gender, jdbcType=VARCHAR},
+               FAM_PHONE = #{famPhone, jdbcType=VARCHAR},
+               FAM_FAMILY_PHONE = #{famFamilyPhone, jdbcType=VARCHAR},
+               FAM_EDUCATION = #{famEducation, jdbcType=VARCHAR},
+               OCUPATION = #{ocupation, jdbcType=VARCHAR},
+               FAM_COMPANY_NAME = #{famCompanyName, jdbcType=VARCHAR},
+               FAM_EMAIL = #{famEmail, jdbcType=VARCHAR},
+               FAM_ADDRESS = #{famAddress, jdbcType=VARCHAR},
+               REMARKS = #{remarks, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE FAMILY_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deleteFamilyRecord">
+        UPDATE HR_FAMILY
+           SET ACTIVITY = 0, UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE FAMILY_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Kinh nghiệm làm việc (HR_WORK_EXPERIENCE) ===== -->
+    <insert id="insertExperienceRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_WORK_EXPERIENCE
+            (WORK_EXPER_NO, PERSON_ID, START_DATE, END_DATE, CPNY_NAME, POSITION, PAY_YEAR, WORK_ADDRESS, DEPT_NAME, REMARK,
+             ACTIVITY, CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT HR_W_EXP_SEQ.NEXTVAL, E.PERSON_ID,
+               TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               #{cpnyName, jdbcType=VARCHAR}, #{position, jdbcType=VARCHAR}, #{payYear, jdbcType=VARCHAR},
+               #{workAddress, jdbcType=VARCHAR}, #{workDeptName, jdbcType=VARCHAR}, #{remark, jdbcType=VARCHAR}, 1,
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updateExperienceRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_WORK_EXPERIENCE
+           SET START_DATE = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               END_DATE = TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               CPNY_NAME = #{cpnyName, jdbcType=VARCHAR},
+               POSITION = #{position, jdbcType=VARCHAR},
+               PAY_YEAR = #{payYear, jdbcType=VARCHAR},
+               WORK_ADDRESS = #{workAddress, jdbcType=VARCHAR},
+               DEPT_NAME = #{workDeptName, jdbcType=VARCHAR},
+               REMARK = #{remark, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE WORK_EXPER_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deleteExperienceRecord">
+        UPDATE HR_WORK_EXPERIENCE
+           SET ACTIVITY = 0, UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE WORK_EXPER_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Học vấn (HR_EDUCATION) - START_DATE/END_DATE lưu chuỗi MM/YYYY như bản cũ ===== -->
+    <insert id="insertEducationRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_EDUCATION
+            (EDUC_NO, PERSON_ID, DEGREE_CODE, START_DATE, END_DATE, INSTITUTION_NAME, INSTITUTION_NAME_EN, SUBJECT,
+             SUBJECT_EN, FINAL_DEGREE_WHETHER, ACTIVITY, CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT HR_EDU_SEQ.NEXTVAL, E.PERSON_ID,
+               #{degreeCode, jdbcType=VARCHAR}, #{startDate, jdbcType=VARCHAR}, #{endDate, jdbcType=VARCHAR},
+               #{institutionName, jdbcType=VARCHAR}, #{institutionNameEn, jdbcType=VARCHAR},
+               #{subject, jdbcType=VARCHAR}, #{subjectEn, jdbcType=VARCHAR}, #{finalDegree, jdbcType=VARCHAR}, '1',
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updateEducationRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_EDUCATION
+           SET DEGREE_CODE = #{degreeCode, jdbcType=VARCHAR},
+               START_DATE = #{startDate, jdbcType=VARCHAR},
+               END_DATE = #{endDate, jdbcType=VARCHAR},
+               INSTITUTION_NAME = #{institutionName, jdbcType=VARCHAR},
+               INSTITUTION_NAME_EN = #{institutionNameEn, jdbcType=VARCHAR},
+               SUBJECT = #{subject, jdbcType=VARCHAR},
+               SUBJECT_EN = #{subjectEn, jdbcType=VARCHAR},
+               FINAL_DEGREE_WHETHER = #{finalDegree, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE EDUC_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deleteEducationRecord">
+        UPDATE HR_EDUCATION
+           SET ACTIVITY = '0', UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE EDUC_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Chứng chỉ (HR_QUALIFICATION) - sequence HR_QUAL_SEQ như insertQualificationInfo bản cũ ===== -->
+    <insert id="insertBidRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_QUALIFICATION
+            (QUAL_NO, PERSON_ID, QUAL_NAME, DATE_OBTAINED, VALIDITY_DATE, QUAL_LEVEL, QUAL_INSTITUTE, QUAL_CARD_NO, QUAL_REMARK,
+             ACTIVITY, CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT HR_QUAL_SEQ.NEXTVAL, E.PERSON_ID,
+               #{qualName, jdbcType=VARCHAR},
+               TO_DATE(#{dateObtained, jdbcType=VARCHAR}, 'DD/MM/YYYY'), TO_DATE(#{validityDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               #{qualLevel, jdbcType=VARCHAR}, #{qualInstitute, jdbcType=VARCHAR}, #{qualCardNo, jdbcType=VARCHAR}, #{qualRemark, jdbcType=VARCHAR}, 1,
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updateBidRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_QUALIFICATION
+           SET QUAL_NAME = #{qualName, jdbcType=VARCHAR},
+               DATE_OBTAINED = TO_DATE(#{dateObtained, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               VALIDITY_DATE = TO_DATE(#{validityDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               QUAL_LEVEL = #{qualLevel, jdbcType=VARCHAR},
+               QUAL_INSTITUTE = #{qualInstitute, jdbcType=VARCHAR},
+               QUAL_CARD_NO = #{qualCardNo, jdbcType=VARCHAR},
+               QUAL_REMARK = #{qualRemark, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE QUAL_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deleteBidRecord">
+        UPDATE HR_QUALIFICATION
+           SET ACTIVITY = 0, UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE QUAL_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Địa chỉ (HR_ADDRESS_MATTERS) ===== -->
+    <insert id="insertAddressRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_ADDRESS_MATTERS
+            (ADDRESS_NO, PERSON_ID, ADDRESS_TYPE, EFFECTIVE_START_DATE, ADDRESS_CONTENT, ACTIVITY,
+             CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT HR_ADDRESS_MATTERS_SEQ.NEXTVAL, E.PERSON_ID,
+               #{addressType, jdbcType=VARCHAR}, TO_DATE(#{effectiveStartDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               #{addressContent, jdbcType=VARCHAR}, '1',
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updateAddressRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_ADDRESS_MATTERS
+           SET ADDRESS_TYPE = #{addressType, jdbcType=VARCHAR},
+               EFFECTIVE_START_DATE = TO_DATE(#{effectiveStartDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               ADDRESS_CONTENT = #{addressContent, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE ADDRESS_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deleteAddressRecord">
+        UPDATE HR_ADDRESS_MATTERS
+           SET ACTIVITY = '0', UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE ADDRESS_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Khen thưởng (HR_REWARD) - cột cập nhật UPDATED_DATE như HrRewardMapper ===== -->
+    <insert id="insertRecognitionRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_REWARD
+            (REWARD_NO, PERSON_ID, REWARD_TYPE, REWARD_DATE, REWARD_CNPY, REWARD, SCORE, REWARD_TYPE_CODE, REMARKS,
+             PERSONNEL_CARD_INQUIRY, ACTIVITY, CREATE_DATE, CREATED_BY, CREATED_IP, UPDATED_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT HR_REWARD_SEQ.NEXTVAL, E.PERSON_ID,
+               #{rewardType, jdbcType=VARCHAR}, TO_DATE(#{rewardDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               #{rewardCnpy, jdbcType=VARCHAR}, #{reward, jdbcType=VARCHAR}, #{score, jdbcType=VARCHAR},
+               #{rewardTypeCode, jdbcType=VARCHAR}, #{remarks, jdbcType=VARCHAR}, #{personnelCardInquiry, jdbcType=VARCHAR}, 1,
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updateRecognitionRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_REWARD
+           SET REWARD_TYPE = #{rewardType, jdbcType=VARCHAR},
+               REWARD_DATE = TO_DATE(#{rewardDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               REWARD_CNPY = #{rewardCnpy, jdbcType=VARCHAR},
+               REWARD = #{reward, jdbcType=VARCHAR},
+               SCORE = #{score, jdbcType=VARCHAR},
+               REWARD_TYPE_CODE = #{rewardTypeCode, jdbcType=VARCHAR},
+               REMARKS = #{remarks, jdbcType=VARCHAR},
+               PERSONNEL_CARD_INQUIRY = #{personnelCardInquiry, jdbcType=VARCHAR},
+               UPDATED_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE REWARD_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deleteRecognitionRecord">
+        UPDATE HR_REWARD
+           SET ACTIVITY = 0, UPDATED_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE REWARD_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Kỷ luật (HR_PUNISHMENT) - cột SCORE như câu import/tra cứu ===== -->
+    <insert id="insertPunishmentRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_PUNISHMENT
+            (PUNISH_NO, PERSON_ID, PUNISH_CODE, PUNISH_DATE, PUNISH_DEPARTMENT, PAYCUT_START_DATE, PAYCUT_END_DATE,
+             RELEASE_DATE, PUNISH_REASON, SCORE, REMARKS, PERSONNEL_CARD_INQUIRY, ACTIVITY,
+             CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT HR_PUNISHMENT_SEQ.NEXTVAL, E.PERSON_ID,
+               #{punishCode, jdbcType=VARCHAR}, TO_DATE(#{punishDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               #{punishDepartment, jdbcType=VARCHAR},
+               TO_DATE(#{paycutStartDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               TO_DATE(#{paycutEndDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               TO_DATE(#{releaseDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               #{punishReason, jdbcType=VARCHAR}, #{score, jdbcType=VARCHAR}, #{remarks, jdbcType=VARCHAR},
+               #{personnelCardInquiry, jdbcType=VARCHAR}, 1,
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updatePunishmentRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_PUNISHMENT
+           SET PUNISH_CODE = #{punishCode, jdbcType=VARCHAR},
+               PUNISH_DATE = TO_DATE(#{punishDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               PUNISH_DEPARTMENT = #{punishDepartment, jdbcType=VARCHAR},
+               PAYCUT_START_DATE = TO_DATE(#{paycutStartDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               PAYCUT_END_DATE = TO_DATE(#{paycutEndDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               RELEASE_DATE = TO_DATE(#{releaseDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               PUNISH_REASON = #{punishReason, jdbcType=VARCHAR},
+               SCORE = #{score, jdbcType=VARCHAR},
+               REMARKS = #{remarks, jdbcType=VARCHAR},
+               PERSONNEL_CARD_INQUIRY = #{personnelCardInquiry, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE PUNISH_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deletePunishmentRecord">
+        UPDATE HR_PUNISHMENT
+           SET ACTIVITY = 0, UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE PUNISH_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Ngoại ngữ (HR_LANGUAGE_LEVEL) - port insertForeignLanguage / editForeignLanguage / deleteForeignLanguage bản cũ ===== -->
+    <insert id="insertLanguageRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        INSERT INTO HR_LANGUAGE_LEVEL
+            (LANGUAGE_NO, PERSON_ID, LANGUAGE_TYPE, COMBINED, ISSUED_DATE, EXPIRY_DATE, SAY, LISTEN, READ, WRITE, REMARK, ACTIVITY,
+             CREATE_DATE, CREATED_BY, CREATED_IP, UPDATE_DATE, UPDATED_BY, UPDATED_IP)
+        SELECT #{recordNo, jdbcType=VARCHAR}, E.PERSON_ID,
+               #{languageType, jdbcType=VARCHAR}, #{combined, jdbcType=VARCHAR},
+               TO_DATE(#{issuedDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), TO_DATE(#{expiryDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               #{say, jdbcType=VARCHAR}, #{listen, jdbcType=VARCHAR}, #{read, jdbcType=VARCHAR}, #{write, jdbcType=VARCHAR}, #{remark, jdbcType=VARCHAR}, 1,
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR},
+               SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR}
+          FROM HR_EMPLOYEE E
+         WHERE E.PERSON_ID = #{personId, jdbcType=VARCHAR}
+           AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </insert>
+
+    <update id="updateLanguageRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_LANGUAGE_LEVEL
+           SET LANGUAGE_TYPE = #{languageType, jdbcType=VARCHAR},
+               COMBINED = #{combined, jdbcType=VARCHAR},
+               ISSUED_DATE = TO_DATE(#{issuedDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               EXPIRY_DATE = TO_DATE(#{expiryDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               SAY = #{say, jdbcType=VARCHAR},
+               LISTEN = #{listen, jdbcType=VARCHAR},
+               READ = #{read, jdbcType=VARCHAR},
+               WRITE = #{write, jdbcType=VARCHAR},
+               REMARK = #{remark, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE LANGUAGE_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <update id="deleteLanguageRecord">
+        UPDATE HR_LANGUAGE_LEVEL
+           SET ACTIVITY = '0', UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR}, UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE LANGUAGE_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- =====================================================================
+         Chỉ sửa - trang hồ sơ /hrm/empinfo/viewPersonalInfo (modal dùng chung, theo kind).
+         ===================================================================== -->
+
+    <!-- ===== Thông tin cơ bản (HR_EMPLOYEE) - PROMOTION_DAY lưu chuỗi DD/MM/YYYY ===== -->
+    <update id="updateBasicInfoRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_EMPLOYEE
+           SET LOCAL_NAME = #{localName, jdbcType=VARCHAR},
+               ENGLISH_NAME = #{englishName, jdbcType=VARCHAR},
+               DEPTNO = #{deptNo, jdbcType=VARCHAR},
+               POST_FAMILY = #{postFamily, jdbcType=VARCHAR},
+               POST_GRADE_NO = #{postGradeNo, jdbcType=VARCHAR},
+               MAIN_BUSINESS = #{mainBusiness, jdbcType=VARCHAR},
+               POSITION_NO = #{positionNo, jdbcType=VARCHAR},
+               COST_CENTER = #{costCenter, jdbcType=VARCHAR},
+               PAY_STEP_NO = #{payStepNo, jdbcType=VARCHAR},
+               EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR},
+               WORK_SHIFT = #{workShift, jdbcType=VARCHAR},
+               WORK_AS = #{workAs, jdbcType=VARCHAR},
+               DATE_STARTED = TO_DATE(#{dateStarted, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               PROMOTION_DAY = #{promotionDay, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE PERSON_ID = #{recordNo, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
+
+    <!-- ===== Thông tin cá nhân (HR_PERSONAL_INFO) - theo editHrPersonalInfo bản cũ; IDCARD_START_DATE là cột chuỗi ===== -->
+    <update id="mergePersonalInfoRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        MERGE INTO HR_PERSONAL_INFO P
+        USING (SELECT E.PERSON_ID
+                 FROM HR_EMPLOYEE E
+                WHERE E.PERSON_ID = #{recordNo, jdbcType=VARCHAR}
+                  AND E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}) S
+           ON (P.PERSON_ID = S.PERSON_ID)
+         WHEN MATCHED THEN UPDATE
+           SET P.IDCARD_NO = #{idcardNo, jdbcType=VARCHAR},
+               P.IDCARD_START_DATE = #{idcardStartDate, jdbcType=VARCHAR},
+               P.ISSUING_AUTHORITY = #{issuingAuthority, jdbcType=VARCHAR},
+               P.REG_PLACE = #{regPlace, jdbcType=VARCHAR},
+               P.DOB = TO_DATE(#{dob, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               P.ORIGIN = #{origin, jdbcType=VARCHAR},
+               P.SEXCODE = #{sexCode, jdbcType=VARCHAR},
+               P.NATIONALITY_CODE = #{nationalityCode, jdbcType=VARCHAR},
+               P.NATION_CODE = #{nationCode, jdbcType=VARCHAR},
+               P.CELLPHONE = #{cellphone, jdbcType=VARCHAR},
+               P.EMAIL_SECOND = #{emailSecond, jdbcType=VARCHAR},
+               P.MARITAL_STATUS_CODE = #{maritalStatusCode, jdbcType=VARCHAR},
+               P.WEDDING_DATE = TO_DATE(#{weddingDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               P.HOME_PHONE = #{homePhone, jdbcType=VARCHAR},
+               P.OFFICE_PHONE = #{officePhone, jdbcType=VARCHAR},
+               P.EMAIL = #{email, jdbcType=VARCHAR},
+               P.HEIGHT = #{height, jdbcType=VARCHAR},
+               P.WEIGHT = #{weight, jdbcType=VARCHAR},
+               P.RESIDENTIAL_DISTINCTION = #{residentialDistinction, jdbcType=VARCHAR},
+               P.UPDATE_DATE = SYSDATE,
+               P.UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               P.UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHEN NOT MATCHED THEN INSERT
+            (PERSON_ID, IDCARD_NO, IDCARD_START_DATE, ISSUING_AUTHORITY, REG_PLACE, DOB, ORIGIN, SEXCODE, NATIONALITY_CODE, NATION_CODE, CELLPHONE, EMAIL_SECOND, MARITAL_STATUS_CODE, WEDDING_DATE, HOME_PHONE, OFFICE_PHONE, EMAIL, HEIGHT, WEIGHT, RESIDENTIAL_DISTINCTION,
+             ACTIVITY, CREATE_DATE, CREATED_BY, CREATED_IP)
+         VALUES
+            (S.PERSON_ID, #{idcardNo, jdbcType=VARCHAR},
+             #{idcardStartDate, jdbcType=VARCHAR},
+             #{issuingAuthority, jdbcType=VARCHAR},
+             #{regPlace, jdbcType=VARCHAR},
+             TO_DATE(#{dob, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             #{origin, jdbcType=VARCHAR},
+             #{sexCode, jdbcType=VARCHAR},
+             #{nationalityCode, jdbcType=VARCHAR},
+             #{nationCode, jdbcType=VARCHAR},
+             #{cellphone, jdbcType=VARCHAR},
+             #{emailSecond, jdbcType=VARCHAR},
+             #{maritalStatusCode, jdbcType=VARCHAR},
+             TO_DATE(#{weddingDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+             #{homePhone, jdbcType=VARCHAR},
+             #{officePhone, jdbcType=VARCHAR},
+             #{email, jdbcType=VARCHAR},
+             #{height, jdbcType=VARCHAR},
+             #{weight, jdbcType=VARCHAR},
+             #{residentialDistinction, jdbcType=VARCHAR},
+             1, SYSDATE, #{adminID, jdbcType=VARCHAR}, #{adminIP, jdbcType=VARCHAR})
+    </update>
+
+    <!-- ===== Mã số thuế (hiển thị ở Thông tin cá nhân nhưng lưu ở HR_EMPLOYEE) ===== -->
+    <update id="updateTaxCode" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_EMPLOYEE
+           SET TAX_CODE = #{taxCode, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE PERSON_ID = #{recordNo, jdbcType=VARCHAR}
+           AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </update>
+
+    <!-- ===== Quyết định nhân sự (HR_EXPERIENCE_INSIDE) - chỉ các cột có trên form, cột khác giữ nguyên ===== -->
+    <update id="updateStartPointRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_EXPERIENCE_INSIDE
+           SET TRANS_CODE = #{transCode, jdbcType=VARCHAR},
+               START_DATE = #{startDate, jdbcType=VARCHAR},
+               TRANS_RESOURCE = #{transResource, jdbcType=VARCHAR},
+               DEPTNO = #{deptNo, jdbcType=VARCHAR},
+               EMP_TYPE_CODE = #{empTypeCode, jdbcType=VARCHAR},
+               POST_FAMILY = #{postFamily, jdbcType=VARCHAR},
+               POST_GRADE_NO = #{postGradeNo, jdbcType=VARCHAR},
+               POSITION_NO = #{positionNo, jdbcType=VARCHAR},
+               MAIN_BUSINESS = #{mainBusiness, jdbcType=VARCHAR},
+               COST_CENTER = #{costCenter, jdbcType=VARCHAR},
+               REMARK = #{remark, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE SEQ = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Hợp đồng (HR_CONTRACT) ===== -->
+    <update id="updateContractRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_CONTRACT
+           SET CONTRACT_TYPE_CODE = #{contractTypeCode, jdbcType=VARCHAR},
+               TOTAL_PERIOD = #{totalPeriod, jdbcType=VARCHAR},
+               START_CONTRACT_DATE = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               END_CONTRACT_DATE = TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE CONTRACT_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Đào tạo (EDU_FREE_EMPLOYEE) - chỉ kết quả; khóa học/ngày là dữ liệu chung của lớp ===== -->
+    <update id="updateTrainingRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE EDU_FREE_EMPLOYEE
+           SET EVA_RESULT = #{evaResult, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE FREE_NO = #{recordNo, jdbcType=VARCHAR}
+           AND ACTIVITY = '1'
+           AND EMPID IN (SELECT E.EMPID FROM HR_EMPLOYEE E WHERE E.CPNY_ID = #{cpnyId, jdbcType=VARCHAR})
+    </update>
+
+    <!-- ===== Sự việc đặc biệt (HR_SPECIAL_MATTER) - theo editSpecialMatter bản cũ ===== -->
+    <update id="updateSpecialMatterRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_SPECIAL_MATTER
+           SET REGISTRATION_DATE = TO_DATE(#{registrationDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               INFOR_DIS_CODE = #{inforDisCode, jdbcType=VARCHAR},
+               GENERATION_TITLE = #{generationTitle, jdbcType=VARCHAR},
+               START_DATE = TO_DATE(#{startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               END_DATE = TO_DATE(#{endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               SPECIAL_CONTENT = #{specialContent, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE SPECIAL_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
+    </update>
+
+    <!-- ===== Giấy tờ (HR_PASSPORT_PERSON) - theo editPassportPerson bản cũ ===== -->
+    <update id="updatePassportRecord" parameterType="com.ait.hrm.empinfo.dto.EmpInfoRecordDto">
+        UPDATE HR_PASSPORT_PERSON
+           SET RELATION_NAME = #{relationName, jdbcType=VARCHAR},
+               RELATION = #{relation, jdbcType=VARCHAR},
+               CERTIFICATE_TYPE_CODE = #{certificateTypeCode, jdbcType=VARCHAR},
+               CERTIFICATE_NUM = #{certificateNum, jdbcType=VARCHAR},
+               CERTIFICATE_DATE = TO_DATE(#{certificateDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'),
+               OFFICE_CODE = #{officeCode, jdbcType=VARCHAR},
+               REMARK = #{remark, jdbcType=VARCHAR},
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY = #{adminID, jdbcType=VARCHAR},
+               UPDATED_IP = #{adminIP, jdbcType=VARCHAR}
+         WHERE PASSPER_NO = #{recordNo, jdbcType=VARCHAR}
+        <include refid="inCompany" />
     </update>
 </mapper>

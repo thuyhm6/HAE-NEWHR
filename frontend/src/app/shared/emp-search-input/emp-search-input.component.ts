@@ -18,7 +18,7 @@ import { EMP_OFFICE_LEFT, EMP_OFFICE_WORKING, EmpSearchInputService, EmpSearchRo
 /**
  * Ô tìm kiếm "Mã nhân viên/Họ tên" dùng chung cho mọi màn hình.
  * - Dùng như input thường: [ngModel] / (ngModelChange) (giá trị = từ khóa gửi API).
- * - Nút kính lúp: tìm nhân viên theo từ khóa; nếu chỉ có 1 người -> điền luôn mã NV vào ô,
+ * - Nút kính lúp: tìm nhân viên đang làm theo từ khóa; nếu chỉ có 1 người -> điền luôn mã NV vào ô,
  *   ngược lại mở popup (lọc Mã NV/Họ tên, Bộ phận, Trạng thái) để chọn.
  * - Backend so khớp: UPPER(EMPID) LIKE %key% OR CONVERTTOUNSIGN(UPPER(LOCAL_NAME)) LIKE CONVERTTOUNSIGN(UPPER(%key%)).
  * - Enter trong ô nổi bọt lên form/host như input thường (trang tự xử lý tra cứu).
@@ -67,7 +67,7 @@ export class EmpSearchInputComponent implements ControlValueAccessor {
   protected readonly loading = signal(false);
   protected readonly popKeyword = signal('');
   protected readonly popDeptNo = signal<string | null>(null);
-  protected readonly popStatus = signal<string>('');
+  protected readonly popStatus = signal<string>(EMP_OFFICE_WORKING);
   protected readonly rows = signal<EmpSearchRow[]>([]);
   protected readonly deptNodes = signal<NzTreeNodeOptions[]>([]);
 
@@ -107,14 +107,15 @@ export class EmpSearchInputComponent implements ControlValueAccessor {
     this.finding.set(true);
     try {
       const keyword = this.value().trim();
-      const rows = await this.service.search({ keyword, includeAdmin: this.includeAdmin() });
+      // Mặc định chỉ tìm nhân viên đang làm; muốn xem người nghỉ việc thì đổi Trạng thái trong popup.
+      const rows = await this.service.search({ keyword, status: EMP_OFFICE_WORKING, includeAdmin: this.includeAdmin() });
       if (rows?.length === 1) {
         this.apply(rows[0]);
         return;
       }
       this.popKeyword.set(keyword);
       this.popDeptNo.set(null);
-      this.popStatus.set('');
+      this.popStatus.set(EMP_OFFICE_WORKING);
       this.rows.set(rows ?? []);
       this.visible.set(true);
       void this.loadDepts();

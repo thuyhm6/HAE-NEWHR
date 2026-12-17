@@ -58,7 +58,8 @@ const EMPTY_FORM: WexpForm = {
  * Dự án cũ không có trang danh sách này (kinh nghiệm làm việc quản lý theo từng NV ở hrm/empinfo/viewWorkInfo.jsp
  * + viewWorkExperienceInfo.jsp / updateWorkExperienceInfo.jsp / deleteWorkExpreience); tra cứu đa điều kiện theo
  * khuôn cũ là trang /hrm/empinfo/experienceSearch. Trang này giữ chức năng CRUD đã có, chuẩn hóa giao diện app-*:
- * - Lọc Mã NV/Họ tên + Tên công ty; Thêm / Sửa (dòng đang chọn hoặc nhấp đúp) / Xóa; Lọc nhanh; Xuất Excel.
+ * - Lọc Mã NV/Họ tên + Tên công ty; Thêm mới (nút Thêm -> modal) / Sửa (bấm vào 1 dòng -> modal) /
+ *   Xóa (tick các dòng -> nút Xóa); Lọc nhanh; phân trang; Xuất Excel.
  * - Ngày bắt đầu/kết thúc chọn bằng date-picker (gửi DD/MM/YYYY - mapper đã TO_DATE); sửa giữ nguyên các cột không
  *   có trên form (WITNESS, CELLPHONE, ...) vì câu update ghi đè toàn bộ cột.
  */
@@ -97,7 +98,20 @@ export class WorkExperienceComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly rows = signal<WorkExperienceRow[]>([]);
   protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
-  protected readonly selectedNo = signal<number | null>(null);
+  /** Các dòng đã tick để Xóa (WORK_EXPER_NO). */
+  protected readonly checkedNos = signal<ReadonlySet<number>>(new Set());
+  protected readonly checkedCount = computed(() => this.checkedNos().size);
+  private readonly visibleNos = computed(() =>
+    this.filteredRows()
+      .map((r) => r.workExpNo)
+      .filter((n): n is number => n != null),
+  );
+  protected readonly allChecked = computed(() => {
+    const nos = this.visibleNos();
+    return nos.length > 0 && nos.every((n) => this.checkedNos().has(n));
+  });
+  protected readonly indeterminate = computed(() => !this.allChecked() && this.visibleNos().some((n) => this.checkedNos().has(n)));
+  protected readonly deleting = signal(false);
 
   protected readonly sortEmpId = sortByText<WorkExperienceRow>('empId');
   protected readonly sortName = sortByText<WorkExperienceRow>('localName');
@@ -126,7 +140,7 @@ export class WorkExperienceComponent implements OnInit {
     try {
       const list = await this.service.search(this.keyword().trim(), '', this.companyName().trim());
       this.rows.set(list ?? []);
-      this.selectedNo.set(null);
+      this.checkedNos.set(new Set());
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
@@ -153,13 +167,29 @@ export class WorkExperienceComponent implements OnInit {
     this.editVisible.set(true);
   }
 
-  protected openEditSelected(): void {
-    const no = this.selectedNo();
-    if (no == null) {
-      this.message.warning(this.i18n.t('common.selectRowFirst', 'Vui lòng chọn một dòng.'));
-      return;
-    }
-    void this.openEdit(no);
+  protected isChecked(no: number | undefined): boolean {
+    return no != null && this.checkedNos().has(no);
+  }
+
+  protected toggleChecked(no: number | undefined, value: boolean): void {
+    if (no == null) return;
+    this.checkedNos.update((s) => {
+      const next = new Set(s);
+      if (value) next.add(no);
+      else next.delete(no);
+      return next;
+    });
+  }
+
+  protected toggleAll(value: boolean): void {
+    this.checkedNos.update((s) => {
+      const next = new Set(s);
+      for (const no of this.visibleNos()) {
+        if (value) next.add(no);
+        else next.delete(no);
+      }
+      return next;
+    });
   }
 
   protected async openEdit(workExpNo: number | undefined): Promise<void> {
@@ -249,26 +279,35 @@ export class WorkExperienceComponent implements OnInit {
 
   // ================= Xóa =================
 
-  protected deleteSelected(): void {
-    const no = this.selectedNo();
-    if (no == null) {
-      this.message.warning(this.i18n.t('common.selectRowFirst', 'Vui lòng chọn một dòng.'));
+  /** Xóa các dòng đã tick (API cũ xóa từng bản ghi - gọi lần lượt). */
+  protected deleteChecked(): void {
+    const nos = [...this.checkedNos()];
+    if (!nos.length) {
+      this.message.warning(this.i18n.t('eis.msg.selectToDelete', 'Vui lòng tick chọn dòng cần xóa.'));
       return;
     }
     this.modal.confirm({
-      nzTitle: this.i18n.t('hrm.viewWorkInformation.msg.confirmDelete', 'Bạn có chắc chắn muốn xóa bản ghi này?'),
+      nzTitle: this.i18n.t('common.confirmDelete', 'Bạn có chắc muốn xóa không?'),
+      nzContent: `${this.i18n.t('eis.msg.selectedCount', 'Số dòng đã chọn')}: ${nos.length}`,
       nzOkDanger: true,
       nzOnOk: async () => {
+        this.deleting.set(true);
         try {
-          const res = await this.service.delete(no);
-          if (res.error) {
-            this.message.error(res.error);
-            return;
+          for (const no of nos) {
+            const res = await this.service.delete(no);
+            if (res.error) {
+              this.message.error(res.error);
+              await this.search();
+              return;
+            }
           }
-          this.message.success(res.message || this.i18n.t('common.deleteSuccess', 'Xóa thành công'));
+          this.message.success(this.i18n.t('common.deleteSuccess', 'Xóa thành công!'));
           await this.search();
         } catch {
           this.message.error(this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+          await this.search();
+        } finally {
+          this.deleting.set(false);
         }
       },
     });

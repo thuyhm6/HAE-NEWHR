@@ -1,6 +1,8 @@
 package com.ait.sy.sys.controller;
 
 import com.ait.sy.basicMaintenance.model.SyMenu;
+import com.ait.sy.loginInfo.service.LoginInfoService;
+import com.ait.sy.loginInfo.support.LoginSessionConstants;
 import com.ait.sy.sys.service.MenuService;
 import com.ait.sy.sys.service.PasswordUpdateService;
 import com.ait.sy.sys.service.PermissionService;
@@ -61,6 +63,9 @@ public class AuthController {
 
     @Autowired
     private AngularIndexService angularIndexService;
+
+    @Autowired
+    private LoginInfoService loginInfoService;
 
     /**
      * Chặn cache trang login để tránh gửi lại csrfToken cũ sau khi session đã bị
@@ -177,6 +182,10 @@ public class AuthController {
         String personalDataConfirmBy = hrUserInfo.getSyUser().getPersonalDataConfirmBy();
         session.setAttribute("requirePersonalDataConfirm",
                 personalDataConfirmBy == null || personalDataConfirmBy.trim().isEmpty());
+
+        // Ghi SY_LOGIN_INFO (màn hình /sys/rightsManagement/viewLoginInfo) + lưu loginInfoNo vào session để
+        // UserActionLogInterceptor gắn các thao tác vào phiên này. Lỗi ghi không chặn đăng nhập.
+        loginInfoService.recordLogin(session, hrUserInfo.getPersonId(), clientIp, request.getHeader("User-Agent"));
     }
 
     /**
@@ -298,6 +307,8 @@ public class AuthController {
     @PostMapping("/api/auth/lock")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> lockScreen(HttpSession session) {
+        // LoginSessionListener đọc attribute này khi session bị hủy để ghi kiểu kết thúc phiên.
+        session.setAttribute(LoginSessionConstants.ATTR_LOGOUT_TYPE, LoginSessionConstants.LOGOUT_TYPE_LOCK);
         session.removeAttribute("currentHrUser");
         session.removeAttribute("currentPermissionInfo");
         session.removeAttribute("hasSysTypeZeroMenus");
@@ -314,7 +325,8 @@ public class AuthController {
      */
     @GetMapping("/logout")
     public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
-        // Xóa session
+        // Xóa session (LoginSessionListener ghi LOGOUT_DATE theo kiểu LOGOUT)
+        session.setAttribute(LoginSessionConstants.ATTR_LOGOUT_TYPE, LoginSessionConstants.LOGOUT_TYPE_LOGOUT);
         session.removeAttribute("currentHrUser");
         session.removeAttribute("currentPermissionInfo");
         session.removeAttribute("hasSysTypeZeroMenus");

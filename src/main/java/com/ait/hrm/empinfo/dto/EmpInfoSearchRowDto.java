@@ -9,6 +9,9 @@ import lombok.Data;
 @Data
 public class EmpInfoSearchRowDto {
 
+    /** Khóa bản ghi để Sửa/Xóa (EMERGENCY_NO, FAMILY_NO, ... ; grade/retire = PERSON_ID; compliance = NO). */
+    private String recordNo;
+
     // ----- Thông tin nhân viên -----
     private String personId;
     private String empId;
@@ -98,4 +101,25 @@ public class EmpInfoSearchRowDto {
     private String dateLeft;
     private String cellphone;
     private String lizhiReasonName;
+
+    // ----- Ngoại ngữ (ForeignLanguageSearch) -----
+    private String languageTypeName;
+    private String combinedName;
+    private String issuedDate;
+    private String expiryDate;
+    private String say;
+    private String fileNo;
+    private String fileName;
+    private String createDate;
+
+    // ----- Cam kết tuân thủ (ComplianceSearch) -----
+    private String team;
+    private String part;
+    private String cell;
+    private String positionName;
+    private String year;
+    private String activityName;
+    private String signedTime;
+    private String ip;
+    private String commitNo;
 }

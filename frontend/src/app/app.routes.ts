@@ -1025,6 +1025,20 @@ export const routes: Routes = [
           import('./pages/hrm/empinfo/info-search/info-search.component').then((m) => m.InfoSearchComponent),
       },
       {
+        // /hrm/empinfo/ForeignLanguageSearch - xem HrEmpInfoSearchController#viewForeignLanguageSearch(). Ngoại ngữ.
+        path: 'hrm/empinfo/ForeignLanguageSearch',
+        loadComponent: () =>
+          import('./pages/hrm/empinfo/foreign-language-search/foreign-language-search.component').then(
+            (m) => m.ForeignLanguageSearchComponent,
+          ),
+      },
+      {
+        // /hrm/empinfo/ComplianceSearch - xem HrEmpInfoSearchController#viewComplianceSearch(). Cam kết tuân thủ.
+        path: 'hrm/empinfo/ComplianceSearch',
+        loadComponent: () =>
+          import('./pages/hrm/empinfo/compliance-search/compliance-search.component').then((m) => m.ComplianceSearchComponent),
+      },
+      {
         // /hrm/empinfo/gradeSearch - xem HrEmpInfoSearchController#viewGradeSearch(). Chức vụ.
         // Port hrm/empinfo/gradeSearch.jsp (tra cứu, component dùng chung info-search, kind=grade).
         path: 'hrm/empinfo/gradeSearch',
@@ -1814,6 +1828,20 @@ export const routes: Routes = [
           import('./pages/sys/sy-roles-group/sy-roles-group.component').then(
             (m) => m.SyRolesGroupComponent,
           ),
+      },
+      {
+        // /sys/rightsManagement/viewLoginInfo - xem LoginInfoController#viewLoginInfo().
+        // Quản lý thông tin đăng nhập + nhật ký thao tác theo phiên.
+        path: 'sys/rightsManagement/viewLoginInfo',
+        loadComponent: () =>
+          import('./pages/sys/login-info/login-info.component').then((m) => m.LoginInfoComponent),
+      },
+      {
+        // /sys/essParam/viewEssParamList - xem SystemParamController#viewEssParamList().
+        // Tham số hệ thống (Cleverse, quẹt thẻ, mail...) - áp dụng khi khởi động lại.
+        path: 'sys/essParam/viewEssParamList',
+        loadComponent: () =>
+          import('./pages/sys/system-param/system-param.component').then((m) => m.SystemParamComponent),
       },
       {
         // /sys/viewFeedback - xem SyFeedbackController#viewFeedback().

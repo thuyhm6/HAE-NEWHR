@@ -1,0 +1,275 @@
+<div class="lgi-page app-page">
+  <nz-card class="lgi-search-card app-search-card">
+    <form class="app-filter" (ngSubmit)="search()">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="lgi-emp-key">{{ i18n.t('public.title.empIdAndName', 'Mã nhân viên/Họ tên') }}</label>
+        <app-emp-search-input inputId="lgi-emp-key" name="lgiEmpKey" [includeAdmin]="true" [ngModel]="empKey()" (ngModelChange)="empKey.set($event)" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="lgi-from-date">{{ i18n.t('lgi.search.loginDate', 'Ngày đăng nhập') }}</label>
+        <div class="app-range">
+          <nz-date-picker nzId="lgi-from-date" name="lgiFromDate" nzFormat="dd/MM/yyyy" [nzPlaceHolder]="i18n.t('public.title.startDate', 'Ngày bắt đầu')" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)"></nz-date-picker>
+          <span class="app-range-sep">~</span>
+          <nz-date-picker nzId="lgi-to-date" name="lgiToDate" nzFormat="dd/MM/yyyy" [nzPlaceHolder]="i18n.t('public.title.endDate', 'Ngày kết thúc')" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)"></nz-date-picker>
+        </div>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="lgi-ip">IP</label>
+        <input id="lgi-ip" nz-input class="app-w-sm" name="lgiIp" [ngModel]="ip()" (ngModelChange)="ip.set($event)" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="lgi-status">{{ i18n.t('lgi.search.status', 'Trạng thái phiên') }}</label>
+        <nz-select nzId="lgi-status" class="app-w-md" name="lgiStatus" nzAllowClear [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')" [ngModel]="status()" (ngModelChange)="status.set($event)">
+          @for (opt of statusOptions; track opt.value) {
+            <nz-option [nzValue]="opt.value" [nzLabel]="i18n.t(opt.key, opt.fallback)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-actions app-filter-bar">
+        <button id="lgi-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('public.title.search', 'Tra cứu') }}
+        </button>
+        <button id="lgi-clear-btn" nz-button type="button" (click)="clearSearch()">
+          <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
+        </button>
+        <span class="app-toolbar-info">
+          {{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}
+          · {{ i18n.t('lgi.status.ONLINE', 'Đang hoạt động') }}: <span class="app-text-success app-text-strong">{{ onlineCount() }}</span>
+        </span>
+        <span class="app-toolbar-spacer"></span>
+        <input
+          id="lgi-quick-filter"
+          class="app-quick-filter"
+          nz-input
+          [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
+          [ngModel]="quickFilter()"
+          (ngModelChange)="quickFilter.set($event); pageIndex.set(1)"
+          [ngModelOptions]="{ standalone: true }"
+        />
+        <button id="lgi-export-btn" nz-button type="button" (click)="exportExcel()">
+          <span nz-icon nzType="file-excel"></span>{{ i18n.t('common.exportExcel', 'Xuất Excel') }}
+        </button>
+      </div>
+    </form>
+  </nz-card>
+
+  <nz-card class="lgi-table-card app-table-card">
+    <nz-table
+      #lgiTable
+      id="lgi-table"
+      nzBordered
+      nzSize="small"
+      [nzData]="filteredRows()"
+      [nzLoading]="loading()"
+      [nzPageIndex]="pageIndex()"
+      (nzPageIndexChange)="pageIndex.set($event)"
+      [nzPageSize]="pageSize()"
+      (nzPageSizeChange)="pageSize.set($event)"
+      [nzPageSizeOptions]="pageSizeOptions"
+      nzShowSizeChanger
+      [nzScroll]="{ x: '1560px', y: '100%' }"
+      [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
+    >
+      <thead>
+        <tr>
+          <th nzWidth="50px" class="app-center">{{ i18n.t('common.stt', 'STT') }}</th>
+          <th nzWidth="100px">{{ i18n.t('common.empId', 'Mã nhân viên') }}</th>
+          <th nzWidth="160px">{{ i18n.t('common.empName', 'Họ tên') }}</th>
+          <th nzWidth="180px">{{ i18n.t('common.deptName', 'Phòng ban') }}</th>
+          <th nzWidth="120px">{{ i18n.t('lgi.col.cpny', 'Pháp nhân') }}</th>
+          <th nzWidth="120px">IP</th>
+          <th nzWidth="150px" class="app-center">{{ i18n.t('sys.rights.title.loginTime', 'Thời gian đăng nhập') }}</th>
+          <th nzWidth="150px" class="app-center">{{ i18n.t('lgi.col.lastAccess', 'Thao tác cuối') }}</th>
+          <th nzWidth="150px" class="app-center">{{ i18n.t('lgi.col.logoutDate', 'Kết thúc phiên') }}</th>
+          <th nzWidth="90px" class="app-right">{{ i18n.t('lgi.col.duration', 'Thời lượng (phút)') }}</th>
+          <th nzWidth="140px" class="app-center">{{ i18n.t('common.status', 'Trạng thái') }}</th>
+          <th nzWidth="80px" class="app-right">{{ i18n.t('lgi.col.actionCount', 'Số thao tác') }}</th>
+          <th nzWidth="140px">{{ i18n.t('lgi.col.browser', 'Trình duyệt') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of lgiTable.data; track row.loginNo; let idx = $index) {
+          <tr class="app-row-clickable" (click)="openActions(row)">
+            <td class="app-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
+            <td>{{ row.empId }}</td>
+            <td><a class="app-link">{{ row.empName }}</a></td>
+            <td>{{ row.deptName }}</td>
+            <td>{{ row.cpnyName }}</td>
+            <td>{{ row.ip }}</td>
+            <td class="app-center">{{ row.loginDate }}</td>
+            <td class="app-center">{{ row.lastAccessDate }}</td>
+            <td class="app-center" [title]="logoutTypeLabel(row.logoutType)">{{ row.logoutDate }}</td>
+            <td class="app-right">{{ row.durationMinutes }}</td>
+            <td class="app-center">
+              <nz-tag [nzColor]="statusColor(row.sessionStatus)">{{ statusLabel(row) }}</nz-tag>
+              @if (row.logoutType) {
+                <span class="app-text-muted app-text-small">{{ logoutTypeLabel(row.logoutType) }}</span>
+              }
+            </td>
+            <td class="app-right">{{ row.actionCount }}</td>
+            <td [title]="row.userAgent ?? ''">{{ browserLabel(row.userAgent) }}</td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </nz-card>
+</div>
+
+<!-- Thao tác của nhân viên trong phiên đăng nhập, tổng hợp theo từng giao diện -->
+<nz-modal
+  [nzVisible]="detailVisible()"
+  [nzTitle]="i18n.t('lgi.detail.title', 'Thao tác trong phiên đăng nhập')"
+  [nzWidth]="1320"
+  [nzFooter]="lgiDetailFooter"
+  (nzOnCancel)="closeActions()"
+>
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="detailLoading()">
+      @if (session(); as s) {
+        <nz-descriptions class="lgi-session-info" nzBordered nzSize="small" [nzColumn]="4">
+          <nz-descriptions-item [nzTitle]="i18n.t('common.empName', 'Họ tên')">{{ s.empId }} - {{ s.empName }}</nz-descriptions-item>
+          <nz-descriptions-item [nzTitle]="i18n.t('common.deptName', 'Phòng ban')">{{ s.deptName }}</nz-descriptions-item>
+          <nz-descriptions-item nzTitle="IP">{{ s.ip }}</nz-descriptions-item>
+          <nz-descriptions-item [nzTitle]="i18n.t('common.status', 'Trạng thái')">
+            <nz-tag [nzColor]="statusColor(s.sessionStatus)">{{ statusLabel(s) }}</nz-tag>
+            {{ logoutTypeLabel(s.logoutType) }}
+          </nz-descriptions-item>
+          <nz-descriptions-item [nzTitle]="i18n.t('sys.rights.title.loginTime', 'Thời gian đăng nhập')">{{ s.loginDate }}</nz-descriptions-item>
+          <nz-descriptions-item [nzTitle]="i18n.t('lgi.col.lastAccess', 'Thao tác cuối')">{{ s.lastAccessDate }}</nz-descriptions-item>
+          <nz-descriptions-item [nzTitle]="i18n.t('lgi.col.logoutDate', 'Kết thúc phiên')">{{ s.logoutDate }}</nz-descriptions-item>
+          <nz-descriptions-item [nzTitle]="i18n.t('lgi.col.browser', 'Trình duyệt')">
+            <span [title]="s.userAgent ?? ''">{{ browserLabel(s.userAgent) }}</span>
+          </nz-descriptions-item>
+        </nz-descriptions>
+
+        @if (s.sessionStatus === 'LEGACY') {
+          <div class="app-note lgi-note">{{ i18n.t('lgi.msg.legacy', 'Phiên đăng nhập từ hệ thống cũ - không có nhật ký thao tác.') }}</div>
+        }
+      }
+
+      <div class="lgi-detail-split">
+        <!-- Tổng hợp theo giao diện: bấm 1 dòng để lọc bảng thao tác bên phải -->
+        <div class="lgi-detail-side">
+          <div class="app-section-title">{{ i18n.t('lgi.detail.pages', 'Giao diện đã thao tác') }}</div>
+          <nz-table
+            #lgiPageTable
+            id="lgi-page-table"
+            nzBordered
+            nzSize="small"
+            [nzData]="pageSummaries()"
+            [nzShowPagination]="false"
+            [nzFrontPagination]="false"
+            [nzScroll]="{ y: '46vh' }"
+          >
+            <thead>
+              <tr>
+                <th nzWidth="190px">{{ i18n.t('lgi.col.page', 'Giao diện') }}</th>
+                <th nzWidth="60px" class="app-right">{{ i18n.t('lgi.col.count', 'Lượt') }}</th>
+                <th nzWidth="80px" class="app-center">{{ i18n.t('lgi.col.lastTime', 'Lần cuối') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="app-row-clickable" [class.lgi-row-selected]="selectedPage() === allPages" (click)="selectedPage.set(allPages)">
+                <td class="app-text-strong">{{ i18n.t('common.all', 'Tất cả') }}</td>
+                <td class="app-right app-text-strong">{{ actions().length }}</td>
+                <td></td>
+              </tr>
+              @for (p of lgiPageTable.data; track p.pageUrl) {
+                <tr class="app-row-clickable" [class.lgi-row-selected]="selectedPage() === p.pageUrl" (click)="selectPage(p.pageUrl)">
+                  <td [title]="p.pageUrl">
+                    {{ p.pageName }}
+                    @if (p.changes) {
+                      <span class="lgi-badge lgi-badge-change" [title]="i18n.t('lgi.detail.changes', 'Thao tác thay đổi dữ liệu')">{{ p.changes }}</span>
+                    }
+                    @if (p.errors) {
+                      <span class="lgi-badge lgi-badge-error" [title]="i18n.t('lgi.detail.errors', 'Thao tác lỗi')">{{ p.errors }}</span>
+                    }
+                  </td>
+                  <td class="app-right">{{ p.count }}</td>
+                  <td class="app-center">{{ p.last.substring(11) }}</td>
+                </tr>
+              }
+            </tbody>
+          </nz-table>
+        </div>
+
+        <div class="lgi-detail-main">
+          <div class="app-toolbar">
+            <nz-select
+              nzId="lgi-action-type"
+              class="app-w-md"
+              nzAllowClear
+              [nzPlaceHolder]="i18n.t('lgi.col.actionType', 'Thao tác')"
+              [ngModel]="actionTypeFilter()"
+              (ngModelChange)="actionTypeFilter.set($event)"
+            >
+              @for (opt of actionTypeOptions; track opt.value) {
+                <nz-option [nzValue]="opt.value" [nzLabel]="i18n.t(opt.key, opt.fallback)"></nz-option>
+              }
+            </nz-select>
+            <label id="lgi-only-changes" nz-checkbox [ngModel]="onlyChanges()" (ngModelChange)="onlyChanges.set($event)">
+              {{ i18n.t('lgi.detail.onlyChanges', 'Chỉ mở giao diện và thao tác thay đổi dữ liệu') }}
+            </label>
+            <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredActions().length }}</span>
+            <span class="app-toolbar-spacer"></span>
+            <input
+              id="lgi-action-quick"
+              class="app-quick-filter"
+              nz-input
+              [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
+              [ngModel]="actionQuick()"
+              (ngModelChange)="actionQuick.set($event)"
+            />
+            <button id="lgi-action-export-btn" nz-button type="button" (click)="exportActions()">
+              <span nz-icon nzType="file-excel"></span>{{ i18n.t('common.exportExcel', 'Xuất Excel') }}
+            </button>
+          </div>
+          <nz-table
+            #lgiActionTable
+            id="lgi-action-table"
+            nzBordered
+            nzSize="small"
+            [nzData]="filteredActions()"
+            [nzPageSize]="100"
+            [nzPageSizeOptions]="pageSizeOptions"
+            nzShowSizeChanger
+            [nzScroll]="{ x: '1120px', y: '40vh' }"
+            [nzNoResult]="i18n.t('ess.infoApply.titel.messages200', 'Không có dữ liệu!')"
+          >
+            <thead>
+              <tr>
+                <th nzWidth="80px" class="app-center">{{ i18n.t('lgi.col.actionTime', 'Thời gian') }}</th>
+                <th nzWidth="170px">{{ i18n.t('lgi.col.page', 'Giao diện') }}</th>
+                <th nzWidth="120px" class="app-center">{{ i18n.t('lgi.col.actionType', 'Thao tác') }}</th>
+                <th nzWidth="260px">API</th>
+                <th nzWidth="240px">{{ i18n.t('lgi.col.params', 'Tham số') }}</th>
+                <th nzWidth="70px" class="app-center">{{ i18n.t('lgi.col.result', 'Kết quả') }}</th>
+                <th nzWidth="70px" class="app-right">ms</th>
+                <th nzWidth="110px">{{ i18n.t('lgi.col.actAs', 'Thực hiện với tư cách') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of lgiActionTable.data; track a.logNo) {
+                <tr [class.lgi-row-error]="isError(a)">
+                  <td class="app-center" [title]="a.actionDate ?? ''">{{ (a.actionDate ?? '').substring(11) }}</td>
+                  <td [title]="a.pageUrl ?? ''">{{ pageLabel(a) }}</td>
+                  <td class="app-center"><nz-tag [nzColor]="actionTypeColor(a.actionType)">{{ actionTypeLabel(a.actionType) }}</nz-tag></td>
+                  <td [title]="(a.httpMethod ?? '') + ' ' + (a.requestUri ?? '')"><span class="lgi-method">{{ a.httpMethod }}</span> {{ a.requestUri }}</td>
+                  <td [title]="a.queryString ?? ''">{{ a.queryString }}</td>
+                  <td class="app-center" [title]="a.errorMsg ?? ''">
+                    <span [class.app-text-danger]="isError(a)" [class.app-text-success]="!isError(a)">{{ a.statusCode }}</span>
+                  </td>
+                  <td class="app-right">{{ a.durationMs }}</td>
+                  <td>{{ actAsLabel(a) }}</td>
+                </tr>
+              }
+            </tbody>
+          </nz-table>
+        </div>
+      </div>
+    </nz-spin>
+  </ng-container>
+</nz-modal>
+<ng-template #lgiDetailFooter>
+  <button id="lgi-detail-close-btn" nz-button type="button" (click)="closeActions()">{{ i18n.t('common.close', 'Đóng') }}</button>
+</ng-template>

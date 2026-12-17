@@ -178,12 +178,19 @@ public class ArCardRecordServiceImpl implements ArCardRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> importFromDevice(String fromDate, String toDate) {
+        return importFromDevice(fromDate, toDate, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> importFromDevice(String fromDate, String toDate, String cpnyId) {
         Map<String, Object> result = new HashMap<>();
         int total = 0, imported = 0, skipped = 0, notFound = 0;
         String today = LocalDate.now().format(DATE_FORMAT);
         String from = (fromDate == null || fromDate.trim().isEmpty()) ? today : fromDate.trim();
         String to   = (toDate == null || toDate.trim().isEmpty()) ? today : toDate.trim();
-        log.info("[importFromDevice] Bắt đầu đọc dữ liệu quẹt thẻ từ máy chủ, fromDate={}, toDate={}", from, to);
+        log.info("[importFromDevice] Bắt đầu đọc dữ liệu quẹt thẻ từ máy chủ, fromDate={}, toDate={}, cpnyId={}",
+                from, to, cpnyId != null ? cpnyId : "(theo session)");
 
         String logRemark = LOG_REMARK_OK;
         String logError = null;
@@ -198,11 +205,11 @@ public class ArCardRecordServiceImpl implements ArCardRecordService {
                     notFound++;
                     continue;
                 }
-                int rows = mapper.insertFromDeviceByEmpId(s.cardNo, s.doorType, s.cardTime);
-                rows += mapper.insertFromDeviceByCardLink(s.cardNo, s.doorType, s.cardTime);
+                int rows = mapper.insertFromDeviceByEmpId(s.cardNo, s.doorType, s.cardTime, cpnyId);
+                rows += mapper.insertFromDeviceByCardLink(s.cardNo, s.doorType, s.cardTime, cpnyId);
                 if (rows > 0) {
                     imported++;
-                } else if (mapper.countEmployeeForCard(s.cardNo) > 0) {
+                } else if (mapper.countEmployeeForCard(s.cardNo, cpnyId) > 0) {
                     skipped++;
                 } else {
                     notFound++;
@@ -232,7 +239,7 @@ public class ArCardRecordServiceImpl implements ArCardRecordService {
 
         // 3. Nhật ký đọc thẻ (như bản cũ – lỗi ghi log không làm hỏng kết quả đọc)
         try {
-            mapper.insertSyLogInfo(LOG_TYPE_NAME, logRemark, logError);
+            mapper.insertSyLogInfo(LOG_TYPE_NAME, logRemark, logError, cpnyId);
         } catch (Exception e) {
             log.error("[importFromDevice] Lỗi ghi SY_LOG_INFO", e);
         }

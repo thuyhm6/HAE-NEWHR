@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -22,6 +22,8 @@ import {
   PieMenuTab,
   PieMode,
 } from './personal-info-ess.service';
+import { InfoRecordModalComponent } from '../../hrm/empinfo/info-search/info-record-modal.component';
+import { InfoRecordKind } from '../../hrm/empinfo/info-search/info-record.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /** MENU_NO các tab của bản cũ (SY_MENU con của 2539) - dùng khi DB không trả menu. */
@@ -72,7 +74,9 @@ const EMPTY_DETAIL: PieDetail = {
  * - Thông tin cá nhân: Tuổi "x Tuổi y Tháng", nhãn "Địa chỉ tạm trú" cho ORIGIN, bỏ EagLem/EagLem ID, thêm Mã số thuế.
  * - Quyết định: thêm cột "ID mã chi phí"; Đào tạo: thêm Người/Ngày cập nhật;
  *   Đánh giá: Nửa năm đầu / Nửa năm sau / Năng lực / Thành tích thay cho 12 tháng.
- * Các nút "Cập nhật" từng mục (chỉ HR) của bản cũ trỏ tới trang sửa JSP chưa port nên cũng không đưa vào.
+ * - Sửa hồ sơ (chỉ HR - canEdit do backend trả về): Thông tin cơ bản / cá nhân có nút "Sửa", các bảng còn lại bấm vào
+ *   dòng; tất cả dùng chung modal app-info-record-modal (thay các trang "Cập nhật" JSP cũ). Riêng Đánh giá không sửa
+ *   vì là số liệu tổng hợp từ quy trình đánh giá.
  */
 @Component({
   selector: 'app-personal-info-ess',
@@ -81,6 +85,7 @@ const EMPTY_DETAIL: PieDetail = {
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
+    InfoRecordModalComponent,
     NzButtonModule,
     NzCheckboxModule,
     NzIconModule,
@@ -114,6 +119,11 @@ export class PersonalInfoEssComponent implements OnInit {
   protected readonly searchVisible = signal(false);
   protected readonly searchLoading = signal(false);
   protected readonly searchResults = signal<PieEmployeeSearchResult[]>([]);
+
+  private readonly recordModal = viewChild(InfoRecordModalComponent);
+
+  /** Được sửa hồ sơ: trang HRM + người đăng nhập là HR. */
+  protected readonly canEdit = computed(() => this.isHrm && !!this.detail().canEdit);
 
   protected readonly info = computed(() => this.detail().personInfo ?? null);
 
@@ -166,6 +176,12 @@ export class PersonalInfoEssComponent implements OnInit {
   /** Nút "Tra cứu": tải lại hồ sơ đang xem. */
   protected reload(): void {
     void this.loadDetail(this.info()?.personId ?? null);
+  }
+
+  /** Nút "Sửa" (recordNo = personId) hoặc bấm 1 dòng bảng: mở modal sửa phần tương ứng. */
+  protected editRow(kind: InfoRecordKind, recordNo: string | undefined): void {
+    if (!this.canEdit() || !recordNo) return;
+    void this.recordModal()?.openEdit(recordNo, kind);
   }
 
   /** Enter / kính lúp: tìm nhân viên theo mã hoặc tên; 1 kết quả thì mở luôn, nhiều thì hiện popup chọn. */

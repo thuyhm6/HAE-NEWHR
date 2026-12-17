@@ -16,14 +16,15 @@
         <button id="wexp-clear-btn" nz-button type="button" (click)="clearFilter()">
           <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
         </button>
+        <!-- Thêm mới -> modal; Sửa = bấm vào 1 dòng; Xóa = tick dòng rồi bấm Xóa -->
         <button id="wexp-add-btn" nz-button type="button" (click)="openAdd()">
           <span nz-icon nzType="plus"></span>{{ i18n.t('ess.empInfo.insert', 'Thêm mới') }}
         </button>
-        <button id="wexp-edit-btn" nz-button type="button" (click)="openEditSelected()">
-          <span nz-icon nzType="edit"></span>{{ i18n.t('ess.empInfo.modify', 'Sửa') }}
-        </button>
-        <button id="wexp-delete-btn" nz-button nzDanger type="button" (click)="deleteSelected()">
+        <button id="wexp-delete-btn" nz-button nzDanger type="button" [nzLoading]="deleting()" (click)="deleteChecked()">
           <span nz-icon nzType="delete"></span>{{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
+          @if (checkedCount()) {
+            ({{ checkedCount() }})
+          }
         </button>
         <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}</span>
         <span class="app-toolbar-spacer"></span>
@@ -55,11 +56,18 @@
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
       [nzShowTotal]="wexpTotalTpl"
-      [nzScroll]="{ x: '1640px', y: '100%' }"
+      [nzScroll]="{ x: '1680px', y: '100%' }"
       [nzNoResult]="i18n.t('ess.message.NOT_FOUND_DATA', 'Không tìm thấy dữ liệu!')"
     >
       <thead>
         <tr>
+          <th
+            nzWidth="40px"
+            nzAlign="center"
+            [nzChecked]="allChecked()"
+            [nzIndeterminate]="indeterminate()"
+            (nzCheckedChange)="toggleAll($event)"
+          ></th>
           <th nzWidth="60px" nzAlign="center">No.</th>
           <th nzWidth="110px" [nzSortFn]="sortEmpId">{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</th>
           <th nzWidth="160px" [nzSortFn]="sortName">{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
@@ -76,12 +84,13 @@
       </thead>
       <tbody>
         @for (row of wexpTable.data; track row.workExpNo; let idx = $index) {
-          <tr
-            class="wexp-row"
-            [class.app-row-selected]="selectedNo() === row.workExpNo"
-            (click)="selectedNo.set(row.workExpNo ?? null)"
-            (dblclick)="openEdit(row.workExpNo)"
-          >
+          <tr class="app-row-clickable" [class.app-row-selected]="isChecked(row.workExpNo)" (click)="openEdit(row.workExpNo)">
+            <td
+              nzAlign="center"
+              [nzChecked]="isChecked(row.workExpNo)"
+              (nzCheckedChange)="toggleChecked(row.workExpNo, $event)"
+              (click)="$event.stopPropagation()"
+            ></td>
             <td nzAlign="center">{{ (wexpTable.nzPageIndex - 1) * wexpTable.nzPageSize + idx + 1 }}</td>
             <td>{{ row.empId }}</td>
             <td>{{ row.localName }}</td>

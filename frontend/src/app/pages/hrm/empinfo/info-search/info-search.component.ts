@@ -1,5 +1,5 @@
 import { formatDate } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -35,7 +35,10 @@ import {
   MAIN_BUSINESS_PARENT,
   POST_FAMILY_PARENT,
 } from './info-search.config';
+import { InfoRecordModalComponent } from './info-record-modal.component';
+import { INFO_RECORD_FORMS, InfoRecordKind } from './info-record.config';
 import { InfoSearchFilter, InfoSearchRow, InfoSearchService } from './info-search.service';
+import { RecordSelection } from './record-selection';
 
 /**
  * Tra cứu thông tin nhân viên theo nhóm - 1 component dùng chung cho 10 trang /hrm/empinfo/*Search
@@ -48,6 +51,8 @@ import { InfoSearchFilter, InfoSearchRow, InfoSearchService } from './info-searc
  * - Bấm Họ tên mở hồ sơ nhân viên (bản cũ mở viewFamily/viewRecognition... của nhân viên - nay gộp trong viewPersonalInfo).
  * - Xuất Excel: bản cũ gọi autoExcel SQL_SEQMEAN cố định không kèm điều kiện; ở đây xuất .xlsx các dòng đang hiển thị.
  * - educationSearch / recognitionSearch / punishmentSearch: thêm Bản mẫu + Import Excel như bản cũ.
+ * - Chức năng mới (bản cũ chỉ tra cứu; riêng gradeSearch / retireSearch vẫn chỉ tra cứu theo yêu cầu): Thêm mới (nút Thêm -> modal), Sửa (bấm 1 dòng -> modal), Xóa (tick dòng ->
+ *   nút Xóa). Modal dùng chung app-info-record-modal (info-record.config.ts). Họ tên vẫn là link mở hồ sơ nhân viên.
  *
  * ID phần tử: tiền tố "eis-<kind>-" (eis = empinfo info-search) - có kind vì nhiều trang dùng chung component có thể
  * cùng mở ở các tab.
@@ -58,6 +63,7 @@ import { InfoSearchFilter, InfoSearchRow, InfoSearchService } from './info-searc
   imports: [
     FormsModule,
     EmpSearchInputComponent,
+    InfoRecordModalComponent,
     NzButtonModule,
     NzCardModule,
     NzCheckboxModule,
@@ -88,6 +94,9 @@ export class InfoSearchComponent implements OnInit {
   protected readonly cfg: InfoSearchConfig = INFO_SEARCH_CONFIGS[(this.route.snapshot.data['kind'] as InfoSearchKind) ?? 'family'];
   /** Tiền tố id phần tử HTML. */
   protected readonly p = `eis-${this.cfg.kind}`;
+  /** Loại được Thêm/Sửa/Xóa; null = trang chỉ tra cứu (Chức vụ, Thôi việc). */
+  protected readonly recordKind: InfoRecordKind | null =
+    this.cfg.kind in INFO_RECORD_FORMS ? (this.cfg.kind as InfoRecordKind) : null;
 
   // ----- Bộ lọc chung -----
   protected readonly keyword = signal('');
@@ -133,7 +142,12 @@ export class InfoSearchComponent implements OnInit {
   protected readonly quickFilter = signal('');
   protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   /** Độ rộng bảng = STT + tổng nzWidth các cột. */
-  protected readonly scrollX = `${this.cfg.columns.reduce((sum, c) => sum + parseInt(c.width, 10), 60)}px`;
+  protected readonly scrollX = `${this.cfg.columns.reduce((sum, c) => sum + parseInt(c.width, 10), this.recordKind ? 100 : 60)}px`;
+  // ----- Chọn dòng / Thêm / Sửa / Xóa -----
+  protected readonly selection = new RecordSelection(() => this.filteredRows());
+  protected readonly deleting = signal(false);
+  private readonly recordModal = viewChild(InfoRecordModalComponent);
+
   protected readonly sortFns: NzTableSortFn<InfoSearchRow>[] = this.cfg.columns.map((c) =>
     c.type === 'date' ? sortByDate<InfoSearchRow>(c.key) : sortByText<InfoSearchRow>(c.key),
   );
@@ -236,6 +250,7 @@ export class InfoSearchComponent implements OnInit {
     this.loading.set(true);
     try {
       this.rows.set((await this.service.search(this.buildFilter())) ?? []);
+      this.selection.clear();
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
@@ -280,6 +295,53 @@ export class InfoSearchComponent implements OnInit {
       this.i18n.t('hrm.empinfo.COOMPREHENSIVE_INTRODUCTION.Z', 'Hồ sơ nhân viên'),
       'route',
     );
+  }
+
+  // ================= Thêm / Sửa / Xóa =================
+
+  protected openAdd(): void {
+    void this.recordModal()?.openAdd();
+  }
+
+  /** Bấm vào 1 dòng: mở modal Sửa (trang chỉ tra cứu không có modal). */
+  protected openEdit(row: InfoSearchRow): void {
+    void this.recordModal()?.openEdit(row.recordNo);
+  }
+
+  protected async onSaved(): Promise<void> {
+    await this.search();
+  }
+
+  /** Xóa các dòng đã tick. */
+  protected deleteChecked(): void {
+    const kind = this.recordKind;
+    if (!kind) return;
+    const ids = this.selection.ids();
+    if (!ids.length) {
+      this.message.warning(this.i18n.t('eis.msg.selectToDelete', 'Vui lòng tick chọn dòng cần xóa.'));
+      return;
+    }
+    this.modal.confirm({
+      nzTitle: this.i18n.t('common.confirmDelete', 'Bạn có chắc muốn xóa không?'),
+      nzContent: `${this.i18n.t('eis.msg.selectedCount', 'Số dòng đã chọn')}: ${ids.length}`,
+      nzOkDanger: true,
+      nzOnOk: async () => {
+        this.deleting.set(true);
+        try {
+          const res = await this.service.deleteRecords(kind, ids);
+          if (!res.success) {
+            this.message.error(this.i18n.t(res.messageKey ?? 'common.deleteFailed', res.message || 'Xóa thất bại.'));
+            return;
+          }
+          this.message.success(this.i18n.t('common.deleteSuccess', 'Xóa thành công!'));
+          await this.search();
+        } catch {
+          this.message.error(this.i18n.t('common.deleteFailed', 'Xóa thất bại.'));
+        } finally {
+          this.deleting.set(false);
+        }
+      },
+    });
   }
 
   // ================= Xuất Excel =================

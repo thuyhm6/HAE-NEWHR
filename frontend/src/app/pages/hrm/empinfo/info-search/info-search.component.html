@@ -246,6 +246,18 @@
         <button [id]="p + '-clear-btn'" nz-button type="button" (click)="clearFilter()">
           <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
         </button>
+        @if (recordKind) {
+          <!-- Thêm mới -> modal; Sửa = bấm vào 1 dòng; Xóa = tick dòng rồi bấm Xóa -->
+          <button [id]="p + '-add-btn'" nz-button type="button" (click)="openAdd()">
+            <span nz-icon nzType="plus"></span>{{ i18n.t('common.addNew', 'Thêm mới') }}
+          </button>
+          <button [id]="p + '-delete-btn'" nz-button nzDanger type="button" [nzLoading]="deleting()" (click)="deleteChecked()">
+            <span nz-icon nzType="delete"></span>{{ i18n.t('common.delete', 'Xóa') }}
+            @if (selection.count()) {
+              ({{ selection.count() }})
+            }
+          </button>
+        }
         <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}</span>
         <span class="app-toolbar-spacer"></span>
         <input
@@ -290,6 +302,15 @@
     >
       <thead>
         <tr>
+          @if (recordKind) {
+            <th
+              nzWidth="40px"
+              nzAlign="center"
+              [nzChecked]="selection.allChecked()"
+              [nzIndeterminate]="selection.indeterminate()"
+              (nzCheckedChange)="selection.toggleAll($event)"
+            ></th>
+          }
           <th nzWidth="60px" nzAlign="center">No.</th>
           @for (col of cfg.columns; track col.key + $index; let ci = $index) {
             <th [nzWidth]="col.width" [nzAlign]="col.type === 'date' || col.type === 'check' ? 'center' : null" [nzSortFn]="sortFns[ci]">
@@ -300,12 +321,20 @@
       </thead>
       <tbody>
         @for (row of eisTable.data; track $index; let idx = $index) {
-          <tr>
+          <tr [class.app-row-clickable]="!!recordKind" [class.app-row-selected]="selection.isChecked(row.recordNo)" (click)="openEdit(row)">
+            @if (recordKind) {
+              <td
+                nzAlign="center"
+                [nzChecked]="selection.isChecked(row.recordNo)"
+                (nzCheckedChange)="selection.toggle(row.recordNo, $event)"
+                (click)="$event.stopPropagation()"
+              ></td>
+            }
             <td nzAlign="center">{{ (eisTable.nzPageIndex - 1) * eisTable.nzPageSize + idx + 1 }}</td>
             @for (col of cfg.columns; track col.key + $index) {
               @switch (col.type) {
                 @case ('link') {
-                  <td><a class="eis-link" (click)="openEmployee(row)">{{ cellText(row, col) }}</a></td>
+                  <td><a class="eis-link" (click)="$event.stopPropagation(); openEmployee(row)">{{ cellText(row, col) }}</a></td>
                 }
                 @case ('check') {
                   <td nzAlign="center"><label nz-checkbox nzDisabled [ngModel]="row[col.key] === 'Y'" [ngModelOptions]="{ standalone: true }"></label></td>
@@ -328,3 +357,7 @@
     <ng-template #eisTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
   </nz-card>
 </div>
+
+@if (recordKind) {
+  <app-info-record-modal [kind]="recordKind" [idPrefix]="p" (saved)="onSaved()" />
+}

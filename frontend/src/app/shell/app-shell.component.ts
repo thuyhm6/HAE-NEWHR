@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { UserActionTrackerService } from '../core/services/user-action-tracker.service';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
@@ -224,6 +225,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/hrm/empinfo/recognitionSearch': '/hrm/empinfo/recognitionSearch',
     '/hrm/empinfo/experienceSearch': '/hrm/empinfo/experienceSearch',
     '/hrm/empinfo/retireSearch': '/hrm/empinfo/retireSearch',
+    '/hrm/empinfo/ForeignLanguageSearch': '/hrm/empinfo/ForeignLanguageSearch',
+    '/hrm/empinfo/ComplianceSearch': '/hrm/empinfo/ComplianceSearch',
     '/hrm/empinfo/gradeSearch': '/hrm/empinfo/gradeSearch',
     '/hrm/empinfo/bidSearch': '/hrm/empinfo/bidSearch',
     '/hrm/empinfo/viewQualification': '/hrm/empinfo/viewQualification',
@@ -303,6 +306,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/sys/rightsManagement/viewLoginUser': '/sys/rightsManagement/viewLoginUser',
     '/sys/rightsManagement/syRoleGroup/viewSyRolesGroupList': '/sys/rightsManagement/syRoleGroup/viewSyRolesGroupList',
     '/sys/rightsManagement/viewRolesGroup': '/sys/rightsManagement/viewRolesGroup',
+    '/sys/rightsManagement/viewLoginInfo': '/sys/rightsManagement/viewLoginInfo',
+    '/sys/essParam/viewEssParamList': '/sys/essParam/viewEssParamList',
     '/sys/viewFeedback': '/sys/viewFeedback',
     '/sys/notice/viewNoticeInfo': '/sys/notice/viewNoticeInfo',
     '/sys/notice/viewFeedbackComplaints': '/sys/notice/viewFeedbackComplaints',
@@ -353,6 +358,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly message = inject(NzMessageService);
   private readonly contextMenuService = inject(NzContextMenuService);
   private readonly router = inject(Router);
+  /** Ghi nhận mở màn hình cho nhật ký thao tác (/sys/rightsManagement/viewLoginInfo). */
+  private readonly actionTracker = inject(UserActionTrackerService);
   protected readonly i18n = inject(I18nService);
   readonly tabs = inject(TabService);
   protected readonly idleLock = inject(IdleLockService);
@@ -475,6 +482,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
     this.pendingCountsTimer = setInterval(() => this.loadPendingCounts(), PENDING_COUNTS_POLL_MS);
     this.idleLock.start();
+    this.actionTracker.start();
   }
 
   ngOnDestroy(): void {
@@ -483,6 +491,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
       clearInterval(this.pendingCountsTimer);
     }
     this.idleLock.stop();
+    this.actionTracker.stop();
   }
 
   /** Duyệt từ root xuống route con đang active để lấy data.sysType sâu nhất được khai báo. */

@@ -105,6 +105,9 @@ public class HrEmpinfoController {
     @Autowired
     private com.ait.ess.viewDept.service.PersonalInfoEssService personalInfoEssService;
 
+    @Autowired
+    private com.ait.hrm.home.service.HrmHomeService hrmHomeService;
+
     /**
      * Hồ sơ tổng hợp nhân viên (HRM) - port EmpInfoCtroller#getPersonalInfo (hrm/empinfo/viewPersonalInfo.jsp)
      * dự án cũ. JSP HRM gần như trùng JSP ESS viewPersonalInfoEss nên frontend dùng lại PersonalInfoEssComponent
@@ -130,7 +133,10 @@ public class HrEmpinfoController {
             pid = adminId == null ? null : adminId.toString();
         }
         log.info("Lay ho so tong hop HRM (viewPersonalInfo), personId={}", pid);
-        return ResponseEntity.ok(personalInfoEssService.getDetail(pid));
+        com.ait.ess.viewDept.dto.PersonalInfoEssDtos.Detail detail = personalInfoEssService.getDetail(pid);
+        // Nút Sửa / bấm dòng để sửa: chỉ HR (giống điều kiện nút "Cập nhật" của JSP cũ).
+        detail.setCanEdit(hrmHomeService.isCurrentUserHr());
+        return ResponseEntity.ok(detail);
     }
 
     /**

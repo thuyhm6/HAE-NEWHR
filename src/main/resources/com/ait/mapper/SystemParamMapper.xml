@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- Tham số hệ thống (/sys/essParam/viewEssParamList) - bảng mới SY_SYSTEM_PARAM
+     (oracle/migration/SY_LOGIN_ACTION_LOG_SYSTEM_PARAM.sql). Giá trị được SystemParamEnvironmentPostProcessor
+     nạp vào Spring Environment khi khởi động. -->
+<mapper namespace="com.ait.sy.systemParam.mapper.SystemParamMapper">
+
+    <resultMap id="SystemParamResultMap" type="com.ait.sy.systemParam.dto.SystemParamDto">
+        <result property="paramKey" column="PARAM_KEY"/>
+        <result property="paramGroup" column="PARAM_GROUP"/>
+        <result property="paramName" column="PARAM_NAME"/>
+        <result property="paramValue" column="PARAM_VALUE"/>
+        <result property="valueType" column="VALUE_TYPE"/>
+        <result property="isSecret" column="IS_SECRET"/>
+        <result property="useYn" column="USE_YN"/>
+        <result property="description" column="DESCRIPTION"/>
+        <result property="orderNo" column="ORDER_NO"/>
+        <result property="updateDate" column="UPDATE_DATE"/>
+        <result property="updatedBy" column="UPDATED_BY"/>
+        <result property="updatedByName" column="UPDATED_BY_NAME"/>
+    </resultMap>
+
+    <sql id="systemParamColumns">
+        SELECT P.PARAM_KEY,
+               P.PARAM_GROUP,
+               P.PARAM_NAME,
+               P.PARAM_VALUE,
+               P.VALUE_TYPE,
+               P.IS_SECRET,
+               P.USE_YN,
+               P.DESCRIPTION,
+               P.ORDER_NO,
+               TO_CHAR(P.UPDATE_DATE, 'DD/MM/YYYY HH24:MI') AS UPDATE_DATE,
+               P.UPDATED_BY,
+               HE.LOCAL_NAME AS UPDATED_BY_NAME
+          FROM SY_SYSTEM_PARAM P
+          LEFT JOIN HR_EMPLOYEE HE ON HE.PERSON_ID = P.UPDATED_BY
+    </sql>
+
+    <select id="selectSystemParamList" resultMap="SystemParamResultMap">
+        <include refid="systemParamColumns"/>
+        <where>
+            <if test="paramGroup != null and paramGroup != ''">
+                P.PARAM_GROUP = #{paramGroup, jdbcType=VARCHAR}
+            </if>
+        </where>
+         ORDER BY P.ORDER_NO, P.PARAM_KEY
+    </select>
+
+    <select id="selectSystemParam" resultMap="SystemParamResultMap">
+        <include refid="systemParamColumns"/>
+         WHERE P.PARAM_KEY = #{paramKey, jdbcType=VARCHAR}
+    </select>
+
+    <update id="updateSystemParam">
+        UPDATE SY_SYSTEM_PARAM
+           SET USE_YN      = NVL(#{useYn, jdbcType=VARCHAR}, USE_YN),
+               <if test="updateValue">
+               PARAM_VALUE = #{paramValue, jdbcType=VARCHAR},
+               </if>
+               UPDATE_DATE = SYSDATE,
+               UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               UPDATE_IP   = #{adminIP, jdbcType=VARCHAR}
+         WHERE PARAM_KEY = #{paramKey, jdbcType=VARCHAR}
+    </update>
+</mapper>

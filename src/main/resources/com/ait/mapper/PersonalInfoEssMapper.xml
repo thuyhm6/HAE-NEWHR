@@ -54,6 +54,7 @@
         <result column="TAX_CODE" property="taxCode" jdbcType="VARCHAR" />
         <result column="WORK_SHIFT_NAME" property="workShiftName" jdbcType="VARCHAR" />
         <result column="WORK_AS_NAME" property="workAsName" jdbcType="VARCHAR" />
+        <result column="PROMOTION_DAY" property="promotionDay" jdbcType="VARCHAR" />
     </resultMap>
 
     <!--
@@ -70,7 +71,8 @@
                GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NO_NAME,
                GET_GLOBAL_NAME(H.MAIN_BUSINESS, #{lang, jdbcType=VARCHAR}) MAIN_BUSINESS_NAME,
                GET_GLOBAL_NAME(H.POSITION_NO, #{lang, jdbcType=VARCHAR}) POSITION_NO_NAME,
-               GET_GLOBAL_NAME(H.COST_CENTER, #{lang, jdbcType=VARCHAR}) COST_CENTER_NAME,
+               <!-- COST_CENTER là mã phòng ban (chọn từ cây phòng ban khi sửa). -->
+               NVL(GET_GLOBAL_NAME(H.COST_CENTER, #{lang, jdbcType=VARCHAR}), GET_DEPT_NAME(H.COST_CENTER, #{lang, jdbcType=VARCHAR})) COST_CENTER_NAME,
                GET_GLOBAL_NAME(H.PAY_STEP_NO, #{lang, jdbcType=VARCHAR}) PAY_STEP_NO_NAME,
                GET_GLOBAL_NAME(H.EMP_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMP_TYPE_NAME,
                GET_UPDATED_INFO(D.MANAGER_EMP_ID) HEAD_DEPARTMENT,
@@ -89,13 +91,11 @@
                TRUNC(MOD(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), P.DOB), 12)) AGE_MONTH,
                P.ORIGIN,
                GET_GLOBAL_NAME(P.SEXCODE, #{lang, jdbcType=VARCHAR}) SEXCODE_NAME,
-               (SELECT A.INSTITUTION_NAME
-                  FROM (SELECT E.INSTITUTION_NAME
-                          FROM HR_EDUCATION E
-                         WHERE E.PERSON_ID = H.PERSON_ID
-                           AND E.ACTIVITY = 1
-                         ORDER BY E.END_DATE DESC) A
-                 WHERE ROWNUM = 1) INSTITUTION_NAME,
+               <!-- KEEP thay cho subquery lồng 2 cấp: Oracle không cho tham chiếu H ở cấp trong cùng (ORA-00904 H.PERSON_ID). -->
+               (SELECT MAX(E.INSTITUTION_NAME) KEEP (DENSE_RANK FIRST ORDER BY E.END_DATE DESC)
+                  FROM HR_EDUCATION E
+                 WHERE E.PERSON_ID = H.PERSON_ID
+                   AND E.ACTIVITY = 1) INSTITUTION_NAME,
                GET_GLOBAL_NAME((SELECT MAX(HE.DEGREE_CODE) FROM HR_EDUCATION HE
                                  WHERE HE.PERSON_ID = H.PERSON_ID), #{lang, jdbcType=VARCHAR}) DEGREE_CODE,
                GET_GLOBAL_NAME(P.NATIONALITY_CODE, #{lang, jdbcType=VARCHAR}) NATIONALITY_NAME,
@@ -115,7 +115,9 @@
                <!-- 3 cột dưới cho trang HRM viewPersonalInfo (getPersonalInfoByPidNew - hrm/sqlEmpInfo.xml). -->
                H.TAX_CODE,
                GET_GLOBAL_NAME(H.WORK_SHIFT, #{lang, jdbcType=VARCHAR}) WORK_SHIFT_NAME,
-               GET_GLOBAL_NAME(H.WORK_AS, #{lang, jdbcType=VARCHAR}) WORK_AS_NAME
+               GET_GLOBAL_NAME(H.WORK_AS, #{lang, jdbcType=VARCHAR}) WORK_AS_NAME,
+               <!-- Ngày thăng chức tiêu chuẩn: cột VARCHAR2 đã ở dạng DD/MM/YYYY. -->
+               H.PROMOTION_DAY
           FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P, HR_DEPARTMENT D
          WHERE H.PERSON_ID = P.PERSON_ID(+)
            AND H.PERSON_ID = #{personId, jdbcType=VARCHAR}
@@ -152,6 +154,7 @@
 
     <!-- ===================== Liên hệ khẩn cấp ===================== -->
     <resultMap id="EmergencyResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Emergency">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="EMER_TYPE_CODE_NAME" property="emerTypeName" jdbcType="VARCHAR" />
         <result column="EMER_NAME" property="emerName" jdbcType="VARCHAR" />
         <result column="EMER_PHONE" property="emerPhone" jdbcType="VARCHAR" />
@@ -163,7 +166,8 @@
 
     <!-- Port từ select "gethrEmergencyAddressList" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectEmergencyList" resultMap="EmergencyResultMap">
-        SELECT GET_GLOBAL_NAME(A.EMER_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMER_TYPE_CODE_NAME,
+        SELECT TO_CHAR(A.EMERGENCY_NO) RECORD_NO,
+               GET_GLOBAL_NAME(A.EMER_TYPE_CODE, #{lang, jdbcType=VARCHAR}) EMER_TYPE_CODE_NAME,
                A.EMER_NAME,
                A.EMER_PHONE,
                A.EMER_PHONE_SECOND,
@@ -179,6 +183,7 @@
 
     <!-- ===================== Địa chỉ ===================== -->
     <resultMap id="AddressResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Address">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="ADDRESS_TYPE_NAME" property="addressTypeName" jdbcType="VARCHAR" />
         <result column="EFFECTIVE_START_DATE" property="effectiveStartDate" jdbcType="VARCHAR" />
         <result column="ADDRESS_CONTENT" property="addressContent" jdbcType="VARCHAR" />
@@ -186,7 +191,8 @@
 
     <!-- Port từ select "gethrAddressMattersLists" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectAddressList" resultMap="AddressResultMap">
-        SELECT GET_GLOBAL_NAME(M.ADDRESS_TYPE, #{lang, jdbcType=VARCHAR}) ADDRESS_TYPE_NAME,
+        SELECT TO_CHAR(M.ADDRESS_NO) RECORD_NO,
+               GET_GLOBAL_NAME(M.ADDRESS_TYPE, #{lang, jdbcType=VARCHAR}) ADDRESS_TYPE_NAME,
                TO_CHAR(M.EFFECTIVE_START_DATE, 'DD/MM/YYYY') EFFECTIVE_START_DATE,
                M.ADDRESS_CONTENT
           FROM HR_ADDRESS_MATTERS M, HR_EMPLOYEE H
@@ -199,6 +205,7 @@
 
     <!-- ===================== Gia đình ===================== -->
     <resultMap id="FamilyResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Family">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="FAM_TYPE_CODE_NAME" property="famTypeName" jdbcType="VARCHAR" />
         <result column="FAM_NAME" property="famName" jdbcType="VARCHAR" />
         <result column="FAM_BORNDATE" property="famBorndate" jdbcType="VARCHAR" />
@@ -211,7 +218,8 @@
 
     <!-- Port từ select "gethrFamilyList" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectFamilyList" resultMap="FamilyResultMap">
-        SELECT GET_GLOBAL_NAME(F.FAM_TYPE_CODE, #{lang, jdbcType=VARCHAR}) FAM_TYPE_CODE_NAME,
+        SELECT TO_CHAR(F.FAMILY_NO) RECORD_NO,
+               GET_GLOBAL_NAME(F.FAM_TYPE_CODE, #{lang, jdbcType=VARCHAR}) FAM_TYPE_CODE_NAME,
                F.FAM_NAME,
                TO_CHAR(F.FAM_BORNDATE, 'DD/MM/YYYY') FAM_BORNDATE,
                F.FAM_PHONE,
@@ -228,6 +236,7 @@
 
     <!-- ===================== Quyết định nhân sự ===================== -->
     <resultMap id="StartPointResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$StartPoint">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="START_DATE" property="startDate" jdbcType="VARCHAR" />
         <result column="TRANS_CODE_NAME" property="transCodeName" jdbcType="VARCHAR" />
         <result column="TRANS_RESOURCE_NAME" property="transResourceName" jdbcType="VARCHAR" />
@@ -245,7 +254,8 @@
 
     <!-- Port từ select "getStartPointList" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectStartPointList" resultMap="StartPointResultMap">
-        SELECT HEI.START_DATE,
+        SELECT TO_CHAR(HEI.SEQ) RECORD_NO,
+               HEI.START_DATE,
                GET_GLOBAL_NAME(HEI.TRANS_CODE, #{lang, jdbcType=VARCHAR}) TRANS_CODE_NAME,
                GET_GLOBAL_NAME(HEI.TRANS_RESOURCE, #{lang, jdbcType=VARCHAR}) TRANS_RESOURCE_NAME,
                GET_DEPT_NAME(HEI.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
@@ -267,6 +277,7 @@
 
     <!-- ===================== Hợp đồng ===================== -->
     <resultMap id="ContractResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Contract">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="CONTRACT_TYPE_CODE" property="contractTypeName" jdbcType="VARCHAR" />
         <result column="TOTAL_PERIOD" property="totalPeriod" jdbcType="VARCHAR" />
         <result column="START_CONTRACT_DATE" property="startContractDate" jdbcType="VARCHAR" />
@@ -275,7 +286,8 @@
 
     <!-- Port từ select "getContractList" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectContractList" resultMap="ContractResultMap">
-        SELECT GET_GLOBAL_NAME(T.CONTRACT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) CONTRACT_TYPE_CODE,
+        SELECT TO_CHAR(T.CONTRACT_NO) RECORD_NO,
+               GET_GLOBAL_NAME(T.CONTRACT_TYPE_CODE, #{lang, jdbcType=VARCHAR}) CONTRACT_TYPE_CODE,
                T.TOTAL_PERIOD,
                TO_CHAR(T.START_CONTRACT_DATE, 'DD/MM/YYYY') START_CONTRACT_DATE,
                TO_CHAR(T.END_CONTRACT_DATE, 'DD/MM/YYYY') END_CONTRACT_DATE
@@ -287,6 +299,7 @@
 
     <!-- ===================== Kinh nghiệm bên ngoài ===================== -->
     <resultMap id="ExperienceResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Experience">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="CPNY_NAME" property="cpnyName" jdbcType="VARCHAR" />
         <result column="START_DATE" property="startDate" jdbcType="VARCHAR" />
         <result column="END_DATE" property="endDate" jdbcType="VARCHAR" />
@@ -298,7 +311,8 @@
 
     <!-- Port từ select "getExperiencePointList" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectExperienceList" resultMap="ExperienceResultMap">
-        SELECT HWE.CPNY_NAME,
+        SELECT TO_CHAR(HWE.WORK_EXPER_NO) RECORD_NO,
+               HWE.CPNY_NAME,
                TO_CHAR(HWE.START_DATE, 'DD/MM/YYYY') START_DATE,
                TO_CHAR(HWE.END_DATE, 'DD/MM/YYYY') END_DATE,
                HWE.DEPT_NAME,
@@ -314,6 +328,7 @@
 
     <!-- ===================== Học vấn ===================== -->
     <resultMap id="EducationResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Education">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="INSTITUTION_NAME" property="institutionName" jdbcType="VARCHAR" />
         <result column="DEGREE_CODE_NAME" property="degreeName" jdbcType="VARCHAR" />
         <result column="SUBJECT" property="subject" jdbcType="VARCHAR" />
@@ -323,7 +338,8 @@
 
     <!-- Port từ select "viewEducationMatter" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectEducationList" resultMap="EducationResultMap">
-        SELECT HE.INSTITUTION_NAME,
+        SELECT TO_CHAR(HE.EDUC_NO) RECORD_NO,
+               HE.INSTITUTION_NAME,
                GET_GLOBAL_NAME(HE.DEGREE_CODE, #{lang, jdbcType=VARCHAR}) DEGREE_CODE_NAME,
                HE.SUBJECT,
                HE.START_DATE,
@@ -338,6 +354,7 @@
 
     <!-- ===================== Bằng cấp / chứng chỉ ===================== -->
     <resultMap id="QualificationResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Qualification">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="QUAL_NAME" property="qualName" jdbcType="VARCHAR" />
         <result column="QUAL_LEVEL" property="qualLevel" jdbcType="VARCHAR" />
         <result column="DATE_OBTAINED" property="dateObtained" jdbcType="VARCHAR" />
@@ -348,7 +365,8 @@
 
     <!-- Port từ select "viewBidMatter" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectQualificationList" resultMap="QualificationResultMap">
-        SELECT Q.QUAL_NAME,
+        SELECT TO_CHAR(Q.QUAL_NO) RECORD_NO,
+               Q.QUAL_NAME,
                Q.QUAL_LEVEL,
                TO_CHAR(Q.DATE_OBTAINED, 'DD/MM/YYYY') DATE_OBTAINED,
                TO_CHAR(Q.VALIDITY_DATE, 'DD/MM/YYYY') VALIDITY_DATE,
@@ -363,6 +381,7 @@
 
     <!-- ===================== Ngoại ngữ ===================== -->
     <resultMap id="LanguageResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Language">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="LANGUAGE_TYPE" property="languageType" jdbcType="VARCHAR" />
         <result column="COMBINED_NAME" property="combinedName" jdbcType="VARCHAR" />
         <result column="LISTEN_NAME" property="listenName" jdbcType="VARCHAR" />
@@ -376,10 +395,12 @@
         ở đây trả luôn tên (GET_GLOBAL_NAME) cho dễ đọc, nếu không có tên thì giữ mã.
     -->
     <select id="selectLanguageList" resultMap="LanguageResultMap">
-        SELECT NVL(GET_GLOBAL_NAME(HLL.LANGUAGE_TYPE, #{lang, jdbcType=VARCHAR}), HLL.LANGUAGE_TYPE) LANGUAGE_TYPE,
+        SELECT TO_CHAR(HLL.LANGUAGE_NO) RECORD_NO,
+               NVL(GET_GLOBAL_NAME(HLL.LANGUAGE_TYPE, #{lang, jdbcType=VARCHAR}), HLL.LANGUAGE_TYPE) LANGUAGE_TYPE,
                GET_GLOBAL_NAME(HLL.COMBINED, #{lang, jdbcType=VARCHAR}) COMBINED_NAME,
                GET_GLOBAL_NAME(HLL.LISTEN, #{lang, jdbcType=VARCHAR}) LISTEN_NAME,
-               GET_GLOBAL_NAME(HLL.SAY, #{lang, jdbcType=VARCHAR}) SAY_NAME,
+               <!-- SAY có thể là mã hoặc điểm số nhập tay (trang ForeignLanguageSearch). -->
+               NVL(GET_GLOBAL_NAME(HLL.SAY, #{lang, jdbcType=VARCHAR}), HLL.SAY) SAY_NAME,
                GET_GLOBAL_NAME(HLL.READ, #{lang, jdbcType=VARCHAR}) READ_NAME,
                GET_GLOBAL_NAME(HLL.WRITE, #{lang, jdbcType=VARCHAR}) WRITE_NAME
           FROM HR_LANGUAGE_LEVEL HLL, HR_EMPLOYEE H
@@ -391,6 +412,7 @@
 
     <!-- ===================== Đào tạo ===================== -->
     <resultMap id="TrainResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Train">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="TRAIN_ADDRESS" property="trainAddress" jdbcType="VARCHAR" />
         <result column="TRAIN_DIFF_CODE_NAME" property="trainDiffName" jdbcType="VARCHAR" />
         <result column="COURSE_NAME_CODE" property="courseName" jdbcType="VARCHAR" />
@@ -405,7 +427,8 @@
 
     <!-- Port từ select "viewTrain" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectTrainList" resultMap="TrainResultMap">
-        SELECT B.TRAIN_ADDRESS,
+        SELECT TO_CHAR(F.FREE_NO) RECORD_NO,
+               B.TRAIN_ADDRESS,
                GET_GLOBAL_NAME(S.TRAIN_DIFF_CODE, #{lang, jdbcType=VARCHAR}) TRAIN_DIFF_CODE_NAME,
                C.COURSE_NAME_CODE,
                GET_GLOBAL_NAME(P.TRAIN_FORM_CODE, #{lang, jdbcType=VARCHAR}) TRAIN_FORM_CODE_NAME,
@@ -429,6 +452,7 @@
 
     <!-- ===================== Khen thưởng ===================== -->
     <resultMap id="RewardResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Reward">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="REWARD_TYPE_NAME" property="rewardTypeName" jdbcType="VARCHAR" />
         <result column="REWARD_DATE" property="rewardDate" jdbcType="VARCHAR" />
         <result column="REWARD_CNPY" property="rewardCnpy" jdbcType="VARCHAR" />
@@ -440,7 +464,8 @@
         khi tự xem hồ sơ sẽ ra khen thưởng của cả công ty; ở đây luôn lọc theo người đang xem.
     -->
     <select id="selectRewardList" resultMap="RewardResultMap">
-        SELECT GET_GLOBAL_NAME(R.REWARD_TYPE, #{lang, jdbcType=VARCHAR}) REWARD_TYPE_NAME,
+        SELECT TO_CHAR(R.REWARD_NO) RECORD_NO,
+               GET_GLOBAL_NAME(R.REWARD_TYPE, #{lang, jdbcType=VARCHAR}) REWARD_TYPE_NAME,
                TO_CHAR(R.REWARD_DATE, 'DD/MM/YYYY') REWARD_DATE,
                R.REWARD_CNPY,
                R.REWARD
@@ -454,6 +479,7 @@
 
     <!-- ===================== Kỷ luật ===================== -->
     <resultMap id="PunishmentResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Punishment">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="PUNISH_DATE" property="punishDate" jdbcType="VARCHAR" />
         <result column="PUNISH_CODE_NAME" property="punishCodeName" jdbcType="VARCHAR" />
         <result column="RELEASE_DATE" property="releaseDate" jdbcType="VARCHAR" />
@@ -464,7 +490,8 @@
 
     <!-- Port từ select "viewPunishment" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectPunishmentList" resultMap="PunishmentResultMap">
-        SELECT TO_CHAR(P.PUNISH_DATE, 'DD/MM/YYYY') PUNISH_DATE,
+        SELECT TO_CHAR(P.PUNISH_NO) RECORD_NO,
+               TO_CHAR(P.PUNISH_DATE, 'DD/MM/YYYY') PUNISH_DATE,
                GET_GLOBAL_NAME(P.PUNISH_CODE, #{lang, jdbcType=VARCHAR}) PUNISH_CODE_NAME,
                TO_CHAR(P.RELEASE_DATE, 'DD/MM/YYYY') RELEASE_DATE,
                P.PUNISH_DEPARTMENT,
@@ -549,6 +576,7 @@
 
     <!-- ===================== Sự việc đặc biệt ===================== -->
     <resultMap id="SpecialMatterResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$SpecialMatter">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="REGISTRATION_DATE" property="registrationDate" jdbcType="VARCHAR" />
         <result column="INFOR_DIS_CODE_NAME" property="inforDisName" jdbcType="VARCHAR" />
         <result column="GENERATION_TITLE" property="generationTitle" jdbcType="VARCHAR" />
@@ -563,7 +591,8 @@
         JSP cũ: nếu có UPDATED_BY thì in người/IP/ngày sửa, ngược lại in người/IP/ngày tạo -> gộp bằng NVL/CASE.
     -->
     <select id="selectSpecialMatterList" resultMap="SpecialMatterResultMap">
-        SELECT TO_CHAR(S.REGISTRATION_DATE, 'DD/MM/YYYY') REGISTRATION_DATE,
+        SELECT TO_CHAR(S.SPECIAL_NO) RECORD_NO,
+               TO_CHAR(S.REGISTRATION_DATE, 'DD/MM/YYYY') REGISTRATION_DATE,
                GET_GLOBAL_NAME(S.INFOR_DIS_CODE, #{lang, jdbcType=VARCHAR}) INFOR_DIS_CODE_NAME,
                S.GENERATION_TITLE,
                CASE WHEN S.UPDATED_BY IS NOT NULL
@@ -585,6 +614,7 @@
 
     <!-- ===================== Giấy tờ (hộ chiếu/visa) ===================== -->
     <resultMap id="PassportResultMap" type="com.ait.ess.viewDept.dto.PersonalInfoEssDtos$Passport">
+        <result column="RECORD_NO" property="recordNo" jdbcType="VARCHAR" />
         <result column="RELATION_NAME" property="relationName" jdbcType="VARCHAR" />
         <result column="RELATION" property="relation" jdbcType="VARCHAR" />
         <result column="CERTIFICATE_TYPE_CODE" property="certificateTypeName" jdbcType="VARCHAR" />
@@ -596,7 +626,8 @@
 
     <!-- Port từ select "viewPassportPerson" (hrm/sqlEmpInfo.xml) dự án cũ. -->
     <select id="selectPassportList" resultMap="PassportResultMap">
-        SELECT PP.RELATION_NAME,
+        SELECT TO_CHAR(PP.PASSPER_NO) RECORD_NO,
+               PP.RELATION_NAME,
                GET_GLOBAL_NAME(PP.RELATION, #{lang, jdbcType=VARCHAR}) RELATION,
                GET_GLOBAL_NAME(PP.CERTIFICATE_TYPE_CODE, #{lang, jdbcType=VARCHAR}) CERTIFICATE_TYPE_CODE,
                PP.CERTIFICATE_NUM,

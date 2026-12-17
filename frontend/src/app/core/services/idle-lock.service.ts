@@ -17,6 +17,8 @@ export class IdleLockService {
   private readonly http = inject(HttpClient);
 
   readonly locked = signal(false);
+  /** Lý do khoá: 'idle' = tự khoá do không thao tác, 'manual' = người dùng bấm "Khóa màn hình". */
+  readonly lockReason = signal<'idle' | 'manual'>('idle');
 
   private timer?: ReturnType<typeof setTimeout>;
   private started = false;
@@ -47,10 +49,20 @@ export class IdleLockService {
     if (this.timer) {
       clearTimeout(this.timer);
     }
-    this.timer = setTimeout(() => this.lock(), IDLE_TIMEOUT_MS);
+    this.timer = setTimeout(() => this.lock('idle'), IDLE_TIMEOUT_MS);
   }
 
-  private async lock(): Promise<void> {
+  /** Người dùng chủ động khoá màn hình (menu người dùng trên topbar). */
+  lockNow(): Promise<void> {
+    return this.lock('manual');
+  }
+
+  private async lock(reason: 'idle' | 'manual'): Promise<void> {
+    if (this.locked()) return;
+    if (this.timer) {
+      clearTimeout(this.timer);
+    }
+    this.lockReason.set(reason);
     this.locked.set(true);
     try {
       await firstValueFrom(this.http.post('/api/auth/lock', {}));

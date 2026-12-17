@@ -51,6 +51,8 @@ export interface PieBasicInfo {
   taxCode?: string;
   workShiftName?: string;
   workAsName?: string;
+  /** Ngày thăng chức tiêu chuẩn (HR_EMPLOYEE.PROMOTION_DAY, DD/MM/YYYY). */
+  promotionDay?: string;
 }
 
 export interface PieMenuTab {
@@ -60,6 +62,7 @@ export interface PieMenuTab {
 }
 
 export interface PieEmergency {
+  recordNo?: string;
   emerTypeName?: string;
   emerName?: string;
   emerPhone?: string;
@@ -70,12 +73,14 @@ export interface PieEmergency {
 }
 
 export interface PieAddress {
+  recordNo?: string;
   addressTypeName?: string;
   effectiveStartDate?: string;
   addressContent?: string;
 }
 
 export interface PieFamily {
+  recordNo?: string;
   famTypeName?: string;
   famName?: string;
   famBorndate?: string;
@@ -87,6 +92,7 @@ export interface PieFamily {
 }
 
 export interface PieStartPoint {
+  recordNo?: string;
   startDate?: string;
   transCodeName?: string;
   transResourceName?: string;
@@ -104,6 +110,7 @@ export interface PieStartPoint {
 }
 
 export interface PieContract {
+  recordNo?: string;
   contractTypeName?: string;
   totalPeriod?: string;
   startContractDate?: string;
@@ -111,6 +118,7 @@ export interface PieContract {
 }
 
 export interface PieExperience {
+  recordNo?: string;
   cpnyName?: string;
   startDate?: string;
   endDate?: string;
@@ -121,6 +129,7 @@ export interface PieExperience {
 }
 
 export interface PieEducation {
+  recordNo?: string;
   institutionName?: string;
   degreeName?: string;
   subject?: string;
@@ -129,6 +138,7 @@ export interface PieEducation {
 }
 
 export interface PieQualification {
+  recordNo?: string;
   qualName?: string;
   qualLevel?: string;
   dateObtained?: string;
@@ -138,6 +148,7 @@ export interface PieQualification {
 }
 
 export interface PieLanguage {
+  recordNo?: string;
   languageType?: string;
   combinedName?: string;
   listenName?: string;
@@ -147,6 +158,7 @@ export interface PieLanguage {
 }
 
 export interface PieTrain {
+  recordNo?: string;
   trainAddress?: string;
   trainDiffName?: string;
   courseName?: string;
@@ -161,6 +173,7 @@ export interface PieTrain {
 }
 
 export interface PieReward {
+  recordNo?: string;
   rewardTypeName?: string;
   rewardDate?: string;
   rewardCnpy?: string;
@@ -168,6 +181,7 @@ export interface PieReward {
 }
 
 export interface PiePunishment {
+  recordNo?: string;
   punishDate?: string;
   punishCodeName?: string;
   releaseDate?: string;
@@ -182,6 +196,7 @@ export interface PieEvsResult {
 }
 
 export interface PieSpecialMatter {
+  recordNo?: string;
   registrationDate?: string;
   inforDisName?: string;
   generationTitle?: string;
@@ -191,6 +206,7 @@ export interface PieSpecialMatter {
 }
 
 export interface PiePassport {
+  recordNo?: string;
   relationName?: string;
   relation?: string;
   certificateTypeName?: string;
@@ -202,6 +218,8 @@ export interface PiePassport {
 
 /** Toàn bộ dữ liệu trang (PersonalInfoEssDtos.Detail). */
 export interface PieDetail {
+  /** true = người đăng nhập là HR (chỉ trang HRM). */
+  canEdit?: boolean;
   personInfo?: PieBasicInfo | null;
   menuList: PieMenuTab[];
   emergencyList: PieEmergency[];

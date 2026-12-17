@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- Quản lý thông tin đăng nhập (/sys/rightsManagement/viewLoginInfo) - port từ namespace "sys.loginInfo"
+     (sqlLoginInfo.xml) dự án cũ + nhật ký thao tác SY_USER_ACTION_LOG (mới).
+     Bảng/cột mới: oracle/migration/SY_LOGIN_ACTION_LOG_SYSTEM_PARAM.sql -->
+<mapper namespace="com.ait.sy.loginInfo.mapper.LoginInfoMapper">
+
+    <resultMap id="LoginInfoResultMap" type="com.ait.sy.loginInfo.dto.LoginInfoDto">
+        <result property="loginNo" column="LOGIN_NO"/>
+        <result property="personId" column="PERSON_ID"/>
+        <result property="empId" column="EMPID"/>
+        <result property="empName" column="EMP_NAME"/>
+        <result property="deptName" column="DEPT_NAME"/>
+        <result property="cpnyName" column="CPNY_NAME"/>
+        <result property="ip" column="IP"/>
+        <result property="loginDate" column="LOGIN_DATE"/>
+        <result property="lastAccessDate" column="LAST_ACCESS_DATE"/>
+        <result property="logoutDate" column="LOGOUT_DATE"/>
+        <result property="logoutType" column="LOGOUT_TYPE"/>
+        <result property="sessionStatus" column="SESSION_STATUS"/>
+        <result property="durationMinutes" column="DURATION_MINUTES"/>
+        <result property="actionCount" column="ACTION_COUNT"/>
+        <result property="userAgent" column="USER_AGENT"/>
+    </resultMap>
+
+    <resultMap id="ActionLogResultMap" type="com.ait.sy.loginInfo.dto.UserActionLogDto">
+        <result property="logNo" column="LOG_NO"/>
+        <result property="actionDate" column="ACTION_DATE"/>
+        <result property="pageUrl" column="PAGE_URL"/>
+        <result property="pageName" column="PAGE_NAME"/>
+        <result property="requestUri" column="REQUEST_URI"/>
+        <result property="httpMethod" column="HTTP_METHOD"/>
+        <result property="actionType" column="ACTION_TYPE"/>
+        <result property="queryString" column="QUERY_STRING"/>
+        <result property="statusCode" column="STATUS_CODE"/>
+        <result property="durationMs" column="DURATION_MS"/>
+        <result property="ip" column="IP"/>
+        <result property="errorMsg" column="ERROR_MSG"/>
+        <result property="personId" column="PERSON_ID"/>
+        <result property="actEmpId" column="ACT_EMPID"/>
+        <result property="actEmpName" column="ACT_EMP_NAME"/>
+    </resultMap>
+
+    <!-- Port từ select "getLoginInfoList" (sqlLoginInfo.xml) dự án cũ.
+         Bổ sung: trạng thái phiên (30 phút không thao tác = hết hạn, khớp server.servlet.session.timeout),
+         thời lượng, số thao tác; giới hạn 5000 dòng (bản cũ phân trang phía server). -->
+    <sql id="loginInfoColumns">
+        SELECT LI.NO AS LOGIN_NO,
+               LI.PERSON_ID,
+               HR.EMPID,
+               HR.LOCAL_NAME AS EMP_NAME,
+               GET_DEPT_NAME(HR.DEPTNO, #{lang, jdbcType=VARCHAR}) AS DEPT_NAME,
+               SY.CONTENT AS CPNY_NAME,
+               LI.IP,
+               TO_CHAR(LI.LOGIN_DATE, 'DD/MM/YYYY HH24:MI:SS') AS LOGIN_DATE,
+               TO_CHAR(LI.LAST_ACCESS_DATE, 'DD/MM/YYYY HH24:MI:SS') AS LAST_ACCESS_DATE,
+               TO_CHAR(LI.LOGOUT_DATE, 'DD/MM/YYYY HH24:MI:SS') AS LOGOUT_DATE,
+               LI.LOGOUT_TYPE,
+               CASE
+                   WHEN LI.SESSION_ID IS NULL THEN 'LEGACY'
+                   WHEN LI.LOGOUT_DATE IS NOT NULL THEN 'ENDED'
+                   WHEN NVL(LI.LAST_ACCESS_DATE, LI.LOGIN_DATE) &gt;= SYSDATE - 30 / 1440 THEN 'ONLINE'
+                   ELSE 'EXPIRED'
+               END AS SESSION_STATUS,
+               CASE
+                   WHEN LI.SESSION_ID IS NULL THEN NULL
+                   ELSE ROUND((NVL(LI.LOGOUT_DATE, NVL(LI.LAST_ACCESS_DATE, LI.LOGIN_DATE)) - LI.LOGIN_DATE) * 1440)
+               END AS DURATION_MINUTES,
+               (SELECT COUNT(*) FROM SY_USER_ACTION_LOG AL WHERE AL.LOGIN_NO = LI.NO) AS ACTION_COUNT,
+               LI.USER_AGENT
+          FROM SY_LOGIN_INFO LI
+          JOIN HR_EMPLOYEE HR ON HR.PERSON_ID = LI.PERSON_ID
+          LEFT JOIN HR_COMPANY HC ON HC.CPNY_ID = HR.CPNY_ID
+          LEFT JOIN SY_GLOBAL_NAME SY ON SY.NO = HC.CPNY_NO AND SY.LANGUAGE = #{lang, jdbcType=VARCHAR}
+    </sql>
+
+    <select id="selectLoginInfoList" resultMap="LoginInfoResultMap">
+        SELECT * FROM (
+            SELECT T.* FROM (
+                <include refid="loginInfoColumns"/>
+                 WHERE HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                <if test="empKey != null and empKey != ''">
+                   AND (UPPER(HR.EMPID) LIKE '%' || UPPER(#{empKey, jdbcType=VARCHAR}) || '%'
+                        OR CONVERTTOUNSIGN(UPPER(HR.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{empKey, jdbcType=VARCHAR})) || '%')
+                </if>
+                <if test="fromDate != null and fromDate != ''">
+                   AND LI.LOGIN_DATE &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'DD/MM/YYYY')
+                </if>
+                <if test="toDate != null and toDate != ''">
+                   AND LI.LOGIN_DATE &lt; TO_DATE(#{toDate, jdbcType=VARCHAR}, 'DD/MM/YYYY') + 1
+                </if>
+                <if test="ip != null and ip != ''">
+                   AND LI.IP LIKE '%' || #{ip, jdbcType=VARCHAR} || '%'
+                </if>
+                 ORDER BY LI.LOGIN_DATE DESC, HR.EMPID
+            ) T
+            <where>
+                <if test="status != null and status != ''">
+                    T.SESSION_STATUS = #{status, jdbcType=VARCHAR}
+                </if>
+            </where>
+        ) WHERE ROWNUM &lt;= 5000
+    </select>
+
+    <select id="selectLoginInfo" resultMap="LoginInfoResultMap">
+        <include refid="loginInfoColumns"/>
+         WHERE LI.NO = #{loginNo, jdbcType=NUMERIC}
+           AND HR.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
+
+    <!-- Thao tác trong 1 phiên; PAGE_NAME lấy theo SY_MENU.MENU_URL (bỏ phần ?query của MENU_URL). -->
+    <select id="selectActionLogList" resultMap="ActionLogResultMap">
+        SELECT AL.LOG_NO,
+               TO_CHAR(AL.ACTION_DATE, 'DD/MM/YYYY HH24:MI:SS') AS ACTION_DATE,
+               AL.PAGE_URL,
+               MN.PAGE_NAME,
+               AL.REQUEST_URI,
+               AL.HTTP_METHOD,
+               AL.ACTION_TYPE,
+               AL.QUERY_STRING,
+               AL.STATUS_CODE,
+               AL.DURATION_MS,
+               AL.IP,
+               AL.ERROR_MSG,
+               AL.PERSON_ID,
+               HE.EMPID AS ACT_EMPID,
+               HE.LOCAL_NAME AS ACT_EMP_NAME
+          FROM SY_USER_ACTION_LOG AL
+          LEFT JOIN HR_EMPLOYEE HE ON HE.PERSON_ID = AL.PERSON_ID
+          LEFT JOIN (SELECT REGEXP_SUBSTR(M.MENU_URL, '^[^?]+') AS MENU_PATH,
+                            MAX(GET_GLOBAL_NAME(M.MENU_NO, #{lang, jdbcType=VARCHAR})) AS PAGE_NAME
+                       FROM SY_MENU M
+                      WHERE M.MENU_URL IS NOT NULL
+                      GROUP BY REGEXP_SUBSTR(M.MENU_URL, '^[^?]+')) MN
+            ON MN.MENU_PATH = AL.PAGE_URL
+         WHERE AL.LOGIN_NO = #{loginNo, jdbcType=NUMERIC}
+         ORDER BY AL.ACTION_DATE, AL.LOG_NO
+    </select>
+
+    <select id="selectNextLoginNo" resultType="java.lang.Long">
+        SELECT LOGIN_INFO_SEQ.NEXTVAL FROM DUAL
+    </select>
+
+    <!-- Giữ cột như "addLoginInfo" (sqlLogin.xml) dự án cũ + cột phiên mới. -->
+    <insert id="insertLoginInfo">
+        INSERT INTO SY_LOGIN_INFO (NO, PERSON_ID, IP, LOGIN_DATE, MAC, SESSION_ID, USER_AGENT, LAST_ACCESS_DATE)
+        VALUES (#{loginNo, jdbcType=NUMERIC},
+                #{personId, jdbcType=VARCHAR},
+                #{ip, jdbcType=VARCHAR},
+                SYSDATE,
+                NULL,
+                #{sessionId, jdbcType=VARCHAR},
+                #{userAgent, jdbcType=VARCHAR},
+                SYSDATE)
+    </insert>
+
+    <!-- Chỉ ghi lần kết thúc đầu tiên (logout gọi trước, sessionDestroyed gọi sau không ghi đè). -->
+    <update id="updateLogout">
+        UPDATE SY_LOGIN_INFO
+           SET LOGOUT_DATE = SYSDATE,
+               LOGOUT_TYPE = #{logoutType, jdbcType=VARCHAR}
+         WHERE NO = #{loginNo, jdbcType=NUMERIC}
+           AND LOGOUT_DATE IS NULL
+    </update>
+
+    <update id="updateLastAccess">
+        UPDATE SY_LOGIN_INFO
+           SET LAST_ACCESS_DATE = SYSDATE
+         WHERE NO = #{loginNo, jdbcType=NUMERIC}
+           AND LOGOUT_DATE IS NULL
+    </update>
+
+    <insert id="insertActionLog">
+        INSERT INTO SY_USER_ACTION_LOG (LOG_NO, LOGIN_NO, SESSION_ID, PERSON_ID, ACTION_DATE, PAGE_URL, REQUEST_URI,
+                                        HTTP_METHOD, ACTION_TYPE, QUERY_STRING, STATUS_CODE, DURATION_MS, IP, ERROR_MSG)
+        VALUES (SY_USER_ACTION_LOG_SEQ.NEXTVAL,
+                #{loginNo, jdbcType=NUMERIC},
+                #{sessionId, jdbcType=VARCHAR},
+                #{personId, jdbcType=VARCHAR},
+                #{actionDate, jdbcType=TIMESTAMP},
+                #{pageUrl, jdbcType=VARCHAR},
+                #{requestUri, jdbcType=VARCHAR},
+                #{httpMethod, jdbcType=VARCHAR},
+                #{actionType, jdbcType=VARCHAR},
+                #{queryString, jdbcType=VARCHAR},
+                #{statusCode, jdbcType=NUMERIC},
+                #{durationMs, jdbcType=NUMERIC},
+                #{ip, jdbcType=VARCHAR},
+                #{errorMsg, jdbcType=VARCHAR})
+    </insert>
+
+    <delete id="deleteActionLogBefore">
+        DELETE FROM SY_USER_ACTION_LOG
+         WHERE ACTION_DATE &lt; TRUNC(SYSDATE) - #{days, jdbcType=NUMERIC}
+    </delete>
+</mapper>

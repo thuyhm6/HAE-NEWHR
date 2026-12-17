@@ -1,0 +1,115 @@
+<div class="cps-page app-page">
+  <nz-card class="cps-search-card app-search-card" nzSize="small">
+    <form class="app-filter" (ngSubmit)="search()">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="cps-keyword">{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</label>
+        <app-emp-search-input inputId="cps-keyword" name="cpsKeyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="cps-dept">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
+        <nz-tree-select
+          nzId="cps-dept"
+          class="app-w-lg"
+          name="cpsDept"
+          [nzNodes]="deptTreeNodes()"
+          nzShowSearch
+          nzAllowClear
+          [nzDropdownStyle]="{ 'max-height': '360px' }"
+          [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+          [ngModel]="deptNo()"
+          (ngModelChange)="deptNo.set($event)"
+        ></nz-tree-select>
+      </div>
+      <div class="app-filter-check">
+        <label nz-checkbox id="cps-lower-dept" name="cpsLowerDept" [ngModel]="lowerDept()" (ngModelChange)="lowerDept.set($event)">
+          {{ i18n.t('hrm.empinfo.Department_include', 'Gồm phòng ban dưới') }}
+        </label>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="cps-activity">{{ i18n.t('ar.viewarcardrecord.title.leixing', 'Loại') }}</label>
+        <nz-select
+          nzId="cps-activity"
+          class="app-w-lg"
+          name="cpsActivity"
+          nzAllowClear
+          nzShowSearch
+          [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+          [ngModel]="activity()"
+          (ngModelChange)="activity.set($event)"
+        >
+          @for (opt of activityOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="codeLabel(opt)"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="cps-year">{{ i18n.t('pa.payear.title.payear', 'Năm') }}</label>
+        <nz-select nzId="cps-year" class="app-w-sm" name="cpsYear" [ngModel]="year()" (ngModelChange)="year.set($event)">
+          @for (y of yearOptions; track y) {
+            <nz-option [nzValue]="y" [nzLabel]="y"></nz-option>
+          }
+        </nz-select>
+      </div>
+
+      <div class="app-filter-actions app-filter-bar">
+        <button id="cps-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
+          <span nz-icon nzType="search"></span>{{ i18n.t('button.search', 'Tra cứu') }}
+        </button>
+        <button id="cps-clear-btn" nz-button type="button" (click)="clearFilter()">
+          <span nz-icon nzType="close"></span>{{ i18n.t('common.clearFilter', 'Xóa lọc') }}
+        </button>
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}</span>
+        <span class="app-toolbar-spacer"></span>
+        <input
+          id="cps-quick-filter"
+          class="app-quick-filter"
+          nz-input
+          [placeholder]="i18n.t('ess.message.rapid_screening', 'Lọc nhanh')"
+          [ngModel]="quickFilter()"
+          (ngModelChange)="quickFilter.set($event)"
+          [ngModelOptions]="{ standalone: true }"
+        />
+        <button id="cps-export-btn" nz-button type="button" (click)="exportExcel()">
+          <span nz-icon nzType="file-excel"></span>{{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
+        </button>
+      </div>
+    </form>
+  </nz-card>
+
+  <nz-card class="cps-table-card app-table-card" nzSize="small">
+    <nz-table
+      id="cps-table"
+      #cpsTable
+      nzBordered
+      nzSize="small"
+      [nzData]="filteredRows()"
+      [nzLoading]="loading()"
+      [nzPageSize]="defaultPageSize"
+      [nzShowSizeChanger]="true"
+      [nzPageSizeOptions]="pageSizeOptions"
+      [nzShowTotal]="cpsTotalTpl"
+      [nzScroll]="{ x: scrollX, y: '100%' }"
+      [nzNoResult]="i18n.t('ess.message.NOT_FOUND_DATA', 'Không tìm thấy dữ liệu!')"
+    >
+      <thead>
+        <tr>
+          <th nzWidth="60px" nzAlign="center">No.</th>
+          @for (col of columns; track col.key; let ci = $index) {
+            <th [nzWidth]="col.width" [nzAlign]="col.center ? 'center' : null" [nzSortFn]="sortFns[ci]">{{ colTitle(col) }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of cpsTable.data; track $index; let idx = $index) {
+          <tr>
+            <td nzAlign="center">{{ (cpsTable.nzPageIndex - 1) * cpsTable.nzPageSize + idx + 1 }}</td>
+            @for (col of columns; track col.key) {
+              <td [nzAlign]="col.center ? 'center' : null">{{ row[col.key] }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+    <ng-template #cpsTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
+  </nz-card>
+</div>

@@ -59,6 +59,10 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .authenticated()
                         .antMatchers("/sys/rightsManagement/viewLoginUser", "/sys/api/user/**")
                         .hasAnyRole("ADMIN", "SYS", "HRM")
+                        // Quản lý thông tin đăng nhập + Tham số hệ thống: chỉ quản trị hệ thống
+                        .antMatchers("/sys/rightsManagement/viewLoginInfo", "/sys/rightsManagement/api/loginInfo/**",
+                                "/sys/essParam/viewEssParamList", "/sys/essParam/api/systemParam/**")
+                        .hasAnyRole("ADMIN", "SYS")
                         .antMatchers(
                                 "/api/admin/**",
                                 "/api/monitoring/**",

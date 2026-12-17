@@ -14,6 +14,9 @@ public interface HrmHomeService {
     /** Quyền module + bảng thống kê nhân sự + các cảnh báo cho user đăng nhập. */
     HrmHomeSummaryDto getSummary();
 
+    /** Người đăng nhập thuộc nhóm super / super HR / HR user (isSuperUser or isSuperHrUser or isHrUser của JSP cũ). */
+    boolean isCurrentUserHr();
+
     /**
      * Danh sách nhân viên của 1 ô thống kê.
      *

@@ -12,6 +12,7 @@ import { provideNzIcons } from 'ng-zorro-antd/icon';
 import { provideNzConfig } from 'ng-zorro-antd/core/config';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { csrfInterceptor } from './core/interceptors/csrf.interceptor';
+import { pageUrlInterceptor } from './core/interceptors/page-url.interceptor';
 import { TabRouteReuseStrategy } from './shell/tab-route-reuse.strategy';
 import { NZ_ICON_LIST } from './core/config/nz-icons.config';
 import { TableColumnResizeService } from './shared/table-column-resize.service';
@@ -23,7 +24,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    provideHttpClient(withFetch(), withInterceptors([csrfInterceptor])),
+    provideHttpClient(withFetch(), withInterceptors([csrfInterceptor, pageUrlInterceptor])),
     provideAnimationsAsync(),
     provideNzI18n(vi_VN),
     provideNzDateFnsAdapter(),

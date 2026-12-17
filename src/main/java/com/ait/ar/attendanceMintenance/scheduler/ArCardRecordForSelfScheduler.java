@@ -6,13 +6,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+// Bật/tắt + lịch chạy cấu hình được ở màn hình Tham số hệ thống (/sys/essParam/viewEssParamList), áp dụng khi khởi động lại.
 @Component
+@ConditionalOnProperty(name = "card.record-self.enabled", havingValue = "true", matchIfMissing = true)
 public class ArCardRecordForSelfScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(ArCardRecordForSelfScheduler.class);
@@ -27,7 +30,7 @@ public class ArCardRecordForSelfScheduler {
      * Chạy lúc 03:00 hàng ngày, đọc dữ liệu quẹt thẻ của ngày hôm trước.
      * cron: giây phút giờ ngày tháng thứ
      */
-    @Scheduled(cron = "0 0 3 * * *")
+    @Scheduled(cron = "${card.record-self.cron:0 0 3 * * *}")
     public void autoImportCardRecordForSelf() {
         if (!running.compareAndSet(false, true)) {
             log.warn("[AutoImportForSelf] Lần chạy trước chưa hoàn tất, bỏ qua lần này.");

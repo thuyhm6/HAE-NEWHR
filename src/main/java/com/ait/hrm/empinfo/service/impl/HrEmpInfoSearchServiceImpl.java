@@ -107,6 +107,10 @@ public class HrEmpInfoSearchServiceImpl implements HrEmpInfoSearchService {
                     return mapper.selectPunishment(req);
                 case "retire":
                     return mapper.selectRetire(req);
+                case "language":
+                    return mapper.selectForeignLanguage(req);
+                case "compliance":
+                    return mapper.selectCompliance(req);
                 default:
                     throw new BusinessException("INVALID_KIND", "Loại tra cứu không hợp lệ: " + kind);
             }
@@ -146,6 +150,8 @@ public class HrEmpInfoSearchServiceImpl implements HrEmpInfoSearchService {
         r.setQualName(trim(r.getQualName()));
         r.setQualLevel(trim(r.getQualLevel()));
         r.setAddressContent(trim(r.getAddressContent()));
+        r.setActivity(trim(r.getActivity()));
+        r.setYear(trim(r.getYear()));
     }
 
     // ======================================================================

@@ -105,6 +105,19 @@ public class HrmHomeServiceImpl implements HrmHomeService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isCurrentUserHr() {
+        try {
+            List<String> roleIds = mapper.selectRoleGroupIds();
+            Set<String> roles = roleIds == null ? new HashSet<>() : new HashSet<>(roleIds);
+            return hasAnyRole(roles, superUserRoles) || hasAnyRole(roles, superHrUserRoles) || hasAnyRole(roles, hrUserRoles);
+        } catch (Exception e) {
+            log.error("Lỗi khi kiểm tra quyền HR của người đăng nhập", e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<HrmHomePersonDto> getPersonList(String type, String flag) {
         log.debug("Lấy danh sách nhân viên trang chủ HRM: type={}, flag={}", type, flag);
         if (!STAT_TYPES.contains(type) || !STAT_FLAGS.contains(flag)) {

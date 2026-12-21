@@ -252,14 +252,7 @@
            AND A.ACTIVITY &lt;&gt; 0
            AND A.RESUME_NO = NVL(#{resumeNo, jdbcType=VARCHAR}, <include refid="defaultResumeNo"/>)
         <if test="deptNo != null and deptNo != ''">
-           AND EXISTS (
-                SELECT 1
-                  FROM ORG_INFO
-                 WHERE ORG_INFO.DEPTNO = A.DEPTNO
-                   AND ORG_INFO.ACTIVITY = 1
-                 START WITH ORG_INFO.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-               CONNECT BY PRIOR ORG_INFO.DEPTNO = ORG_INFO.PARENT_DEPT_NO
-               )
+           AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || A.DEPTNO || ',') &gt; 0
         </if>
         <if test="keyword != null and keyword != ''">
            AND (CONVERTTOUNSIGN(UPPER(B.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
@@ -431,10 +424,10 @@
         <if test="deptNo != null and deptNo != ''">
             <choose>
                 <when test="flag == '0'.toString()">
-           AND A.CURRENT_DEPTNO = #{deptNo, jdbcType=VARCHAR}
+           AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || A.CURRENT_DEPTNO || ',') &gt; 0
                 </when>
                 <otherwise>
-           AND A.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+           AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || A.DEPTNO || ',') &gt; 0
                 </otherwise>
             </choose>
         </if>
@@ -637,9 +630,12 @@
             <when test="errorType != null and errorType != ''">
          ORDER BY X.MANAGER_EMP_ID
             </when>
+            <!-- Nhiều phòng ban: gốc = phòng ban được tick mà phòng ban cha không được tick, chỉ đi xuống phòng ban được tick. -->
             <when test="deptNo != null and deptNo != ''">
-         START WITH X.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+         START WITH INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || X.DEPTNO || ',') &gt; 0
+                AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || X.PARENT_DEPT_NO || ',') = 0
         CONNECT BY PRIOR X.DEPTNO = X.PARENT_DEPT_NO
+               AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || X.DEPTNO || ',') &gt; 0
          ORDER SIBLINGS BY X.ORDERNO
             </when>
             <otherwise>
@@ -1047,13 +1043,17 @@
            AND D.MANAGER_EMP_ID = HRP.PERSON_ID(+)
         <choose>
             <when test="deptNo != null and deptNo != ''">
-         START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
+         START WITH INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || D.DEPTNO || ',') &gt; 0
+                AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || D.PARENT_DEPT_NO || ',') = 0
             </when>
             <otherwise>
          START WITH D.PARENT_DEPT_NO = '0'
             </otherwise>
         </choose>
        CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
+        <if test="deptNo != null and deptNo != ''">
+              AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || D.DEPTNO || ',') &gt; 0
+        </if>
          ORDER SIBLINGS BY D.ORDERNO, D.DEPT_LEVEL DESC, D.DEPTNO
     </select>
 

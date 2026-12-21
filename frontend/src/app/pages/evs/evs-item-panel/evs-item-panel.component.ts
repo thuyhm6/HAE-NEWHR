@@ -18,6 +18,8 @@ import { EvsCommonService } from '../shared/evs-common.service';
 import { EvsItem, EvsItemPanelService, EvsItemParam, EvsResumeOption, SyCodeOption } from './evs-item-panel.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const GROUP_NO_PARENT = '14015376';
 
 /**
@@ -29,6 +31,7 @@ const GROUP_NO_PARENT = '14015376';
   selector: 'app-evs-item-panel',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -70,7 +73,12 @@ export class EvsItemPanelComponent implements OnInit {
   protected readonly evsOccGroupOptions = signal<SyCodeOption[]>([]);
 
   protected readonly itemRows = signal<EvsItem[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredItemRows = computed(() => quickFilterRows(this.itemRows(), this.quickFilter()));
   protected readonly paramRows = signal<EvsItemParam[]>([]);
+  protected readonly filteredParamRows = computed(() => quickFilterRows(this.paramRows(), this.quickFilter()));
   protected readonly tabLoading = signal(false);
 
   /** Nhóm chỉ tiêu - SY_CODE 14015376 (ait:SelectSyCodeByCpnyID bản cũ). */

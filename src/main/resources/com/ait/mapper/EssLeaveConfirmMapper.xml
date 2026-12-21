@@ -73,15 +73,10 @@
           JOIN HR_EMPLOYEE HR ON EL.PERSON_ID = HR.PERSON_ID
     </sql>
 
-    <!-- Điều kiện tìm kiếm chung: phòng ban (gồm phòng con), từ khoá, loại nghỉ, loại NV, khoảng thời gian giao nhau. -->
+    <!-- Điều kiện tìm kiếm chung: các phòng ban được tick, từ khoá, loại nghỉ, loại NV, khoảng thời gian giao nhau. -->
     <sql id="commonFilters">
         <if test="searchDeptNo != null and searchDeptNo != ''">
-            AND EXISTS (SELECT 1
-                          FROM HR_DEPARTMENT D
-                         WHERE D.DEPTNO = HR.DEPTNO
-                           AND D.ACTIVITY = 1
-                         START WITH D.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
-                       CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+            AND INSTR(',' || #{searchDeptNo, jdbcType=VARCHAR} || ',', ',' || HR.DEPTNO || ',') &gt; 0
         </if>
         <!-- Loại tài khoản admin (EMPID 1111*). -->
         AND NVL(HR.EMPID, ' ') NOT LIKE '1111%'

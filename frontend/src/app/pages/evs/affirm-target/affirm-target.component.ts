@@ -11,7 +11,6 @@ import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EvsCodeOption, EvsCommonService } from '../shared/evs-common.service';
@@ -25,6 +24,7 @@ import {
 } from './affirm-target.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 export interface AffirmTargetConfig {
   apiBase: 'affirmTarget1' | 'affirmTarget2';
   i18nPrefix: string;
@@ -60,7 +60,7 @@ interface SectionTotals {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './affirm-target.component.html',
   styleUrl: './affirm-target.component.scss',

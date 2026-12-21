@@ -15,7 +15,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -24,6 +23,9 @@ import { AttendanceExForBatchService, POST_FAMILY_PARENT_CODE, SyCodeOption } fr
 import { ArPersonalListService, AuthorizedDeptNode } from '../../ess/ar-personal-list/ar-personal-list.service';
 import { OTL_DOWNLOAD_TEMPLATE_URL, OverTimeLimitRow, OverTimeLimitService } from './over-time-limit.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Giá trị Có/Không đang chỉnh sửa trên từng dòng (OT_LIMIT_MONTH_{i} / OT_LIMIT_YEAR_{i} bản cũ). */
 interface EditState {
@@ -52,6 +54,7 @@ function currentMonthDate(): Date {
   selector: 'app-over-time-limit',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -67,7 +70,7 @@ function currentMonthDate(): Date {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './over-time-limit.component.html',
   styleUrl: './over-time-limit.component.scss',
@@ -101,11 +104,15 @@ export class OverTimeLimitComponent implements OnInit {
   protected readonly listLoading = signal(false);
   protected readonly saving = signal(false);
   protected readonly rows = signal<OverTimeLimitRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly editMap = signal<Map<string, EditState>>(new Map());
   protected readonly checkedIds = signal<Set<string>>(new Set());
 
   protected readonly allChecked = computed(() => {
-    const rows = this.rows();
+    const rows = this.filteredRows();
     return rows.length > 0 && rows.every((r) => this.checkedIds().has(r.otLimitNo ?? ''));
   });
   protected readonly indeterminate = computed(() => this.checkedIds().size > 0 && !this.allChecked());
@@ -244,7 +251,7 @@ export class OverTimeLimitComponent implements OnInit {
   }
 
   onAllChecked(checked: boolean): void {
-    this.checkedIds.set(checked ? new Set(this.rows().map((r) => r.otLimitNo ?? '').filter(Boolean)) : new Set());
+    this.checkedIds.set(checked ? new Set(this.filteredRows().map((r) => r.otLimitNo ?? '').filter(Boolean)) : new Set());
   }
 
   /** "Thực hiện tất cả" - gán giá trị đã chọn cho các dòng đang tick (bỏ qua ô để "Tất cả"). */

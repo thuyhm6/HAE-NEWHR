@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
@@ -19,6 +19,8 @@ import { OrgComposeService, OrgInfoRow, OrgResumeOption } from '../org-compose/o
 import { OrgBusinessRow, OrgBusinessService } from './org-business.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 type BusinessMode = 'NEW' | 'EDIT';
 
 interface BusinessForm {
@@ -42,6 +44,7 @@ const EMPTY_FORM: BusinessForm = { seq: null, codeNo: '', orderNo: 0, isDefault:
   selector: 'app-org-business',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -81,6 +84,10 @@ export class OrgBusinessComponent implements OnInit {
   protected readonly selectedDeptName = signal('');
 
   protected readonly businessList = signal<OrgBusinessRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredBusinessList = computed(() => quickFilterRows(this.businessList(), this.quickFilter()));
   protected readonly loadingList = signal(false);
   protected readonly selectedSeq = signal<string | null>(null);
 

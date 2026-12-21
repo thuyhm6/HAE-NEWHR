@@ -30,6 +30,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { HrmPendingCounts, NotificationService } from '../../core/services/notification.service';
 import { ShellNavigationService } from '../../shell/shell-navigation.service';
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../core/config/table-pagination.config';
+import { DeptLevelLegendComponent, deptLevelColor, deptLevelLabel } from '../../shared/dept-level-legend.component';
 import {
   EmpMonthlyStatsDto,
   EmpStatFlag,
@@ -40,6 +41,8 @@ import {
   HrmHomeSummary,
   HrmWidgetsService,
 } from './hrm-widgets.service';
+import { QuickFilterComponent } from '../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../shared/ess-list-utils';
 
 /** Cấu hình 1 biểu đồ apexcharts - đủ mọi input dùng trong template. */
 interface ChartCfg {
@@ -97,7 +100,6 @@ const C_AQUA = '#00b894';
 const GRID_COLOR = '#eef0f3';
 const AXIS_TEXT = '#666666';
 
-const DEPT_TOP_N = 10;
 const EMP_TYPE_TOP_N = 6;
 
 const AGE_ORDER: { code: string; key: string; label: string }[] = [
@@ -182,7 +184,7 @@ const MODULE_TILES: ModuleTile[] = [
   selector: 'app-hrm-home',
   standalone: true,
   imports: [
-    CommonModule,
+    QuickFilterComponent, CommonModule,
     FormsModule,
     NzCardModule,
     NzTableModule,
@@ -192,6 +194,7 @@ const MODULE_TILES: ModuleTile[] = [
     NzModalModule,
     NzSpinModule,
     NgApexchartsModule,
+    DeptLevelLegendComponent,
   ],
   templateUrl: './hrm-home.component.html',
   styleUrl: './hrm-home.component.scss',
@@ -350,8 +353,19 @@ export class HrmHomeComponent implements OnInit {
 
   // ===== Cơ cấu nhân sự =====
   protected readonly deptChart = computed<ChartCfg>(() => {
-    const rows = this.foldOther(this.analytics()?.deptHeadcount ?? [], DEPT_TOP_N);
-    return this.horizontalBar(rows, C_BLUE);
+    // Phòng ban cấp 1/2/3 theo thứ tự cây; số của cấp cha đã gồm cấp con nên không gộp "Khác" (sẽ cộng trùng).
+    const items = this.analytics()?.deptHeadcount ?? [];
+    const unknown = this.i18n.t('hrmh.common.unknown', 'Chưa cập nhật');
+    const base = this.horizontalBar(
+      items.map((r) => ({ label: deptLevelLabel(r.label || r.code || unknown, r.deptLevel), value: r.value ?? 0 })),
+      C_BLUE,
+    );
+    if (!items.length) return base;
+    return {
+      ...base,
+      plotOptions: { bar: { ...base.plotOptions.bar, distributed: true } },
+      colors: items.map((r) => deptLevelColor(r.deptLevel)),
+    };
   });
 
   protected readonly empTypeChart = computed<ChartCfg>(() => {
@@ -521,6 +535,8 @@ export class HrmHomeComponent implements OnInit {
   protected readonly personModalTitle = signal('');
   protected readonly personModalType = signal<EmpStatType>('TOTAL');
   protected readonly personList = signal<HrmHomePerson[]>([]);
+  protected readonly quickFilter = signal('');
+  protected readonly filteredPersonList = computed(() => quickFilterRows(this.personList(), this.quickFilter()));
   protected readonly personLoading = signal(false);
 
   async ngOnInit(): Promise<void> {
@@ -572,6 +588,7 @@ export class HrmHomeComponent implements OnInit {
     this.personModalTitle.set(`${this.i18n.t(row.key, row.label)} - ${this.i18n.t(col.key, col.label)}`);
     this.personModalType.set(type);
     this.personList.set([]);
+    this.quickFilter.set('');
     this.personModalVisible.set(true);
     this.personLoading.set(true);
     try {

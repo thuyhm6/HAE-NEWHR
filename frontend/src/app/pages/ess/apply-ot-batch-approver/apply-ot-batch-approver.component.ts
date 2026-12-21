@@ -14,8 +14,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -33,7 +31,7 @@ import { EssApplyResponse, essApplyErrorText } from '../../../shared/ess-apply-r
 import { AttBatchAffirmor, ApplyAttBatchApproverService } from '../apply-att-batch-approver/apply-att-batch-approver.service';
 import { ApplyOtBatchService, DOWNLOAD_TEMPLATE_URL } from '../apply-ot-batch/apply-ot-batch.service';
 import { AttendanceExForBatchService, AuthorizedDeptNode, ShiftOption } from '../attendance-ex-for-batch/attendance-ex-for-batch.service';
-import { CAR_ADDRESS_PARENT_CODE, EmployeeSearchResult, OT_TYPE_PARENT_CODE, SstOtApplyService, SyCodeOption } from '../sst-ot-apply/sst-ot-apply.service';
+import { CAR_ADDRESS_PARENT_CODE, OT_TYPE_PARENT_CODE, SstOtApplyService, SyCodeOption } from '../sst-ot-apply/sst-ot-apply.service';
 import {
   ApplyOtBatchApproverService,
   OtBatchApproverRow,
@@ -41,6 +39,10 @@ import {
   OtValidateInfo,
 } from './apply-ot-batch-approver.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 interface RowVm {
   rowKey: string;
@@ -175,6 +177,7 @@ function addDays(date: Date, days: number): Date {
   selector: 'app-apply-ot-batch-approver',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -190,8 +193,7 @@ function addDays(date: Date, days: number): Date {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTooltipModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './apply-ot-batch-approver.component.html',
   styleUrl: './apply-ot-batch-approver.component.scss',
@@ -246,16 +248,15 @@ export class ApplyOtBatchApproverComponent implements OnInit {
 
   // ── Dữ liệu bảng ──
   protected readonly rows = signal<RowVm[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly deleting = signal(false);
 
   // ── Popup tìm nhân viên (mã NV dòng mới) ──
-  protected readonly pickerVisible = signal(false);
-  protected readonly pickerResults = signal<EmployeeSearchResult[]>([]);
-  protected readonly pickerSearching = signal(false);
-  private pickerRowKey: string | null = null;
-  private pickerTimer: ReturnType<typeof setTimeout> | undefined;
 
   // ── Import Excel ──
   protected readonly importVisible = signal(false);
@@ -266,7 +267,7 @@ export class ApplyOtBatchApproverComponent implements OnInit {
   private readonly timeOptionsCache = new Map<string, string[]>();
   private loadToken = 0;
 
-  protected readonly selectableRows = computed(() => this.rows().filter((r) => !this.isRowDisabled(r)));
+  protected readonly selectableRows = computed(() => this.filteredRows().filter((r) => !this.isRowDisabled(r)));
   protected readonly allChecked = computed(() => {
     const list = this.selectableRows();
     return list.length > 0 && list.every((r) => r.checked);
@@ -527,11 +528,13 @@ export class ApplyOtBatchApproverComponent implements OnInit {
 
   // ── Toolbar ──────────────────────────────────────────────────────────────
   addRow(): void {
+    this.quickFilter.set(''); // bỏ lọc để dòng mới (còn trống) không bị ẩn
     this.rows.update((rows) => [this.newEmptyRow(), ...rows]);
   }
 
   toggleAll(checked: boolean): void {
-    this.rows.update((rows) => rows.map((r) => (this.isRowDisabled(r) ? r : { ...r, checked })));
+    const visible = new Set(this.filteredRows());
+    this.rows.update((rows) => rows.map((r) => (this.isRowDisabled(r) || !visible.has(r) ? r : { ...r, checked })));
   }
 
   toggleRow(rowKey: string, checked: boolean): void {
@@ -548,7 +551,8 @@ export class ApplyOtBatchApproverComponent implements OnInit {
 
   /** Tick "Đặt xe" cho tất cả dòng (batchChecked) */
   toggleAllUsecar(checked: boolean): void {
-    this.rows.update((rows) => rows.map((r) => (this.isRowDisabled(r) ? r : { ...r, usecarYn: checked, checked: true })));
+    const visible = new Set(this.filteredRows());
+    this.rows.update((rows) => rows.map((r) => (this.isRowDisabled(r) || !visible.has(r) ? r : { ...r, usecarYn: checked, checked: true })));
   }
 
   /** Chọn ngày ở thanh nhập nhanh -> loại tăng ca + giờ mặc định theo ca (getDefaultOtTimeSST) */
@@ -716,61 +720,11 @@ export class ApplyOtBatchApproverComponent implements OnInit {
   }
 
   // ── Mã nhân viên ở dòng mới (submitKeyClick_OtAffirm) ────────────────────
-  async onRowEmpEnter(rowKey: string, event: Event): Promise<void> {
-    event.preventDefault();
-    const keyword = (event.target as HTMLInputElement).value.trim();
-    if (!keyword) {
-      this.patchRow(rowKey, { personId: '', empId: '', localName: '', deptName: '' });
-      return;
-    }
-    try {
-      const results = await this.codeService.searchEmployees(keyword);
-      if (results.length === 1) {
-        await this.selectRowEmployee(rowKey, results[0]);
-      } else {
-        this.openPicker(rowKey, results);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
+  clearRowEmployee(rowKey: string): void {
+    this.patchRow(rowKey, { personId: '', empId: '', localName: '', deptName: '' });
   }
 
-  openPicker(rowKey: string, results: EmployeeSearchResult[]): void {
-    this.pickerRowKey = rowKey;
-    this.pickerResults.set(results);
-    this.pickerVisible.set(true);
-  }
-
-  closePicker(): void {
-    this.pickerVisible.set(false);
-    this.pickerRowKey = null;
-  }
-
-  onPickerSearch(keyword: string): void {
-    if (this.pickerTimer) clearTimeout(this.pickerTimer);
-    const kw = keyword.trim();
-    if (!kw) return;
-    this.pickerTimer = setTimeout(async () => {
-      this.pickerSearching.set(true);
-      try {
-        this.pickerResults.set(await this.codeService.searchEmployees(kw));
-      } catch {
-        this.pickerResults.set([]);
-      } finally {
-        this.pickerSearching.set(false);
-      }
-    }, 300);
-  }
-
-  async onPickerSelected(personId: string | null): Promise<void> {
-    const emp = this.pickerResults().find((e) => e.personId === personId);
-    const rowKey = this.pickerRowKey;
-    if (!emp || !rowKey) return;
-    this.closePicker();
-    await this.selectRowEmployee(rowKey, emp);
-  }
-
-  private async selectRowEmployee(rowKey: string, emp: EmployeeSearchResult): Promise<void> {
+  async selectRowEmployee(rowKey: string, emp: EmpSearchRow): Promise<void> {
     this.patchRowModified(rowKey, {
       personId: emp.personId ?? '',
       empId: emp.empId ?? '',

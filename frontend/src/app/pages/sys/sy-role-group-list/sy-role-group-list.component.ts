@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -16,6 +16,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { SyRoleGroupRow, SyRoleGroupListService, SyRoleOption } from './sy-role-group-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Danh sách Nhóm quyền (viewSyRolesGroupList) - xem ghi chú trong
  * sy-role-group-list.service.ts.
@@ -24,6 +26,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   selector: 'app-sy-role-group-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -51,6 +54,10 @@ export class SyRoleGroupListComponent implements OnInit {
 
   protected readonly searchKeyword = signal('');
   protected readonly rows = signal<SyRoleGroupRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
 
   protected readonly allRoles = signal<SyRoleOption[]>([]);

@@ -109,7 +109,6 @@ export interface HaeCard {
 export interface HaeCardFilter {
   keyword?: string;
   deptNos?: string;
-  sonFlag?: string;
   joinDateFrom?: string;
   joinDateTo?: string;
   leftDateFrom?: string;

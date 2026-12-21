@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -15,11 +15,13 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../../i18n/i18n.service';
-import { EmpSearchService, EmployeeSearchResult } from '../shared/emp-search.service';
 import { PunishmentRow, PunishmentSavePayload, PunishmentService } from './punishment.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../../shared/emp-search-input/emp-search-input.service';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 function toDateOrNull(value: string): Date | null {
   if (!value) return null;
   const d = new Date(value);
@@ -43,6 +45,7 @@ function toIsoDateOrUndefined(value: Date | null): string | undefined {
   selector: 'app-punishment',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -66,7 +69,6 @@ export class PunishmentComponent implements OnInit {
   protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
   private readonly service = inject(PunishmentService);
-  private readonly employeeService = inject(EmpSearchService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -77,12 +79,13 @@ export class PunishmentComponent implements OnInit {
   protected readonly listLoading = signal(false);
   protected readonly rows = signal<PunishmentRow[]>([]);
 
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+
   protected readonly modalVisible = signal(false);
   protected readonly modalIsEdit = signal(false);
   protected readonly saving = signal(false);
-
-  protected readonly employeeOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly employeeSearching = signal(false);
 
   protected readonly formPunishNo = signal<number | null>(null);
   protected readonly formPersonId = signal('');
@@ -165,7 +168,6 @@ export class PunishmentComponent implements OnInit {
     this.formPaycutEndDate.set(null);
     this.formPersonnelCardInquiry.set('N');
     this.formRemarks.set('');
-    this.employeeOptions.set([]);
   }
 
   openAddModal(): void {
@@ -204,29 +206,9 @@ export class PunishmentComponent implements OnInit {
     this.modalVisible.set(false);
   }
 
-  async onEmployeeSearch(keyword: string): Promise<void> {
-    const kw = (keyword || '').trim();
-    if (!kw) {
-      this.employeeOptions.set([]);
-      return;
-    }
-    this.employeeSearching.set(true);
-    try {
-      this.employeeOptions.set(await this.employeeService.searchEmployees(kw));
-    } catch {
-      this.employeeOptions.set([]);
-    } finally {
-      this.employeeSearching.set(false);
-    }
-  }
-
-  onEmployeeSelected(personId: string | null): void {
-    this.formPersonId.set(personId ?? '');
-    const found = this.employeeOptions().find((e) => e.personId === personId);
-    if (found) {
-      this.formEmpLabel.set(`${found.empId} - ${found.localName}`);
-      this.formDeptName.set(found.deptName ?? '');
-    }
+  onEmployeeSelected(emp: EmpSearchRow | null): void {
+    this.formPersonId.set(emp?.personId ?? '');
+    this.formEmpLabel.set(emp ? `${emp.empId} - ${emp.localName}` : null);
   }
 
   async saveRecord(): Promise<void> {

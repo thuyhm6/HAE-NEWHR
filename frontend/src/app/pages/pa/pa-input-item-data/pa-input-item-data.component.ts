@@ -12,14 +12,12 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { TabService } from '../../../shell/tab.service';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
-import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import {
   ActionResponse,
   DistinctOption,
@@ -30,6 +28,11 @@ import {
   PaParamItemOption,
   SyCodeOption,
 } from './pa-input-item-data.service';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** DISTINCT_FIELD của hạng mục nhập theo nhân viên (PA_PARAM_DATA). */
 const DISTINCT_PERSON = 'PERSON_ID';
@@ -99,6 +102,7 @@ function toYearMonth(d: Date | null): string {
   selector: 'app-pa-input-item-data',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -109,7 +113,8 @@ function toYearMonth(d: Date | null): string {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
+    EmpSearchInputComponent,
   ],
   templateUrl: './pa-input-item-data.component.html',
   styleUrl: './pa-input-item-data.component.scss',
@@ -121,7 +126,6 @@ export class PaInputItemDataComponent implements OnInit {
 
   private readonly service = inject(PaInputItemDataService);
   private readonly deptService = inject(EvsAffirmorSetupService);
-  private readonly empService = inject(EmpSearchService);
   private readonly route = inject(ActivatedRoute);
   private readonly tabs = inject(TabService);
   private readonly message = inject(NzMessageService);
@@ -172,13 +176,19 @@ export class PaInputItemDataComponent implements OnInit {
 
   // ── Bảng dữ liệu (phải) ──────────────────────────────────────────────────
   protected readonly rows = signal<PaInputItemDataEditRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
   protected readonly checkedIds = signal<Set<number>>(new Set());
-  protected readonly allChecked = computed(() => this.rows().length > 0 && this.checkedIds().size === this.rows().length);
+  protected readonly allChecked = computed(
+    () => this.filteredRows().length > 0 && this.filteredRows().every((r) => r.paramDataNo != null && this.checkedIds().has(r.paramDataNo)),
+  );
   protected readonly indeterminate = computed(() => this.checkedIds().size > 0 && !this.allChecked());
 
   // ── Popup thêm mới ───────────────────────────────────────────────────────
@@ -187,8 +197,6 @@ export class PaInputItemDataComponent implements OnInit {
   protected readonly addEmpKeyword = signal('');
   protected readonly addPersonId = signal('');
   protected readonly addEmpInfo = signal('');
-  protected readonly addEmpOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly addEmpPickerVisible = signal(false);
   protected readonly addField1 = signal<string | null>(null);
   protected readonly addField2 = signal<string | null>(null);
   protected readonly field1Options = signal<DistinctOption[]>([]);
@@ -323,13 +331,13 @@ export class PaInputItemDataComponent implements OnInit {
   }
 
   checkAll(checked: boolean): void {
-    this.checkedIds.set(checked ? new Set(this.rows().map((r) => r.paramDataNo!).filter((v) => v != null)) : new Set());
+    this.checkedIds.set(checked ? new Set(this.filteredRows().map((r) => r.paramDataNo!).filter((v) => v != null)) : new Set());
   }
 
   /** "Chọn ngược" - đảo trạng thái tick của các dòng trên trang. */
   invertChecked(): void {
     const cur = this.checkedIds();
-    this.checkedIds.set(new Set(this.rows().map((r) => r.paramDataNo!).filter((v) => v != null && !cur.has(v))));
+    this.checkedIds.set(new Set(this.filteredRows().map((r) => r.paramDataNo!).filter((v) => v != null && !cur.has(v))));
   }
 
   /** Sửa ô trên bảng -> tự tick dòng (giống onChange ở JSP cũ). */
@@ -468,35 +476,10 @@ export class PaInputItemDataComponent implements OnInit {
     this.addVisible.set(true);
   }
 
-  /** Tra cứu nhân viên theo mã/tên - thay cho popup viewEmpForPopList dự án cũ. */
-  async lookupEmployee(): Promise<void> {
-    const kw = this.addEmpKeyword().trim();
-    if (!kw) {
-      this.message.warning(this.i18n.t('pa.inputItemData.personIdRequired', 'Vui lòng nhập mã nhân viên!'));
-      return;
-    }
-    try {
-      const list = await this.empService.searchEmployees(kw);
-      if (!list.length) {
-        this.addPersonId.set('');
-        this.addEmpInfo.set('');
-        this.message.warning(this.i18n.t('esscal.msg.empNotFound', 'Không tìm thấy thông tin nhân viên.'));
-      } else if (list.length === 1) {
-        this.pickEmployee(list[0]);
-      } else {
-        this.addEmpOptions.set(list);
-        this.addEmpPickerVisible.set(true);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
-  }
-
-  pickEmployee(emp: EmployeeSearchResult): void {
-    this.addEmpPickerVisible.set(false);
-    this.addPersonId.set(emp.personId ?? '');
-    this.addEmpKeyword.set(emp.empId ?? '');
-    this.addEmpInfo.set([emp.empId, emp.localName, emp.deptName].filter(Boolean).join(' - '));
+  pickEmployee(emp: EmpSearchRow | null): void {
+    this.addPersonId.set(emp?.personId ?? '');
+    this.addEmpKeyword.set(emp?.empId ?? '');
+    this.addEmpInfo.set(emp ? [emp.empId, emp.localName, emp.deptName].filter(Boolean).join(' - ') : '');
   }
 
   async submitAdd(): Promise<void> {

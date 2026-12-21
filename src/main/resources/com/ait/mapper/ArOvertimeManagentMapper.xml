@@ -113,6 +113,19 @@
         <result column="SPECIAL_YN" property="specialYn" />
         <result column="OFFSET_YN" property="offsetYn" />
         <result column="DEDUCT_YN" property="deductYn" />
+        <result column="USECAR_YN" property="usecarYn" />
+        <result column="CAR_ADDRESS" property="carAddress" />
+        <result column="CAR_ADDRESS_NAME" property="carAddressName" />
+        <result column="CAR_ADDRESS_DETAIL" property="carAddressDetail" />
+        <result column="CAR_ADDRESS_DETAIL_NAME" property="carAddressDetailName" />
+        <result column="AFFIRMOR_ID_1" property="affirmorId1" />
+        <result column="AFFIRMOR_NAME_1" property="affirmorName1" />
+        <result column="AFFIRMOR_ID_2" property="affirmorId2" />
+        <result column="AFFIRMOR_NAME_2" property="affirmorName2" />
+        <result column="AFFIRMOR_ID_3" property="affirmorId3" />
+        <result column="AFFIRMOR_NAME_3" property="affirmorName3" />
+        <result column="AFFIRMOR_ID_4" property="affirmorId4" />
+        <result column="AFFIRMOR_NAME_4" property="affirmorName4" />
     </resultMap>
 
     <resultMap id="ApprovalInfoResultMap" type="com.ait.sy.syAffirm.dto.SyAffirmEmailDto">
@@ -198,14 +211,7 @@
                 )
             </if>
             <if test="deptNo != null and deptNo != ''">
-                AND EXISTS (
-                    SELECT 1
-                      FROM HR_DEPARTMENT D
-                     WHERE D.DEPTNO = E.DEPTNO
-                       AND D.ACTIVITY = 1
-                     START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-                    CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
-                )
+                AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || E.DEPTNO || ',') &gt; 0
             </if>
             <!-- Bản cũ so tên ca với mã SY_CODE 400223 (không bao giờ khớp) - ở đây lọc theo mã ca của nhân viên. -->
             <if test="shiftNo != null and shiftNo != ''">
@@ -831,7 +837,25 @@
             ESS.ADJUST_YN,
             ESS.SPECIAL_YN,
             ESS.OFFSET_YN,
-            ESS.DEDUCT_YN
+            ESS.DEDUCT_YN,
+            <!-- Port select "getOtTempList" (sqlInfoApply.xml) dự án cũ: xe, điểm đưa đón, người duyệt. -->
+            TO_CHAR(ESS.USECAR_YN) AS USECAR_YN,
+            ESS.CAR_ADDRESS,
+            GET_GLOBAL_NAME(ESS.CAR_ADDRESS, #{lang, jdbcType=VARCHAR}) AS CAR_ADDRESS_NAME,
+            ESS.CAR_ADDRESS_DETAIL,
+            GET_GLOBAL_NAME(ESS.CAR_ADDRESS_DETAIL, #{lang, jdbcType=VARCHAR}) AS CAR_ADDRESS_DETAIL_NAME,
+            ESS.AFFIRMOR_ID_1,
+            NVL((SELECT A1.LOCAL_NAME FROM HR_EMPLOYEE A1 WHERE A1.EMPID = ESS.AFFIRMOR_ID_1 AND A1.CPNY_ID = ESS.CPNY_ID AND ROWNUM = 1),
+                GET_EMP_LOCAL_NAME(ESS.AFFIRMOR_ID_1, ESS.CPNY_ID)) AS AFFIRMOR_NAME_1,
+            ESS.AFFIRMOR_ID_2,
+            NVL((SELECT A2.LOCAL_NAME FROM HR_EMPLOYEE A2 WHERE A2.EMPID = ESS.AFFIRMOR_ID_2 AND A2.CPNY_ID = ESS.CPNY_ID AND ROWNUM = 1),
+                GET_EMP_LOCAL_NAME(ESS.AFFIRMOR_ID_2, ESS.CPNY_ID)) AS AFFIRMOR_NAME_2,
+            ESS.AFFIRMOR_ID_3,
+            NVL((SELECT A3.LOCAL_NAME FROM HR_EMPLOYEE A3 WHERE A3.EMPID = ESS.AFFIRMOR_ID_3 AND A3.CPNY_ID = ESS.CPNY_ID AND ROWNUM = 1),
+                GET_EMP_LOCAL_NAME(ESS.AFFIRMOR_ID_3, ESS.CPNY_ID)) AS AFFIRMOR_NAME_3,
+            ESS.AFFIRMOR_ID_4,
+            NVL((SELECT A4.LOCAL_NAME FROM HR_EMPLOYEE A4 WHERE A4.EMPID = ESS.AFFIRMOR_ID_4 AND A4.CPNY_ID = ESS.CPNY_ID AND ROWNUM = 1),
+                GET_EMP_LOCAL_NAME(ESS.AFFIRMOR_ID_4, ESS.CPNY_ID)) AS AFFIRMOR_NAME_4
         FROM ESS_OT_APPLY_TB_EXCEL_TEMP ESS
         LEFT JOIN HR_EMPLOYEE HE
             ON ESS.EMPID = HE.EMPID

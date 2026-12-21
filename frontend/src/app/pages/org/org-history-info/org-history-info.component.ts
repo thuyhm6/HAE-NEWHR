@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -15,6 +15,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { OrgChangeProcessService, OrgDeptInfo, OrgEmpInfo } from '../org-change-process.service';
 import { OrgDeptTreePanelComponent } from '../org-dept-tree-panel/org-dept-tree-panel.component';
 import { exportRowsToXlsx } from '../org-table-export.util';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Tổ chức lịch sử (/org/orgManage/viewHistoryOrgInfo) - port viewHistoryOrgInfo.jsp + viewHistoryOrgTreeInfo.jsp
@@ -29,6 +31,7 @@ import { exportRowsToXlsx } from '../org-table-export.util';
   selector: 'app-org-history-info',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -61,7 +64,12 @@ export class OrgHistoryInfoComponent implements OnInit {
 
   protected readonly deptInfos = signal<OrgDeptInfo[]>([]);
   protected readonly employees = signal<OrgEmpInfo[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredEmployees = computed(() => quickFilterRows(this.employees(), this.quickFilter()));
   protected readonly deptList = signal<OrgDeptInfo[]>([]);
+  protected readonly filteredDeptList = computed(() => quickFilterRows(this.deptList(), this.quickFilter()));
   protected readonly loadingDetail = signal(false);
   private requestId = 0;
 

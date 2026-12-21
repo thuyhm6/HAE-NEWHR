@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -17,6 +17,8 @@ import { SyLanguageNamesComponent } from '../../../shared/sy-language-names/sy-l
 import { SyLanguageName, SyLanguageNamesService } from '../../../shared/sy-language-names/sy-language-names.service';
 import { AttendanceExForBatchService, SyCodeOption } from '../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { AR_ITEM_GROUP_PARENT_CODE, ArItemRow, ArItemService } from './ar-item.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Hạng mục chấm công - port từ ar/attendanceSettings/viewItem.jsp, addItemView.jsp,
@@ -30,6 +32,7 @@ import { AR_ITEM_GROUP_PARENT_CODE, ArItemRow, ArItemService } from './ar-item.s
   selector: 'app-ar-item',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -59,6 +62,10 @@ export class ArItemComponent implements OnInit {
   protected readonly itemName = signal('');
   protected readonly loading = signal(false);
   protected readonly rows = signal<ArItemRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedNo = signal<string | null>(null);
   protected readonly groupOptions = signal<SyCodeOption[]>([]);
 

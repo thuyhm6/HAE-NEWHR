@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
@@ -20,6 +20,8 @@ import { RecruitCodeService, SyCodeOption } from '../shared/recruit-code.service
 import { RblRegister, RblRow, RecruitBatchListService } from './recruit-batch-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 /**
  * Bug thật đã sửa (có ở bản gốc, không phải do migrate): HTML gốc
  * `rbl_editJoinType` dùng `data-parent-code="400001"` cho dropdown "Loại
@@ -44,6 +46,23 @@ const NATIONALITY_PARENT = '870';
 const NATION_PARENT = '210942';
 const MARITAL_STATUS_PARENT = '1709';
 const DEGREE_PARENT = '13769';
+// Trường HAE bổ sung – mã cha theo addRecruitBatchInfo (sqlRecruitManage.xml) dự án cũ
+const PAY_STEP_PARENT = '14016325';
+const GRADUATION_ACHIEVEMENT_PARENT = '14014324';
+const LANGUAGE_ABILITY_PARENT = '14015514';
+const WORK_SHIFT_PARENT = '400216';
+const WORK_AS_PARENT = '14015313';
+
+/** Các trường HAE bổ sung trong modal sửa (gom vào 1 signal object cho gọn). */
+type RblExtraKey =
+  | 'promotionDate' | 'testNot' | 'payStepNo' | 'startDate' | 'institutionNameEng' | 'subjectNameEng'
+  | 'graduationAchievement' | 'averageScore' | 'languageAbility' | 'email' | 'singId' | 'workShift'
+  | 'workAs' | 'profileNumber';
+const RBL_EXTRA_KEYS: RblExtraKey[] = [
+  'promotionDate', 'testNot', 'payStepNo', 'startDate', 'institutionNameEng', 'subjectNameEng',
+  'graduationAchievement', 'averageScore', 'languageAbility', 'email', 'singId', 'workShift',
+  'workAs', 'profileNumber',
+];
 const TEMPLATE_DOWNLOAD_URL = '/sy/excel/api/downloadTemplate?templateName=NewEmp_add_Template';
 
 /**
@@ -56,6 +75,7 @@ const TEMPLATE_DOWNLOAD_URL = '/sy/excel/api/downloadTemplate?templateName=NewEm
   selector: 'app-recruit-batch-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -86,6 +106,10 @@ export class RecruitBatchListComponent implements OnInit {
   protected readonly selectedRegisterSeq = signal<string | null>(null);
 
   protected readonly rows = signal<RblRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(50);
@@ -107,6 +131,11 @@ export class RecruitBatchListComponent implements OnInit {
   protected readonly nationOptions = signal<SyCodeOption[]>([]);
   protected readonly maritalStatusOptions = signal<SyCodeOption[]>([]);
   protected readonly degreeOptions = signal<SyCodeOption[]>([]);
+  protected readonly payStepOptions = signal<SyCodeOption[]>([]);
+  protected readonly graduationAchievementOptions = signal<SyCodeOption[]>([]);
+  protected readonly languageAbilityOptions = signal<SyCodeOption[]>([]);
+  protected readonly workShiftOptions = signal<SyCodeOption[]>([]);
+  protected readonly workAsOptions = signal<SyCodeOption[]>([]);
 
   // ── Modal: Đăng ký ngày ──
   protected readonly registerModalVisible = signal(false);
@@ -150,6 +179,7 @@ export class RecruitBatchListComponent implements OnInit {
   protected readonly formEditTelephone = signal('');
   protected readonly formEditAddressContent = signal('');
   protected readonly formEditRegPlace = signal('');
+  protected readonly formEditExtra = signal<Partial<Record<RblExtraKey, string | null>>>({});
 
   // ── Modal: Chèn file (Import Excel) ──
   protected readonly importModalVisible = signal(false);
@@ -195,6 +225,18 @@ export class RecruitBatchListComponent implements OnInit {
       this.nationOptions.set(nationList);
       this.maritalStatusOptions.set(maritalList);
       this.degreeOptions.set(degreeList);
+      const [payStepList, gradList, langList, workShiftList, workAsList] = await Promise.all([
+        this.codeService.getCodeList(PAY_STEP_PARENT),
+        this.codeService.getCodeList(GRADUATION_ACHIEVEMENT_PARENT),
+        this.codeService.getCodeList(LANGUAGE_ABILITY_PARENT),
+        this.codeService.getCodeList(WORK_SHIFT_PARENT),
+        this.codeService.getCodeList(WORK_AS_PARENT),
+      ]);
+      this.payStepOptions.set(payStepList);
+      this.graduationAchievementOptions.set(gradList);
+      this.languageAbilityOptions.set(langList);
+      this.workShiftOptions.set(workShiftList);
+      this.workAsOptions.set(workAsList);
     } catch {
       // im lặng bỏ qua - danh sách tùy chọn trống không chặn chức năng chính
     }
@@ -274,7 +316,7 @@ export class RecruitBatchListComponent implements OnInit {
   }
 
   toggleSelectAll(checked: boolean): void {
-    const eligible = this.rows().filter((r) => r.activity !== '1').map((r) => r.seq!).filter(Boolean);
+    const eligible = this.filteredRows().filter((r) => r.activity !== '1').map((r) => r.seq!).filter(Boolean);
     this.selectedSeqs.set(checked ? new Set(eligible) : new Set());
   }
 
@@ -435,6 +477,20 @@ export class RecruitBatchListComponent implements OnInit {
         this.i18n.t('rbl.col.telephone', 'Điện thoại'),
         this.i18n.t('recruit.list.field.addressContent', 'Địa chỉ'),
         this.i18n.t('rbl.col.regPlace', 'Hộ khẩu'),
+        this.i18n.t('hcv.card.promotionDate', 'Ngày thăng chức'),
+        this.i18n.t('rbl.col.testNot', 'Hưởng full lương'),
+        this.i18n.t('hmci.col.payStep', 'Bậc lương'),
+        this.i18n.t('essEmp.enrollDate', 'Ngày nhập học'),
+        this.i18n.t('rbl.col.institutionNameEng', 'Tên trường (tiếng Anh)'),
+        this.i18n.t('rbl.col.subjectNameEng', 'Chuyên ngành (tiếng Anh)'),
+        this.i18n.t('rbl.col.graduationAchievement', 'Xếp loại tốt nghiệp'),
+        this.i18n.t('rbl.col.averageScore', 'Điểm trung bình'),
+        this.i18n.t('rbl.col.languageAbility', 'Ngoại ngữ'),
+        this.i18n.t('hmci.col.email', 'Email công ty'),
+        this.i18n.t('rbl.col.singId', 'EagleM ID'),
+        this.i18n.t('common.shift', 'Ca làm việc'),
+        this.i18n.t('contractInfo.field.workPos', 'Vị trí làm việc'),
+        this.i18n.t('rbl.col.profileNumber', 'Số hồ sơ'),
       ];
       const data = allRows.map((r, idx) => [
         idx + 1,
@@ -469,6 +525,20 @@ export class RecruitBatchListComponent implements OnInit {
         r.telephone ?? '',
         r.addressContent ?? '',
         r.regPlace ?? '',
+        r.promotionDate ?? '',
+        r.testNot ?? '',
+        r.payStepName ?? '',
+        r.startDate ?? '',
+        r.institutionNameEng ?? '',
+        r.subjectNameEng ?? '',
+        r.graduationAchievementName ?? '',
+        r.averageScore ?? '',
+        r.languageAbilityName ?? '',
+        r.email ?? '',
+        r.singId ?? '',
+        r.workShiftName ?? '',
+        r.workAsName ?? '',
+        r.profileNumber ?? '',
       ]);
       const worksheet = XLSX.utils.aoa_to_sheet([header, ...data]);
       const workbook = XLSX.utils.book_new();
@@ -501,6 +571,9 @@ export class RecruitBatchListComponent implements OnInit {
     this.formEditTelephone.set(row.telephone ?? '');
     this.formEditAddressContent.set(row.addressContent ?? '');
     this.formEditRegPlace.set(row.regPlace ?? '');
+    const extra: Partial<Record<RblExtraKey, string | null>> = {};
+    for (const k of RBL_EXTRA_KEYS) extra[k] = row[k] ?? null;
+    this.formEditExtra.set(extra);
 
     this.formEditJoinType.set(row.joinType ?? null);
     this.joinDetailTypeOptions.set(await this.codeService.getCodeList(row.joinType || JOIN_DETAIL_TYPE_FALLBACK_PARENT));
@@ -536,6 +609,25 @@ export class RecruitBatchListComponent implements OnInit {
     this.formEditPostFamily.set(value);
     this.formEditPostGradeNo.set(null);
     this.postGradeOptions.set(await this.codeService.getCodeList(value || DEFAULT_POST_GRADE_PARENT));
+  }
+
+  protected extraValue(key: RblExtraKey): string | null {
+    return this.formEditExtra()[key] ?? null;
+  }
+
+  protected setExtra(key: RblExtraKey, value: string | null): void {
+    this.formEditExtra.update((cur) => ({ ...cur, [key]: value }));
+  }
+
+  /** Trường HAE bổ sung gửi lên khi lưu: chuỗi rỗng -> undefined (giống các trường khác). */
+  private extraPayload(): Partial<Record<RblExtraKey, string>> {
+    const out: Partial<Record<RblExtraKey, string>> = {};
+    const cur = this.formEditExtra();
+    for (const k of RBL_EXTRA_KEYS) {
+      const v = (cur[k] ?? '').toString().trim();
+      if (v) out[k] = v;
+    }
+    return out;
   }
 
   async saveEditModal(): Promise<void> {
@@ -575,6 +667,7 @@ export class RecruitBatchListComponent implements OnInit {
         telephone: this.formEditTelephone().trim() || undefined,
         addressContent: this.formEditAddressContent().trim() || undefined,
         regPlace: this.formEditRegPlace().trim() || undefined,
+        ...this.extraPayload(),
       });
       if (res.success) {
         this.editModalVisible.set(false);

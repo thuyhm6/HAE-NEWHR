@@ -42,6 +42,7 @@
           <span nz-icon nzType="upload"></span> {{ i18n.t('rbl.btn.insertFile', 'Chèn file') }}
         </button>
       }
+      <app-quick-filter inputId="rbl-quick-filter" [(value)]="quickFilter" currentPageOnly />
     </div>
   </div>
 
@@ -49,7 +50,7 @@
 
   <nz-table
     id="rbl-data-table"
-    [nzData]="rows()"
+    [nzData]="filteredRows()"
     [nzLoading]="listLoading()"
     [nzFrontPagination]="false"
     [nzTotal]="total()"
@@ -58,7 +59,7 @@
     [nzShowSizeChanger]="true"
     [nzPageSizeOptions]="pageSizeOptions"
     (nzQueryParams)="onQueryParamsChange($event)"
-    [nzScroll]="{ x: '3200px', y: 'calc(100vh - 320px)' }"
+    [nzScroll]="{ x: '5100px', y: 'calc(100vh - 320px)' }"
     nzSize="small"
   >
     <thead>
@@ -101,10 +102,25 @@
         <th nzWidth="110px">{{ i18n.t('rbl.col.telephone', 'Điện thoại') }}</th>
         <th nzWidth="200px">{{ i18n.t('recruit.list.field.addressContent', 'Địa chỉ') }}</th>
         <th nzWidth="150px">{{ i18n.t('rbl.col.regPlace', 'Hộ khẩu') }}</th>
+        <!-- Trường HAE bổ sung: port viewRecruitBatchList.jsp (HAE) dự án cũ -->
+        <th nzWidth="120px">{{ i18n.t('hcv.card.promotionDate', 'Ngày thăng chức') }}</th>
+        <th nzWidth="110px">{{ i18n.t('rbl.col.testNot', 'Hưởng full lương') }}</th>
+        <th nzWidth="120px">{{ i18n.t('hmci.col.payStep', 'Bậc lương') }}</th>
+        <th nzWidth="110px">{{ i18n.t('essEmp.enrollDate', 'Ngày nhập học') }}</th>
+        <th nzWidth="200px">{{ i18n.t('rbl.col.institutionNameEng', 'Tên trường (tiếng Anh)') }}</th>
+        <th nzWidth="160px">{{ i18n.t('rbl.col.subjectNameEng', 'Chuyên ngành (tiếng Anh)') }}</th>
+        <th nzWidth="140px">{{ i18n.t('rbl.col.graduationAchievement', 'Xếp loại tốt nghiệp') }}</th>
+        <th nzWidth="100px">{{ i18n.t('rbl.col.averageScore', 'Điểm trung bình') }}</th>
+        <th nzWidth="130px">{{ i18n.t('rbl.col.languageAbility', 'Ngoại ngữ') }}</th>
+        <th nzWidth="180px">{{ i18n.t('hmci.col.email', 'Email công ty') }}</th>
+        <th nzWidth="110px">{{ i18n.t('rbl.col.singId', 'EagleM ID') }}</th>
+        <th nzWidth="130px">{{ i18n.t('common.shift', 'Ca làm việc') }}</th>
+        <th nzWidth="140px">{{ i18n.t('contractInfo.field.workPos', 'Vị trí làm việc') }}</th>
+        <th nzWidth="110px">{{ i18n.t('rbl.col.profileNumber', 'Số hồ sơ') }}</th>
       </tr>
     </thead>
     <tbody>
-      @for (row of rows(); track row.seq; let idx = $index) {
+      @for (row of filteredRows(); track row.seq; let idx = $index) {
         <tr (click)="openEditModal(row)" class="rbl-data-row">
           <td nzLeft class="rbl-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
           <td nzLeft class="rbl-col-center">
@@ -150,10 +166,24 @@
           <td>{{ row.telephone }}</td>
           <td>{{ row.addressContent }}</td>
           <td>{{ row.regPlace }}</td>
+          <td>{{ row.promotionDate }}</td>
+          <td class="rbl-col-center">{{ row.testNot }}</td>
+          <td>{{ row.payStepName || row.payStepNo }}</td>
+          <td>{{ row.startDate }}</td>
+          <td>{{ row.institutionNameEng }}</td>
+          <td>{{ row.subjectNameEng }}</td>
+          <td>{{ row.graduationAchievementName || row.graduationAchievement }}</td>
+          <td>{{ row.averageScore }}</td>
+          <td>{{ row.languageAbilityName || row.languageAbility }}</td>
+          <td>{{ row.email }}</td>
+          <td>{{ row.singId }}</td>
+          <td>{{ row.workShiftName || row.workShift }}</td>
+          <td>{{ row.workAsName || row.workAs }}</td>
+          <td>{{ row.profileNumber }}</td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="33" class="rbl-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
+          <td colspan="48" class="rbl-col-center">{{ i18n.t('common.noData', 'Không có dữ liệu') }}</td>
         </tr>
       }
     </tbody>
@@ -327,7 +357,7 @@
         </div>
         <div nz-col [nzSpan]="6">
           <label class="rbl-field-label">{{ i18n.t('rbl.modal.edit.endDate', 'Ngày tốt nghiệp') }}</label>
-          <input nz-input nzSize="small" [ngModel]="formEditEndDate()" (ngModelChange)="formEditEndDate.set($event)" placeholder="YYYY/MM/DD" [disabled]="editReadOnly()" />
+          <input nz-input nzSize="small" [ngModel]="formEditEndDate()" (ngModelChange)="formEditEndDate.set($event)" placeholder="MM/YYYY" [disabled]="editReadOnly()" />
         </div>
         <div nz-col [nzSpan]="6">
           <label class="rbl-field-label">{{ i18n.t('rbl.modal.edit.institutionName', 'Tên trường') }}</label>
@@ -360,6 +390,80 @@
         <div nz-col [nzSpan]="12">
           <label class="rbl-field-label">{{ i18n.t('rbl.modal.edit.regPlace', 'Hộ khẩu thường trú') }}</label>
           <input nz-input nzSize="small" [ngModel]="formEditRegPlace()" (ngModelChange)="formEditRegPlace.set($event)" [disabled]="editReadOnly()" />
+        </div>
+      </div>
+
+      <!-- Trường HAE bổ sung: port addRecruitBatchInfo (sqlRecruitManage.xml) dự án cũ -->
+      <div class="rbl-section-title">{{ i18n.t('rbl.modal.edit.section.extra', 'Thông tin bổ sung') }}</div>
+      <div nz-row [nzGutter]="12">
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('hcv.card.promotionDate', 'Ngày thăng chức') }}</label>
+          <input nz-input nzSize="small" [ngModel]="extraValue('promotionDate')" (ngModelChange)="setExtra('promotionDate', $event)" placeholder="YYYY/MM/DD" [disabled]="editReadOnly()" />
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('rbl.col.testNot', 'Hưởng full lương') }}</label>
+          <nz-select nzSize="small" [ngModel]="extraValue('testNot')" (ngModelChange)="setExtra('testNot', $event)" style="width:100%" nzAllowClear [nzDisabled]="editReadOnly()">
+            <nz-option nzValue="Y" nzLabel="Y"></nz-option>
+            <nz-option nzValue="N" nzLabel="N"></nz-option>
+          </nz-select>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('hmci.col.payStep', 'Bậc lương') }}</label>
+          <nz-select nzSize="small" [ngModel]="extraValue('payStepNo')" (ngModelChange)="setExtra('payStepNo', $event)" style="width:100%" nzAllowClear nzShowSearch [nzDisabled]="editReadOnly()">
+            @for (opt of payStepOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+          </nz-select>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('rbl.col.profileNumber', 'Số hồ sơ') }}</label>
+          <input nz-input nzSize="small" [ngModel]="extraValue('profileNumber')" (ngModelChange)="setExtra('profileNumber', $event)" [disabled]="editReadOnly()" />
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('common.shift', 'Ca làm việc') }}</label>
+          <nz-select nzSize="small" [ngModel]="extraValue('workShift')" (ngModelChange)="setExtra('workShift', $event)" style="width:100%" nzAllowClear [nzDisabled]="editReadOnly()">
+            @for (opt of workShiftOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+          </nz-select>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('contractInfo.field.workPos', 'Vị trí làm việc') }}</label>
+          <nz-select nzSize="small" [ngModel]="extraValue('workAs')" (ngModelChange)="setExtra('workAs', $event)" style="width:100%" nzAllowClear [nzDisabled]="editReadOnly()">
+            @for (opt of workAsOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+          </nz-select>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('hmci.col.email', 'Email công ty') }}</label>
+          <input nz-input nzSize="small" [ngModel]="extraValue('email')" (ngModelChange)="setExtra('email', $event)" [disabled]="editReadOnly()" />
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('rbl.col.singId', 'EagleM ID') }}</label>
+          <input nz-input nzSize="small" [ngModel]="extraValue('singId')" (ngModelChange)="setExtra('singId', $event)" [disabled]="editReadOnly()" />
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('essEmp.enrollDate', 'Ngày nhập học') }}</label>
+          <input nz-input nzSize="small" [ngModel]="extraValue('startDate')" (ngModelChange)="setExtra('startDate', $event)" placeholder="MM/YYYY" [disabled]="editReadOnly()" />
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('rbl.col.graduationAchievement', 'Xếp loại tốt nghiệp') }}</label>
+          <nz-select nzSize="small" [ngModel]="extraValue('graduationAchievement')" (ngModelChange)="setExtra('graduationAchievement', $event)" style="width:100%" nzAllowClear [nzDisabled]="editReadOnly()">
+            @for (opt of graduationAchievementOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+          </nz-select>
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('rbl.col.averageScore', 'Điểm trung bình') }}</label>
+          <input nz-input nzSize="small" [ngModel]="extraValue('averageScore')" (ngModelChange)="setExtra('averageScore', $event)" [disabled]="editReadOnly()" />
+        </div>
+        <div nz-col [nzSpan]="6">
+          <label class="rbl-field-label">{{ i18n.t('rbl.col.languageAbility', 'Ngoại ngữ') }}</label>
+          <nz-select nzSize="small" [ngModel]="extraValue('languageAbility')" (ngModelChange)="setExtra('languageAbility', $event)" style="width:100%" nzAllowClear [nzDisabled]="editReadOnly()">
+            @for (opt of languageAbilityOptions(); track opt.codeNo) { <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option> }
+          </nz-select>
+        </div>
+        <div nz-col [nzSpan]="12">
+          <label class="rbl-field-label">{{ i18n.t('rbl.col.institutionNameEng', 'Tên trường (tiếng Anh)') }}</label>
+          <input nz-input nzSize="small" [ngModel]="extraValue('institutionNameEng')" (ngModelChange)="setExtra('institutionNameEng', $event)" [disabled]="editReadOnly()" />
+        </div>
+        <div nz-col [nzSpan]="12">
+          <label class="rbl-field-label">{{ i18n.t('rbl.col.subjectNameEng', 'Chuyên ngành (tiếng Anh)') }}</label>
+          <input nz-input nzSize="small" [ngModel]="extraValue('subjectNameEng')" (ngModelChange)="setExtra('subjectNameEng', $event)" [disabled]="editReadOnly()" />
         </div>
       </div>
     </div>

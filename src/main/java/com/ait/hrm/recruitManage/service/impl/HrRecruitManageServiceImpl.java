@@ -371,17 +371,21 @@ public class HrRecruitManageServiceImpl implements HrRecruitManageService {
                     HrExpInsideBatchDto dto = new HrExpInsideBatchDto();
                     dto.setRegisterSeq(registerSeq);
                     dto.setEmpId(empId);
+                    // Layout 22 cột A..V của StartPoint_add_Template (ExcelServiceImpl#START_POINT_HEADERS);
+                    // cột tên (D,F,H,...) chỉ để chọn, đọc cột mã kế bên.
                     dto.setLocalName(getCellStr(row, 1));          // Col B
-                    dto.setStartDate(getCellStr(row, 2));          // Col C
+                    dto.setStartDate(normalizeDay(getCellStr(row, 2))); // Col C
                     dto.setTransCode(getCellStr(row, 4));          // Col E
-                    dto.setDeptno(getCellStr(row, 6));             // Col G
-                    dto.setPostFamily(getCellStr(row, 8));         // Col I
-                    dto.setNewPostGradeNo(getCellStr(row, 10));    // Col K
-                    dto.setPositionNo(getCellStr(row, 12));        // Col M
-                    dto.setEmpTypeCode(getCellStr(row, 14));       // Col O
-                    dto.setMainBusiness(getCellStr(row, 16));      // Col Q
-                    dto.setCostCenter(getCellStr(row, 18));        // Col S
-                    dto.setRemarks(getCellStr(row, 19));           // Col T
+                    dto.setTransReason(getCellStr(row, 6));        // Col G (port TRANS_REASON dự án cũ)
+                    dto.setDeptno(getCellStr(row, 8));             // Col I
+                    dto.setPostFamily(getCellStr(row, 10));        // Col K
+                    dto.setNewPostGradeNo(getCellStr(row, 12));    // Col M
+                    dto.setPositionNo(getCellStr(row, 14));        // Col O
+                    dto.setEmpTypeCode(getCellStr(row, 16));       // Col Q
+                    dto.setMainBusiness(getCellStr(row, 18));      // Col S
+                    dto.setCostCenter(getCellStr(row, 20));        // Col U
+                    dto.setRemarks(getCellStr(row, 21));           // Col V
+                    dto.setPayStepNo(getCellStr(row, 23));         // Col X (port PAY_STEP_NO dự án cũ)
                     dto.setLineId(String.valueOf(i - 1));
                     // Nếu có ô trống, lấy giá trị hiện tại từ HR_EMPLOYEE để bổ sung
                     fillBlankFromEmployee(dto, empId);
@@ -440,6 +444,61 @@ public class HrRecruitManageServiceImpl implements HrRecruitManageService {
             return String.valueOf(cell.getBooleanCellValue());
         }
         return null;
+    }
+
+    /**
+     * Chuẩn hóa ngày từ Excel về yyyy/MM/dd. getCellStr đã trả yyyy/MM/dd cho ô kiểu ngày;
+     * ở đây xử lý thêm ô dạng chữ: dd/MM/yyyy, dd-MM-yyyy, dd.MM.yyyy, yyyy-MM-dd, yyyyMMdd.
+     * Không nhận dạng được thì giữ nguyên để người dùng sửa trên màn hình.
+     */
+    private String normalizeDay(String raw) {
+        if (raw == null) return null;
+        String v = raw.trim();
+        java.util.regex.Matcher m;
+        if ((m = java.util.regex.Pattern.compile("^(\\d{4})[/.-](\\d{1,2})[/.-](\\d{1,2})$").matcher(v)).matches()) {
+            return m.group(1) + "/" + pad2(m.group(2)) + "/" + pad2(m.group(3));
+        }
+        if ((m = java.util.regex.Pattern.compile("^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$").matcher(v)).matches()) {
+            return m.group(3) + "/" + pad2(m.group(2)) + "/" + pad2(m.group(1));
+        }
+        if (v.matches("^\\d{8}$")) {
+            return v.substring(0, 4) + "/" + v.substring(4, 6) + "/" + v.substring(6, 8);
+        }
+        return v;
+    }
+
+    /** Chuẩn hóa tháng về MM/yyyy (nhận MM/yyyy, yyyy/MM, yyyyMM hoặc ngày đầy đủ). */
+    private String normalizeMonth(String raw) {
+        if (raw == null) return null;
+        String v = raw.trim();
+        java.util.regex.Matcher m;
+        if ((m = java.util.regex.Pattern.compile("^(\\d{1,2})[/.-](\\d{4})$").matcher(v)).matches()) {
+            return pad2(m.group(1)) + "/" + m.group(2);
+        }
+        if ((m = java.util.regex.Pattern.compile("^(\\d{4})[/.-](\\d{1,2})$").matcher(v)).matches()) {
+            return pad2(m.group(2)) + "/" + m.group(1);
+        }
+        if (v.matches("^\\d{6}$")) {
+            return v.substring(4, 6) + "/" + v.substring(0, 4);
+        }
+        String day = normalizeDay(v);
+        if (day != null && day.matches("^\\d{4}/\\d{2}/\\d{2}$")) {
+            return day.substring(5, 7) + "/" + day.substring(0, 4);
+        }
+        return v;
+    }
+
+    /** Y/N (chấp nhận y, n, 1, 0, có, không); khác thì giữ nguyên. */
+    private String normalizeYn(String raw) {
+        if (raw == null) return null;
+        String v = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if (v.equals("Y") || v.equals("1") || v.equals("CÓ") || v.equals("YES")) return "Y";
+        if (v.equals("N") || v.equals("0") || v.equals("KHÔNG") || v.equals("NO")) return "N";
+        return raw.trim();
+    }
+
+    private String pad2(String s) {
+        return s.length() == 1 ? "0" + s : s;
     }
 
     private void fillBlankFromEmployee(HrExpInsideBatchDto dto, String empId) {
@@ -572,9 +631,10 @@ public class HrRecruitManageServiceImpl implements HrRecruitManageService {
                     dto.setEmpId(empId);
                     dto.setVietnamName(getCellStr(row, 1));       // Col B
                     dto.setEnglishName(getCellStr(row, 2));       // Col C
-                    dto.setDob(getCellStr(row, 3));               // Col D
-                    dto.setDateStarted(getCellStr(row, 4));       // Col E
-                    dto.setEndProbationDate(getCellStr(row, 5));  // Col F
+                    // Ngày lưu dạng yyyy/MM/dd, tháng tốt nghiệp MM/yyyy (như viewRecruitBatchList.jsp HAE dự án cũ)
+                    dto.setDob(normalizeDay(getCellStr(row, 3)));               // Col D
+                    dto.setDateStarted(normalizeDay(getCellStr(row, 4)));       // Col E
+                    dto.setEndProbationDate(normalizeDay(getCellStr(row, 5)));  // Col F
                     // Col G (6) = tên JOIN_TYPE, bỏ qua
                     dto.setJoinType(getCellStr(row, 7));          // Col H
                     // Col I (8) = tên JOIN_DETAIL_TYPE, bỏ qua
@@ -595,11 +655,11 @@ public class HrRecruitManageServiceImpl implements HrRecruitManageService {
                     dto.setCostCenter(getCellStr(row, 23));       // Col X
                     // Col Y (24) = tên FINAL_DEGREE_CODE, bỏ qua
                     dto.setFinalDegreeCode(getCellStr(row, 25)); // Col Z
-                    dto.setEndDate(getCellStr(row, 26));          // Col AA
+                    dto.setEndDate(normalizeMonth(getCellStr(row, 26))); // Col AA
                     dto.setInstitutionName(getCellStr(row, 27)); // Col AB
                     dto.setSubjectName(getCellStr(row, 28));      // Col AC
                     dto.setIdcardNo(getCellStr(row, 29));         // Col AD
-                    dto.setIdcardSDate(getCellStr(row, 30));      // Col AE
+                    dto.setIdcardSDate(normalizeDay(getCellStr(row, 30))); // Col AE
                     dto.setIssuingAuthority(getCellStr(row, 31)); // Col AF
                     // Col AG (32) = tên SEXCODE, bỏ qua
                     dto.setSexcode(getCellStr(row, 33));          // Col AH
@@ -614,6 +674,21 @@ public class HrRecruitManageServiceImpl implements HrRecruitManageService {
                     dto.setTelephone(getCellStr(row, 42));        // Col AQ
                     dto.setAddressContent(getCellStr(row, 43));   // Col AR
                     dto.setRegPlace(getCellStr(row, 44));         // Col AS
+                    // AT..BL: trường HAE bổ sung (port importRecruitTempHAE dự án cũ); cột tên chỉ để chọn
+                    dto.setPromotionDate(normalizeDay(getCellStr(row, 45)));    // Col AT
+                    dto.setTestNot(normalizeYn(getCellStr(row, 46)));           // Col AU
+                    dto.setPayStepNo(getCellStr(row, 48));                      // Col AW
+                    dto.setStartDate(normalizeMonth(getCellStr(row, 49)));      // Col AX
+                    dto.setInstitutionNameEng(getCellStr(row, 50));             // Col AY
+                    dto.setSubjectNameEng(getCellStr(row, 51));                 // Col AZ
+                    dto.setGraduationAchievement(getCellStr(row, 53));          // Col BB
+                    dto.setAverageScore(getCellStr(row, 54));                   // Col BC
+                    dto.setLanguageAbility(getCellStr(row, 56));                // Col BE
+                    dto.setEmail(getCellStr(row, 57));                          // Col BF
+                    dto.setSingId(getCellStr(row, 58));                         // Col BG
+                    dto.setWorkShift(getCellStr(row, 60));                      // Col BI
+                    dto.setWorkAs(getCellStr(row, 62));                         // Col BK
+                    dto.setProfileNumber(getCellStr(row, 63));                  // Col BL
                     dto.setLineId(String.valueOf(i - 1));
                     mapper.insertRblBatchItem(dto);
                     successCount++;

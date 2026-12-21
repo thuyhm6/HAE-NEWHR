@@ -10,18 +10,16 @@
       <nz-form-item>
         <nz-form-label nzFor="ak-dept">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</nz-form-label>
         <nz-form-control>
-          <nz-tree-select
+          <app-dept-tree-select
             id="ak-dept"
+            csv
             name="akDept"
             class="ak-dept-select"
-            [nzNodes]="searchDeptNodes()"
+            [nodes]="searchDeptNodes()"
             [ngModel]="deptNo()"
             (ngModelChange)="deptNo.set($event)"
-            nzShowSearch
-            nzAllowClear
-            [nzDropdownStyle]="{ 'max-height': '360px' }"
-            [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
-          ></nz-tree-select>
+            [placeholder]="i18n.t('common.all', 'Tất cả')"
+          ></app-dept-tree-select>
         </nz-form-control>
       </nz-form-item>
       <nz-form-item>
@@ -59,12 +57,13 @@
       <button id="ak-delete-btn" nz-button nzDanger (click)="deleteSelected()">
         <span nz-icon nzType="delete"></span>{{ i18n.t('public.title.delete', 'Xóa') }}
       </button>
+      <app-quick-filter inputId="ak-quick-filter" [(value)]="quickFilter" />
     </div>
 
     <nz-table
       #akTable
       id="ak-data-table"
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
@@ -114,22 +113,15 @@
               @if (editMode()) {
                 <input id="ak-f-emp" name="akFEmp" nz-input readonly [ngModel]="formEmpId()" />
               } @else {
-                <nz-select
-                  id="ak-f-emp"
+                <app-emp-search-input
+                  pickMode
+                  authorizedOnly
+                  inputId="ak-f-emp"
                   name="akFEmp"
-                  nzShowSearch
-                  nzServerSearch
-                  nzAllowClear
-                  [nzLoading]="empSearching()"
-                  [nzPlaceHolder]="i18n.t('public.title.empIdAndName', 'Mã nhân viên/Họ tên')"
-                  [ngModel]="formPersonId()"
-                  (ngModelChange)="onEmpSelected($event)"
-                  (nzOnSearch)="onEmpSearch($event)"
-                >
-                  @for (emp of empOptions(); track emp.personId) {
-                    <nz-option [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
-                  }
-                </nz-select>
+                  [ngModel]="formEmpId()"
+                  (picked)="onEmpSelected($event)"
+                  (cleared)="onEmpSelected(null)"
+                />
               }
             </nz-form-control>
           </nz-form-item>

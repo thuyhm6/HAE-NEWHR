@@ -15,9 +15,14 @@ public interface ExcelService {
 
     List<Map<String, Object>> getDeptList();
 
+    List<Map<String, Object>> getCostCenterList();
+
     Workbook buildStartPointTemplate(List<List<String[]>> groups, String templateName);
 
     Workbook buildNewEmpTemplate(List<List<String[]>> groups, String templateName);
+
+    /** Mẫu tăng ca hàng loạt: cars/carDetails = danh sách {tên, mã} xe và điểm đưa đón. */
+    Workbook buildOvertimeApplyTemplate(List<String[]> cars, List<String[]> carDetails);
 
     List<String> importTemplate(String templateName, MultipartFile file) throws IOException;
 }

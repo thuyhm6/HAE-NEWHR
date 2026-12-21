@@ -30,18 +30,15 @@
           <nz-form-item>
             <nz-form-label>{{ i18n.t('common.deptName', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
-              <nz-tree-select
+              <app-dept-tree-select
                 id="acr-dept"
-                [nzNodes]="deptTreeNodes()"
+                [nodes]="deptTreeNodes()"
                 [ngModel]="selectedDeptCodes()"
                 (ngModelChange)="selectedDeptCodes.set($event)"
                 name="acrDept"
-                nzMultiple
-                nzCheckable
-                nzShowSearch
-                [nzPlaceHolder]="i18n.t('common.select', 'Chọn phòng ban')"
+                [placeholder]="i18n.t('common.select', 'Chọn phòng ban')"
                 style="width: 100%"
-              ></nz-tree-select>
+              ></app-dept-tree-select>
             </nz-form-control>
           </nz-form-item>
         </div>
@@ -89,6 +86,7 @@
           <span nz-icon nzType="upload"></span>
           {{ i18n.t('common.importExcel', 'Import Excel') }}
         </button>
+        <app-quick-filter inputId="acr-quick-filter" [(value)]="quickFilter" currentPageOnly />
       </div>
     </form>
   </nz-card>
@@ -96,7 +94,7 @@
   <nz-card class="acr-table-card">
     <nz-table
       id="acr-data-table"
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="listLoading()"
       [nzFrontPagination]="false"
       [nzTotal]="total()"
@@ -127,7 +125,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (r of rows(); track $index; let idx = $index) {
+        @for (r of filteredRows(); track $index; let idx = $index) {
           <tr>
             <td class="acr-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
             <td class="acr-col-center">
@@ -245,10 +243,15 @@
       <nz-form-item>
         <nz-form-label nzRequired>{{ i18n.t('acr.col.employee', 'Nhân viên') }}</nz-form-label>
         <nz-form-control>
-          <div class="acr-emp-field">
-            <input id="acr-f-emp-display" nz-input [ngModel]="formEmpNameDisplay()" name="acrFEmpDisplay" readonly [placeholder]="i18n.t('empSearch.placeholder.empId', 'Chọn nhân viên...')" />
-            <button nz-button type="button" (click)="openEmpPicker()"><span nz-icon nzType="search"></span></button>
-          </div>
+          <app-emp-search-input
+            pickMode
+            authorizedOnly
+            inputId="acr-f-emp-display"
+            name="acrFEmpDisplay"
+            [ngModel]="formEmpNameDisplay()"
+            (picked)="onEmpPicked($event)"
+            (cleared)="onEmpPicked(null)"
+          />
         </nz-form-control>
       </nz-form-item>
       <div nz-row [nzGutter]="12">
@@ -298,29 +301,4 @@
       {{ i18n.t('common.save', 'Lưu') }}
     </button>
   </div>
-</nz-modal>
-
-<!-- Modal tìm nhân viên -->
-<nz-modal
-  [nzVisible]="empPickerVisible()"
-  [nzTitle]="i18n.t('empSearch.title', 'Tìm nhân viên')"
-  (nzOnCancel)="closeEmpPicker()"
-  (nzVisibleChange)="empPickerVisible.set($event)"
-  [nzFooter]="null"
->
-  <ng-container *nzModalContent>
-    <nz-select
-      id="acr-emp-picker-search"
-      [ngModel]="null"
-      (ngModelChange)="onEmpPickerSelected($event)"
-      [nzPlaceHolder]="i18n.t('empSearch.placeholder.keyword', 'Nhập mã hoặc tên nhân viên')"
-      nzShowSearch
-      [nzServerSearch]="true"
-      [nzLoading]="empPickerSearching()"
-      (nzOnSearch)="onEmpPickerSearch($event)"
-      style="width: 100%"
-    >
-      <nz-option *ngFor="let emp of empPickerSearchResults()" [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
-    </nz-select>
-  </ng-container>
 </nz-modal>

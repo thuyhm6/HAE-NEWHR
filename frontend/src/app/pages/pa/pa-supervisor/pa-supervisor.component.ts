@@ -14,11 +14,12 @@ import { NzTreeModule } from 'ng-zorro-antd/tree';
 import { NzTreeNodeKey, NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
 import { PaSupervisorRow, PaSupervisorService } from './pa-supervisor.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 /**
  * Người phụ trách lương (viewPaSupervisor) - xem ghi chú trong
  * pa-supervisor.service.ts. Cây phòng ban dùng nz-tree checkable (cascading
@@ -41,6 +42,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
     NzSelectModule,
     NzTableModule,
     NzTreeModule,
+    EmpSearchInputComponent,
   ],
   templateUrl: './pa-supervisor.component.html',
   styleUrl: './pa-supervisor.component.scss',
@@ -52,7 +54,6 @@ export class PaSupervisorComponent implements OnInit {
 
   private readonly service = inject(PaSupervisorService);
   private readonly deptService = inject(EvsAffirmorSetupService);
-  private readonly empService = inject(EmpSearchService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -77,7 +78,6 @@ export class PaSupervisorComponent implements OnInit {
   protected readonly formIsAdd = signal(true);
   protected readonly formPersonId = signal('');
   protected readonly formEmpDisplay = signal('');
-  protected readonly formEmployeeOptions = signal<EmployeeSearchResult[]>([]);
   protected readonly formActivity = signal(1);
   protected readonly formOrderNo = signal(0);
 
@@ -146,7 +146,6 @@ export class PaSupervisorComponent implements OnInit {
     this.formIsAdd.set(true);
     this.formPersonId.set('');
     this.formEmpDisplay.set('');
-    this.formEmployeeOptions.set([]);
     this.formActivity.set(1);
     this.formOrderNo.set(0);
     this.formVisible.set(true);
@@ -168,23 +167,9 @@ export class PaSupervisorComponent implements OnInit {
     }
   }
 
-  async onEmployeeSearch(keyword: string): Promise<void> {
-    const kw = keyword.trim();
-    if (!kw) {
-      this.formEmployeeOptions.set([]);
-      return;
-    }
-    try {
-      this.formEmployeeOptions.set(await this.empService.searchEmployees(kw));
-    } catch {
-      this.formEmployeeOptions.set([]);
-    }
-  }
-
-  onEmployeeSelect(personId: string | null): void {
-    this.formPersonId.set(personId ?? '');
-    const emp = this.formEmployeeOptions().find((e) => e.personId === personId);
-    this.formEmpDisplay.set(emp ? `${emp.empId ?? ''} - ${emp.localName ?? ''}` : '');
+  onEmployeeSelect(emp: EmpSearchRow | null): void {
+    this.formPersonId.set(emp?.personId ?? '');
+    this.formEmpDisplay.set(emp ? `${emp.empId} - ${emp.localName}` : '');
   }
 
   async saveForm(): Promise<void> {

@@ -14,7 +14,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EduCommonService } from '../shared/edu-common.service';
@@ -33,6 +32,7 @@ import { EduSyllabusModalComponent } from '../shared/edu-syllabus-modal/edu-syll
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 /**
  * Tình hình đăng ký khóa đào tạo - port từ /edu/traineducation/makerSituation và
  * /edu/traineducation/makerSituationHUB (Hanwha_HTSV). Dùng chung component, phân biệt bằng
@@ -59,7 +59,7 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     EduSyllabusModalComponent,
   ],
   templateUrl: './edu-maker-situation.component.html',

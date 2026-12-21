@@ -4,9 +4,12 @@ import com.ait.pa.workManagement.dto.PaSalaryResultQueryDto;
 import com.ait.pa.workManagement.service.PaSalaryResultService;
 import com.ait.util.AngularIndexService;
 import com.ait.util.CollectionUtil;
+import com.ait.util.excel.ExcelTemplateEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
 /**
@@ -23,7 +27,7 @@ import java.util.stream.Collectors;
  *  - /viewPaResultList         : Tổng hợp lương (cá nhân)
  *  - /viewDeptPaResultList     : Tổng hợp lương (phòng ban)
  * Phần chi tiết bên phải (detailYearCountInfoRight bản gốc) gộp thành API monthDetail / yearDetail.
- * Xuất Excel dùng lại API SQL Master (/disc/api/sqlMaster/export) giống bản gốc (SQL_SEQMEAN 270/271).
+ * Xuất Excel theo file mẫu 270/271, dữ liệu lấy từ chính select danh sách như bản gốc.
  */
 @Controller
 @RequestMapping("/pa/workManagement")
@@ -150,6 +154,39 @@ public class PaSalaryResultController {
         } catch (Exception e) {
             log.error("Lỗi khi tra cứu tổng hợp lương (phòng ban) payScheduleNo={}: {}", payScheduleNo, e.getMessage(), e);
             return ResponseEntity.internalServerError().body(CollectionUtil.mapOf("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/api/salaryResult/personResult/export")
+    public ResponseEntity<byte[]> exportPersonResult(
+            @RequestParam String payScheduleNo,
+            @RequestParam(required = false) String key,
+            @RequestParam(required = false) String deptNos) {
+        return exportXlsx("PaPersonResult_" + payScheduleNo,
+                () -> service.exportPersonResult(buildResultQuery(payScheduleNo, key, deptNos)));
+    }
+
+    @GetMapping("/api/salaryResult/deptResult/export")
+    public ResponseEntity<byte[]> exportDeptResult(
+            @RequestParam String payScheduleNo,
+            @RequestParam(required = false) String deptNos) {
+        return exportXlsx("PaDeptResult_" + payScheduleNo,
+                () -> service.exportDeptResult(buildResultQuery(payScheduleNo, null, deptNos)));
+    }
+
+    private static ResponseEntity<byte[]> exportXlsx(String fileName, Callable<byte[]> exporter) {
+        try {
+            byte[] bytes = exporter.call();
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ExcelTemplateEngine.contentDisposition(fileName))
+                    .contentType(MediaType.parseMediaType(ExcelTemplateEngine.XLSX_CONTENT_TYPE))
+                    .body(bytes);
+        } catch (IllegalArgumentException e) {
+            log.warn("Yêu cầu xuất Excel {} không hợp lệ: {}", fileName, e.getMessage());
+            return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            log.error("Lỗi khi xuất Excel {}: {}", fileName, e.getMessage(), e);
+            return ResponseEntity.internalServerError().build();
         }
     }
 

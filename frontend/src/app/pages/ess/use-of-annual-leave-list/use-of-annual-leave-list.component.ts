@@ -10,7 +10,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableFilterList, NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -26,6 +25,7 @@ import {
   UseOfAnnualLeaveRow,
 } from './use-of-annual-leave-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 /** Dòng hiển thị - các cột tổng tính sẵn giống biểu thức EL ở JSP cũ. */
 interface ViewRow extends UseOfAnnualLeaveRow {
@@ -61,7 +61,7 @@ const n = (v: number | null | undefined): number => {
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './use-of-annual-leave-list.component.html',
   styleUrl: './use-of-annual-leave-list.component.scss',

@@ -61,21 +61,10 @@
         <result column="POST_GRADE_NAME" property="postGradeName"  jdbcType="VARCHAR" />
     </resultMap>
 
-    <!-- Lọc phòng ban seach_DEPTNO + seach_SON_FLAG của JSP cũ (tick = gồm phòng ban cấp dưới). -->
+    <!-- Lọc phòng ban: đúng các phòng ban được tick (app-dept-tree-select đã gồm sẵn phòng ban con). -->
     <sql id="deptFilter">
         <if test="searchDeptNo != null and searchDeptNo != ''">
-            <choose>
-                <when test="sonFlag != null and sonFlag == '1'">
-            AND A.DEPTNO IN (SELECT D.DEPTNO
-                               FROM HR_DEPARTMENT D
-                              WHERE D.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-                              START WITH D.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
-                            CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
-                </when>
-                <otherwise>
-            AND A.DEPTNO = #{searchDeptNo, jdbcType=VARCHAR}
-                </otherwise>
-            </choose>
+            AND INSTR(',' || #{searchDeptNo, jdbcType=VARCHAR} || ',', ',' || A.DEPTNO || ',') &gt; 0
         </if>
         <if test="deptNos != null and deptNos != ''">
             AND A.DEPTNO IN

@@ -21,16 +21,13 @@
     </div>
     <div class="vpae-search-row">
       <span class="vpae-inline-label">{{ i18n.t('pa.empAccount.dept', 'Phòng ban') }}</span>
-      <nz-tree-select
+      <app-dept-tree-select
         style="min-width: 220px"
-        [nzNodes]="deptTreeNodes()"
+        [nodes]="deptTreeNodes()"
         [ngModel]="searchDeptNos()"
         (ngModelChange)="searchDeptNos.set($event)"
-        nzMultiple
-        nzCheckable
-        nzShowSearch
-        [nzPlaceHolder]="i18n.t('pa.empAccount.deptPlaceholder', 'Chọn phòng ban')"
-      ></nz-tree-select>
+        [placeholder]="i18n.t('pa.empAccount.deptPlaceholder', 'Chọn phòng ban')"
+      ></app-dept-tree-select>
       <div class="vpae-search-actions">
         <button nz-button nzType="primary" nzSize="small" (click)="search()">
           <span nz-icon nzType="search"></span>{{ i18n.t('pa.empAccount.search', 'Tra cứu') }}
@@ -41,13 +38,14 @@
         <button nz-button nzDanger nzSize="small" (click)="deleteSelected()">
           <span nz-icon nzType="delete"></span>{{ i18n.t('pa.empAccount.delete', 'Xóa') }}
         </button>
+        <app-quick-filter inputId="vpae-quick-filter" [(value)]="quickFilter" currentPageOnly />
       </div>
     </div>
   </div>
 
   <div class="vpae-table-card">
     <nz-table
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzFrontPagination]="false"
       [nzTotal]="recordsTotal()"
@@ -64,7 +62,7 @@
       <thead>
         <tr>
           <th nzWidth="36px" class="vpae-col-center">
-            <input type="checkbox" [checked]="rows().length > 0 && checkedSeqs().size === rows().length" (change)="toggleAll($any($event.target).checked)" />
+            <input type="checkbox" [checked]="allChecked()" (change)="toggleAll($any($event.target).checked)" />
           </th>
           <th nzWidth="48px" class="vpae-col-center">{{ i18n.t('pa.empAccount.no', 'STT') }}</th>
           <th>{{ i18n.t('pa.empAccount.empId', 'Mã nhân viên') }}</th>
@@ -74,7 +72,8 @@
           <th class="vpae-col-center">{{ i18n.t('pa.empAccount.dateStarted', 'Ngày vào làm') }}</th>
           <th>{{ i18n.t('pa.empAccount.bank', 'Ngân hàng') }}</th>
           <th>{{ i18n.t('pa.empAccount.accountNo', 'Tài khoản ngân hàng') }}</th>
-          <th>{{ i18n.t('pa.empAccount.accountAddress', 'Chi nhánh') }}</th>
+          <!-- Chi nhánh ngân hàng lưu ở PA_EMP_ACCOUNT.ACCOUNT_NAME (không phải ACCOUNT_ADDRESS). -->
+          <th>{{ i18n.t('pa.empAccount.bankBranch', 'Chi nhánh ngân hàng') }}</th>
           <th>{{ i18n.t('pa.empAccount.securityNo', 'Mã số BH') }}</th>
           <th>{{ i18n.t('pa.empAccount.taxNo', 'Mã số thuế') }}</th>
           <th class="vpae-col-center">{{ i18n.t('pa.empAccount.createdBy', 'Người tạo') }}</th>
@@ -84,7 +83,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let row of rows(); let idx = index" class="vpae-clickable" (click)="openEditModal(row)">
+        <tr *ngFor="let row of filteredRows(); let idx = index" class="vpae-clickable" (click)="openEditModal(row)">
           <td class="vpae-col-center" (click)="$event.stopPropagation()">
             <input type="checkbox" [checked]="isChecked(row.paEmpAccountNo)" (change)="toggleChecked(row.paEmpAccountNo, $any($event.target).checked)" />
           </td>
@@ -96,7 +95,7 @@
           <td class="vpae-col-center">{{ row.dateStarted }}</td>
           <td>{{ row.accountTypeName }}</td>
           <td>{{ row.accountNo }}</td>
-          <td>{{ row.accountAddress }}</td>
+          <td>{{ row.accountName }}</td>
           <td>{{ row.securityNo }}</td>
           <td>{{ row.taxNo }}</td>
           <td class="vpae-col-center">{{ row.createdBy }}</td>
@@ -121,17 +120,16 @@
   <ng-container *nzModalContent>
     <div class="vpae-form-row">
       <label class="vpae-form-label vpae-required">{{ i18n.t('pa.empAccount.supervisor', 'Nhân viên') }}</label>
-      <nz-select
+      <app-emp-search-input
+        pickMode
+        authorizedOnly
+        inputId="vpae-f-employee"
         *ngIf="formIsAdd(); else empPlaintext"
-        style="width: 100%"
-        [ngModel]="formPersonId()"
-        (ngModelChange)="onEmployeeSelect($event)"
-        nzShowSearch
-        [nzPlaceHolder]="i18n.t('pa.empAccount.empSelectPlaceholder', 'Chọn nhân viên...')"
-        (nzOnSearch)="onEmployeeSearch($event)"
-      >
-        <nz-option *ngFor="let emp of formEmployeeOptions()" [nzValue]="emp.personId" [nzLabel]="(emp.empId ?? '') + ' - ' + (emp.localName ?? '')"></nz-option>
-      </nz-select>
+        [placeholder]="i18n.t('pa.empAccount.empSelectPlaceholder', 'Chọn nhân viên...')"
+        [ngModel]="formEmpDisplay()"
+        (picked)="onEmployeeSelect($event)"
+        (cleared)="onEmployeeSelect(null)"
+      />
       <ng-template #empPlaintext>
         <div class="vpae-plaintext">{{ formEmpDisplay() }}</div>
       </ng-template>
@@ -146,12 +144,9 @@
       <label class="vpae-form-label">{{ i18n.t('pa.empAccount.accountNo', 'Tài khoản ngân hàng') }}</label>
       <input nz-input [ngModel]="formAccountNo()" (ngModelChange)="formAccountNo.set($event)" />
     </div>
+    <!-- Chi nhánh ngân hàng = ACCOUNT_NAME; ACCOUNT_ADDRESS không còn nhập trên form (giữ nguyên giá trị cũ khi sửa). -->
     <div class="vpae-form-row">
-      <label class="vpae-form-label">{{ i18n.t('pa.empAccount.accountAddress', 'Chi nhánh') }}</label>
-      <input nz-input [ngModel]="formAccountAddress()" (ngModelChange)="formAccountAddress.set($event)" />
-    </div>
-    <div class="vpae-form-row">
-      <label class="vpae-form-label">{{ i18n.t('pa.empAccount.accountName', 'Tên tài khoản') }}</label>
+      <label class="vpae-form-label">{{ i18n.t('pa.empAccount.bankBranch', 'Chi nhánh ngân hàng') }}</label>
       <input nz-input [ngModel]="formAccountName()" (ngModelChange)="formAccountName.set($event)" />
     </div>
     <div class="vpae-form-row">

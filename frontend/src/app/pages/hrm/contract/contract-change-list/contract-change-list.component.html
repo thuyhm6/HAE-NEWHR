@@ -1,30 +1,36 @@
-<div class="ccl-page">
-  <nz-card class="ccl-search-card">
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="6">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</nz-form-label>
-            <nz-form-control>
-              <app-emp-search-input inputId="ccl-keyword" name="cclKeyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keydown.enter)="search()" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
+<div class="ccl-page app-page">
+  <nz-card class="ccl-search-card app-search-card" nzSize="small">
+    <form class="app-filter" (ngSubmit)="search()">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="ccl-keyword">{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</label>
+        <app-emp-search-input inputId="ccl-keyword" name="cclKeyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
       </div>
-      <div class="ccl-toolbar-actions">
-        <button id="ccl-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
+
+      <div class="app-filter-actions app-filter-bar">
+        <button id="ccl-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
           <span nz-icon nzType="search"></span>
           {{ i18n.t('public.title.search', 'Tra cứu') }}
         </button>
-        <button id="ccl-clear-btn" nz-button (click)="clearSearch()">
+        <button id="ccl-clear-btn" nz-button type="button" (click)="clearSearch()">
           <span nz-icon nzType="close"></span>
           {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
         </button>
-        <button id="ccl-sign-btn" nz-button nzType="primary" (click)="sign()" [nzLoading]="saving()">
+        <button id="ccl-sign-btn" nz-button nzType="primary" type="button" (click)="sign()" [nzLoading]="saving()">
           <span nz-icon nzType="edit"></span>
           {{ i18n.t('hrm.contract.sign', 'Ký kết') }}
         </button>
-        <button id="ccl-export-btn" nz-button (click)="exportExcel()">
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}</span>
+        <span class="app-toolbar-spacer"></span>
+        <input
+          id="ccl-quick-filter"
+          nz-input
+          class="app-quick-filter"
+          [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
+          [ngModel]="quickFilter()"
+          (ngModelChange)="quickFilter.set($event)"
+          [ngModelOptions]="{ standalone: true }"
+        />
+        <button id="ccl-export-btn" nz-button type="button" (click)="exportExcel()">
           <span nz-icon nzType="file-excel"></span>
           {{ i18n.t('hrm.contract.Extract_data', 'Xuất Excel') }}
         </button>
@@ -32,11 +38,8 @@
     </form>
   </nz-card>
 
-  <nz-card class="ccl-table-card">
-    <div class="ccl-quick-filter">
-      <span>{{ i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh') }}</span>
-      <input id="ccl-quick-filter" nz-input nzSize="small" [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" />
-    </div>
+  <nz-card class="ccl-table-card app-table-card" nzSize="small">
+    <!-- Mọi cột đều khai báo nzWidth (table-layout: fixed) để header và nội dung thẳng cột. -->
     <nz-table
       #cclTable
       id="ccl-table"
@@ -45,66 +48,64 @@
       [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
-      [nzShowTotal]="cclTotalTpl"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
+      [nzScroll]="{ x: '1835px', y: '100%' }"
       nzBordered
       nzSize="small"
     >
       <thead>
         <tr>
-          <th nzWidth="40px" nzLeft class="ccl-col-center" [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="onAllChecked($event)"></th>
-          <th nzLeft class="ccl-col-center">{{ i18n.t('hr.viewPersonalInfo.title.TOTAL_PERIOD', 'Số lần') }}</th>
-          <th nzLeft class="ccl-col-center">{{ i18n.t('inct.salesman.Name', 'Họ tên') }}</th>
-          <th nzLeft class="ccl-col-center">{{ i18n.t('display.emp.ben.serviceno', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
-          <th class="ccl-col-center">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
-          <th class="ccl-col-center">{{ i18n.t('hrm.empinfo.DATE_STARTED', 'Ngày vào làm') }}</th>
-          <th class="ccl-col-edit">{{ i18n.t('hrm.contract.CONTRACT_TYPE', 'Loại hợp đồng') }}</th>
-          <th class="ccl-col-edit">{{ i18n.t('zxc.hr.contract.CONTRACT_START_DATE', 'Ngày bắt đầu') }}</th>
-          <th class="ccl-col-edit">{{ i18n.t('zxc.hr.contract.CONTRACT_END_DATE', 'Ngày kết thúc') }}</th>
-          <th class="ccl-col-center">{{ i18n.t('ess.empInfo.age', 'Thời hạn') }}</th>
-          <th class="ccl-col-edit">{{ i18n.t('hrm.contractInfo.CONTRACT_ID', 'Mã hợp đồng') }}</th>
-          <th class="ccl-col-edit">{{ i18n.t('edu.trainAgreement.XIEYIQIANDINGRIQI.a', 'Ngày ký') }}</th>
-          <th class="ccl-col-edit">{{ i18n.t('hrm.empinfo.REMARK', 'Ghi chú') }}</th>
+          <th nzWidth="40px" nzLeft class="app-center" [nzChecked]="allChecked()" [nzIndeterminate]="indeterminate()" (nzCheckedChange)="onAllChecked($event)"></th>
+          <th nzWidth="70px" nzLeft class="app-center">{{ i18n.t('hr.viewPersonalInfo.title.TOTAL_PERIOD', 'Số lần') }}</th>
+          <th nzWidth="160px" nzLeft class="app-center">{{ i18n.t('inct.salesman.Name', 'Họ tên') }}</th>
+          <th nzWidth="100px" nzLeft class="app-center">{{ i18n.t('display.emp.ben.serviceno', 'Mã nhân viên') }}</th>
+          <th nzWidth="200px">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
+          <th nzWidth="120px" class="app-center">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
+          <th nzWidth="110px" class="app-center">{{ i18n.t('hrm.empinfo.DATE_STARTED', 'Ngày vào làm') }}</th>
+          <th nzWidth="190px" class="app-col-edit">{{ i18n.t('hrm.contract.CONTRACT_TYPE', 'Loại hợp đồng') }}</th>
+          <th nzWidth="135px" class="app-col-edit app-center">{{ i18n.t('zxc.hr.contract.CONTRACT_START_DATE', 'Ngày bắt đầu') }}</th>
+          <th nzWidth="135px" class="app-col-edit app-center">{{ i18n.t('zxc.hr.contract.CONTRACT_END_DATE', 'Ngày kết thúc') }}</th>
+          <th nzWidth="120px" class="app-center">{{ i18n.t('ess.empInfo.age', 'Thời hạn') }}</th>
+          <th nzWidth="140px" class="app-col-edit">{{ i18n.t('hrm.contractInfo.CONTRACT_ID', 'Mã hợp đồng') }}</th>
+          <th nzWidth="135px" class="app-col-edit app-center">{{ i18n.t('edu.trainAgreement.XIEYIQIANDINGRIQI.a', 'Ngày ký') }}</th>
+          <th nzWidth="180px" class="app-col-edit">{{ i18n.t('hrm.empinfo.REMARK', 'Ghi chú') }}</th>
         </tr>
       </thead>
       <tbody>
         @for (r of cclTable.data; track r.key) {
-          <tr>
-            <td nzLeft class="ccl-col-center" [nzChecked]="isChecked(r)" (nzCheckedChange)="setChecked(r.key, $event)"></td>
-            <td nzLeft class="ccl-col-center">{{ r.row.totalPeriod }}</td>
-            <td nzLeft class="ccl-col-center">{{ r.row.localName }}</td>
-            <td nzLeft class="ccl-col-center">{{ r.row.empId }}</td>
+          <tr [class.app-row-selected]="isChecked(r)">
+            <td nzLeft class="app-center" [nzChecked]="isChecked(r)" (nzCheckedChange)="setChecked(r.key, $event)"></td>
+            <td nzLeft class="app-center">{{ r.row.totalPeriod }}</td>
+            <td nzLeft class="app-center">{{ r.row.localName }}</td>
+            <td nzLeft class="app-center">{{ r.row.empId }}</td>
             <td>{{ r.row.deptName }}</td>
-            <td class="ccl-col-center">{{ r.row.postGrade }}</td>
-            <td class="ccl-col-center">{{ r.row.dateStarted }}</td>
+            <td class="app-center">{{ r.row.postGrade }}</td>
+            <td class="app-center">{{ r.row.dateStarted }}</td>
             <td>
-              <nz-select class="ccl-cell-type" nzSize="small" nzAllowClear [ngModel]="r.contractTypeCode" (ngModelChange)="onCellChange(r, 'contractTypeCode', $event)">
+              <nz-select class="app-cell-input" nzSize="small" nzAllowClear [ngModel]="r.contractTypeCode" (ngModelChange)="onCellChange(r, 'contractTypeCode', $event)">
                 @for (opt of contractTypeOptions(); track opt.codeNo) {
                   <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
                 }
               </nz-select>
             </td>
             <td>
-              <nz-date-picker class="ccl-cell-date" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="r.startDate" (ngModelChange)="onCellChange(r, 'startDate', $event)"></nz-date-picker>
+              <nz-date-picker class="app-cell-input" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="r.startDate" (ngModelChange)="onCellChange(r, 'startDate', $event)"></nz-date-picker>
             </td>
             <td>
-              <nz-date-picker class="ccl-cell-date" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="r.endDate" (ngModelChange)="onCellChange(r, 'endDate', $event)"></nz-date-picker>
+              <nz-date-picker class="app-cell-input" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="r.endDate" (ngModelChange)="onCellChange(r, 'endDate', $event)"></nz-date-picker>
             </td>
-            <td class="ccl-col-center">{{ lengthOf(r) }}</td>
+            <td class="app-center">{{ lengthOf(r) }}</td>
             <td>
-              <input class="ccl-cell-text" nz-input nzSize="small" [ngModel]="r.contractId" (ngModelChange)="onCellChange(r, 'contractId', $event)" />
-            </td>
-            <td>
-              <nz-date-picker class="ccl-cell-date" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="r.signDate" (ngModelChange)="onCellChange(r, 'signDate', $event)"></nz-date-picker>
+              <input class="app-cell-input" nz-input nzSize="small" [ngModel]="r.contractId" (ngModelChange)="onCellChange(r, 'contractId', $event)" />
             </td>
             <td>
-              <input class="ccl-cell-text" nz-input nzSize="small" [ngModel]="r.remark" (ngModelChange)="onCellChange(r, 'remark', $event)" />
+              <nz-date-picker class="app-cell-input" nzSize="small" nzFormat="dd/MM/yyyy" [ngModel]="r.signDate" (ngModelChange)="onCellChange(r, 'signDate', $event)"></nz-date-picker>
+            </td>
+            <td>
+              <input class="app-cell-input" nz-input nzSize="small" [ngModel]="r.remark" (ngModelChange)="onCellChange(r, 'remark', $event)" />
             </td>
           </tr>
         }
       </tbody>
     </nz-table>
-    <ng-template #cclTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
   </nz-card>
 </div>

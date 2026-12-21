@@ -18,7 +18,7 @@ import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
 import { I18nService } from '../../../../i18n/i18n.service';
-import { buildSqlMasterExportUrl } from '../../../../shared/ess-list-utils';
+import { buildSqlMasterExportUrl, quickFilterRows } from '../../../../shared/ess-list-utils';
 import { AttendanceExForBatchService, SyCodeOption } from '../../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import {
   REC_CODE,
@@ -31,6 +31,7 @@ import {
   errorBody,
   shortText,
 } from '../recruit.service';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
 
 /** Model form hồ sơ ứng viên (addSingleRecPageHub.jsp - nhánh HAE). */
 interface RecForm {
@@ -101,6 +102,7 @@ function emptyForm(): RecForm {
   selector: 'app-add-rec-page-hub',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -150,6 +152,10 @@ export class AddRecPageHubComponent implements OnInit {
 
   // Danh sách
   protected readonly rows = signal<RecEmployeeRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);

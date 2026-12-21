@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -12,7 +12,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../i18n/i18n.service';
@@ -28,6 +27,9 @@ import {
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 interface ItemNoOption {
   value: string;
   labelKey: string;
@@ -65,6 +67,7 @@ function lastDayOfBillingCycle(): Date {
   selector: 'app-check-attendance-ex-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -78,7 +81,7 @@ function lastDayOfBillingCycle(): Date {
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './check-attendance-ex-list.component.html',
   styleUrl: './check-attendance-ex-list.component.scss',
@@ -110,6 +113,10 @@ export class CheckAttendanceExListComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<CheckAttendanceExRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();

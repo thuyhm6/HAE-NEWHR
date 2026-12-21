@@ -21,6 +21,8 @@ import { SyLanguageName, SyLanguageNamesService } from '../../../shared/sy-langu
 import { AttendanceExForBatchService, SyCodeOption } from '../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { ArItemRow, ArItemService } from '../ar-item/ar-item.service';
 import { SHIFT_DATATYPE_PARENT_CODE, SHIFT_DEFAULT_ITEM_NO, ShiftParamRow, ShiftRow, ShiftService } from './shift.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Một dòng tham số ca đang nhập trên form thêm mới (bảng createTable bản cũ). */
 interface ParamDraft {
@@ -45,6 +47,7 @@ interface ParamDraft {
   selector: 'app-shift',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -78,6 +81,10 @@ export class ShiftComponent implements OnInit {
   protected readonly currentShift = signal<ShiftRow | null>(null);
   protected readonly paramsLoading = signal(false);
   protected readonly params = signal<ShiftParamRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredParams = computed(() => quickFilterRows(this.params(), this.quickFilter()));
 
   protected readonly datatypeOptions = signal<SyCodeOption[]>([]);
   protected readonly itemOptions = signal<ArItemRow[]>([]);

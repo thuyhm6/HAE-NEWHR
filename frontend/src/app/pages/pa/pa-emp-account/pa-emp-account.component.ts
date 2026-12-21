@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
@@ -10,15 +10,17 @@ import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
 import { PaEmpAccountRow, PaEmpAccountService, SyCodeOption } from './pa-emp-account.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 function toYyyyMmDd(d: Date | null): string {
   if (!d) return '';
   const y = d.getFullYear();
@@ -37,6 +39,7 @@ function toYyyyMmDd(d: Date | null): string {
   selector: 'app-pa-emp-account',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -47,7 +50,7 @@ function toYyyyMmDd(d: Date | null): string {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './pa-emp-account.component.html',
   styleUrl: './pa-emp-account.component.scss',
@@ -58,7 +61,6 @@ export class PaEmpAccountComponent implements OnInit {
 
   private readonly service = inject(PaEmpAccountService);
   private readonly deptService = inject(EvsAffirmorSetupService);
-  private readonly empService = inject(EmpSearchService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -75,6 +77,10 @@ export class PaEmpAccountComponent implements OnInit {
   protected readonly empOfficeOptions = signal<SyCodeOption[]>([]);
 
   protected readonly rows = signal<PaEmpAccountRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly recordsTotal = signal(0);
   protected readonly pageIndex = signal(1);
@@ -87,7 +93,6 @@ export class PaEmpAccountComponent implements OnInit {
   protected readonly formPaEmpAccountNo = signal<number | null>(null);
   protected readonly formPersonId = signal('');
   protected readonly formEmpDisplay = signal('');
-  protected readonly formEmployeeOptions = signal<EmployeeSearchResult[]>([]);
   protected readonly formAccountType = signal<string | null>(null);
   protected readonly formAccountNo = signal('');
   protected readonly formAccountAddress = signal('');
@@ -170,15 +175,19 @@ export class PaEmpAccountComponent implements OnInit {
     this.checkedSeqs.set(set);
   }
 
+  /** Đã tick hết các dòng đang hiển thị (sau lọc nhanh). */
+  protected readonly allChecked = computed(
+    () => this.filteredRows().length > 0 && this.filteredRows().every((r) => this.checkedSeqs().has(r.paEmpAccountNo!)),
+  );
+
   toggleAll(checked: boolean): void {
-    this.checkedSeqs.set(checked ? new Set(this.rows().map((r) => r.paEmpAccountNo!).filter((v) => v != null)) : new Set());
+    this.checkedSeqs.set(checked ? new Set(this.filteredRows().map((r) => r.paEmpAccountNo!).filter((v) => v != null)) : new Set());
   }
 
   private resetForm(): void {
     this.formPaEmpAccountNo.set(null);
     this.formPersonId.set('');
     this.formEmpDisplay.set('');
-    this.formEmployeeOptions.set([]);
     this.formAccountType.set(null);
     this.formAccountNo.set('');
     this.formAccountAddress.set('');
@@ -222,23 +231,9 @@ export class PaEmpAccountComponent implements OnInit {
     }
   }
 
-  async onEmployeeSearch(keyword: string): Promise<void> {
-    const kw = keyword.trim();
-    if (!kw) {
-      this.formEmployeeOptions.set([]);
-      return;
-    }
-    try {
-      this.formEmployeeOptions.set(await this.empService.searchEmployees(kw));
-    } catch {
-      this.formEmployeeOptions.set([]);
-    }
-  }
-
-  onEmployeeSelect(personId: string | null): void {
-    this.formPersonId.set(personId ?? '');
-    const emp = this.formEmployeeOptions().find((e) => e.personId === personId);
-    this.formEmpDisplay.set(emp ? `${emp.empId ?? ''} - ${emp.localName ?? ''}` : '');
+  onEmployeeSelect(emp: EmpSearchRow | null): void {
+    this.formPersonId.set(emp?.personId ?? '');
+    this.formEmpDisplay.set(emp ? `${emp.empId} - ${emp.localName}` : '');
   }
 
   async saveForm(): Promise<void> {

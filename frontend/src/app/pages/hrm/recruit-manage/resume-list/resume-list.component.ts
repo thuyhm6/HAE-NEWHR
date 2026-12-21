@@ -17,6 +17,8 @@ import { I18nService } from '../../../../i18n/i18n.service';
 import { RecruitCodeService, SyCodeOption } from '../shared/recruit-code.service';
 import { formatDdMmYyyy, parseDdMmYyyy } from '../shared/recruit-date.util';
 import { ResumeActionResponse, ResumeListService, ResumeRow } from './resume-list.service';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 
 /** Mã cha SY_CODE "Loại quyết định" (parentNo="14013956" ở JSP cũ). */
 const REGISTER_TYPE_PARENT = '14013956';
@@ -34,6 +36,7 @@ const ACTIVITY_COMPLETED = '1';
   selector: 'app-resume-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -65,6 +68,10 @@ export class ResumeListComponent implements OnInit {
 
   protected readonly registerTypeOptions = signal<SyCodeOption[]>([]);
   protected readonly rows = signal<ResumeRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
 

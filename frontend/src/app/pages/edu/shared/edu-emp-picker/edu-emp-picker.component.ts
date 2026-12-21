@@ -12,12 +12,14 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../../i18n/i18n.service';
 import { EduCommonService, EduEmployee } from '../edu-common.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../core/config/table-pagination.config';
+import { DeptTreeSelectComponent } from '../../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 /**
  * Popup chọn nhân viên dùng chung cho các màn đào tạo - thay cho desEmployee /
  * queryTeacher / queryPeixun bản gốc (chỉ NV đang làm việc).
@@ -29,6 +31,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../co
   selector: 'app-edu-emp-picker',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -40,7 +43,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../../co
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './edu-emp-picker.component.html',
   styleUrl: './edu-emp-picker.component.scss',
@@ -80,11 +83,15 @@ export class EduEmpPickerComponent implements OnChanges {
   protected readonly deptNodes = signal<NzTreeNodeOptions[]>([]);
   protected readonly loading = signal(false);
   protected readonly rows = signal<EduEmployee[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly checked = signal<Set<string>>(new Set());
   protected readonly selectedSingle = signal<string | null>(null);
 
   protected readonly allChecked = computed(() => {
-    const rows = this.rows();
+    const rows = this.filteredRows();
     return rows.length > 0 && rows.every((r) => this.checked().has(r.empid));
   });
 
@@ -132,7 +139,7 @@ export class EduEmpPickerComponent implements OnChanges {
 
   toggleAll(value: boolean): void {
     const next = new Set(this.checked());
-    this.rows().forEach((r) => (value ? next.add(r.empid) : next.delete(r.empid)));
+    this.filteredRows().forEach((r) => (value ? next.add(r.empid) : next.delete(r.empid)));
     this.checked.set(next);
   }
 

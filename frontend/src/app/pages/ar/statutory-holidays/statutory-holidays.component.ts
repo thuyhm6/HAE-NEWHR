@@ -19,6 +19,8 @@ import {
   StatutoryHolidayRow,
   StatutoryHolidaysService,
 } from './statutory-holidays.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Ngày lễ pháp định - port từ ar/attendanceSettings/viewStatutoryHolidays.jsp,
@@ -31,6 +33,7 @@ import {
   selector: 'app-statutory-holidays',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -64,6 +67,10 @@ export class StatutoryHolidaysComponent implements OnInit {
   protected readonly year = signal(new Date().getFullYear());
   protected readonly loading = signal(false);
   protected readonly rows = signal<StatutoryHolidayRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedDate = signal<string | null>(null);
 
   protected readonly restShifts = signal<RestShiftOption[]>([]);

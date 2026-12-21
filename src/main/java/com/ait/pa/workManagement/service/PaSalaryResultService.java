@@ -4,6 +4,7 @@ import com.ait.pa.workManagement.dto.PaSalaryDetailItemDto;
 import com.ait.pa.workManagement.dto.PaSalaryEmpDto;
 import com.ait.pa.workManagement.dto.PaSalaryResultQueryDto;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -12,6 +13,12 @@ import java.util.Map;
  * (cá nhân / phòng ban).
  */
 public interface PaSalaryResultService {
+
+    /** Xuất Excel tổng hợp lương (cá nhân) theo file mẫu 270, dữ liệu giống getPersonResult. */
+    byte[] exportPersonResult(PaSalaryResultQueryDto query) throws IOException;
+
+    /** Xuất Excel tổng hợp lương (phòng ban) theo file mẫu 271, dữ liệu giống getDeptResult. */
+    byte[] exportDeptResult(PaSalaryResultQueryDto query) throws IOException;
 
     /** Lương tháng chi tiết - danh sách nhân viên của 1 kỳ lương (detailmonthCountInfoLeft) */
     List<PaSalaryEmpDto> getMonthEmpList(PaSalaryResultQueryDto query);

@@ -12,8 +12,6 @@ public class HaeCardSearchDto {
     private String keyword;
     /** Phòng ban (seach_DEPTNO) - nhiều giá trị. */
     private String deptNos;
-    /** "1" = gồm phòng ban cấp dưới (seach_SON_FLAG). */
-    private String sonFlag;
     /** Ngày vào làm từ/đến dd/MM/yyyy (seach_START_DATE_JOIN / seach_END_DATE_JOIN). */
     private String joinDateFrom;
     private String joinDateTo;

@@ -14,17 +14,14 @@
 
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('common.deptName', 'Phòng ban') }}</label>
-        <nz-tree-select
+        <app-dept-tree-select
           id="hmci-dept"
           name="hmciDeptNos"
-          [nzNodes]="deptTreeNodes()"
-          [nzCheckable]="true"
-          [nzShowSearch]="true"
-          [nzMaxTagCount]="2"
+          [nodes]="deptTreeNodes()"
           [ngModel]="selectedDeptCodes()"
           (ngModelChange)="selectedDeptCodes.set($event)"
-          [nzPlaceHolder]="i18n.t('vdp.search.dept.placeholder', 'Chọn phòng ban')"
-        ></nz-tree-select>
+          [placeholder]="i18n.t('vdp.search.dept.placeholder', 'Chọn phòng ban')"
+        ></app-dept-tree-select>
       </div>
 
       <div class="app-filter-item">
@@ -111,7 +108,23 @@
           <span nz-icon nzType="setting"></span>
           {{ i18n.t('hmci.btn.chooseColumns', 'Chọn thêm cột hiển thị') }}
         </button>
+        <!-- Chọn biểu mẫu cột đã lưu: áp dụng ngay bộ cột của biểu mẫu -->
+        <nz-select
+          id="hmci-template"
+          class="app-w-lg"
+          nzShowSearch
+          [ngModelOptions]="{ standalone: true }"
+          [ngModel]="activeTemplateNo()"
+          (ngModelChange)="applyTemplate($event)"
+          [nzPlaceHolder]="i18n.t('hmci.template.label', 'Biểu mẫu cột')"
+          [nzNotFoundContent]="i18n.t('hmci.template.empty', 'Chưa có biểu mẫu')"
+        >
+          @for (tpl of templates(); track tpl.templateNo) {
+            <nz-option [nzValue]="tpl.templateNo" [nzLabel]="tpl.templateName"></nz-option>
+          }
+        </nz-select>
         <span class="app-toolbar-spacer"></span>
+        <app-quick-filter inputId="hmci-quick-filter" [(value)]="quickFilter" currentPageOnly />
         <button id="hmci-export-btn" nz-button type="button" [nzLoading]="exporting()" (click)="exportExcel()">
           <span nz-icon nzType="file-excel"></span>
           {{ i18n.t('essDept.exportExcel', 'Xuất excel') }}
@@ -139,7 +152,7 @@
       id="hmci-table"
       nzSize="small"
       nzBordered
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="listLoading()"
       [nzFrontPagination]="false"
       [nzTotal]="total()"
@@ -162,7 +175,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track row.personId ?? $index; let idx = $index) {
+        @for (row of filteredRows(); track row.personId ?? $index; let idx = $index) {
           <tr>
             <td nzLeft class="app-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
             @for (col of visibleColumns(); track col.key; let first = $first) {
@@ -184,6 +197,26 @@
   (nzOnCancel)="cancelColumnModal()"
 >
   <ng-container *nzModalContent>
+    <div class="hmci-template-bar">
+      <label class="app-filter-label" for="hmci-modal-template">{{ i18n.t('hmci.template.label', 'Biểu mẫu cột') }}</label>
+      <nz-select
+        id="hmci-modal-template"
+        class="app-w-xl"
+        nzShowSearch
+        [ngModel]="draftTemplate()?.templateNo ?? null"
+        (ngModelChange)="loadTemplateToDraft($event)"
+        [nzPlaceHolder]="i18n.t('hmci.template.placeholder', 'Chọn biểu mẫu đã lưu')"
+        [nzNotFoundContent]="i18n.t('hmci.template.empty', 'Chưa có biểu mẫu')"
+      >
+        @for (tpl of templates(); track tpl.templateNo) {
+          <nz-option [nzValue]="tpl.templateNo" [nzLabel]="tpl.templateName"></nz-option>
+        }
+      </nz-select>
+      <button id="hmci-template-delete-btn" nz-button nzDanger [disabled]="!draftTemplate()" (click)="confirmDeleteTemplate()">
+        <span nz-icon nzType="delete"></span>
+        {{ i18n.t('hmci.template.btn.delete', 'Xóa biểu mẫu') }}
+      </button>
+    </div>
     <p class="hmci-modal-hint">
       {{ i18n.t('hmci.modal.hint', 'Các cột mặc định luôn hiển thị. Chọn thêm các cột cần xem/xuất Excel:') }}
     </p>
@@ -216,6 +249,10 @@
     <button id="hmci-col-clear-btn" nz-button (click)="clearDraft()">
       {{ i18n.t('hmci.btn.clearColumns', 'Bỏ chọn tất cả') }}
     </button>
+    <button id="hmci-template-save-btn" nz-button (click)="openSaveTemplate()">
+      <span nz-icon nzType="save"></span>
+      {{ i18n.t('hmci.template.btn.save', 'Lưu biểu mẫu') }}
+    </button>
     <button id="hmci-col-cancel-btn" nz-button (click)="cancelColumnModal()">
       {{ i18n.t('common.cancel', 'Hủy') }}
     </button>
@@ -223,4 +260,33 @@
       {{ i18n.t('hmci.btn.apply', 'Áp dụng') }}
     </button>
   </ng-template>
+</nz-modal>
+
+<!-- Đặt tên biểu mẫu cột (trùng tên biểu mẫu đã có -> hỏi ghi đè) -->
+<nz-modal
+  [nzVisible]="saveTemplateVisible()"
+  [nzTitle]="i18n.t('hmci.template.saveTitle', 'Lưu biểu mẫu cột')"
+  [nzWidth]="460"
+  [nzOkText]="i18n.t('common.save', 'Lưu')"
+  [nzCancelText]="i18n.t('common.cancel', 'Hủy')"
+  [nzOkLoading]="savingTemplate()"
+  (nzOnOk)="confirmSaveTemplate()"
+  (nzOnCancel)="cancelSaveTemplate()"
+>
+  <ng-container *nzModalContent>
+    <label class="app-filter-label" for="hmci-template-name">{{ i18n.t('hmci.template.name', 'Tên biểu mẫu') }}</label>
+    <input
+      id="hmci-template-name"
+      nz-input
+      maxlength="100"
+      [ngModel]="templateName()"
+      (ngModelChange)="templateName.set($event)"
+      (keydown.enter)="confirmSaveTemplate()"
+      [placeholder]="i18n.t('hmci.template.namePlaceholder', 'Nhập tên biểu mẫu')"
+    />
+    <p class="hmci-modal-hint hmci-template-hint">
+      {{ i18n.t('hmci.template.columnCount', 'Số cột đang chọn') }}: {{ draftKeys().size }}.
+      {{ i18n.t('hmci.template.saveHint', 'Trùng tên với biểu mẫu đã có sẽ ghi đè danh sách cột.') }}
+    </p>
+  </ng-container>
 </nz-modal>

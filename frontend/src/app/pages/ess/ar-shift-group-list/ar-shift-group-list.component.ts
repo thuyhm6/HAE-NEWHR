@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -17,6 +17,8 @@ import { ArShiftGroupListService, ArShiftGroupRow, SyCodeOption } from './ar-shi
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 interface EditableShiftGroupRow extends ArShiftGroupRow {
   editShiftNo: string | null;
   editStartDate: Date | null;
@@ -35,6 +37,7 @@ interface EditableShiftGroupRow extends ArShiftGroupRow {
   selector: 'app-ar-shift-group-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -62,6 +65,10 @@ export class ArShiftGroupListComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<EditableShiftGroupRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly shiftOptions = signal<SyCodeOption[]>([]);
 
   protected readonly searchEmpId = signal('');

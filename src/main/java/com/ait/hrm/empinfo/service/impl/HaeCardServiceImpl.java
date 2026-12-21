@@ -29,8 +29,8 @@ public class HaeCardServiceImpl implements HaeCardService {
     @Transactional(readOnly = true)
     public List<HaeCardDto.Employee> findEmployees(HaeCardSearchDto params) {
         HaeCardSearchDto p = params == null ? new HaeCardSearchDto() : params;
-        log.info("findEmployees keyword={}, deptNos={}, sonFlag={}, empOffices={}, gradeNos={}, empTypeCodes={}",
-                p.getKeyword(), p.getDeptNos(), p.getSonFlag(), p.getEmpOffices(), p.getGradeNos(), p.getEmpTypeCodes());
+        log.info("findEmployees keyword={}, deptNos={}, empOffices={}, gradeNos={}, empTypeCodes={}",
+                p.getKeyword(), p.getDeptNos(), p.getEmpOffices(), p.getGradeNos(), p.getEmpTypeCodes());
         try {
             return mapper.selectEmployees(p);
         } catch (Exception e) {

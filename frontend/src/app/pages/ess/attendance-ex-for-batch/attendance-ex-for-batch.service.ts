@@ -61,14 +61,6 @@ export interface AuthorizedDeptNode {
   parent: string;
 }
 
-export interface EmployeeSearchResult {
-  personId?: string;
-  empId?: string;
-  localName?: string;
-  deptNo?: string;
-  deptName?: string;
-}
-
 export interface ApproverInput {
   personId: string;
   localName: string;
@@ -119,7 +111,6 @@ const APPLY_BY_APPROVER_URL = '/ess/infoApplyAttendance/api/attendanceEx/applyBy
 const SHIFT_URL = '/ar/attendanceSettings/api/shift';
 const CODE_LIST_URL = '/sys/api/getCode/list';
 const AUTHORIZED_DEPTS_URL = '/ar/attendanceSettings/api/arSupervisor/authorized-departments';
-const EMPLOYEE_SEARCH_URL = '/hrm/empinfo/api/employee/search';
 
 export const POST_FAMILY_PARENT_CODE = '14015812';
 
@@ -153,10 +144,6 @@ export class AttendanceExForBatchService {
 
   getAuthorizedDepartments(): Promise<AuthorizedDeptNode[]> {
     return firstValueFrom(this.http.get<AuthorizedDeptNode[]>(AUTHORIZED_DEPTS_URL));
-  }
-
-  searchEmployees(keyword: string): Promise<EmployeeSearchResult[]> {
-    return firstValueFrom(this.http.get<EmployeeSearchResult[]>(EMPLOYEE_SEARCH_URL, { params: { keyword } }));
   }
 
   apply(items: AttendanceExApplyItem[]): Promise<ApplyResponse> {

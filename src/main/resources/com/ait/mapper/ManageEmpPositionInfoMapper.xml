@@ -27,6 +27,16 @@
         <result column="MANAGER_EMP_NAME" property="managerEmpName" jdbcType="VARCHAR" />
         <result column="START_DATE_LEFT" property="startDateLeft" jdbcType="VARCHAR" />
         <result column="END_DATE_LEFT" property="endDateLeft" jdbcType="VARCHAR" />
+        <!-- Chỉ có khi forExport = true -->
+        <result column="ENGLISH_NAME" property="englishName" jdbcType="VARCHAR" />
+        <result column="TEAM1" property="teamShort" jdbcType="VARCHAR" />
+        <result column="POST_GRADE_NAME" property="postGradeName" jdbcType="VARCHAR" />
+        <result column="POSITION_RANK" property="positionRank" jdbcType="VARCHAR" />
+        <result column="PROMOTION_DAY" property="promotionDay" jdbcType="VARCHAR" />
+        <result column="INSTITUTION_NAME" property="institutionName" jdbcType="VARCHAR" />
+        <result column="INSTITUTION_NAME_EN" property="institutionNameEn" jdbcType="VARCHAR" />
+        <result column="SUBJECT" property="subject" jdbcType="VARCHAR" />
+        <result column="SUBJECT_EN" property="subjectEn" jdbcType="VARCHAR" />
     </resultMap>
 
     <resultMap id="ManageEmpPositionInsideResultMap" type="com.ait.ess.viewDept.dto.ManageEmpPositionInsideDto">
@@ -47,7 +57,7 @@
 
     <!--
         Port từ select "ManageEmpPositionInfoList" (sqlDeptPer.xml) dự án cũ - chỉ lấy các cột màn hình hiển thị
-        (Excel xuất qua SQL Master 143/357/285/362 như bản cũ). Ngày lọc gửi dạng 'YYYY/MM/DD' giống WdatePicker cũ.
+        (xuất Excel 143/357/362 dùng chung select này, forExport = true lấy thêm cột của file mẫu). Ngày lọc gửi dạng 'YYYY/MM/DD' giống WdatePicker cũ.
         Khác bản cũ: lọc thêm theo Loại nhân viên (bản cũ có ô chọn nhưng SQL không dùng tham số EMP_TYPE_CODE),
         2 cột ngày nghỉ tạm thời dùng MAX(...) để tránh lỗi ORA-01427 khi có nhiều đơn.
     -->
@@ -57,6 +67,48 @@
         SELECT H.EMPID EMPID_ID,
                H.LOCAL_NAME,
                H.PERSON_ID,
+        <!-- Cột bổ sung cho file Excel mẫu 143/357/362 -->
+        <if test="forExport">
+               NVL(H.ENGLISH_NAME, CONVERTTOUNSIGN(H.LOCAL_NAME)) ENGLISH_NAME,
+               REPLACE((CASE WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3') = 'D11BV501' THEN GET_GLOBAL_NAME('125241', #{lang, jdbcType=VARCHAR})
+                             WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3') = 'D11BV900' THEN GET_GLOBAL_NAME('125242', #{lang, jdbcType=VARCHAR})
+                             WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4') = 'D11BV611' THEN GET_GLOBAL_NAME('219957', #{lang, jdbcType=VARCHAR})
+                             WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4') = 'D11BV612' THEN GET_GLOBAL_NAME('90000800', #{lang, jdbcType=VARCHAR})
+                             ELSE GET_DEPT_NAME(GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '2'), #{lang, jdbcType=VARCHAR}) END), 'Team', '') TEAM1,
+               GET_GLOBAL_NAME(H.POST_GRADE_NO, #{lang, jdbcType=VARCHAR}) POST_GRADE_NAME,
+               (CASE WHEN TO_CHAR(H.DATE_STARTED, 'DD-MM-YYYY') = '01-12-2020' AND H.POST_GRADE_NO = '90000481' THEN '1'
+                     WHEN TO_CHAR(H.DATE_STARTED, 'DD-MM-YYYY') = '11-10-2021' AND H.POST_GRADE_NO = '90000481' THEN '2'
+                     ELSE SUBSTR(GET_GLOBAL_NAME(H.PAY_STEP_NO, #{lang, jdbcType=VARCHAR}), 3, 2) END) POSITION_RANK,
+               H.PROMOTION_DAY,
+               (SELECT MAX(HE.INSTITUTION_NAME)
+                  FROM HR_EDUCATION HE
+                 WHERE HE.PERSON_ID = H.PERSON_ID
+                   AND HE.ACTIVITY = '1'
+                   AND HE.DEGREE_CODE = (SELECT MAX(HE2.DEGREE_CODE)
+                                           FROM HR_EDUCATION HE2
+                                          WHERE HE2.PERSON_ID = H.PERSON_ID)) INSTITUTION_NAME,
+               (SELECT MAX(HE.INSTITUTION_NAME_EN)
+                  FROM HR_EDUCATION HE
+                 WHERE HE.PERSON_ID = H.PERSON_ID
+                   AND HE.ACTIVITY = '1'
+                   AND HE.DEGREE_CODE = (SELECT MAX(HE2.DEGREE_CODE)
+                                           FROM HR_EDUCATION HE2
+                                          WHERE HE2.PERSON_ID = H.PERSON_ID)) INSTITUTION_NAME_EN,
+               (SELECT MAX(HE.SUBJECT)
+                  FROM HR_EDUCATION HE
+                 WHERE HE.PERSON_ID = H.PERSON_ID
+                   AND HE.ACTIVITY = '1'
+                   AND HE.DEGREE_CODE = (SELECT MAX(HE2.DEGREE_CODE)
+                                           FROM HR_EDUCATION HE2
+                                          WHERE HE2.PERSON_ID = H.PERSON_ID)) SUBJECT,
+               (SELECT MAX(HE.SUBJECT_EN)
+                  FROM HR_EDUCATION HE
+                 WHERE HE.PERSON_ID = H.PERSON_ID
+                   AND HE.ACTIVITY = '1'
+                   AND HE.DEGREE_CODE = (SELECT MAX(HE2.DEGREE_CODE)
+                                           FROM HR_EDUCATION HE2
+                                          WHERE HE2.PERSON_ID = H.PERSON_ID)) SUBJECT_EN,
+        </if>
                (CASE WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3') = 'D11BV501' THEN GET_GLOBAL_NAME('125241', #{lang, jdbcType=VARCHAR})
                      WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '3') = 'D11BV900' THEN GET_GLOBAL_NAME('125242', #{lang, jdbcType=VARCHAR})
                      WHEN GET_DEPT_NO_BY_LEVEL(H.DEPTNO, H.CPNY_ID, '4') = 'D11BV611' THEN GET_GLOBAL_NAME('219957', #{lang, jdbcType=VARCHAR})
@@ -176,17 +228,13 @@
 
     <!--
         Phạm vi phòng ban (dùng chung cho các trang /ess/viewDept quyền trưởng bộ phận) - port từ bản cũ:
-        chọn phòng ban -> phòng ban đó + cấp dưới; không chọn -> các phòng do người đăng nhập làm trưởng
+        chọn phòng ban -> đúng các phòng ban được tick; không chọn -> các phòng do người đăng nhập làm trưởng
         (+ cấp dưới) và các phòng được phân quyền trong AR_SUPERVISOR_INFO.
     -->
     <sql id="managerDeptScope">
         <choose>
             <when test="deptNo != null and deptNo != ''">
-           AND EXISTS (SELECT 1
-                         FROM HR_DEPARTMENT B1
-                        WHERE B1.DEPTNO = H.DEPTNO
-                        START WITH B1.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-                      CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO)
+           AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || H.DEPTNO || ',') &gt; 0
             </when>
             <otherwise>
            AND EXISTS (SELECT B1.DEPTID

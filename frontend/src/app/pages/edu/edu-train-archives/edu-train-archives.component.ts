@@ -11,7 +11,6 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EduCommonService } from '../shared/edu-common.service';
@@ -20,6 +19,7 @@ import { EduTrainArchiveQuery, EduTrainArchiveRow, EduTrainArchivesService } fro
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 /**
  * Hồ sơ đào tạo - port từ /edu/traineducation/trainArchives (Hanwha_HTSV: trainArchives.jsp).
  * Tra cứu lịch sử đào tạo của nhân viên (mặc định trong tháng hiện tại), tải file báo cáo,
@@ -40,7 +40,7 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
     NzIconModule,
     NzInputModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './edu-train-archives.component.html',
   styleUrl: './edu-train-archives.component.scss',

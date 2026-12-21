@@ -17,6 +17,8 @@ import {
   paFormatNumber,
   paScheduleLabel,
 } from '../shared/pa-salary-check.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Đối chiếu hạng mục (/pa/workManagement/detailItemCountInfo) - port từ detailItemCountInfo.jsp của
@@ -26,7 +28,7 @@ import {
 @Component({
   selector: 'app-pa-detail-item-count',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-detail-item-count.component.html',
   styleUrl: './pa-detail-item-count.component.scss',
 })
@@ -48,6 +50,10 @@ export class PaDetailItemCountComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<PaSalaryCheckEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   protected readonly fmt = paFormatNumber;
   protected readonly scheduleLabel = paScheduleLabel;

@@ -3,7 +3,6 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzGridModule } from 'ng-zorro-antd/grid';
@@ -13,7 +12,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -24,6 +22,9 @@ import { PaPayScheduleRow, PaPayScheduleService } from '../../pa/pa-pay-schedule
 import { POST_GRADE_PARENT_CODES } from '../attendance-emp-special/attendance-emp-special.service';
 import { EMP_OFFICE_PARENT_CODE, VacEmpFilter, VacEmpListService, VacEmpRow, VacEmpSaveItem } from './vac-emp-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Giá trị đang sửa của 1 dòng (Phép đặc biệt / Ghi chú). */
 interface RowEdit {
@@ -52,12 +53,12 @@ function fmt(n: number): string {
   selector: 'app-vac-emp-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
     NzCardModule,
-    NzCheckboxModule,
     NzFormModule,
     NzGridModule,
     NzIconModule,
@@ -65,7 +66,7 @@ function fmt(n: number): string {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './vac-emp-list.component.html',
   styleUrl: './vac-emp-list.component.scss',
@@ -104,7 +105,6 @@ export class VacEmpListComponent implements OnInit {
   protected readonly keyword = signal('');
   protected readonly year = signal(String(this.currentYear));
   protected readonly deptNo = signal<string | null>(null);
-  protected readonly sonFlag = signal(false);
   protected readonly empOffice = signal<string | null>(null);
   protected readonly postGradeNo = signal<string | null>(null);
 
@@ -116,6 +116,10 @@ export class VacEmpListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly rows = signal<VacEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly edits = signal<Record<string, RowEdit>>({});
   protected readonly modifiedCount = computed(() => Object.keys(this.edits()).length);
 
@@ -147,7 +151,6 @@ export class VacEmpListComponent implements OnInit {
       keyword: this.keyword().trim() || undefined,
       vacId: this.year(),
       deptNo: this.deptNo() ?? undefined,
-      sonFlag: this.deptNo() && this.sonFlag() ? '1' : undefined,
       empOffice: this.empOffice() ?? undefined,
       postGradeNo: this.postGradeNo() ?? undefined,
     };

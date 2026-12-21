@@ -25,6 +25,8 @@ export interface ExpBatchRow {
   mainBusiness?: string;
   costCenter?: string;
   remarks?: string;
+  payStepNo?: string;
+  payStepName?: string;
   activity?: string;
   lineId?: string;
   personId?: string;

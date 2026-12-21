@@ -52,9 +52,8 @@ public class ArDepartmentManageController {
     @GetMapping("/api/departmentManage/list")
     @ResponseBody
     public ResponseEntity<List<ArDepartmentManageDto>> list(@RequestParam(required = false) String lockDate,
-                                                            @RequestParam(required = false) String deptNo,
-                                                            @RequestParam(required = false, defaultValue = "false") boolean sonFlag) {
-        return ResponseEntity.ok(service.getList(lockDate, deptNo, sonFlag));
+                                                            @RequestParam(required = false) String deptNo) {
+        return ResponseEntity.ok(service.getList(lockDate, deptNo));
     }
 
     /** Lưu cờ khóa từng dòng (addDepartManagerInfo). */

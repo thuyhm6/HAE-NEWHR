@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -16,6 +16,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { EvsFormula, EvsFormulaListService } from './evs-formula-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Công thức đánh giá (viewEvsFormulaList) - port lại từ
  * evs/manage/viewEvsFormulaList.html (đã xoá).
@@ -24,6 +26,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   selector: 'app-evs-formula-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -53,6 +56,10 @@ export class EvsFormulaListComponent implements OnInit {
   protected readonly searchCodeName = signal('');
   protected readonly searchActivity = signal<string | null>(null);
   protected readonly rows = signal<EvsFormula[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly listLoading = signal(false);
 
   protected readonly detailModalVisible = signal(false);

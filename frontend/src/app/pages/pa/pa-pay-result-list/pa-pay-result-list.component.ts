@@ -8,14 +8,15 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
+import { downloadXlsx } from '../../../shared/ess-list-utils';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
 import { PaArSummaryManageService, PaArSummaryScheduleOption } from '../pa-ar-summary-manage/pa-ar-summary-manage.service';
 import { PA_RESULT_AMOUNT_COLUMNS, PaResultColumn, formatPaResultCell } from '../shared/pa-result-columns';
 import { PaResultRow, PaSalaryResultService } from '../shared/pa-salary-result.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 /** Cột thông tin nhân viên (9 cột đầu cố định bên trái ở bản gốc - fixedColumns.leftColumns = 9) */
 const PPRL_INFO_COLUMNS: PaResultColumn[] = [
@@ -43,7 +44,7 @@ function pprlSortValue(field: string, v: unknown): string | number {
  * Tổng hợp lương (cá nhân) - /pa/workManagement/viewPaResultList, port từ viewPaResultList.jsp
  * (nhánh HAE) của dự án cũ Hanwha_HAE: tra cứu theo kế hoạch trả lương / mã NV - họ tên / nhiều phòng
  * ban, bảng hơn 120 cột có dòng tổng, sắp xếp + lọc nhanh + phân trang 50/100/200/500 thay cho
- * dataTables, xuất Excel qua SQL Master 270 giống bản gốc.
+ * dataTables, xuất Excel theo file mẫu 270 giống bản gốc.
  */
 @Component({
   selector: 'app-pa-pay-result-list',
@@ -57,7 +58,7 @@ function pprlSortValue(field: string, v: unknown): string | number {
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './pa-pay-result-list.component.html',
   styleUrl: './pa-pay-result-list.component.scss',
@@ -84,6 +85,7 @@ export class PaPayResultListComponent implements OnInit {
   protected readonly quickFilter = signal('');
 
   protected readonly loading = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly rows = signal<PaResultRow[]>([]);
   protected readonly sum = signal<PaResultRow | null>(null);
   protected readonly selectedRows = signal<Set<PaResultRow>>(new Set());
@@ -161,18 +163,21 @@ export class PaPayResultListComponent implements OnInit {
     this.selectedRows.set(next);
   }
 
-  exportExcel(): void {
+  async exportExcel(): Promise<void> {
     const payScheduleNo = this.searchPayScheduleNo();
     if (!payScheduleNo) {
       this.message.warning(this.i18n.t('pa.payStub.msgSelectSchedule', 'Vui lòng chọn kế hoạch trả lương!'));
       return;
     }
-    const schedule = this.scheduleOptions().find((s) => s.payScheduleNo === payScheduleNo);
-    window.location.href = this.service.buildPersonResultExportUrl(
-      payScheduleNo,
-      this.searchKey().trim(),
-      this.searchDeptNos(),
-      schedule?.salaryDistinName ?? '',
-    );
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const blob = await this.service.exportPersonResult(payScheduleNo, this.searchKey().trim(), this.searchDeptNos());
+      downloadXlsx(blob, 'PaPersonResult');
+    } catch {
+      this.message.error(this.i18n.t('pa.insurance.title.exportFaild', 'Kết xuất thất bại!'));
+    } finally {
+      this.exporting.set(false);
+    }
   }
 }

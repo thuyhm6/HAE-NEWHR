@@ -14,7 +14,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EduCommonService, EduSaveResponse } from '../shared/edu-common.service';
@@ -32,6 +31,7 @@ import { EduSyllabusModalComponent } from '../shared/edu-syllabus-modal/edu-syll
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 /** maker = Phê duyệt (courseMaker), confirm = Xác nhận (courseConfirm) */
 export type EduCourseReviewMode = 'maker' | 'confirm';
 
@@ -66,7 +66,7 @@ interface ErvOption {
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     EduSyllabusModalComponent,
   ],
   templateUrl: './edu-course-review.component.html',

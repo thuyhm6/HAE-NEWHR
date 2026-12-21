@@ -14,7 +14,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
@@ -23,6 +22,9 @@ import { ArPersonalListService, SyCodeOption } from '../ar-personal-list/ar-pers
 import { EMP_TYPE_PARENT_CODE } from '../leave-confirm/leave-confirm.service';
 import { SickLeaveProofConfirmService, SickLeaveProofFilter, SickLeaveProofRow } from './sick-leave-proof-confirm.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 interface CheckableRow extends SickLeaveProofRow {
   checked: boolean;
@@ -38,6 +40,7 @@ interface CheckableRow extends SickLeaveProofRow {
   selector: 'app-sick-leave-proof-confirm',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -52,7 +55,7 @@ interface CheckableRow extends SickLeaveProofRow {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './sick-leave-proof-confirm.component.html',
   styleUrl: './sick-leave-proof-confirm.component.scss',
@@ -71,19 +74,24 @@ export class SickLeaveProofConfirmComponent implements OnInit {
   protected readonly fromDate = signal<Date | null>(null);
   protected readonly toDate = signal<Date | null>(null);
   protected readonly empTypeCode = signal<string | null>(null);
-  protected readonly proofYn = signal<string>('');
+  /** Mặc định "Chưa nộp" (0): vào màn hình là thấy ngay các đơn chưa nộp giấy khám bệnh. */
+  protected readonly proofYn = signal<string>('0');
 
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
   protected readonly empTypeOptions = signal<SyCodeOption[]>([]);
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<CheckableRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly pageIndex = signal(1);
   /** JSP cũ: mặc định 50 dòng/trang. */
   protected readonly pageSize = signal(50);
   protected readonly total = signal(0);
 
-  protected readonly selectableRows = computed(() => this.rows().filter((r) => !this.isSubmitted(r)));
+  protected readonly selectableRows = computed(() => this.filteredRows().filter((r) => !this.isSubmitted(r)));
   protected readonly checkAll = signal(false);
 
   private drawCounter = 0;
@@ -201,7 +209,7 @@ export class SickLeaveProofConfirmComponent implements OnInit {
 
   /** "Xác nhận" các dòng đã chọn (leaveConfirmBatch(1) của JSP). */
   confirmSelected(): void {
-    const applyNos = (this.selectableRows() as CheckableRow[]).filter((r) => r.checked && r.applyNo).map((r) => r.applyNo!);
+    const applyNos = this.rows().filter((r) => !this.isSubmitted(r) && r.checked && r.applyNo).map((r) => r.applyNo!);
     if (!applyNos.length) {
       this.message.info(this.i18n.t('ar.viewPOtApplyInfoConfirmList.QINGXIANGOUXUANCAOZUOSHUJU.b', 'Xin chọn dữ liệu thực hiện'));
       return;

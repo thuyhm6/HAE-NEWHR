@@ -2,6 +2,10 @@ package com.ait.hrm.approve.dto;
 
 import lombok.Data;
 
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
+
 import java.util.Collections;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -118,5 +122,34 @@ public final class HrManageCountInfoDtos {
         private Integer childrenCount;
         private Integer familyCount;
         private String familyList;
+    }
+
+    /** Biểu mẫu cột hiển thị đã lưu của người dùng (SY_USER_COLUMN_TEMPLATE). */
+    @Data
+    public static class ColumnTemplate {
+        private Long templateNo;
+        private String templateName;
+        /** Key cột tùy chọn "a,b,c". */
+        private String columnKeys;
+        /** DD/MM/YYYY HH24:MI */
+        private String updateDate;
+    }
+
+    /** Lưu biểu mẫu: trùng tên (của chính người dùng) thì ghi đè danh sách cột. */
+    @Data
+    public static class TemplateSaveRequest {
+        @NotBlank
+        @Size(max = 100)
+        private String templateName;
+        /** Key cột tùy chọn "a,b,c" - service lọc theo whitelist. */
+        @NotBlank
+        @Size(max = 4000)
+        private String columnKeys;
+    }
+
+    @Data
+    public static class TemplateDeleteRequest {
+        @NotNull
+        private Long templateNo;
     }
 }

@@ -19,6 +19,7 @@ export interface EmpSearchRow {
   deptNo?: string;
   deptName?: string;
   positionName?: string;
+  postGradeName?: string;
   empOffice?: string;
   statusName?: string;
 }
@@ -30,6 +31,8 @@ export interface EmpSearchFilter {
   status?: string;
   /** Chỉ module Cài đặt hệ thống mới cho phép tìm tài khoản admin (EMPID 1111*). */
   includeAdmin?: boolean;
+  /** true = chỉ nhân viên thuộc phòng ban người đăng nhập được phân quyền. */
+  authorizedOnly?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -43,6 +46,7 @@ export class EmpSearchInputService {
     if (filter.deptNo) params['deptNo'] = filter.deptNo;
     if (filter.status) params['status'] = filter.status;
     if (filter.includeAdmin) params['includeAdmin'] = 'true';
+    if (filter.authorizedOnly) params['authorizedOnly'] = 'true';
     return firstValueFrom(this.http.get<EmpSearchRow[]>(LIST_URL, { params }));
   }
 

@@ -13,7 +13,6 @@ import { NzMenuModule } from 'ng-zorro-antd/menu';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { SyCodeOption } from '../../ar/company-calendar/company-calendar.service';
@@ -26,6 +25,9 @@ import {
 } from './edu-train-report.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 interface EtrpMenuItem {
   key: string;
   label: string;
@@ -119,6 +121,7 @@ const ETRP_COLUMNS: Record<EduTrainReportType, EtrpColumn[]> = {
   selector: 'app-edu-train-report',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -131,7 +134,7 @@ const ETRP_COLUMNS: Record<EduTrainReportType, EtrpColumn[]> = {
     NzMenuModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './edu-train-report.component.html',
   styleUrl: './edu-train-report.component.scss',
@@ -172,6 +175,10 @@ export class EduTrainReportComponent implements OnInit {
 
   protected readonly listLoading = signal(false);
   protected readonly rows = signal<EduTrainReportRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();

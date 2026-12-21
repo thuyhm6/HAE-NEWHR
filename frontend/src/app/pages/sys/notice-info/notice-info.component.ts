@@ -21,6 +21,8 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { NTI_FILE_DOWNLOAD_URL, NoticeFile, NoticeInfoService, NoticeResponse, NoticeRow } from './notice-info.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** menuNo menu ESS "Thông báo" (trang chủ ESS > Xem thêm) - bản cũ chỉ hiện thông báo ACTIVITY = 1. */
 const ESS_NOTICE_MENU_NO = '2505';
@@ -61,6 +63,7 @@ function parseDmy(value?: string): Date | null {
   selector: 'app-notice-info',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -102,15 +105,19 @@ export class NoticeInfoComponent implements OnInit {
 
   // ── Lưới ──
   protected readonly rows = signal<NoticeRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly checkedIds = signal<Set<string>>(new Set());
   protected readonly allChecked = computed(() => {
-    const rows = this.rows();
+    const rows = this.filteredRows();
     return rows.length > 0 && rows.every((r) => this.checkedIds().has(r.id));
   });
   protected readonly indeterminate = computed(() => {
-    const n = this.rows().filter((r) => this.checkedIds().has(r.id)).length;
-    return n > 0 && n < this.rows().length;
+    const n = this.filteredRows().filter((r) => this.checkedIds().has(r.id)).length;
+    return n > 0 && n < this.filteredRows().length;
   });
 
   // ── Modal xem chi tiết (viewNotice.jsp) ──
@@ -167,7 +174,7 @@ export class NoticeInfoComponent implements OnInit {
   }
 
   protected onAllChecked(checked: boolean): void {
-    this.checkedIds.set(checked ? new Set(this.rows().map((r) => r.id)) : new Set());
+    this.checkedIds.set(checked ? new Set(this.filteredRows().map((r) => r.id)) : new Set());
   }
 
   protected onItemChecked(id: string, checked: boolean): void {

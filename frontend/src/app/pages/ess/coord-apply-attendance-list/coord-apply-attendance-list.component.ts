@@ -10,7 +10,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -29,6 +28,7 @@ import {
   EMP_TYPE_PARENT_CODE,
 } from './coord-apply-attendance-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 function addDays(base: Date, days: number): Date {
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
@@ -56,7 +56,7 @@ function addDays(base: Date, days: number): Date {
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './coord-apply-attendance-list.component.html',
   styleUrl: './coord-apply-attendance-list.component.scss',

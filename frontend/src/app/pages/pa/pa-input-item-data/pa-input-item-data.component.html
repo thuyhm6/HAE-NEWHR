@@ -36,7 +36,7 @@
           @if (isPerson()) {
             <div class="vpid-field">
               <label for="vpid-emp">{{ i18n.t('public.title.name', 'Họ tên') }} / {{ i18n.t('public.title.empId', 'Mã nhân viên') }}</label>
-              <input id="vpid-emp" nz-input [ngModel]="searchEmp()" (ngModelChange)="searchEmp.set($event)" (keydown.enter)="search()" />
+              <app-emp-search-input inputId="vpid-emp" [ngModel]="searchEmp()" (ngModelChange)="searchEmp.set($event)" (keydown.enter)="search()" />
             </div>
             <div class="vpid-field">
               <label for="vpid-remark">{{ i18n.t('hr.viewPromote.title.REMARK', 'Ghi chú') }}</label>
@@ -44,17 +44,14 @@
             </div>
             <div class="vpid-field">
               <label for="vpid-dept">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</label>
-              <nz-tree-select
+              <app-dept-tree-select
                 id="vpid-dept"
-                [nzNodes]="deptTreeNodes()"
+                csv
+                [nodes]="deptTreeNodes()"
                 [ngModel]="searchDeptNo()"
                 (ngModelChange)="searchDeptNo.set($event)"
-                nzShowSearch
-                nzAllowClear
-                [nzDropdownMatchSelectWidth]="false"
-                [nzDropdownStyle]="{ 'max-height': '360px', 'min-width': '280px' }"
-                [nzPlaceHolder]="i18n.t('common.all', 'Tất cả')"
-              ></nz-tree-select>
+                [placeholder]="i18n.t('common.all', 'Tất cả')"
+              ></app-dept-tree-select>
             </div>
           }
           @if (showCodeFilter()) {
@@ -139,6 +136,7 @@
           <button id="vpid-btn-delete" nz-button nzDanger (click)="deleteSelected()">
             <span nz-icon nzType="delete"></span>{{ i18n.t('button.delete', 'Xóa') }}
           </button>
+          <app-quick-filter inputId="vpid-quick-filter" [(value)]="quickFilter" currentPageOnly />
         </div>
       </div>
 
@@ -146,7 +144,7 @@
       <div class="vpid-table-card">
         <nz-table
           #vpidTable
-          [nzData]="rows()"
+          [nzData]="filteredRows()"
           [nzLoading]="loading()"
           [nzFrontPagination]="false"
           [nzTotal]="total()"
@@ -250,10 +248,14 @@
       @if (isPerson()) {
         <div class="vpid-form-row">
           <label class="vpid-form-label vpid-required" for="vpid-add-emp">{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</label>
-          <div class="vpid-emp-lookup">
-            <input id="vpid-add-emp" nz-input [ngModel]="addEmpKeyword()" (ngModelChange)="addEmpKeyword.set($event)" (keydown.enter)="lookupEmployee()" />
-            <button nz-button (click)="lookupEmployee()"><span nz-icon nzType="search"></span></button>
-          </div>
+          <app-emp-search-input
+            pickMode
+            authorizedOnly
+            inputId="vpid-add-emp"
+            [ngModel]="addEmpKeyword()"
+            (picked)="pickEmployee($event)"
+            (cleared)="pickEmployee(null)"
+          />
         </div>
         <div class="vpid-form-row">
           <label class="vpid-form-label vpid-required" for="vpid-add-empinfo">{{ i18n.t('pa.addPaEmpAccount.YUANGONGXINXI.C', 'Thông tin nhân viên') }}</label>
@@ -297,36 +299,6 @@
         <input id="vpid-add-remark" nz-input maxlength="200" [ngModel]="addRemark()" (ngModelChange)="addRemark.set($event)" />
       </div>
     </div>
-  </ng-container>
-</nz-modal>
-
-<!-- Chọn nhân viên khi tra cứu ra nhiều kết quả -->
-<nz-modal
-  [nzVisible]="addEmpPickerVisible()"
-  [nzTitle]="i18n.t('empSearch.title', 'Tìm kiếm nhân viên')"
-  [nzFooter]="null"
-  nzWidth="600px"
-  (nzOnCancel)="addEmpPickerVisible.set(false)"
->
-  <ng-container *nzModalContent>
-    <nz-table #vpidEmpTable [nzData]="addEmpOptions()" nzSize="small" [nzShowPagination]="false" [nzScroll]="{ y: '320px' }">
-      <thead>
-        <tr>
-          <th>{{ i18n.t('public.title.empId', 'Mã nhân viên') }}</th>
-          <th>{{ i18n.t('public.title.name', 'Họ tên') }}</th>
-          <th>{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (emp of vpidEmpTable.data; track emp.personId) {
-          <tr class="vpid-clickable" (click)="pickEmployee(emp)">
-            <td>{{ emp.empId }}</td>
-            <td>{{ emp.localName }}</td>
-            <td>{{ emp.deptName }}</td>
-          </tr>
-        }
-      </tbody>
-    </nz-table>
   </ng-container>
 </nz-modal>
 

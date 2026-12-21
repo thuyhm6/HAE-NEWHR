@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -32,6 +32,8 @@ import {
   RecruitListService,
   RecruitWorkExpRow,
 } from './recruit-list.service';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 
 const SEXCODE_PARENT = '1324';
 const NATIONALITY_PARENT = '870';
@@ -59,6 +61,7 @@ const FAM_TYPE_PARENT = '950';
   selector: 'app-recruit-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -97,6 +100,10 @@ export class RecruitListComponent implements OnInit {
   protected readonly listLoading = signal(false);
   protected readonly exporting = signal(false);
   protected readonly rows = signal<RecruitEmployeeRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
@@ -377,7 +384,7 @@ export class RecruitListComponent implements OnInit {
   }
 
   toggleSelectAll(checked: boolean): void {
-    this.selectedPersonIds.set(checked ? new Set(this.rows().map((r) => r.personId!).filter(Boolean)) : new Set());
+    this.selectedPersonIds.set(checked ? new Set(this.filteredRows().map((r) => r.personId!).filter(Boolean)) : new Set());
   }
 
   /** Bản cũ: OBJECT=0 hiện nút "Xác nhận", OBJECT=1 hiện nút "Quay lại quyết định nhận việc". */
@@ -390,7 +397,7 @@ export class RecruitListComponent implements OnInit {
   }
 
   get allRowsSelected(): boolean {
-    const rows = this.rows();
+    const rows = this.filteredRows();
     return rows.length > 0 && rows.every((r) => !!r.personId && this.selectedPersonIds().has(r.personId));
   }
 

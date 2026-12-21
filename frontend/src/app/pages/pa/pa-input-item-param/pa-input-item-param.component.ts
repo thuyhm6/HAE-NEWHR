@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -14,6 +14,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { PaDistinctOption, PaInputItemParamRow, PaInputItemParamService } from './pa-input-item-param.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const ITEM_TYPES: { value: number; key: string; fallback: string }[] = [
   { value: 1, key: 'pa.salaryCode.itemType.std', fallback: 'Hạng mục tiêu chuẩn' },
   { value: 2, key: 'pa.salaryCode.itemType.adj', fallback: 'Điều chỉnh trả lương' },
@@ -30,7 +32,7 @@ const ITEM_TYPES: { value: number; key: string; fallback: string }[] = [
 @Component({
   selector: 'app-pa-input-item-param',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule, NzTagModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule, NzTagModule],
   templateUrl: './pa-input-item-param.component.html',
   styleUrl: './pa-input-item-param.component.scss',
 })
@@ -49,6 +51,10 @@ export class PaInputItemParamComponent implements OnInit {
   protected readonly searchAliasName = signal('');
 
   protected readonly rows = signal<PaInputItemParamRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly recordsTotal = signal(0);
   protected readonly pageIndex = signal(1);
@@ -139,8 +145,13 @@ export class PaInputItemParamComponent implements OnInit {
     this.checkedSeqs.set(set);
   }
 
+  /** Đã tick hết các dòng đang hiển thị (sau lọc nhanh). */
+  protected readonly allChecked = computed(
+    () => this.filteredRows().length > 0 && this.filteredRows().every((r) => this.checkedSeqs().has(r.paramNo!)),
+  );
+
   toggleAll(checked: boolean): void {
-    this.checkedSeqs.set(checked ? new Set(this.rows().map((r) => r.paramNo!).filter(Boolean)) : new Set());
+    this.checkedSeqs.set(checked ? new Set(this.filteredRows().map((r) => r.paramNo!).filter(Boolean)) : new Set());
   }
 
   async openEditModal(row: PaInputItemParamRow): Promise<void> {

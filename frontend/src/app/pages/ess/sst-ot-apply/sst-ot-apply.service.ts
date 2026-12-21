@@ -36,16 +36,6 @@ export interface SstOtLength {
   otLimitYear?: string;
 }
 
-export interface EmployeeSearchResult {
-  personId?: string;
-  empId?: string;
-  localName?: string;
-  deptNo?: string;
-  deptName?: string;
-  position?: string;
-  positionName?: string;
-}
-
 export interface SstOtSavePayload {
   /** YYYY-MM-DD - ngày chấm công */
   applyOtDate: string;
@@ -77,7 +67,6 @@ const SHIFT_TIME_URL = '/ess/infoApply/api/sstOt/shiftTime';
 const OT_LENGTH_URL = '/ess/infoApply/api/sstOt/length';
 const OT_CLASH_URL = '/ess/infoApply/api/sstOt/clash';
 const SAVE_URL = '/ess/infoApply/api/sstOt/save';
-const EMPLOYEE_SEARCH_URL = '/hrm/empinfo/api/employee/search';
 const CODE_LIST_URL = '/sys/api/getCode/list';
 
 export const CAR_ADDRESS_PARENT_CODE = '90000578';
@@ -92,7 +81,6 @@ export const APPROV_TYPE_NOTICE = '3';
  * /ess/infoApply/viewSSTOtApplyInfo (tăng ca thường) và viewSSTOtApplyInfoTx
  * (tăng ca vượt, `over = true`), port đúng getOtShiftTime / getOtLength /
  * AR_GET_OT_CLASH / addSSTOvertimeApply / addOtOverApply của Hanwha_HAE.
- * `searchEmployees` + `EmployeeSearchResult` còn được nhiều màn hình khác dùng chung.
  */
 @Injectable({ providedIn: 'root' })
 export class SstOtApplyService {
@@ -122,10 +110,6 @@ export class SstOtApplyService {
 
   save(payload: SstOtSavePayload, over: boolean): Promise<EssApplyResponse> {
     return firstValueFrom(this.http.post<EssApplyResponse>(SAVE_URL, payload, { params: { over: String(over) } }));
-  }
-
-  searchEmployees(keyword: string): Promise<EmployeeSearchResult[]> {
-    return firstValueFrom(this.http.get<EmployeeSearchResult[]>(EMPLOYEE_SEARCH_URL, { params: { keyword } }));
   }
 
   getCodeOptions(parentCodeNo: string): Promise<SyCodeOption[]> {

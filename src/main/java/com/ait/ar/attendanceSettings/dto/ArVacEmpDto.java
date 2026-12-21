@@ -61,7 +61,5 @@ public class ArVacEmpDto extends EmployeeNameDto {
     private String empOffice;
     /** Phòng ban chọn trên cây (seach_DEPTNO). */
     private String searchDeptNo;
-    /** 1 = bao gồm phòng ban con (seach_SON_FLAG). */
-    private String sonFlag;
     private String searchPostGradeNo;
 }

@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -11,7 +11,6 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -20,6 +19,9 @@ import { ArPersonalListService } from '../../ess/ar-personal-list/ar-personal-li
 import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { CardRecordMealFilter, CardRecordMealRow, CardRecordMealService } from './card-record-meal.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 function today(): Date {
   const now = new Date();
@@ -40,6 +42,7 @@ function toApiDate(value: Date | null): string | undefined {
   selector: 'app-card-record-meal',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -51,7 +54,7 @@ function toApiDate(value: Date | null): string | undefined {
     NzIconModule,
     NzInputModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './card-record-meal.component.html',
   styleUrl: './card-record-meal.component.scss',
@@ -76,6 +79,10 @@ export class CardRecordMealComponent implements OnInit {
   protected readonly importing = signal(false);
   protected readonly exporting = signal(false);
   protected readonly rows = signal<CardRecordMealRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(50);

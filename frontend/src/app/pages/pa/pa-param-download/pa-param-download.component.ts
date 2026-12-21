@@ -19,6 +19,8 @@ import {
   PaParamUploadResponse,
   PaParamUploadTempRow,
 } from './pa-param-download.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Nhóm hạng mục theo ITEM_TYPE - thứ tự và key i18n giữ đúng viewPaParamDownloud.jsp bản cũ. */
 const PPD_GROUPS: { type: string; key: string; fallback: string; cpnyOnly?: string }[] = [
@@ -49,7 +51,7 @@ const PPD_GROUP_PREFIX = 'G_';
 @Component({
   selector: 'app-pa-param-download',
   standalone: true,
-  imports: [CommonModule, NzButtonModule, NzIconModule, NzModalModule, NzSpinModule, NzTableModule, NzTreeModule],
+  imports: [QuickFilterComponent, CommonModule, NzButtonModule, NzIconModule, NzModalModule, NzSpinModule, NzTableModule, NzTreeModule],
   templateUrl: './pa-param-download.component.html',
   styleUrl: './pa-param-download.component.scss',
 })
@@ -94,6 +96,10 @@ export class PaParamDownloadComponent implements OnInit {
   protected readonly resultVisible = signal(false);
   protected readonly resultLoading = signal(false);
   protected readonly resultRows = signal<PaParamUploadTempRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredResultRows = computed(() => quickFilterRows(this.resultRows(), this.quickFilter()));
   protected readonly errorCount = signal(0);
   protected readonly confirming = signal(false);
 

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
@@ -23,6 +23,8 @@ import {
   SyCodeOption,
 } from './start-point.service';
 import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 
 const TRANS_CODE_PARENT = '14013956';
 const EMP_TYPE_PARENT = '13864';
@@ -69,6 +71,7 @@ function toDdMmYyyy(value: Date | null): string {
   selector: 'app-start-point',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -99,6 +102,10 @@ export class StartPointComponent implements OnInit {
 
   protected readonly listLoading = signal(false);
   protected readonly rows = signal<DecisionRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
@@ -208,7 +215,18 @@ export class StartPointComponent implements OnInit {
       this.currentDeptName.set(emp.deptName ?? null);
       this.pageIndex.set(1);
       this.selectedSeqs.set(new Set());
+      // Reset panel chi tiết của người trước đó.
+      this.selectedSeq.set(null);
+      this.formSeq.set(null);
+      this.formStartDate.set(null);
+      this.formTransCode.set(null);
+      this.transResourceOptions.set([]);
+      this.clearFormFields();
+      this.detailTitle.set(null);
       await this.loadDecisionList();
+      // Mặc định hiển thị chi tiết dòng quyết định đầu tiên.
+      const firstSeq = this.rows()[0]?.seq;
+      if (firstSeq != null) await this.selectDecision(firstSeq);
     } catch (err: any) {
       if (err?.status === 404) {
         this.message.error(this.i18n.t('vsp.js.notFound', 'Không tìm thấy nhân viên'));
@@ -320,44 +338,28 @@ export class StartPointComponent implements OnInit {
       this.message.warning(this.i18n.t('vsp.js.selectFirst', 'Vui lòng tìm kiếm nhân viên trước'));
       return;
     }
-    this.selectedSeq.set(null);
-    this.formSeq.set(null);
-    this.formPersonId.set(personId);
-    this.detailTitle.set(this.i18n.t('vsp.label.newDecision', 'Quyết định mới'));
-
-    if (this.latestSeq) {
+    // Nguồn sao chép: quyết định đang hiển thị, nếu chưa chọn thì lấy quyết định mới nhất.
+    const sourceSeq = this.selectedSeq() ?? this.latestSeq;
+    if (sourceSeq) {
       try {
-        const d = await this.service.getDecisionDetail(this.latestSeq);
+        const d = await this.service.getDecisionDetail(sourceSeq);
         this.clearFormFields();
-        this.formDeptno.set(d.deptno ?? null);
-        this.formCostCenter.set(d.costCenter ?? null);
-        this.formRemark.set(d.remark ?? '');
-        this.hiddenEmployeeBelong = d.employeeBelong;
-        this.hiddenEmpOffice = d.empOffice;
-        this.hiddenEndProbationDate = d.endProbationDate;
-        this.hiddenJobType = d.jobType;
-        this.hiddenDutyNo = d.dutyNo;
-        this.hiddenWorkHourType = d.workHourType;
-        this.hiddenWageType = d.wageType;
-        this.hiddenPayStepNo = d.payStepNo;
-        if (d.postFamily) {
-          this.formPostFamily.set(d.postFamily);
-          this.onPostFamilyChange(d.postFamily, true);
-          this.formPostGradeNo.set(d.postGradeNo ?? null);
-        }
-        this.formEmpTypeCode.set(d.empTypeCode ?? null);
-        this.formPositionNo.set(d.positionNo ?? null);
-        this.formPosition.set(d.position ?? null);
-        this.formMainBusiness.set(d.mainBusiness ?? null);
+        // Sao chép toàn bộ dữ liệu cũ (kể cả loại/lý do quyết định, ghi chú, trường ẩn).
+        this.applyDecisionToForm(d);
       } catch {
         this.clearFormFields();
       }
     } else {
       this.clearFormFields();
+      this.formTransCode.set(null);
+      this.transResourceOptions.set([]);
     }
-    this.formStartDate.set(new Date());
-    this.formTransCode.set(null);
-    this.formTransResource.set(null);
+    this.selectedSeq.set(null);
+    this.formSeq.set(null);
+    this.formPersonId.set(personId);
+    this.detailTitle.set(this.i18n.t('vsp.label.newDecision', 'Quyết định mới'));
+    // Chỉ để trống Ngày quyết định để người dùng nhập mới.
+    this.formStartDate.set(null);
   }
 
   async onPostFamilyChange(value: string | null, silent = false): Promise<void> {

@@ -41,6 +41,19 @@ public class ManageEmpPositionInfoDto {
     private String startDateLeft;
     private String endDateLeft;
 
+    // ===== Cột chỉ dùng khi xuất Excel (forExport = true) =====
+    private String englishName;
+    /** Tên team đã bỏ chữ "Team". */
+    private String teamShort;
+    private String postGradeName;
+    private String positionRank;
+    private String promotionDay;
+    /** Trường / chuyên ngành của trình độ cao nhất (file Education - 362). */
+    private String institutionName;
+    private String institutionNameEn;
+    private String subject;
+    private String subjectEn;
+
     // ===== Tham số tìm kiếm (tên field form bản cũ ghi trong comment) =====
     /** seach_DEPT_NO - phòng ban (gồm cấp dưới); rỗng = phạm vi quản lý của người đăng nhập. */
     private String deptNo;
@@ -57,4 +70,6 @@ public class ManageEmpPositionInfoDto {
     private String atTheDate;
     /** NATIONALITY_CODE. */
     private String nationalityCode;
+    /** true = lấy thêm các cột của file Excel. */
+    private boolean forExport;
 }

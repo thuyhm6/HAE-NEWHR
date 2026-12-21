@@ -42,6 +42,26 @@ export interface RblRow {
   telephone?: string;
   addressContent?: string;
   regPlace?: string;
+  // Trường HAE bổ sung (port importRecruitTempHAE dự án cũ)
+  promotionDate?: string;
+  testNot?: string;
+  payStepNo?: string;
+  payStepName?: string;
+  startDate?: string;
+  institutionNameEng?: string;
+  subjectNameEng?: string;
+  graduationAchievement?: string;
+  graduationAchievementName?: string;
+  averageScore?: string;
+  languageAbility?: string;
+  languageAbilityName?: string;
+  email?: string;
+  singId?: string;
+  workShift?: string;
+  workShiftName?: string;
+  workAs?: string;
+  workAsName?: string;
+  profileNumber?: string;
   activity?: string;
   lineId?: string;
   personId?: string;

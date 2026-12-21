@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, effect, inject, input, output, signal, computed } from '@angular/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
@@ -9,6 +9,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { TabService } from '../../../shell/tab.service';
 import { OrgChangeProcessService, OrgDeptInfo, OrgEmpInfo } from '../org-change-process.service';
 import { exportRowsToXlsx } from '../org-table-export.util';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Chi tiết phòng ban tổ chức hiện tại - port viewCurrentOrgDetailInfo.jsp dự án cũ: bảng thông tin phòng
@@ -19,7 +21,7 @@ import { exportRowsToXlsx } from '../org-table-export.util';
 @Component({
   selector: 'app-org-current-dept-detail',
   standalone: true,
-  imports: [CommonModule, NzButtonModule, NzIconModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, NzButtonModule, NzIconModule, NzTableModule],
   templateUrl: './org-current-dept-detail.component.html',
   styleUrl: './org-current-dept-detail.component.scss',
 })
@@ -35,6 +37,10 @@ export class OrgCurrentDeptDetailComponent {
 
   protected readonly dept = signal<OrgDeptInfo | null>(null);
   protected readonly employees = signal<OrgEmpInfo[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredEmployees = computed(() => quickFilterRows(this.employees(), this.quickFilter()));
   protected readonly loading = signal(false);
   private requestId = 0;
 

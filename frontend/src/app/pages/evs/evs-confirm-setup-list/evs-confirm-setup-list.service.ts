@@ -45,8 +45,8 @@ const SAVE_URL = '/evs/manage/api/confirmSetup/save';
 export class EvsConfirmSetupListService {
   private readonly http = inject(HttpClient);
 
-  getList(resumeSeq: string, searchDeptNo: string, sonFlag: string): Promise<EvsConfirmSetupRow[]> {
-    return firstValueFrom(this.http.get<EvsConfirmSetupRow[]>(LIST_URL, { params: { resumeSeq, searchDeptNo, sonFlag } }));
+  getList(resumeSeq: string, searchDeptNo: string): Promise<EvsConfirmSetupRow[]> {
+    return firstValueFrom(this.http.get<EvsConfirmSetupRow[]>(LIST_URL, { params: { resumeSeq, searchDeptNo } }));
   }
 
   save(list: EvsConfirmSetupSaveItem[]): Promise<EvsActionResponse> {

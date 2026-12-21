@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -19,6 +19,8 @@ import {
 } from '../disc-sql-master.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Quản lý truy vấn SQL tự động xuất Excel (viewRetrieveSqlMasterList).
  * "Thêm mới" hoặc bấm vào Tên truy vấn -> mở modal Thêm/Sửa (nhập câu lệnh
@@ -30,6 +32,7 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.c
   selector: 'app-disc-sql-master-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -57,6 +60,10 @@ export class DiscSqlMasterListComponent implements OnInit {
   protected readonly searchKeyword = signal('');
   protected readonly searchPgmNm = signal<string | null>(null);
   protected readonly rows = signal<DiscSqlMasterRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly selectedSqlSeq = signal<string | null>(null);
 

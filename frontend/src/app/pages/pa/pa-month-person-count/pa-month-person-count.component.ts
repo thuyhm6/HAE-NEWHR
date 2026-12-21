@@ -18,6 +18,8 @@ import {
   paExportXlsx,
   paPayDatesOf,
 } from '../shared/pa-salary-check.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * NV tham gia tính lương (/pa/workManagement/monthPersonCountInfoList) - port từ
@@ -28,7 +30,7 @@ import {
 @Component({
   selector: 'app-pa-month-person-count',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-month-person-count.component.html',
   styleUrl: './pa-month-person-count.component.scss',
 })
@@ -56,6 +58,10 @@ export class PaMonthPersonCountComponent implements OnInit {
   protected readonly changeType = signal<string | null>(null);
   protected readonly empLoading = signal(false);
   protected readonly empRows = signal<PaSalaryCheckEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredEmpRows = computed(() => quickFilterRows(this.empRows(), this.quickFilter()));
 
   protected readonly displayDate = paDisplayDate;
 

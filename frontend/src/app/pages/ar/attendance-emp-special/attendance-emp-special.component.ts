@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -18,9 +18,11 @@ import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { ArPersonalListService, SyCodeOption } from '../../ess/ar-personal-list/ar-personal-list.service';
-import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { AttendanceEmpSpecialService, EmpSpecialFilter, EmpSpecialRow, POST_GRADE_PARENT_CODES } from './attendance-emp-special.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 interface CheckableRow extends EmpSpecialRow {
   checked: boolean;
@@ -52,6 +54,7 @@ function emptyForm(): EditForm {
   selector: 'app-attendance-emp-special',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -76,7 +79,6 @@ export class AttendanceEmpSpecialComponent implements OnInit {
 
   private readonly service = inject(AttendanceEmpSpecialService);
   private readonly commonService = inject(ArPersonalListService);
-  private readonly empService = inject(SstOtApplyService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -89,6 +91,10 @@ export class AttendanceEmpSpecialComponent implements OnInit {
   // Danh sách
   protected readonly loading = signal(false);
   protected readonly rows = signal<CheckableRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
@@ -101,9 +107,6 @@ export class AttendanceEmpSpecialComponent implements OnInit {
   protected readonly editLoading = signal(false);
   protected readonly saving = signal(false);
   protected readonly form = signal<EditForm>(emptyForm());
-  protected readonly empOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly empSearching = signal(false);
-  private empSearchTimer: ReturnType<typeof setTimeout> | undefined;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -159,11 +162,11 @@ export class AttendanceEmpSpecialComponent implements OnInit {
 
   toggleCheckAll(checked: boolean): void {
     this.checkAll.set(checked);
-    this.rows().forEach((r) => (r.checked = checked));
+    this.filteredRows().forEach((r) => (r.checked = checked));
   }
 
   onRowCheck(): void {
-    const list = this.rows();
+    const list = this.filteredRows();
     this.checkAll.set(list.length > 0 && list.every((r) => r.checked));
   }
 
@@ -203,7 +206,6 @@ export class AttendanceEmpSpecialComponent implements OnInit {
   // ── Thêm / Sửa ──────────────────────────────────────────────────────────
   openAdd(): void {
     this.form.set(emptyForm());
-    this.empOptions.set([]);
     this.editVisible.set(true);
   }
 
@@ -251,30 +253,11 @@ export class AttendanceEmpSpecialComponent implements OnInit {
     this.form.update((f) => ({ ...f, ...patch }));
   }
 
-  onEmpSearch(keyword: string): void {
-    if (this.empSearchTimer) clearTimeout(this.empSearchTimer);
-    const kw = keyword.trim();
-    if (!kw) {
-      return;
-    }
-    this.empSearchTimer = setTimeout(async () => {
-      this.empSearching.set(true);
-      try {
-        this.empOptions.set(await this.empService.searchEmployees(kw));
-      } catch {
-        this.empOptions.set([]);
-      } finally {
-        this.empSearching.set(false);
-      }
-    }, 300);
-  }
-
-  onEmpSelected(empId: string | null): void {
-    const emp = this.empOptions().find((e) => e.empId === empId);
+  onEmpSelected(emp: EmpSearchRow | null): void {
     this.patchForm({
-      empId: empId ?? '',
+      empId: emp?.empId ?? '',
       localName: emp?.localName ?? '',
-      postGradeName: emp?.positionName ?? '',
+      postGradeName: emp?.postGradeName ?? '',
       deptText: emp?.deptName ?? '',
     });
   }

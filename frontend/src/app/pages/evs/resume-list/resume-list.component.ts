@@ -15,7 +15,7 @@ import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { buildSqlMasterExportUrl } from '../../../shared/ess-list-utils';
+import { buildSqlMasterExportUrl, quickFilterRows } from '../../../shared/ess-list-utils';
 import {
   EvsResume,
   EvsResumeFile,
@@ -25,6 +25,7 @@ import {
 } from './resume-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
 
 const CYCLE_PARENT = '14015038';
 const EVS_LEVEL_PARENT = '14015060';
@@ -60,6 +61,7 @@ interface PendingFile {
   selector: 'app-resume-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -94,6 +96,10 @@ export class ResumeListComponent implements OnInit {
   protected readonly searchYear = signal<number | null>(null);
   protected readonly searchCycle = signal<string | null>(null);
   protected readonly rows = signal<EvsResume[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly listLoading = signal(false);
   /** Thu gọn khung danh sách (nút collapse bản cũ). */
   protected readonly listCollapsed = signal(false);

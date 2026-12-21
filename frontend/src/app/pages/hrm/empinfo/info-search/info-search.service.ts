@@ -102,7 +102,6 @@ export interface InfoSearchFilter {
   kind: string;
   keyword?: string;
   deptNo?: string;
-  lowerDept?: string;
   postFamily?: string;
   gradeNo?: string;
   mainBusiness?: string;

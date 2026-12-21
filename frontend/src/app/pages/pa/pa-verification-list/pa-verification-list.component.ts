@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -13,6 +13,8 @@ import { TabService } from '../../../shell/tab.service';
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PaSalaryCheckEmpRow, PaSalaryCheckService, paScheduleLabel } from '../shared/pa-salary-check.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 type PvlSortKey = keyof Pick<
   PaSalaryCheckEmpRow,
@@ -27,7 +29,7 @@ type PvlSortKey = keyof Pick<
 @Component({
   selector: 'app-pa-verification-list',
   standalone: true,
-  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-verification-list.component.html',
   styleUrl: './pa-verification-list.component.scss',
 })
@@ -44,6 +46,10 @@ export class PaVerificationListComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<PaSalaryCheckEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   protected readonly scheduleLabel = paScheduleLabel;
   private readonly sorters = new Map<PvlSortKey, (a: PaSalaryCheckEmpRow, b: PaSalaryCheckEmpRow) => number>();

@@ -101,23 +101,17 @@
           <div class="voc-field voc-wide">
             <label for="voc-manager" class="voc-req">{{ i18n.t('org.title.DEPT_MANAGER', 'Trưởng phòng') }}</label>
             <div class="voc-manager">
-              <nz-select
-                id="voc-manager"
+              <app-emp-search-input
+                pickMode
+                authorizedOnly
+                inputId="voc-manager"
                 class="voc-manager-select"
-                [ngModel]="f.managerPersonId"
-                (ngModelChange)="onManagerChange(f, $event)"
-                nzShowSearch
-                nzServerSearch
-                nzAllowClear
-                [nzLoading]="managerSearching()"
-                [nzDisabled]="confirmed()"
-                [nzPlaceHolder]="f.vacancy ? 'Vacancy' : i18n.t('common.searchEmp', 'Nhập mã / tên nhân viên')"
-                (nzOnSearch)="searchManager($event)"
-              >
-                @for (e of managerOptions(); track e.personId) {
-                  <nz-option [nzValue]="e.personId" [nzLabel]="managerLabel(e)"></nz-option>
-                }
-              </nz-select>
+                [disabled]="confirmed()"
+                [placeholder]="f.vacancy ? 'Vacancy' : i18n.t('common.searchEmp', 'Nhập mã / tên nhân viên')"
+                [ngModel]="f.managerLabel"
+                (picked)="onManagerChange(f, $event)"
+                (cleared)="onManagerChange(f, null)"
+              />
               @if (!confirmed()) {
                 <button id="voc-btn-vacancy" nz-button [nzType]="f.vacancy ? 'primary' : 'default'" (click)="setVacancy(f)">
                   {{ i18n.t('org.title.Vacancy', 'Vacancy') }}
@@ -155,7 +149,7 @@
       @if (!f.newDept) {
         <div class="voc-card">
           <div class="voc-card-title voc-emp-head">
-            <span>{{ i18n.t('org.title.EMP_LIST', 'Danh sách nhân viên') }} ({{ employees().length }})</span>
+            <span>{{ i18n.t('org.title.EMP_LIST', 'Danh sách nhân viên') }} ({{ filteredEmployees().length }})</span>
             @if (!confirmed()) {
               <div class="voc-move">
                 <label for="voc-move-dept">{{ i18n.t('org.title.TO_DEPT', 'Đến phòng ban') }}</label>
@@ -173,11 +167,12 @@
                 </button>
               </div>
             }
+            <app-quick-filter inputId="voc-quick-filter" [(value)]="quickFilter" />
           </div>
           <nz-table
             #empTable
             nzSize="small"
-            [nzData]="employees()"
+            [nzData]="filteredEmployees()"
             [nzLoading]="loadingEmployees()"
             [nzShowPagination]="false"
             [nzScroll]="{ y: '360px' }"

@@ -13,7 +13,8 @@ public interface EmpSearchMapper {
     List<EmpSearchDto> selectEmployeeList(@Param("keyword") String keyword,
                                           @Param("deptNo") String deptNo,
                                           @Param("status") String status,
-                                          @Param("includeAdmin") boolean includeAdmin);
+                                          @Param("includeAdmin") boolean includeAdmin,
+                                          @Param("authorizedOnly") boolean authorizedOnly);
 
     List<EmpSearchDeptDto> selectDeptList();
 }

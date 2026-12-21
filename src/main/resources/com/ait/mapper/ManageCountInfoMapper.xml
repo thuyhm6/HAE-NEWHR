@@ -6,7 +6,35 @@
         <result column="CODE"  property="code"  jdbcType="VARCHAR"/>
         <result column="LABEL" property="label" jdbcType="VARCHAR"/>
         <result column="CNT"   property="count" jdbcType="INTEGER"/>
+        <result column="DEPT_LEVEL" property="deptLevel" jdbcType="INTEGER"/>
     </resultMap>
+
+    <!-- ===== Dùng chung cho biểu đồ phòng ban (cả HrmHomeMapper): chỉ lấy DEPT_LEVEL 1, 2, 3 ===== -->
+    <!-- Cặp (ANCESTOR_NO, DEPTNO): mỗi phòng ban cấp 1/2/3 với chính nó và toàn bộ phòng ban con/cháu,
+         để nhân viên của bộ phận con được cộng vào mọi bộ phận cha. -->
+    <sql id="deptLevelClosure">
+        (SELECT CONNECT_BY_ROOT S.DEPTNO AS ANCESTOR_NO, S.DEPTNO
+           FROM HR_DEPARTMENT S
+          WHERE S.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+          START WITH S.CPNY_ID = #{cpnyId, jdbcType=VARCHAR} AND S.DEPT_LEVEL IN (1, 2, 3)
+        CONNECT BY NOCYCLE PRIOR S.DEPTNO = S.PARENT_DEPT_NO)
+    </sql>
+    <!-- Thứ tự hiển thị theo cây: cấp 1, các phòng cấp 2 của nó, các phòng cấp 3 của cấp 2. -->
+    <sql id="deptLevelOrder">
+        (SELECT T.DEPTNO, T.DEPT_LEVEL, ROWNUM AS RN
+           FROM (SELECT S.DEPTNO, S.DEPT_LEVEL
+                   FROM HR_DEPARTMENT S
+                  WHERE S.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                    AND S.DEPT_LEVEL IN (1, 2, 3)
+                  START WITH S.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+                         AND S.DEPT_LEVEL IN (1, 2, 3)
+                         AND NOT EXISTS (SELECT 1
+                                           FROM HR_DEPARTMENT PD
+                                          WHERE PD.DEPTNO = S.PARENT_DEPT_NO
+                                            AND PD.DEPT_LEVEL IN (1, 2, 3))
+                CONNECT BY NOCYCLE PRIOR S.DEPTNO = S.PARENT_DEPT_NO
+                  ORDER SIBLINGS BY S.ORDERNO, S.DEPTNO) T)
+    </sql>
 
     <resultMap id="ManageCountInfoEmpResultMap" type="com.ait.ess.viewDept.dto.ManageCountInfoEmpDto">
         <result column="EMPID"            property="empId"          jdbcType="VARCHAR"/>
@@ -84,6 +112,14 @@
             AND (H.DATE_LEFT IS NULL
                  OR TRUNC(H.DATE_LEFT) &gt; TO_DATE(#{asOfDate, jdbcType=VARCHAR}, 'YYYY/MM/DD'))
         </if>
+        <!-- Đang lọc "Đang làm việc": loại nhân viên tạm nghỉ (TEMPORARY_LEAVE_START - TEMPORARY_LEAVE_END) tại ngày
+             truy vấn (không chọn ngày thì lấy hôm nay). Không áp dụng cho màn hình tra cứu HR employeeSearch
+             (allCompany = true) để HR vẫn tìm được nhân viên tạm nghỉ. -->
+        <if test="!allCompany and (empOffice == null or empOffice == '' or '15119'.equals(empOffice))">
+            AND NOT (H.TEMPORARY_LEAVE_START IS NOT NULL
+                     AND H.TEMPORARY_LEAVE_END IS NOT NULL
+                     AND NVL(TO_DATE(#{asOfDate, jdbcType=VARCHAR}, 'YYYY/MM/DD'), TRUNC(SYSDATE)) BETWEEN TRUNC(H.TEMPORARY_LEAVE_START) AND TRUNC(H.TEMPORARY_LEAVE_END))
+        </if>
     </sql>
 
     <!-- ===== Đếm tổng số nhân viên ===== -->
@@ -120,17 +156,25 @@
         ORDER BY CNT DESC
     </select>
 
-    <!-- ===== Thống kê theo phòng ban ===== -->
+    <!-- ===== Thống kê theo phòng ban cấp 1/2/3; bộ phận cha gồm cả nhân viên của bộ phận con,
+         nên KHÔNG cộng các dòng lại thành tổng ===== -->
     <select id="countByDept" parameterType="com.ait.ess.viewDept.dto.ManageCountInfoEmpDto"
             resultMap="ManageCountItemResultMap">
         SELECT
-            NVL(H.DEPTNO, 'unknown') AS CODE,
-            NVL(GET_DEPT_NAME(H.DEPTNO, #{lang, jdbcType=VARCHAR}), 'Không xác định') AS LABEL,
-            COUNT(*) AS CNT
-        FROM HR_EMPLOYEE H, HR_DEPARTMENT D, HR_PERSONAL_INFO HP
-        WHERE <include refid="filterCondition"/>
-        GROUP BY H.DEPTNO
-        ORDER BY CNT DESC
+            O.DEPTNO                                           AS CODE,
+            GET_DEPT_NAME(O.DEPTNO, #{lang, jdbcType=VARCHAR}) AS LABEL,
+            O.DEPT_LEVEL                                       AS DEPT_LEVEL,
+            C.CNT                                              AS CNT
+        FROM <include refid="deptLevelOrder"/> O,
+             (SELECT X.ANCESTOR_NO, COUNT(*) AS CNT
+                FROM (SELECT H.DEPTNO
+                        FROM HR_EMPLOYEE H, HR_DEPARTMENT D, HR_PERSONAL_INFO HP
+                       WHERE <include refid="filterCondition"/>) E,
+                     <include refid="deptLevelClosure"/> X
+               WHERE X.DEPTNO = E.DEPTNO
+               GROUP BY X.ANCESTOR_NO) C
+        WHERE C.ANCESTOR_NO = O.DEPTNO
+        ORDER BY O.RN
     </select>
 
     <!-- ===== Thống kê theo nhóm nhân viên (POST_FAMILY) ===== -->

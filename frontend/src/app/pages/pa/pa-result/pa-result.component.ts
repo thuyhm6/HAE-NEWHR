@@ -8,7 +8,6 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 
 import { AuthService } from '../../../auth/auth.service';
@@ -16,6 +15,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PaItemInputItem, PaResultExportColumn, PaResultService } from './pa-result.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 interface ResultSection {
   titleKey: string;
@@ -50,7 +50,7 @@ const EDITOR_PERSON_IDS = ['11111111', '11111112', '11111113', '11111114', '1111
     NzInputNumberModule,
     NzModalModule,
     NzSelectModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './pa-result.component.html',
   styleUrl: './pa-result.component.scss',

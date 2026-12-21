@@ -3,17 +3,15 @@
     <form class="app-filter" (ngSubmit)="search()">
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
-        <nz-tree-select
+        <app-dept-tree-select
           id="lc-dept"
+          csv
           name="lcDept"
-          [nzNodes]="deptTreeNodes()"
+          [nodes]="deptTreeNodes()"
           [ngModel]="deptNo()"
           (ngModelChange)="deptNo.set($event)"
-          nzShowSearch
-          nzAllowClear
-          [nzDropdownStyle]="{ 'max-height': '360px' }"
-          [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
-        ></nz-tree-select>
+          [placeholder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+        ></app-dept-tree-select>
       </div>
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</label>
@@ -63,6 +61,7 @@
         <button type="button" id="lc-batch-reject-btn" nz-button nzDanger (click)="batchAction('2')">
           <span nz-icon nzType="close-circle"></span>{{ i18n.t('ess.title.rejectInBatch', 'Từ chối hàng loạt') }}
         </button>
+        <app-quick-filter inputId="lc-quick-filter" [(value)]="quickFilter" currentPageOnly />
       </div>
     </form>
   </nz-card>
@@ -71,7 +70,7 @@
     <nz-table
       id="lc-data-table"
       #lcTable
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzFrontPagination]="false"
       [nzTotal]="total()"
@@ -109,7 +108,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track row.applyNo; let idx = $index) {
+        @for (row of filteredRows(); track row.applyNo; let idx = $index) {
           <tr>
             <td class="app-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
             <td class="app-center">

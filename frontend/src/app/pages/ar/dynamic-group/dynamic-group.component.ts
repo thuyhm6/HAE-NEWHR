@@ -1,23 +1,23 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { DYNAMIC_GROUP_NO, DynamicGroupRow, DynamicGroupService } from './dynamic-group.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Quản lý danh sách "Nhân viên đặc biệt" - port lại từ
  * ar/attendanceSettings/viewDynamicGroup.html (đã xoá). Chỉ Thêm (qua picker
@@ -28,6 +28,7 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
   selector: 'app-dynamic-group',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -36,9 +37,7 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
     NzFormModule,
     NzGridModule,
     NzIconModule,
-    NzInputModule,
     NzModalModule,
-    NzSelectModule,
     NzTableModule,
   ],
   templateUrl: './dynamic-group.component.html',
@@ -50,7 +49,6 @@ export class DynamicGroupComponent implements OnInit {
   protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
   private readonly service = inject(DynamicGroupService);
-  private readonly empService = inject(SstOtApplyService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -60,15 +58,14 @@ export class DynamicGroupComponent implements OnInit {
   protected readonly listLoading = signal(false);
   protected readonly rows = signal<DynamicGroupRow[]>([]);
 
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+
   protected readonly modalVisible = signal(false);
   protected readonly savingRecord = signal(false);
   protected readonly formPersonId = signal('');
   protected readonly formEmpNameDisplay = signal('');
-
-  protected readonly empPickerVisible = signal(false);
-  protected readonly empPickerSearchResults = signal<EmployeeSearchResult[]>([]);
-  protected readonly empPickerSearching = signal(false);
-  private empPickerSearchTimer: ReturnType<typeof setTimeout> | undefined;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -107,44 +104,9 @@ export class DynamicGroupComponent implements OnInit {
     this.modalVisible.set(false);
   }
 
-  openEmpPicker(): void {
-    this.empPickerSearchResults.set([]);
-    this.empPickerVisible.set(true);
-  }
-
-  closeEmpPicker(): void {
-    this.empPickerVisible.set(false);
-  }
-
-  onEmpPickerSearch(keyword: string): void {
-    if (this.empPickerSearchTimer) {
-      clearTimeout(this.empPickerSearchTimer);
-    }
-    const kw = keyword.trim();
-    if (!kw) {
-      this.empPickerSearchResults.set([]);
-      return;
-    }
-    this.empPickerSearchTimer = setTimeout(async () => {
-      this.empPickerSearching.set(true);
-      try {
-        this.empPickerSearchResults.set(await this.empService.searchEmployees(kw));
-      } catch {
-        this.empPickerSearchResults.set([]);
-      } finally {
-        this.empPickerSearching.set(false);
-      }
-    }, 300);
-  }
-
-  onEmpPickerSelected(personId: string | null): void {
-    if (!personId) return;
-    const emp = this.empPickerSearchResults().find((e) => e.personId === personId);
-    if (emp) {
-      this.formPersonId.set(emp.personId ?? '');
-      this.formEmpNameDisplay.set(`${emp.empId ?? ''} - ${emp.localName ?? ''}`);
-    }
-    this.closeEmpPicker();
+  onEmpPicked(emp: EmpSearchRow | null): void {
+    this.formPersonId.set(emp?.personId ?? '');
+    this.formEmpNameDisplay.set(emp ? `${emp.empId} - ${emp.localName}` : '');
   }
 
   async saveRecord(): Promise<void> {

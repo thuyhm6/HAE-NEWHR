@@ -16,18 +16,14 @@
       </div>
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('common.deptName', 'Phòng ban') }}</label>
-        <nz-tree-select
+        <app-dept-tree-select
           id="mcil-dept"
           name="mcilDept"
-          [nzNodes]="deptTreeNodes()"
-          [nzCheckable]="true"
-          [nzShowSearch]="true"
-          [nzMaxTagCount]="3"
-          [nzDefaultExpandAll]="true"
+          [nodes]="deptTreeNodes()"
           [ngModel]="selectedDeptCodes()"
           (ngModelChange)="selectedDeptCodes.set($event)"
-          [nzPlaceHolder]="i18n.t('common.selectAll', '-- Tất cả --')"
-        ></nz-tree-select>
+          [placeholder]="i18n.t('common.selectAll', '-- Tất cả --')"
+        ></app-dept-tree-select>
       </div>
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('common.empType', 'Loại nhân viên') }}</label>
@@ -226,10 +222,13 @@
 
         <!-- Theo phòng ban × tháng (giống bảng monthCountInfoSonList.jsp cũ) -->
         <nz-tab [nzTitle]="i18n.t('mcil.tab.byDept', 'Theo phòng ban')">
+          <div class="app-toolbar">
+            <app-quick-filter inputId="mcil-quick-filter" [(value)]="quickFilter" />
+          </div>
           <nz-table
             id="mcil-dept-table"
             #deptTable
-            [nzData]="deptRows()"
+            [nzData]="filteredDeptRows()"
             [nzPageSizeOptions]="pageSizeOptions"
             [nzPageSize]="defaultPageSize"
             [nzShowSizeChanger]="true"
@@ -290,7 +289,7 @@
                   }
                 </tr>
               }
-              @if (deptRows().length) {
+              @if (filteredDeptRows().length && !quickFilter().trim()) {
                 <tr class="mcil-row-total">
                   <td nzLeft>{{ i18n.t('common.total', 'Tổng') }}</td>
                   <td class="app-center">{{ summary()?.totalJoin ?? 0 }}</td>
@@ -317,10 +316,13 @@
     (nzOnCancel)="closeDetail()"
   >
     <ng-container *nzModalContent>
+      <div class="app-toolbar">
+        <app-quick-filter inputId="mcil-detail-quick-filter" [(value)]="detailQuickFilter" />
+      </div>
       <nz-table
         id="mcil-detail-table"
         #detailTable
-        [nzData]="detailRows()"
+        [nzData]="filteredDetailRows()"
         [nzLoading]="detailLoading()"
         [nzPageSizeOptions]="pageSizeOptions"
         [nzPageSize]="defaultPageSize"

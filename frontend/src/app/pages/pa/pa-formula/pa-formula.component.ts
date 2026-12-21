@@ -13,6 +13,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { PaFormulaItem, PaFormulaRow, PaFormulaService, PaFormulaToolItem, PaFormulaToolItems } from './pa-formula.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Cấu hình công thức tính toán (viewPaFormula) - xem ghi chú trong
  * pa-formula.service.ts. Panel "Công cụ" trong modal cho phép click 1 mục để
@@ -22,7 +24,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
 @Component({
   selector: 'app-pa-formula',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTableModule],
   templateUrl: './pa-formula.component.html',
   styleUrl: './pa-formula.component.scss',
 })
@@ -44,6 +46,10 @@ export class PaFormulaComponent implements OnInit {
   protected readonly selectedItemName = computed(() => this.items().find((i) => i.itemNo === this.selectedItemNo())?.itemName ?? '');
 
   protected readonly rows = signal<PaFormulaRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly recordsTotal = signal(0);
   protected readonly pageIndex = signal(1);
@@ -135,8 +141,13 @@ export class PaFormulaComponent implements OnInit {
     this.checkedSeqs.set(set);
   }
 
+  /** Đã tick hết các dòng đang hiển thị (sau lọc nhanh). */
+  protected readonly allChecked = computed(
+    () => this.filteredRows().length > 0 && this.filteredRows().every((r) => this.checkedSeqs().has(r.formularNo!)),
+  );
+
   toggleAll(checked: boolean): void {
-    this.checkedSeqs.set(checked ? new Set(this.rows().map((r) => r.formularNo!).filter((v) => v != null)) : new Set());
+    this.checkedSeqs.set(checked ? new Set(this.filteredRows().map((r) => r.formularNo!).filter((v) => v != null)) : new Set());
   }
 
   async swapSeq(row: PaFormulaRow, direction: 'up' | 'down'): Promise<void> {

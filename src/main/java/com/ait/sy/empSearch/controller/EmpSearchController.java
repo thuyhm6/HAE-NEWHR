@@ -30,8 +30,9 @@ public class EmpSearchController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String deptNo,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false, defaultValue = "false") boolean includeAdmin) {
-        return ResponseEntity.ok(service.getEmployeeList(keyword, deptNo, status, includeAdmin));
+            @RequestParam(required = false, defaultValue = "false") boolean includeAdmin,
+            @RequestParam(required = false, defaultValue = "false") boolean authorizedOnly) {
+        return ResponseEntity.ok(service.getEmployeeList(keyword, deptNo, status, includeAdmin, authorizedOnly));
     }
 
     @GetMapping("/api/depts")

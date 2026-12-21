@@ -13,12 +13,10 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EduAttachmentComponent } from '../shared/edu-attachment/edu-attachment.component';
-import { EDU_FILE_TYPE_AGREEMENT, EduCommonService, EduEmployee, EduFile } from '../shared/edu-common.service';
-import { EduEmpPickerComponent } from '../shared/edu-emp-picker/edu-emp-picker.component';
+import { EDU_FILE_TYPE_AGREEMENT, EduCommonService, EduFile } from '../shared/edu-common.service';
 import {
   ETA_ERR_NO_PERSON,
   ETA_TEMPLATE_URL,
@@ -29,6 +27,8 @@ import {
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 type EtaFeeField = 'hqFree' | 'cgfyFree' | 'jpFree' | 'zfbzFree' | 'cgbzFree' | 'cgbzFreeFact' | 'sybxFree' | 'yxPay' | 'jtFree' | 'txFree';
 type EtaDateField = 'conStartDate' | 'conEndDate' | 'studyStartDate' | 'studyEndDate' | 'agreeStartDate' | 'agreeEndDate';
 
@@ -57,9 +57,8 @@ type EtaDateField = 'conStartDate' | 'conEndDate' | 'studyStartDate' | 'studyEnd
     NzInputNumberModule,
     NzModalModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     EduAttachmentComponent,
-    EduEmpPickerComponent,
   ],
   templateUrl: './edu-train-agreement.component.html',
   styleUrl: './edu-train-agreement.component.scss',
@@ -122,7 +121,6 @@ export class EduTrainAgreementComponent implements OnInit {
   protected readonly formAgreeNo = signal<string | null>(null);
   protected readonly formAgreeId = signal('');
   protected readonly formAgreeName = signal('');
-  protected readonly formSearchName = signal('');
   protected readonly formEmpid = signal('');
   protected readonly formLocalName = signal('');
   protected readonly formDates = signal<Record<EtaDateField, Date | null>>(this.emptyDates());
@@ -132,7 +130,6 @@ export class EduTrainAgreementComponent implements OnInit {
   protected readonly formRemark = signal('');
   protected readonly formFiles = signal<EduFile[]>([]);
   protected readonly formPendingFiles = signal<File[]>([]);
-  protected readonly empPickerVisible = signal(false);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -222,18 +219,15 @@ export class EduTrainAgreementComponent implements OnInit {
     this.formFactPay.set(Math.round(total));
   }
 
-  onEmployeePicked(list: EduEmployee[]): void {
-    const e = list[0];
-    if (!e) return;
-    this.formEmpid.set(e.empid);
-    this.formLocalName.set(e.localName);
+  onEmployeePicked(emp: EmpSearchRow | null): void {
+    this.formEmpid.set(emp?.empId ?? '');
+    this.formLocalName.set(emp?.localName ?? '');
   }
 
   private resetForm(): void {
     this.formAgreeNo.set(null);
     this.formAgreeId.set('');
     this.formAgreeName.set('');
-    this.formSearchName.set('');
     this.formEmpid.set('');
     this.formLocalName.set('');
     this.formDates.set(this.emptyDates());

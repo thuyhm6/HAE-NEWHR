@@ -49,6 +49,10 @@ export interface PieBasicInfo {
   residentialDistinctionName?: string;
   /** 3 trường chỉ trang HRM (/hrm/empinfo/viewPersonalInfo) hiển thị. */
   taxCode?: string;
+  /** Tài khoản ngân hàng (PA_EMP_ACCOUNT): ACCOUNT_TYPE / ACCOUNT_NO / ACCOUNT_NAME. */
+  bankName?: string;
+  bankAccountNo?: string;
+  bankBranch?: string;
   workShiftName?: string;
   workAsName?: string;
   /** Ngày thăng chức tiêu chuẩn (HR_EMPLOYEE.PROMOTION_DAY, DD/MM/YYYY). */
@@ -239,22 +243,12 @@ export interface PieDetail {
   passportList: PiePassport[];
 }
 
-export interface PieEmployeeSearchResult {
-  personId?: string;
-  empId?: string;
-  localName?: string;
-  deptName?: string;
-  position?: string;
-  positionName?: string;
-}
-
 const DETAIL_URL = '/ess/viewDept/api/personalInfoEss/detail';
 /** Trang HRM /hrm/empinfo/viewPersonalInfo (HrEmpinfoController#getPersonalInfoDetail) - cùng dữ liệu. */
 const HRM_DETAIL_URL = '/hrm/empinfo/api/personalInfo/detail';
 
 /** ess = /ess/viewDept/viewPersonalInfoEss, hrm = /hrm/empinfo/viewPersonalInfo. */
 export type PieMode = 'ess' | 'hrm';
-const EMPLOYEE_SEARCH_URL = '/hrm/empinfo/api/employee/search';
 
 /**
  * Hồ sơ tổng hợp (/ess/viewDept/viewPersonalInfoEss) - 1 request lấy toàn bộ dữ liệu giống
@@ -272,9 +266,4 @@ export class PersonalInfoEssService {
     );
   }
 
-  searchEmployees(keyword: string): Promise<PieEmployeeSearchResult[]> {
-    return firstValueFrom(
-      this.http.get<PieEmployeeSearchResult[]>(EMPLOYEE_SEARCH_URL, { params: { keyword } }),
-    );
-  }
 }

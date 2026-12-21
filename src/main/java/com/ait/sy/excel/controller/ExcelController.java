@@ -173,7 +173,10 @@ public class ExcelController {
         } else if ("AttendanceApply_add_Template".equalsIgnoreCase(templateName)) {
             return excelService.buildTemplate(loadShiftList(), loadCodeList("21"), templateName);
         } else if ("OvertimeApply_add_Template".equalsIgnoreCase(templateName)) {
-            return excelService.buildTemplate(null, null, templateName);
+            // Xe: CAR_ADDRESS_PARENT_CODE (sst-ot-apply.service.ts); điểm đưa đón = mã con của từng xe.
+            List<Map<String, Object>> cars = loadCodeList("90000578");
+            return excelService.buildOvertimeApplyTemplate(uniqueLabels(codeToStringPairs(cars)),
+                    uniqueLabels(childCodePairs(cars)));
         } else if ("Card_Template".equalsIgnoreCase(templateName)) {
             return excelService.buildCardRecordTemplate();
         } else if ("StartPoint_add_Template".equalsIgnoreCase(templateName)) {
@@ -185,37 +188,99 @@ public class ExcelController {
         }
     }
 
+    /**
+     * Danh mục cho file mẫu điều động hàng loạt (experience-batch-list).
+     * Thứ tự = cặp cột (tên, mã) D/E..T/U trên sheet Template, khớp HrRecruitManageServiceImpl#importBatchExcel;
+     * mã cha đồng bộ với experience-batch-list.component.ts.
+     */
     private List<List<String[]>> loadStartPointGroups() {
         List<List<String[]>> groups = new ArrayList<>();
-        List<String[]> deptPairs = deptToStringPairs(loadDeptList());
-        groups.add(codeToStringPairs(loadCodeList("14013956"))); // A,B: transCode
-        groups.add(deptPairs);                                    // C,D: department
-        groups.add(codeToStringPairs(loadCodeList("14015812"))); // E,F: postFamily
-        groups.add(combinedCodeToStringPairs("14015815", "14015813")); // G,H: postGradeNo
-        groups.add(codeToStringPairs(loadCodeList("14014036"))); // I,J: positionNo
-        groups.add(codeToStringPairs(loadCodeList("13864")));    // K,L: empType
-        groups.add(codeToStringPairs(loadCodeList("400098")));   // M,N: mainBusiness
-        groups.add(deptPairs);                                    // O,P: department (lặp lại)
+        List<Map<String, Object>> postFamilies = loadCodeList("14015812");
+        List<Map<String, Object>> transCodes = loadCodeList("14013956");
+        groups.add(uniqueLabels(codeToStringPairs(transCodes)));                // D,E Loại điều động
+        groups.add(uniqueLabels(childCodePairs(transCodes)));                   // F,G Lý do (mã con của loại điều động)
+        groups.add(uniqueLabels(deptToStringPairs(loadDeptList())));            // H,I Bộ phận
+        groups.add(uniqueLabels(codeToStringPairs(postFamilies)));              // J,K Nhóm nhân viên
+        groups.add(uniqueLabels(childCodePairs(postGradeParents(postFamilies)))); // L,M Chức vụ
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("14014036"))));  // N,O Chức danh
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("13864"))));     // P,Q Loại nhân viên
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("400098"))));    // R,S Công việc
+        groups.add(uniqueLabels(codeToStringPairs(excelService.getCostCenterList()))); // T,U Mã chi phí
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("14016325"))));  // W,X Bậc lương
         return groups;
     }
 
+    /** Mã cha của "Chức vụ": từng nhóm NV + DEFAULT_POST_GRADE_PARENT ('400001') phía FE. */
+    private List<Map<String, Object>> postGradeParents(List<Map<String, Object>> postFamilies) {
+        List<Map<String, Object>> parents = new ArrayList<>(postFamilies);
+        Map<String, Object> defaultParent = new HashMap<>();
+        defaultParent.put("code", "400001");
+        defaultParent.put("name", "");
+        parents.add(defaultParent);
+        return parents;
+    }
+
+    /**
+     * Danh mục cho file mẫu nhận việc hàng loạt (recruit-batch-list).
+     * Thứ tự = cặp cột (tên, mã) trên sheet Template, khớp HrRecruitManageServiceImpl#importRblBatchExcel;
+     * mã cha đồng bộ với recruit-batch-list.component.ts (modal sửa).
+     */
     private List<List<String[]>> loadNewEmpGroups() {
         List<List<String[]>> groups = new ArrayList<>();
-        List<String[]> deptPairs = deptToStringPairs(loadDeptList());
-        groups.add(codeToStringPairs(loadCodeList("1359")));                              // A,B
-        groups.add(combinedCodeToStringPairs("400414", "400435", "400429"));              // C,D
-        groups.add(codeToStringPairs(loadCodeList("14015812")));                          // E,F
-        groups.add(combinedCodeToStringPairs("14015815", "14015813"));                // G,H
-        groups.add(codeToStringPairs(loadCodeList("14014036")));                          // I,J
-        groups.add(codeToStringPairs(loadCodeList("13864")));                             // K,L
-        groups.add(codeToStringPairs(loadCodeList("400098")));                            // M,N
-        groups.add(deptPairs);                                                             // O,P (và Q,R lặp lại)
-        groups.add(codeToStringPairs(loadCodeList("13769")));                             // S,T
-        groups.add(codeToStringPairs(loadCodeList("1324")));                              // U,V
-        groups.add(codeToStringPairs(loadCodeList("870")));                               // W,X
-        groups.add(codeToStringPairs(loadCodeList("210942")));                            // Y,Z
-        groups.add(codeToStringPairs(loadCodeList("1709")));                              // AA,AB
+        List<Map<String, Object>> joinTypes = loadCodeList("1359");
+        List<Map<String, Object>> postFamilies = loadCodeList("14015812");
+        groups.add(uniqueLabels(codeToStringPairs(joinTypes)));                 // G,H   Loại nhập
+        groups.add(uniqueLabels(childCodePairs(joinTypes)));                    // I,J   Chi tiết (mã con của loại nhập)
+        groups.add(uniqueLabels(deptToStringPairs(loadDeptList())));            // K,L   Bộ phận
+        groups.add(uniqueLabels(childCodePairs(postGradeParents(postFamilies)))); // M,N Chức vụ (mã con của nhóm NV)
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("400098"))));    // O,P   Công việc
+        groups.add(uniqueLabels(codeToStringPairs(postFamilies)));              // Q,R   Nhóm nhân viên
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("13864"))));     // S,T   Loại nhân viên
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("14014036"))));  // U,V   Chức danh
+        groups.add(uniqueLabels(codeToStringPairs(excelService.getCostCenterList()))); // W,X Mã chi phí
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("13769"))));     // Y,Z   Trình độ
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("1324"))));      // AG,AH Giới tính
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("870"))));       // AI,AJ Quốc tịch
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("210942"))));    // AK,AL Dân tộc
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("1709"))));      // AM,AN Hôn nhân
+        // Trường HAE bổ sung – mã cha theo addRecruitBatchInfo (sqlRecruitManage.xml) dự án cũ
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("14016325"))));  // AV,AW Bậc lương
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("14014324"))));  // BA,BB Xếp loại tốt nghiệp
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("14015514"))));  // BD,BE Ngoại ngữ
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("400216"))));    // BH,BI Ca làm việc
+        groups.add(uniqueLabels(codeToStringPairs(loadCodeList("14015313"))));  // BJ,BK Vị trí làm việc
         return groups;
+    }
+
+    /** Gộp mã con của từng mã cha; nhãn = "Tên cha > Tên con", bỏ trùng mã. */
+    private List<String[]> childCodePairs(List<Map<String, Object>> parents) {
+        Map<String, String[]> byCode = new java.util.LinkedHashMap<>();
+        for (Map<String, Object> parent : parents) {
+            String parentName = str(parent.get("name"));
+            for (Map<String, Object> child : loadCodeList(str(parent.get("code")))) {
+                String code = str(child.get("code"));
+                if (code.isEmpty() || byCode.containsKey(code)) {
+                    continue;
+                }
+                String label = parentName.isEmpty() ? str(child.get("name")) : parentName + " > " + str(child.get("name"));
+                byCode.put(code, new String[]{label, code});
+            }
+        }
+        return new ArrayList<>(byCode.values());
+    }
+
+    /** Tên trùng nhau thì thêm "(mã)" để VLOOKUP trong file mẫu trả đúng mã. */
+    private List<String[]> uniqueLabels(List<String[]> pairs) {
+        Map<String, Integer> count = new HashMap<>();
+        for (String[] p : pairs) {
+            count.put(p[0], count.getOrDefault(p[0], 0) + 1);
+        }
+        for (String[] p : pairs) {
+            if (p[0].isEmpty() || count.get(p[0]) > 1) {
+                p[0] = (p[0].isEmpty() ? "" : p[0] + " ") + "(" + p[1] + ")";
+            }
+        }
+        return pairs;
     }
 
     private List<Map<String, Object>> loadDeptList() {
@@ -224,14 +289,6 @@ public class ExcelController {
         } catch (Exception ignored) {
             return new ArrayList<>();
         }
-    }
-
-    private List<String[]> combinedCodeToStringPairs(String... parentCodes) {
-        List<String[]> combined = new ArrayList<>();
-        for (String parentCode : parentCodes) {
-            combined.addAll(codeToStringPairs(loadCodeList(parentCode)));
-        }
-        return combined;
     }
 
     private List<String[]> codeToStringPairs(List<Map<String, Object>> codeList) {

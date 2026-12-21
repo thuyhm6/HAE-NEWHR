@@ -82,14 +82,8 @@
             )
         </if>
         <if test="deptNos != null and deptNos != ''">
-            <!-- Lấy cả phòng ban con (nz-tree-select chỉ trả key cha khi chọn đủ các con). -->
-            AND H.DEPTNO IN (
-                SELECT D.DEPTNO
-                  FROM HR_DEPARTMENT D
-                 WHERE D.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-                 START WITH INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || D.DEPTNO || ',') &gt; 0
-               CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
-            )
+            <!-- Đúng các phòng ban được tick (app-dept-tree-select đã gồm sẵn phòng ban con). -->
+            AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || H.DEPTNO || ',') &gt; 0
         </if>
         <if test="empOffice != null and empOffice != ''">
             AND H.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
@@ -309,4 +303,82 @@
            AND HP.PERSON_ID(+) = H.PERSON_ID
          ORDER BY P.RN
     </select>
+    <!-- ===== Biểu mẫu cột hiển thị (SY_USER_COLUMN_TEMPLATE) - chỉ thao tác trên biểu mẫu của chính người dùng ===== -->
+    <resultMap id="ColumnTemplateResultMap" type="com.ait.hrm.approve.dto.HrManageCountInfoDtos$ColumnTemplate">
+        <result column="TEMPLATE_NO"   property="templateNo"   jdbcType="NUMERIC"/>
+        <result column="TEMPLATE_NAME" property="templateName" jdbcType="VARCHAR"/>
+        <result column="COLUMN_KEYS"   property="columnKeys"   jdbcType="VARCHAR"/>
+        <result column="UPDATE_DATE"   property="updateDate"   jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="templateColumns">
+        T.TEMPLATE_NO,
+        T.TEMPLATE_NAME,
+        T.COLUMN_KEYS,
+        TO_CHAR(NVL(T.UPDATE_DATE, T.CREATE_DATE), 'DD/MM/YYYY HH24:MI') AS UPDATE_DATE
+    </sql>
+
+    <sql id="templateOwner">
+            T.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+        AND T.PERSON_ID = #{adminID, jdbcType=VARCHAR}
+        AND T.PAGE_CODE = #{pageCode, jdbcType=VARCHAR}
+    </sql>
+
+    <select id="selectTemplates" resultMap="ColumnTemplateResultMap">
+        SELECT <include refid="templateColumns"/>
+          FROM SY_USER_COLUMN_TEMPLATE T
+         WHERE <include refid="templateOwner"/>
+         ORDER BY UPPER(T.TEMPLATE_NAME)
+    </select>
+
+    <!-- So tên không phân biệt hoa/thường để tránh tạo 2 biểu mẫu "Mẫu A" / "mẫu a". -->
+    <select id="selectTemplateByName" resultMap="ColumnTemplateResultMap">
+        SELECT <include refid="templateColumns"/>
+          FROM SY_USER_COLUMN_TEMPLATE T
+         WHERE <include refid="templateOwner"/>
+           AND UPPER(T.TEMPLATE_NAME) = UPPER(#{templateName, jdbcType=VARCHAR})
+           AND ROWNUM = 1
+    </select>
+
+    <select id="selectTemplateByNo" resultMap="ColumnTemplateResultMap">
+        SELECT <include refid="templateColumns"/>
+          FROM SY_USER_COLUMN_TEMPLATE T
+         WHERE <include refid="templateOwner"/>
+           AND T.TEMPLATE_NO = #{templateNo, jdbcType=NUMERIC}
+    </select>
+
+    <insert id="insertTemplate">
+        INSERT INTO SY_USER_COLUMN_TEMPLATE (
+            TEMPLATE_NO, CPNY_ID, PERSON_ID, PAGE_CODE, TEMPLATE_NAME, COLUMN_KEYS,
+            CREATE_DATE, CREATED_BY, UPDATE_DATE, UPDATED_BY, UPDATE_IP
+        ) VALUES (
+            SY_USER_COLUMN_TEMPLATE_SEQ.NEXTVAL,
+            #{cpnyId, jdbcType=VARCHAR},
+            #{adminID, jdbcType=VARCHAR},
+            #{pageCode, jdbcType=VARCHAR},
+            #{templateName, jdbcType=VARCHAR},
+            #{columnKeys, jdbcType=VARCHAR},
+            SYSDATE,
+            #{adminID, jdbcType=VARCHAR},
+            SYSDATE,
+            #{adminID, jdbcType=VARCHAR},
+            #{adminIP, jdbcType=VARCHAR}
+        )
+    </insert>
+
+    <update id="updateTemplateColumns">
+        UPDATE SY_USER_COLUMN_TEMPLATE T
+           SET T.COLUMN_KEYS = #{columnKeys, jdbcType=VARCHAR},
+               T.UPDATE_DATE = SYSDATE,
+               T.UPDATED_BY  = #{adminID, jdbcType=VARCHAR},
+               T.UPDATE_IP   = #{adminIP, jdbcType=VARCHAR}
+         WHERE <include refid="templateOwner"/>
+           AND T.TEMPLATE_NO = #{templateNo, jdbcType=NUMERIC}
+    </update>
+
+    <delete id="deleteTemplate">
+        DELETE FROM SY_USER_COLUMN_TEMPLATE T
+         WHERE <include refid="templateOwner"/>
+           AND T.TEMPLATE_NO = #{templateNo, jdbcType=NUMERIC}
+    </delete>
 </mapper>

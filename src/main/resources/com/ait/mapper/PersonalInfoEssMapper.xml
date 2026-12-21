@@ -55,6 +55,9 @@
         <result column="WORK_SHIFT_NAME" property="workShiftName" jdbcType="VARCHAR" />
         <result column="WORK_AS_NAME" property="workAsName" jdbcType="VARCHAR" />
         <result column="PROMOTION_DAY" property="promotionDay" jdbcType="VARCHAR" />
+        <result column="BANK_NAME" property="bankName" jdbcType="VARCHAR" />
+        <result column="BANK_ACCOUNT_NO" property="bankAccountNo" jdbcType="VARCHAR" />
+        <result column="BANK_BRANCH" property="bankBranch" jdbcType="VARCHAR" />
     </resultMap>
 
     <!--
@@ -117,9 +120,20 @@
                GET_GLOBAL_NAME(H.WORK_SHIFT, #{lang, jdbcType=VARCHAR}) WORK_SHIFT_NAME,
                GET_GLOBAL_NAME(H.WORK_AS, #{lang, jdbcType=VARCHAR}) WORK_AS_NAME,
                <!-- Ngày thăng chức tiêu chuẩn: cột VARCHAR2 đã ở dạng DD/MM/YYYY. -->
-               H.PROMOTION_DAY
-          FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P, HR_DEPARTMENT D
+               H.PROMOTION_DAY,
+               <!-- Tài khoản ngân hàng (PA_EMP_ACCOUNT): ACCOUNT_TYPE = Ngân hàng, ACCOUNT_NO = Số TK, ACCOUNT_NAME = Chi nhánh. -->
+               GET_GLOBAL_NAME(A.ACCOUNT_TYPE, #{lang, jdbcType=VARCHAR}) BANK_NAME,
+               A.ACCOUNT_NO BANK_ACCOUNT_NO,
+               A.ACCOUNT_NAME BANK_BRANCH
+          FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P, HR_DEPARTMENT D,
+               <!-- 1 NV có thể có nhiều bản ghi: ưu tiên bản ghi đang hoạt động, mới nhất. -->
+               (SELECT X.PERSON_ID, X.ACCOUNT_TYPE, X.ACCOUNT_NO, X.ACCOUNT_NAME,
+                       ROW_NUMBER() OVER (ORDER BY NVL(X.ACTIVITY, 0) DESC, X.PA_EMP_ACCOUNT_NO DESC) RN
+                  FROM PA_EMP_ACCOUNT X
+                 WHERE X.PERSON_ID = #{personId, jdbcType=VARCHAR}) A
          WHERE H.PERSON_ID = P.PERSON_ID(+)
+           AND H.PERSON_ID = A.PERSON_ID(+)
+           AND A.RN(+) = 1
            AND H.PERSON_ID = #{personId, jdbcType=VARCHAR}
            AND H.ACTIVITY = '1'
            AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}

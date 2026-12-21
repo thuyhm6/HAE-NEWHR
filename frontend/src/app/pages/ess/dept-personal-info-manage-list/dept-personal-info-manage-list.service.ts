@@ -30,6 +30,7 @@ export interface DeptPersonalInfoFilter {
 }
 
 const LIST_URL = '/ess/viewDept/api/deptPersonalInfoManage/list';
+const EXPORT_URL = '/ess/viewDept/api/deptPersonalInfoManage/export';
 
 /** API trang Thông tin nhân sự phòng ban (/ess/viewDept/viewDeptPersonalInfoManageList) - xem EssViewDeptController. */
 @Injectable({ providedIn: 'root' })
@@ -38,5 +39,10 @@ export class DeptPersonalInfoManageListService {
 
   getList(filter: DeptPersonalInfoFilter): Promise<DeptPersonalInfoRow[]> {
     return firstValueFrom(this.http.get<DeptPersonalInfoRow[]>(LIST_URL, { params: toParams(filter) }));
+  }
+
+  /** Xuất Excel thẻ nhân viên kèm ảnh theo file mẫu 141 (tiếng Hàn: 321). */
+  exportExcel(template: string, filter: DeptPersonalInfoFilter): Promise<Blob> {
+    return firstValueFrom(this.http.get(EXPORT_URL, { params: { ...toParams(filter), template }, responseType: 'blob' }));
   }
 }

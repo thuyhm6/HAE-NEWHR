@@ -41,9 +41,6 @@ export interface PaResultResponse {
 }
 
 const BASE_URL = '/pa/workManagement/api/salaryResult';
-/** SQL Master xuất Excel bản HAE của bản gốc (/disc/autoExcel/exportLOtImportExcel?SQL_SEQMEAN=...) */
-const PERSON_RESULT_EXPORT_SQL_SEQ = '270';
-const DEPT_RESULT_EXPORT_SQL_SEQ = '271';
 
 /**
  * Kết quả lương - port từ viewPaParamCtroller (Hanwha_HAE): lương tháng / năm chi tiết
@@ -94,28 +91,23 @@ export class PaSalaryResultService {
     );
   }
 
-  /**
-   * Bản gốc submit form tìm kiếm sang SQL Master 270 (tham số SQL lấy theo tên field form) - truyền
-   * lại đúng các tên field đó qua paramsJson (giống PaArSummaryManageService#buildExceptionExportUrl).
-   */
-  buildPersonResultExportUrl(payScheduleNo: string, key: string, deptNos: string[], salaryDistin: string): string {
-    return this.buildSqlMasterExportUrl(PERSON_RESULT_EXPORT_SQL_SEQ, payScheduleNo, key, deptNos, salaryDistin);
+  /** Xuất Excel theo file mẫu 270 (cá nhân) - cùng điều kiện với getPersonResult. */
+  exportPersonResult(payScheduleNo: string, key: string, deptNos: string[]): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${BASE_URL}/personResult/export`, {
+        params: { payScheduleNo, key, deptNos: deptNos.join(',') },
+        responseType: 'blob',
+      }),
+    );
   }
 
-  buildDeptResultExportUrl(payScheduleNo: string, deptNos: string[], salaryDistin: string): string {
-    return this.buildSqlMasterExportUrl(DEPT_RESULT_EXPORT_SQL_SEQ, payScheduleNo, '', deptNos, salaryDistin);
-  }
-
-  private buildSqlMasterExportUrl(sqlSeq: string, payScheduleNo: string, key: string, deptNos: string[], salaryDistin: string): string {
-    const deptMulti = deptNos.join(',');
-    const paramsJson = JSON.stringify({
-      PAY_SCHEDULE_NO: payScheduleNo,
-      seach_KEY: key,
-      seach_DEPTNO: deptMulti,
-      seach_DEPTNO_Multi: deptMulti,
-      seach_SALARY_DISTIN: salaryDistin,
-    });
-    const qs = new URLSearchParams({ sqlSeq, paramsJson });
-    return `/disc/api/sqlMaster/export?${qs.toString()}`;
+  /** Xuất Excel theo file mẫu 271 (phòng ban) - cùng điều kiện với getDeptResult. */
+  exportDeptResult(payScheduleNo: string, deptNos: string[]): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${BASE_URL}/deptResult/export`, {
+        params: { payScheduleNo, deptNos: deptNos.join(',') },
+        responseType: 'blob',
+      }),
+    );
   }
 }

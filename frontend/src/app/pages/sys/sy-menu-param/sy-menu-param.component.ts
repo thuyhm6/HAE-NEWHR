@@ -18,6 +18,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { SyMenuParamRow, SyMenuParamService, SyMenuTreeSource, SyCompanyOption } from './sy-menu-param.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Quản lý tham số Menu theo công ty (viewMenuParamList) - xem ghi chú trong
  * sy-menu-param.service.ts.
@@ -26,6 +28,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   selector: 'app-sy-menu-param',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -62,12 +65,16 @@ export class SyMenuParamComponent implements OnInit {
   protected readonly expandedKeys = signal<NzTreeNodeKey[]>([]);
 
   protected readonly rows = signal<SyMenuParamRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly uiChecked = signal<Map<string, boolean>>(new Map());
   protected readonly saving = signal(false);
 
   protected readonly allChecked = computed(() => {
-    const list = this.rows();
+    const list = this.filteredRows();
     return list.length > 0 && list.every((r) => this.isChecked(r));
   });
 
@@ -170,7 +177,7 @@ export class SyMenuParamComponent implements OnInit {
 
   toggleAll(checked: boolean): void {
     const map = new Map(this.uiChecked());
-    for (const row of this.rows()) {
+    for (const row of this.filteredRows()) {
       if (row.menuNo) map.set(row.menuNo, checked);
     }
     this.uiChecked.set(map);

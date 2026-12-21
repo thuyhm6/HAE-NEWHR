@@ -13,7 +13,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { AuthService } from '../../../auth/auth.service';
 import { I18nService } from '../../../i18n/i18n.service';
@@ -23,6 +22,7 @@ import { eduClassUnitLabel, eduCourseTitle } from '../shared/edu-labels';
 import { EduSyllabusModalComponent } from '../shared/edu-syllabus-modal/edu-syllabus-modal.component';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 interface EcaMakerRow extends EduApplyMaker {
   /** Người duyệt mặc định (trưởng phòng ban) - bản gốc không cho xóa */
   fixed: boolean;
@@ -50,7 +50,7 @@ interface EcaMakerRow extends EduApplyMaker {
     NzInputModule,
     NzModalModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     EduSyllabusModalComponent,
   ],
   templateUrl: './edu-course-apply.component.html',

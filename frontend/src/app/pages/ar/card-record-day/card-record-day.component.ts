@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -13,7 +13,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -25,6 +24,9 @@ import { CardRecordService } from '../card-record/card-record.service';
 import { CardRecordDayFilter, CardRecordDayRow, CardRecordDayService, GROUP_PARENT_CODE, ShiftOption } from './card-record-day.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 function today(): Date {
   const now = new Date();
@@ -41,6 +43,7 @@ function today(): Date {
   selector: 'app-card-record-day',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -54,7 +57,7 @@ function today(): Date {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './card-record-day.component.html',
   styleUrl: './card-record-day.component.scss',
@@ -89,6 +92,10 @@ export class CardRecordDayComponent implements OnInit {
   protected readonly importing = signal(false);
   protected readonly exporting = signal(false);
   protected readonly rows = signal<CardRecordDayRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(50);

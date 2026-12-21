@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   ApexChart,
@@ -25,7 +25,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../i18n/i18n.service';
@@ -41,6 +40,10 @@ import {
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptLevelLegendComponent, deptLevelColor, deptLevelLabel } from '../../../shared/dept-level-legend.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const POST_FAMILY_PARENT_CODE = '14015812';
 const EMP_TYPE_PARENT_CODE = '13864';
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -66,6 +69,7 @@ export interface BarChartOptions {
   tooltip: ApexTooltip;
   fill: ApexFill;
   colors: string[];
+  legend: ApexLegend;
 }
 
 /**
@@ -80,7 +84,9 @@ export interface BarChartOptions {
   selector: 'app-manage-count-info-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
+    DeptLevelLegendComponent,
     CommonModule,
     FormsModule,
     NgApexchartsModule,
@@ -93,7 +99,7 @@ export interface BarChartOptions {
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './manage-count-info-list.component.html',
   styleUrl: './manage-count-info-list.component.scss',
@@ -129,6 +135,10 @@ export class ManageCountInfoListComponent implements OnInit {
 
   protected readonly listLoading = signal(false);
   protected readonly empRows = signal<ManageCountInfoEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredEmpRows = computed(() => quickFilterRows(this.empRows(), this.quickFilter()));
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
   protected readonly total = signal(0);
@@ -237,7 +247,7 @@ export class ManageCountInfoListComponent implements OnInit {
     this.genderChart.set(this.buildDonutOptions(summary.byGender ?? []));
     this.empTypeChart.set(this.buildDonutOptions(summary.byEmpType ?? []));
     this.postFamilyChart.set(this.buildDonutOptions(summary.byPostFamily ?? []));
-    this.deptChart.set(this.buildBarOptions(summary.byDept ?? []));
+    this.deptChart.set(this.buildDeptOptions(summary.byDept ?? []));
     this.postGradeChart.set(this.buildBarOptions(summary.byPostGrade ?? []));
     this.ageChart.set(this.buildBarOptions(summary.byAge ?? []));
   }
@@ -267,6 +277,19 @@ export class ManageCountInfoListComponent implements OnInit {
       tooltip: { y: { formatter: (val: number) => `${val} NV` } },
       fill: { opacity: 1 },
       colors: ['#4e73df'],
+      legend: { show: false },
+    };
+  }
+
+  /** Biểu đồ phòng ban cấp 1/2/3: mỗi thanh tô màu theo cấp (số của cấp cha đã gồm cấp con). */
+  private buildDeptOptions(items: ManageCountItem[]): BarChartOptions {
+    const base = this.buildBarOptions(
+      items.map((item) => ({ ...item, label: deptLevelLabel(item.label || item.code || '?', item.deptLevel) })),
+    );
+    return {
+      ...base,
+      plotOptions: { bar: { ...base.plotOptions.bar, distributed: true } },
+      colors: items.length ? items.map((item) => deptLevelColor(item.deptLevel)) : base.colors,
     };
   }
 

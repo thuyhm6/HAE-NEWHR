@@ -21,6 +21,4 @@ public class ArDepartmentManageUnifyRequest {
     /** 0 = mở, 1 = khóa. */
     @NotNull
     private Integer flag;
-    /** true = gồm cả phòng ban con. */
-    private boolean sonFlag;
 }

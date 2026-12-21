@@ -1,8 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
@@ -10,19 +9,22 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
-import { buildSqlMasterExportUrl } from '../../../shared/ess-list-utils';
-import { EvsCommonService, EvsEmployeeOption, EvsResumeOption } from '../shared/evs-common.service';
-import { EvsEmployeePickerComponent } from '../shared/evs-employee-picker/evs-employee-picker.component';
+import { buildSqlMasterExportUrl, quickFilterRows } from '../../../shared/ess-list-utils';
+import { EvsCommonService, EvsEmployeeOption, toEvsEmployee, EvsResumeOption } from '../shared/evs-common.service';
 import { EvsConfirmSetupListService, EvsConfirmSetupRow } from './evs-confirm-setup-list.service';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchModalComponent } from '../../../shared/emp-search-input/emp-search-modal.component';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
 
 type Level = 1 | 2 | 3;
 /** null = đã xóa người xác nhận ở cấp đó. */
 type PendingRow = Partial<Record<Level, EvsEmployeeOption | null>>;
-type PickerTarget = { kind: 'row'; seq: string; level: Level } | { kind: 'bulk' };
+type PickerTarget = { kind: 'row'; seq: string; level: Level };
 
 /**
  * Thiết lập người xác nhận (EVS_OBJECT_CONFIRM) - port evs/manage/viewEvsConfirmSetupList.jsp dự án cũ
@@ -35,16 +37,17 @@ type PickerTarget = { kind: 'row'; seq: string; level: Level } | { kind: 'bulk' 
   selector: 'app-evs-confirm-setup-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
-    NzCheckboxModule,
     NzIconModule,
     NzInputModule,
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
-    EvsEmployeePickerComponent,
+    DeptTreeSelectComponent,
+    EmpSearchModalComponent,
+    EmpSearchInputComponent,
   ],
   templateUrl: './evs-confirm-setup-list.component.html',
   styleUrl: './evs-confirm-setup-list.component.scss',
@@ -68,9 +71,12 @@ export class EvsConfirmSetupListComponent implements OnInit {
   protected readonly resumeSeq = signal<string | null>(null);
   protected readonly deptTree = signal<NzTreeNodeOptions[]>([]);
   protected readonly deptNo = signal<string | null>(null);
-  protected readonly sonFlag = signal(false);
 
   protected readonly rows = signal<EvsConfirmSetupRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly checked = signal<Set<string>>(new Set());
   /** Thay đổi chưa lưu theo SEQ (tương đương modifyFlag_${SEQ} = "modify" của bản cũ). */
@@ -82,7 +88,6 @@ export class EvsConfirmSetupListComponent implements OnInit {
   protected readonly bulkEmp = signal<EvsEmployeeOption | null>(null);
 
   protected readonly pickerVisible = signal(false);
-  protected readonly pickerKeyword = signal('');
   private pickerTarget: PickerTarget | null = null;
 
   async ngOnInit(): Promise<void> {
@@ -108,7 +113,7 @@ export class EvsConfirmSetupListComponent implements OnInit {
     if (!resumeSeq) return;
     this.loading.set(true);
     try {
-      this.rows.set(await this.service.getList(resumeSeq, this.deptNo() ?? '', this.sonFlag() ? '1' : ''));
+      this.rows.set(await this.service.getList(resumeSeq, this.deptNo() ?? ''));
       this.pending.set(new Map());
       this.checked.set(new Set());
     } catch {
@@ -125,7 +130,6 @@ export class EvsConfirmSetupListComponent implements OnInit {
       evsType: this.evsType,
       searchType: '1',
       DEPTNO: this.deptNo() ?? '',
-      SON_FLAG: this.sonFlag() ? '1' : '',
     });
   }
 
@@ -177,39 +181,23 @@ export class EvsConfirmSetupListComponent implements OnInit {
   }
 
   allChecked(): boolean {
-    return this.rows().length > 0 && this.rows().every((r) => this.isChecked(r.seq));
+    return this.filteredRows().length > 0 && this.filteredRows().every((r) => this.isChecked(r.seq));
   }
 
   toggleAll(value: boolean): void {
-    this.checked.set(value ? new Set(this.rows().map((r) => r.seq!).filter(Boolean)) : new Set());
+    this.checked.set(value ? new Set(this.filteredRows().map((r) => r.seq!).filter(Boolean)) : new Set());
   }
 
   // ── Popup chọn nhân viên ──
   openRowPicker(row: EvsConfirmSetupRow, level: Level): void {
     if (!row.seq) return;
     this.pickerTarget = { kind: 'row', seq: row.seq, level };
-    this.pickerKeyword.set('');
     this.pickerVisible.set(true);
   }
 
-  /** Bản cũ: nhập mã NV + Enter → đúng 1 người thì điền luôn, ngược lại mở popup tìm kiếm. */
-  async lookupBulk(): Promise<void> {
-    const kw = this.bulkKeyword().trim();
-    if (kw) {
-      const found = await this.common.searchEmployee(kw, this.resumeSeq() ?? '').catch(() => []);
-      if (found.length === 1) {
-        this.setBulkEmp(found[0]);
-        return;
-      }
-    }
-    this.pickerTarget = { kind: 'bulk' };
-    this.pickerKeyword.set(kw);
-    this.pickerVisible.set(true);
-  }
-
-  private setBulkEmp(emp: EvsEmployeeOption): void {
-    this.bulkEmp.set(emp);
-    this.bulkKeyword.set(`[${emp.empid}]-${emp.localName}`);
+  setBulkEmp(row: EmpSearchRow): void {
+    this.bulkEmp.set(toEvsEmployee(row));
+    this.bulkKeyword.set(`[${row.empId}]-${row.localName}`);
   }
 
   bulkInfo(): string {
@@ -217,11 +205,10 @@ export class EvsConfirmSetupListComponent implements OnInit {
     return e ? `${e.localName ?? ''}/${e.postGradeName ?? ''}/${e.deptname ?? ''}` : '';
   }
 
-  onPicked(emp: EvsEmployeeOption): void {
+  onPicked(row: EmpSearchRow): void {
+    this.pickerVisible.set(false);
     const target = this.pickerTarget;
-    if (!target) return;
-    if (target.kind === 'bulk') this.setBulkEmp(emp);
-    else this.setPending(target.seq, target.level, emp);
+    if (target) this.setPending(target.seq, target.level, toEvsEmployee(row));
   }
 
   /** "Xóa" của khối giai đoạn - xóa người xác nhận đang chọn. */

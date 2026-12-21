@@ -22,13 +22,12 @@ import {
   EDU_CODE_TEACH_LEVEL,
   EDU_CODE_TEACH_STATUS,
   EduCommonService,
-  EduEmployee,
 } from '../shared/edu-common.service';
-import { EduEmpPickerComponent } from '../shared/edu-emp-picker/edu-emp-picker.component';
 import { ETM_ERR_NO_PERSON, EduTeacherManagerRow, EduTeacherManagerService } from './edu-teacher-manager.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
 /**
  * Quản lý giảng viên - port từ /edu/traineducation/teacherManager (Hanwha_HTSV:
  * teacherManager.jsp / addTeacherManager.jsp / teacherManagerInfo.jsp / queryTeacher.jsp).
@@ -56,7 +55,6 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
     NzRadioModule,
     NzSelectModule,
     NzTableModule,
-    EduEmpPickerComponent,
   ],
   templateUrl: './edu-teacher-manager.component.html',
   styleUrl: './edu-teacher-manager.component.scss',
@@ -101,9 +99,8 @@ export class EduTeacherManagerComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly formTeacherNo = signal<string | null>(null);
   protected readonly formExternal = signal(false);
-  protected readonly formSearchName = signal('');
   protected readonly formExternalName = signal('');
-  protected readonly formPicked = signal<EduEmployee | null>(null);
+  protected readonly formPicked = signal<EmpSearchRow | null>(null);
   protected readonly formInfo = signal<EduTeacherManagerRow | null>(null);
   protected readonly formLevel = signal<string | null>(null);
   protected readonly formField = signal<string | null>(null);
@@ -113,7 +110,6 @@ export class EduTeacherManagerComponent implements OnInit {
   protected readonly formFiring = signal<Date | null>(null);
   protected readonly formStatus = signal<string | null>(null);
   protected readonly formRemark = signal('');
-  protected readonly empPickerVisible = signal(false);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -178,7 +174,6 @@ export class EduTeacherManagerComponent implements OnInit {
     this.modalIsEdit.set(false);
     this.formTeacherNo.set(null);
     this.formExternal.set(false);
-    this.formSearchName.set('');
     this.formExternalName.set('');
     this.formPicked.set(null);
     this.formInfo.set(null);
@@ -229,10 +224,6 @@ export class EduTeacherManagerComponent implements OnInit {
     this.formPicked.set(null);
   }
 
-  onEmployeePicked(list: EduEmployee[]): void {
-    this.formPicked.set(list[0] ?? null);
-  }
-
   async save(): Promise<void> {
     const isEdit = this.modalIsEdit();
     if (!isEdit) {
@@ -258,7 +249,7 @@ export class EduTeacherManagerComponent implements OnInit {
     if (!isEdit) {
       payload.external = this.formExternal();
       payload.teacherName = this.formExternal() ? this.formExternalName().trim() : this.formPicked()?.localName;
-      payload.empid = this.formExternal() ? undefined : this.formPicked()?.empid;
+      payload.empid = this.formExternal() ? undefined : this.formPicked()?.empId;
       payload.businessYear = this.formYear();
       payload.businessMonth = this.formMonth();
     }

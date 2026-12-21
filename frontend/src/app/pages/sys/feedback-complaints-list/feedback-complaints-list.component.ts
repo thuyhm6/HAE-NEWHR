@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -22,6 +22,8 @@ import {
   FeedbackComplaintRow,
   FeedbackComplaintsService,
 } from '../feedback-complaints/feedback-complaints.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Số ký tự nội dung hiển thị trên lưới (fn:substring(item.CONTENT, 0, 60) bản cũ). */
 const CONTENT_PREVIEW_LENGTH = 60;
@@ -37,6 +39,7 @@ const CONTENT_PREVIEW_LENGTH = 60;
   selector: 'app-feedback-complaints-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -70,6 +73,10 @@ export class FeedbackComplaintsListComponent implements OnInit {
   protected readonly searchToDate = signal<Date | null>(null);
 
   protected readonly rows = signal<FeedbackComplaintRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);

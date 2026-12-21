@@ -11,6 +11,8 @@ import {
   PaSalaryCheckService,
   paFormatNumber,
 } from '../../shared/pa-salary-check.service';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 
 /** Nhóm MONTH_DIF theo đúng thứ tự hiển thị bản gốc (XZ / TJ / CW / JE / MY) */
 const PRCD_GROUPS = [
@@ -29,7 +31,7 @@ const PRCD_GROUPS = [
 @Component({
   selector: 'app-prc-item-dif',
   standalone: true,
-  imports: [CommonModule, NzIconModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, NzIconModule, NzTableModule],
   templateUrl: './prc-item-dif.component.html',
   styleUrl: './prc-item-dif.component.scss',
 })
@@ -57,6 +59,10 @@ export class PrcItemDifComponent {
   protected readonly selected = signal<PaItemDifSummaryRow | null>(null);
   protected readonly empLoading = signal(false);
   protected readonly empRows = signal<PaSalaryCheckEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredEmpRows = computed(() => quickFilterRows(this.empRows(), this.quickFilter()));
 
   protected readonly fmt = paFormatNumber;
 

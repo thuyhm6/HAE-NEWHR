@@ -12,7 +12,6 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { AbilityItem, AffirmTargetAbilityService } from '../affirm-target-ability/affirm-target-ability.service';
@@ -30,6 +29,7 @@ import {
   SyCodeOption,
 } from './evs-result.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 const GRADE_KEYS = ['EX', 'VG', 'GD', 'NI', 'UN'];
 
@@ -67,7 +67,7 @@ interface DistRow {
     NzSelectModule,
     NzSpinModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     EvsResultPrintComponent,
   ],
   templateUrl: './evs-result.component.html',

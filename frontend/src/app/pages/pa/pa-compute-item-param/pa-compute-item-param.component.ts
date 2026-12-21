@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -19,6 +19,8 @@ import {
 } from './pa-compute-item-param.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Thông số mục tính toán (viewPaComputeItemParamList) - xem ghi chú trong
  * pa-compute-item-param.service.ts.
@@ -27,6 +29,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   selector: 'app-pa-compute-item-param',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -52,6 +55,10 @@ export class PaComputeItemParamComponent implements OnInit {
   protected readonly searchAliasName = signal('');
 
   protected readonly rows = signal<PaComputeItemParamRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly recordsTotal = signal(0);
   protected readonly pageIndex = signal(1);
@@ -126,8 +133,13 @@ export class PaComputeItemParamComponent implements OnInit {
     this.checkedSeqs.set(set);
   }
 
+  /** Đã tick hết các dòng đang hiển thị (sau lọc nhanh). */
+  protected readonly allChecked = computed(
+    () => this.filteredRows().length > 0 && this.filteredRows().every((r) => this.checkedSeqs().has(r.paramNo!)),
+  );
+
   toggleAll(checked: boolean): void {
-    this.checkedSeqs.set(checked ? new Set(this.rows().map((r) => r.paramNo!).filter(Boolean)) : new Set());
+    this.checkedSeqs.set(checked ? new Set(this.filteredRows().map((r) => r.paramNo!).filter(Boolean)) : new Set());
   }
 
   async swapOrder(row: PaComputeItemParamRow, direction: 'up' | 'down'): Promise<void> {

@@ -258,6 +258,18 @@ public class ExcelServiceImpl implements ExcelService {
                 sheet = wb.getSheetAt(0);
             }
             DataFormatter formatter = new DataFormatter();
+            // Mẫu hiện tại (19 cột) có thêm Tên xe/Điểm đưa đón ở J..M nên "Remark" nằm ở cột N;
+            // mẫu cũ (10 cột) để "Remark" ở cột J -> xác định theo tiêu đề thay vì cố định.
+            Row headerRow = sheet.getRow(0);
+            int remarkCol = findHeaderColumn(headerRow, formatter, 9, "remar", "ghi chú", "reson", "lý do");
+            // Port importApplyOt (ExcelImportCtroller dự án cũ): CAR_ADDRESS, CAR_ADDRESS_DETAIL, AFFIRMOR_ID_1..4.
+            // Không có cột tương ứng (mẫu 10 cột cũ) -> -1, bỏ qua.
+            int carCodeCol = findHeaderColumn(headerRow, formatter, -1, "mã xe");
+            int carDetailCodeCol = findHeaderColumn(headerRow, formatter, -1, "mã điểm");
+            int[] affirmorCols = new int[4];
+            for (int k = 0; k < affirmorCols.length; k++) {
+                affirmorCols[k] = findHeaderColumn(headerRow, formatter, -1, "affirmor_id_" + (k + 1));
+            }
 
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {
                 Row row = sheet.getRow(i);
@@ -274,7 +286,14 @@ public class ExcelServiceImpl implements ExcelService {
                 String otToTime = normalizeTimeCell(row.getCell(6), formatter);
                 String deductYn = normalizeFlagCell(row.getCell(7), formatter);
                 String acrossDayYn = normalizeFlagCell(row.getCell(8), formatter);
-                String applyOtRemark = getCellText(row.getCell(9), formatter);
+                String applyOtRemark = getCellText(row.getCell(remarkCol), formatter);
+                // Cột mã là công thức VLOOKUP -> getCellStr đọc giá trị đã tính
+                String carAddress = carCodeCol < 0 ? "" : getCellStr(row.getCell(carCodeCol)).trim();
+                String carAddressDetail = carDetailCodeCol < 0 ? "" : getCellStr(row.getCell(carDetailCodeCol)).trim();
+                String[] affirmors = new String[affirmorCols.length];
+                for (int k = 0; k < affirmorCols.length; k++) {
+                    affirmors[k] = affirmorCols[k] < 0 ? "" : getCellText(row.getCell(affirmorCols[k]), formatter);
+                }
 
                 if (otFromDate.trim().isEmpty()) {
                     otFromDate = applyOtDate;
@@ -311,6 +330,13 @@ public class ExcelServiceImpl implements ExcelService {
                 rowData.put("specialYn", acrossDayYn.trim().isEmpty() ? "0" : acrossDayYn);
                 rowData.put("offsetYn", "0");
                 rowData.put("deductYn", deductYn.trim().isEmpty() ? "0" : deductYn);
+                // Mẫu mới không còn cột "Đăng ký xe (0,1)" như bản cũ -> có chọn xe thì coi là đăng ký xe.
+                rowData.put("usecarYn", carAddress.isEmpty() ? "0" : "1");
+                rowData.put("carAddress", carAddress.isEmpty() ? null : carAddress);
+                rowData.put("carAddressDetail", carAddressDetail.isEmpty() ? null : carAddressDetail);
+                for (int k = 0; k < affirmors.length; k++) {
+                    rowData.put("affirmorId" + (k + 1), affirmors[k].trim().isEmpty() ? null : affirmors[k].trim());
+                }
 
                 try {
                     mapper.insertOvertimeApplyTemp(rowData);
@@ -482,6 +508,22 @@ public class ExcelServiceImpl implements ExcelService {
         return "0" + value;
     }
 
+    /** Tìm cột có tiêu đề bắt đầu bằng một trong các từ khóa (không phân biệt hoa thường); không thấy thì trả defaultCol. */
+    private int findHeaderColumn(Row header, DataFormatter formatter, int defaultCol, String... prefixes) {
+        if (header == null) {
+            return defaultCol;
+        }
+        for (int c = 0; c < header.getLastCellNum(); c++) {
+            String text = getCellText(header.getCell(c), formatter).trim().toLowerCase(Locale.ROOT);
+            for (String prefix : prefixes) {
+                if (text.startsWith(prefix)) {
+                    return c;
+                }
+            }
+        }
+        return defaultCol;
+    }
+
     private boolean isAllBlank(String... values) {
         for (String value : values) {
             if (value != null && !value.trim().isEmpty()) {
@@ -517,87 +559,361 @@ public class ExcelServiceImpl implements ExcelService {
     }
 
     @Override
-    public Workbook buildStartPointTemplate(List<List<String[]>> groups, String templateName) {
+    public List<Map<String, Object>> getCostCenterList() {
         try {
-            ClassPathResource resource = new ClassPathResource("templates/" + templateName + ".xlsx");
-            XSSFWorkbook wb = new XSSFWorkbook(resource.getInputStream());
-            XSSFSheet codeSheet = wb.getSheet("TemplateCode");
-            if (codeSheet != null) {
-                for (int i = codeSheet.getLastRowNum(); i >= 1; i--) {
-                    Row row = codeSheet.getRow(i);
-                    if (row != null) codeSheet.removeRow(row);
-                }
-                int maxRows = groups.stream().mapToInt(List::size).max().orElse(0);
-                for (int i = 0; i < maxRows; i++) {
-                    Row row = codeSheet.createRow(i + 1);
-                    for (int g = 0; g < groups.size(); g++) {
-                        List<String[]> group = groups.get(g);
-                        if (i < group.size()) {
-                            int startCol = g * 2;
-                            row.createCell(startCol).setCellValue(group.get(i)[0]);
-                            row.createCell(startCol + 1).setCellValue(group.get(i)[1]);
-                        }
-                    }
-                }
-            }
-            return wb;
-        } catch (IOException e) {
-            log.error("Failed to load template from classpath templateName={}", templateName, e);
-            throw new RuntimeException("Khong the doc file mau " + templateName + ".xlsx.", e);
+            List<Map<String, Object>> list = mapper.getCostCenterList(new HashMap<>());
+            return list == null ? new ArrayList<>() : list;
+        } catch (Exception e) {
+            log.error("Failed to load cost center list for template", e);
+            return new ArrayList<>();
         }
     }
 
     @Override
+    public Workbook buildStartPointTemplate(List<List<String[]>> groups, String templateName) {
+        // Sinh bằng code (file StartPoint_add_Template.xlsx không tồn tại trong classpath) –
+        // khớp 20 cột A..T mà HrRecruitManageServiceImpl#importBatchExcel đọc.
+        log.info("Build start-point template templateName={} groups={}", templateName, groups == null ? 0 : groups.size());
+        return buildCodeLookupTemplate(START_POINT_HEADERS, START_POINT_NAME_COLS, groups,
+                new int[] { 0, 1, 2 }, new int[] { 0 }, templateName);
+    }
+
+    @Override
     public Workbook buildNewEmpTemplate(List<List<String[]>> groups, String templateName) {
-        // groups chứa các cặp (name, code) theo thứ tự:
-        // index 0  → cols A,B   (0,1)
-        // index 1  → cols C,D   (2,3)
-        // index 2  → cols E,F   (4,5)
-        // index 3  → cols G,H   (6,7)
-        // index 4  → cols I,J   (8,9)
-        // index 5  → cols K,L   (10,11)
-        // index 6  → cols M,N   (12,13)
-        // index 7  → cols O,P   (14,15)  AND Q,R (16,17) – phòng ban (lặp 2 lần)
-        // index 8  → cols S,T   (18,19)
-        // index 9  → cols U,V   (20,21)
-        // index 10 → cols W,X   (22,23)
-        // index 11 → cols Y,Z   (24,25)
-        // index 12 → cols AA,AB (26,27)
-        int[] startCols = { 0, 2, 4, 6, 8, 10, 12, 14, 18, 20, 22, 24, 26 };
+        // Sinh bằng code – khớp 45 cột A..AS mà HrRecruitManageServiceImpl#importRblBatchExcel đọc.
+        // File cũ MassNewAction_Hire.xls (dự án cũ) có ~75 cột, không dùng lại được.
+        log.info("Build new-emp template templateName={} groups={}", templateName, groups == null ? 0 : groups.size());
+        return buildCodeLookupTemplate(NEW_EMP_HEADERS, NEW_EMP_NAME_COLS, groups,
+                new int[] { 0, 1, 4 }, new int[] { 0, 29, 41, 42, 58, 63 }, templateName);
+    }
+
+    /**
+     * Dựng file mẫu import gồm sheet "Template" (dòng 1 = tiêu đề, dữ liệu từ dòng 2) và
+     * sheet "TemplateCode" (danh mục). Mỗi cột tên trong nameCols có dropdown, cột kế bên
+     * (nameCol + 1) là mã, tự điền bằng VLOOKUP theo tên đã chọn.
+     *
+     * @param groups       groups[g] = danh sách {tên, mã} cho cặp cột (nameCols[g], nameCols[g] + 1)
+     * @param requiredCols cột bắt buộc (tiêu đề chữ đỏ)
+     * @param textCols     cột định dạng text (giữ số 0 đầu)
+     */
+    private Workbook buildCodeLookupTemplate(String[] headers, int[] nameCols, List<List<String[]>> groups,
+            int[] requiredCols, int[] textCols, String templateName) {
+        XSSFWorkbook wb = new XSSFWorkbook();
         try {
-            ClassPathResource resource = new ClassPathResource("templates/" + templateName + ".xlsx");
-            XSSFWorkbook wb = new XSSFWorkbook(resource.getInputStream());
-            XSSFSheet codeSheet = wb.getSheet("TemplateCode");
-            if (codeSheet != null) {
-                for (int i = codeSheet.getLastRowNum(); i >= 1; i--) {
-                    Row row = codeSheet.getRow(i);
-                    if (row != null) codeSheet.removeRow(row);
-                }
-                int maxRows = groups.stream().mapToInt(List::size).max().orElse(0);
-                for (int i = 0; i < maxRows; i++) {
-                    Row row = codeSheet.getRow(i + 1);
-                    if (row == null) row = codeSheet.createRow(i + 1);
-                    for (int g = 0; g < groups.size() && g < startCols.length; g++) {
-                        List<String[]> group = groups.get(g);
-                        if (i < group.size()) {
-                            int col = startCols[g];
-                            row.createCell(col).setCellValue(group.get(i)[0]);
-                            row.createCell(col + 1).setCellValue(group.get(i)[1]);
-                            // Phòng ban lặp lại ở cột Q,R (index 7)
-                            if (g == 7) {
-                                row.createCell(16).setCellValue(group.get(i)[0]);
-                                row.createCell(17).setCellValue(group.get(i)[1]);
-                            }
-                        }
-                    }
-                }
+            XSSFSheet sheet = wb.createSheet("Template");
+            XSSFSheet codeSheet = wb.createSheet("TemplateCode");
+            List<List<String[]>> safeGroups = groups == null ? new ArrayList<>() : groups;
+
+            // Style
+            org.apache.poi.ss.usermodel.Font boldFont = wb.createFont();
+            boldFont.setBold(true);
+            org.apache.poi.ss.usermodel.Font reqFont = wb.createFont();
+            reqFont.setBold(true);
+            reqFont.setColor(org.apache.poi.ss.usermodel.IndexedColors.RED.getIndex());
+            org.apache.poi.ss.usermodel.Font codeFont = wb.createFont();
+            codeFont.setBold(true);
+            codeFont.setColor(org.apache.poi.ss.usermodel.IndexedColors.BLUE.getIndex());
+            org.apache.poi.ss.usermodel.CellStyle headerStyle = createHeaderStyle(wb, boldFont);
+            org.apache.poi.ss.usermodel.CellStyle reqStyle = createHeaderStyle(wb, reqFont);
+            org.apache.poi.ss.usermodel.CellStyle codeStyle = createHeaderStyle(wb, codeFont);
+            org.apache.poi.ss.usermodel.CellStyle textStyle = wb.createCellStyle();
+            textStyle.setDataFormat(wb.createDataFormat().getFormat("@"));
+
+            // Header sheet Template
+            Row header = sheet.createRow(0);
+            header.setHeightInPoints(32);
+            java.util.Set<Integer> codeCols = new java.util.HashSet<>();
+            for (int nameCol : nameCols) {
+                codeCols.add(nameCol + 1);
             }
+            java.util.Set<Integer> reqCols = new java.util.HashSet<>();
+            for (int c : requiredCols) {
+                reqCols.add(c);
+            }
+            for (int c = 0; c < headers.length; c++) {
+                Cell cell = header.createCell(c);
+                cell.setCellValue(headers[c]);
+                if (reqCols.contains(c)) {
+                    cell.setCellStyle(reqStyle);      // Bắt buộc
+                } else if (codeCols.contains(c)) {
+                    cell.setCellStyle(codeStyle);     // Cột mã: tự điền theo tên đã chọn
+                } else {
+                    cell.setCellStyle(headerStyle);
+                }
+                sheet.setColumnWidth(c, codeCols.contains(c) ? 3600 : 5600);
+            }
+            for (int c : textCols) {
+                sheet.setDefaultColumnStyle(c, textStyle);
+            }
+            sheet.createFreezePane(2, 1);
+
+            // Sheet TemplateCode: mỗi nhóm 2 cột (tên, mã), dòng 1 là tiêu đề
+            for (int g = 0; g < safeGroups.size() && g < nameCols.length; g++) {
+                int nameCol = nameCols[g];
+                addCodeLookup(wb, sheet, codeSheet, g, nameCol, headers[nameCol], headers[nameCol + 1],
+                        safeGroups.get(g), headerStyle, 1, IMPORT_TEMPLATE_ROWS);
+            }
+            wb.setForceFormulaRecalculation(true);
             return wb;
+        } catch (RuntimeException e) {
+            log.error("Failed to build import template templateName={}", templateName, e);
+            try {
+                wb.close();
+            } catch (IOException ignored) {
+                // bỏ qua
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Ghi danh mục {tên, mã} vào cặp cột (listIndex*2, +1) của sheet TemplateCode, gắn dropdown cho
+     * cột tên nameCol trên sheet dữ liệu và công thức VLOOKUP cho cột mã (nameCol + 1),
+     * từ dòng firstDataRow tới lastDataRow (chỉ số 0-based).
+     */
+    private void addCodeLookup(XSSFWorkbook wb, Sheet sheet, Sheet codeSheet, int listIndex, int nameCol,
+            String nameHeader, String codeHeader, List<String[]> group,
+            org.apache.poi.ss.usermodel.CellStyle headerStyle, int firstDataRow, int lastDataRow) {
+        List<String[]> safeGroup = group == null ? new ArrayList<>() : group;
+        int listCol = listIndex * 2;
+        Row codeHeaderRow = codeSheet.getRow(0) == null ? codeSheet.createRow(0) : codeSheet.getRow(0);
+        Cell h1 = codeHeaderRow.createCell(listCol);
+        h1.setCellValue(nameHeader);
+        Cell h2 = codeHeaderRow.createCell(listCol + 1);
+        h2.setCellValue(codeHeader);
+        if (headerStyle != null) {
+            h1.setCellStyle(headerStyle);
+            h2.setCellStyle(headerStyle);
+        }
+        codeSheet.setColumnWidth(listCol, 9000);
+        codeSheet.setColumnWidth(listCol + 1, 3600);
+        for (int i = 0; i < safeGroup.size(); i++) {
+            Row r = codeSheet.getRow(i + 1) == null ? codeSheet.createRow(i + 1) : codeSheet.getRow(i + 1);
+            r.createCell(listCol).setCellValue(safeGroup.get(i)[0]);
+            r.createCell(listCol + 1).setCellValue(safeGroup.get(i)[1]);
+        }
+        if (safeGroup.isEmpty()) {
+            return; // Không có danh mục: để người dùng tự nhập mã
+        }
+
+        String sheetRef = "'" + codeSheet.getSheetName() + "'!";
+        String nameLetter = org.apache.poi.ss.util.CellReference.convertNumToColString(listCol);
+        String codeLetter = org.apache.poi.ss.util.CellReference.convertNumToColString(listCol + 1);
+        String listRef = sheetRef + "$" + nameLetter + "$2:$" + nameLetter + "$" + (safeGroup.size() + 1);
+        String lookupRef = sheetRef + "$" + nameLetter + "$2:$" + codeLetter + "$" + (safeGroup.size() + 1);
+        String rangeName = "TPL_LIST_" + listIndex;
+        org.apache.poi.ss.usermodel.Name name = wb.getName(rangeName);
+        if (name == null) {
+            name = wb.createName();
+            name.setNameName(rangeName);
+        }
+        name.setRefersToFormula(listRef);
+
+        // Dropdown chọn tên
+        org.apache.poi.ss.usermodel.DataValidationHelper dvHelper = sheet.getDataValidationHelper();
+        org.apache.poi.ss.util.CellRangeAddressList region =
+                new org.apache.poi.ss.util.CellRangeAddressList(firstDataRow, lastDataRow, nameCol, nameCol);
+        org.apache.poi.ss.usermodel.DataValidation dv = dvHelper.createValidation(
+                dvHelper.createFormulaListConstraint(rangeName), region);
+        dv.setSuppressDropDownArrow(true);
+        dv.setShowErrorBox(true);
+        sheet.addValidationData(dv);
+
+        // Cột mã: VLOOKUP theo tên đã chọn (người dùng vẫn có thể gõ đè mã trực tiếp)
+        String nameColLetter = org.apache.poi.ss.util.CellReference.convertNumToColString(nameCol);
+        for (int r = firstDataRow; r <= lastDataRow; r++) {
+            Row row = sheet.getRow(r) == null ? sheet.createRow(r) : sheet.getRow(r);
+            String ref = nameColLetter + (r + 1);
+            row.createCell(nameCol + 1).setCellFormula(
+                    "IF(" + ref + "=\"\",\"\",IFERROR(VLOOKUP(" + ref + "," + lookupRef + ",2,FALSE),\"\"))");
+        }
+    }
+
+    // ── Mẫu tăng ca hàng loạt (OvertimeApply_add_Template) ───────────────────
+    /** Cột trên sheet Template của OvertimeApply_add_Template.xlsx (0-based). */
+    private static final int OT_COL_CAR_NAME = 9;
+    private static final int OT_COL_CAR_CODE = 10;
+    private static final int OT_COL_CAR_DETAIL_NAME = 11;
+    private static final int OT_COL_CAR_DETAIL_CODE = 12;
+
+    @Override
+    public Workbook buildOvertimeApplyTemplate(List<String[]> cars, List<String[]> carDetails) {
+        // File mẫu có sẵn 19 cột nhưng chưa có danh mục xe/điểm đón -> bổ sung bằng code:
+        // J/K = Tên xe / Mã xe, L/M = Điểm đưa đón / Mã điểm (dropdown + VLOOKUP), sheet TemplateCode.
+        String templateName = "OvertimeApply_add_Template";
+        log.info("Build overtime-apply template cars={} carDetails={}",
+                cars == null ? 0 : cars.size(), carDetails == null ? 0 : carDetails.size());
+        XSSFWorkbook wb;
+        try {
+            wb = new XSSFWorkbook(new ClassPathResource("templates/" + templateName + ".xlsx").getInputStream());
         } catch (IOException e) {
             log.error("Failed to load template from classpath templateName={}", templateName, e);
             throw new RuntimeException("Không thể đọc file mẫu " + templateName + ".xlsx.", e);
         }
+        try {
+            Sheet sheet = wb.getSheet("Template") != null ? wb.getSheet("Template") : wb.getSheetAt(0);
+            Sheet codeSheet = wb.getSheet("TemplateCode") != null ? wb.getSheet("TemplateCode") : wb.createSheet("TemplateCode");
+            Row header = sheet.getRow(0) == null ? sheet.createRow(0) : sheet.getRow(0);
+            setHeaderText(header, OT_COL_CAR_NAME, "Tên xe");
+            setHeaderText(header, OT_COL_CAR_CODE, "Mã xe");
+            setHeaderText(header, OT_COL_CAR_DETAIL_NAME, "Điểm đưa/đón");
+            setHeaderText(header, OT_COL_CAR_DETAIL_CODE, "Mã điểm đưa/đón");
+            org.apache.poi.ss.usermodel.CellStyle headerStyle = header.getCell(0) == null ? null : header.getCell(0).getCellStyle();
+            // Dòng 2 là dữ liệu mẫu: bắt đầu từ dòng 2 để người dùng sửa luôn dòng mẫu.
+            addCodeLookup(wb, sheet, codeSheet, 0, OT_COL_CAR_NAME, "Tên xe", "Mã xe",
+                    cars, headerStyle, 1, IMPORT_TEMPLATE_ROWS);
+            addCodeLookup(wb, sheet, codeSheet, 1, OT_COL_CAR_DETAIL_NAME, "Điểm đưa/đón", "Mã điểm đưa/đón",
+                    carDetails, headerStyle, 1, IMPORT_TEMPLATE_ROWS);
+            wb.setForceFormulaRecalculation(true);
+            return wb;
+        } catch (RuntimeException e) {
+            log.error("Failed to build overtime-apply template", e);
+            try {
+                wb.close();
+            } catch (IOException ignored) {
+                // bỏ qua
+            }
+            throw e;
+        }
     }
+
+    private void setHeaderText(Row header, int col, String text) {
+        Cell cell = header.getCell(col) == null ? header.createCell(col) : header.getCell(col);
+        cell.setCellValue(text);
+    }
+
+    private org.apache.poi.ss.usermodel.CellStyle createHeaderStyle(XSSFWorkbook wb, org.apache.poi.ss.usermodel.Font font) {
+        org.apache.poi.ss.usermodel.CellStyle style = wb.createCellStyle();
+        style.setFont(font);
+        style.setWrapText(true);
+        style.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.CENTER);
+        style.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
+        style.setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.GREY_25_PERCENT.getIndex());
+        style.setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
+        style.setBorderBottom(org.apache.poi.ss.usermodel.BorderStyle.THIN);
+        style.setBorderTop(org.apache.poi.ss.usermodel.BorderStyle.THIN);
+        style.setBorderLeft(org.apache.poi.ss.usermodel.BorderStyle.THIN);
+        style.setBorderRight(org.apache.poi.ss.usermodel.BorderStyle.THIN);
+        return style;
+    }
+
+    /** Số dòng dữ liệu được dựng sẵn dropdown + công thức mã trong file mẫu import. */
+    private static final int IMPORT_TEMPLATE_ROWS = 500;
+
+    /**
+     * Cột "tên" có dropdown (cột mã = cột tên + 1), theo đúng thứ tự groups trong
+     * ExcelController#loadStartPointGroups(): D,F,H,J,L,N,P,R,T,W.
+     */
+    private static final int[] START_POINT_NAME_COLS = { 3, 5, 7, 9, 11, 13, 15, 17, 19, 22 };
+
+    /**
+     * Tiêu đề 24 cột A..X – khớp HrRecruitManageServiceImpl#importBatchExcel
+     * (port importExperienceTempHAE dự án cũ, gồm cả TRANS_REASON, PAY_STEP_NO).
+     */
+    private static final String[] START_POINT_HEADERS = {
+        "Mã NV",                              // A
+        "Họ tên",                             // B
+        "Ngày hiệu lực (YYYY/MM/DD)",         // C
+        "Loại điều động",                     // D
+        "Mã loại điều động",                  // E
+        "Lý do điều động",                    // F
+        "Mã lý do",                           // G
+        "Bộ phận",                            // H
+        "Mã bộ phận",                         // I
+        "Nhóm nhân viên",                     // J
+        "Mã nhóm NV",                         // K
+        "Chức vụ",                            // L
+        "Mã chức vụ",                         // M
+        "Chức danh",                          // N
+        "Mã chức danh",                       // O
+        "Loại nhân viên",                     // P
+        "Mã loại NV",                         // Q
+        "Công việc",                          // R
+        "Mã công việc",                       // S
+        "Mã chi phí (tên)",                   // T
+        "Mã chi phí",                         // U
+        "Ghi chú",                            // V
+        "Bậc lương",                          // W
+        "Mã bậc lương"                        // X
+    };
+
+    /**
+     * Cột "tên" có dropdown (cột mã = cột tên + 1), theo đúng thứ tự groups trong
+     * ExcelController#loadNewEmpGroups(): G,I,K,M,O,Q,S,U,W,Y,AG,AI,AK,AM,AV,BA,BD,BH,BJ.
+     */
+    private static final int[] NEW_EMP_NAME_COLS = { 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 32, 34, 36, 38,
+        47, 52, 55, 59, 61 };
+
+    /**
+     * Tiêu đề 64 cột A..BL – khớp HrRecruitManageServiceImpl#importRblBatchExcel.
+     * AT..BL: trường HAE bổ sung, port importRecruitTempHAE dự án cũ.
+     */
+    private static final String[] NEW_EMP_HEADERS = {
+        "Mã NV",                              // A
+        "Họ tên (tiếng Việt)",                // B
+        "Họ tên (tiếng Anh)",                 // C
+        "Ngày sinh (YYYY/MM/DD)",             // D
+        "Ngày vào làm (YYYY/MM/DD)",          // E
+        "Ngày hết thử việc (YYYY/MM/DD)",     // F
+        "Loại nhập",                          // G
+        "Mã loại nhập",                       // H
+        "Chi tiết loại nhập",                 // I
+        "Mã chi tiết",                        // J
+        "Bộ phận",                            // K
+        "Mã bộ phận",                         // L
+        "Chức vụ",                            // M
+        "Mã chức vụ",                         // N
+        "Công việc",                          // O
+        "Mã công việc",                       // P
+        "Nhóm nhân viên",                     // Q
+        "Mã nhóm NV",                         // R
+        "Loại nhân viên",                     // S
+        "Mã loại NV",                         // T
+        "Chức danh",                          // U
+        "Mã chức danh",                       // V
+        "Mã chi phí (tên)",                   // W
+        "Mã chi phí",                         // X
+        "Trình độ học vấn",                   // Y
+        "Mã trình độ",                        // Z
+        "Tháng tốt nghiệp (MM/YYYY)",         // AA – HAE dự án cũ lưu END_DATE dạng MM/yyyy
+        "Trường",                             // AB
+        "Chuyên ngành",                       // AC
+        "Số CMND/CCCD",                       // AD
+        "Ngày cấp (YYYY/MM/DD)",              // AE
+        "Nơi cấp",                            // AF
+        "Giới tính",                          // AG
+        "Mã giới tính",                       // AH
+        "Quốc tịch",                          // AI
+        "Mã quốc tịch",                       // AJ
+        "Dân tộc",                            // AK
+        "Mã dân tộc",                         // AL
+        "Tình trạng hôn nhân",                // AM
+        "Mã hôn nhân",                        // AN
+        "Email cá nhân",                      // AO
+        "Điện thoại nhà",                     // AP
+        "Điện thoại cá nhân",                 // AQ
+        "Địa chỉ hiện tại",                   // AR
+        "Hộ khẩu thường trú",                 // AS
+        "Ngày thăng chức (YYYY/MM/DD)",       // AT
+        "Hưởng full lương (Y/N)",             // AU
+        "Bậc lương",                          // AV
+        "Mã bậc lương",                       // AW
+        "Tháng nhập học (MM/YYYY)",           // AX
+        "Trường (tiếng Anh)",                 // AY
+        "Chuyên ngành (tiếng Anh)",           // AZ
+        "Xếp loại tốt nghiệp",                // BA
+        "Mã xếp loại",                        // BB
+        "Điểm trung bình",                    // BC
+        "Ngoại ngữ",                          // BD
+        "Mã ngoại ngữ",                       // BE
+        "Email công ty",                      // BF
+        "EagleM ID",                          // BG
+        "Ca làm việc",                        // BH
+        "Mã ca làm việc",                     // BI
+        "Vị trí làm việc",                    // BJ
+        "Mã vị trí",                          // BK
+        "Số hồ sơ"                            // BL
+    };
 
     @Override
     public Workbook buildCardRecordTemplate() {

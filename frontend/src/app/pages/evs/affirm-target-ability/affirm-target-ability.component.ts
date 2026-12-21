@@ -11,7 +11,6 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EvsCodeOption, EvsCommonService } from '../shared/evs-common.service';
@@ -19,6 +18,7 @@ import { AffirmTargetDetail, AffirmTargetRow, AffirmTargetService, EvsGradeOptio
 import { AbilityItem, AffirmTargetAbilityService, EvsScoreOption } from './affirm-target-ability.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 export interface AffirmTargetAbilityConfig {
   /** API dùng cho objectList/gradeSummary/standardRate/resume - dùng chung với AffirmTarget. */
   apiBase: 'affirmTarget1' | 'affirmTarget2';
@@ -48,7 +48,7 @@ export interface AffirmTargetAbilityConfig {
     NzSelectModule,
     NzTableModule,
     NzTooltipModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './affirm-target-ability.component.html',
   styleUrl: './affirm-target-ability.component.scss',

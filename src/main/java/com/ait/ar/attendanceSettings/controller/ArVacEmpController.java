@@ -51,7 +51,6 @@ public class ArVacEmpController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String deptNos,
             @RequestParam(required = false) String deptNo,
-            @RequestParam(required = false) String sonFlag,
             @RequestParam(required = false) String vacId,
             @RequestParam(required = false) String empOffice,
             @RequestParam(required = false) String postGradeNo) {
@@ -59,7 +58,6 @@ public class ArVacEmpController {
         params.setKeyword(keyword);
         params.setDeptNos(deptNos);
         params.setSearchDeptNo(deptNo);
-        params.setSonFlag(sonFlag);
         params.setVacId(vacId);
         params.setEmpOffice(empOffice);
         params.setSearchPostGradeNo(postGradeNo);

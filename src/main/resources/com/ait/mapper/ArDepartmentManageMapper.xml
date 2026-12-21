@@ -18,11 +18,7 @@
 
     <!-- Port từ select "getDepartmentManageList" (sqlAttendanceKeeper.xml) dự án cũ. -->
     <select id="selectList" resultMap="DeptManageResultMap">
-        SELECT A.*,
-        <choose>
-            <when test="deptNo != null and !sonFlag">1</when>
-            <otherwise>LEVEL</otherwise>
-        </choose> AS TREE_LEVEL
+        SELECT A.*, LEVEL AS TREE_LEVEL
           FROM (
             SELECT TO_CHAR(ADM.MANAGE_NO) AS MANAGE_NO,
                    ADM.DEPT_NO AS DEPTNO,
@@ -46,21 +42,13 @@
                 </otherwise>
             </choose>
           ) A
-        <choose>
-            <when test="deptNo == null">
+        <!-- Luôn duyệt cây từ gốc rồi mới lọc: chọn nhiều phòng ban cha/con không bị trùng dòng, giữ thứ tự cây. -->
+        <if test="deptNo != null">
+         WHERE INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || A.DEPTNO || ',') &gt; 0
+        </if>
          START WITH A.PARENT_DEPT_NO = '0'
        CONNECT BY PRIOR A.DEPTNO = A.PARENT_DEPT_NO
          ORDER SIBLINGS BY A.ORDERNO
-            </when>
-            <when test="sonFlag">
-         START WITH A.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-       CONNECT BY PRIOR A.DEPTNO = A.PARENT_DEPT_NO
-         ORDER SIBLINGS BY A.ORDERNO
-            </when>
-            <otherwise>
-         WHERE A.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-            </otherwise>
-        </choose>
     </select>
 
     <!-- Port từ update "addDepartManagerInfo" (sqlAttendanceKeeper.xml) dự án cũ. -->
@@ -88,17 +76,6 @@
          WHERE LOCK_DATE BETWEEN TO_CHAR(TO_DATE(#{req.startDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY-MM-DD')
                              AND TO_CHAR(TO_DATE(#{req.endDate, jdbcType=VARCHAR}, 'DD/MM/YYYY'), 'YYYY-MM-DD')
            AND CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-        <choose>
-            <when test="req.sonFlag">
-           AND DEPT_NO IN (SELECT DEPTNO
-                             FROM HR_DEPARTMENT
-                            WHERE CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
-                            START WITH DEPTNO = #{req.deptNo, jdbcType=VARCHAR}
-                          CONNECT BY PRIOR DEPTNO = PARENT_DEPT_NO)
-            </when>
-            <otherwise>
-           AND DEPT_NO = #{req.deptNo, jdbcType=VARCHAR}
-            </otherwise>
-        </choose>
+           AND INSTR(',' || #{req.deptNo, jdbcType=VARCHAR} || ',', ',' || DEPT_NO || ',') &gt; 0
     </update>
 </mapper>

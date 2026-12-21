@@ -56,6 +56,7 @@ export interface AuthorizedDeptNode {
 }
 
 const LIST_URL = '/ess/viewDept/api/manageEmpPositionInfo/list';
+const EXPORT_URL = '/ess/viewDept/api/manageEmpPositionInfo/export';
 const CODE_LIST_URL = '/sys/api/getCode/list';
 const AUTHORIZED_DEPTS_URL = '/ar/attendanceSettings/api/arSupervisor/authorized-departments';
 
@@ -66,6 +67,11 @@ export class ManageEmpPositionInfoService {
 
   getList(filter: ManageEmpPositionFilter): Promise<ManageEmpPositionInfoDto[]> {
     return firstValueFrom(this.http.get<ManageEmpPositionInfoDto[]>(LIST_URL, { params: toParams(filter) }));
+  }
+
+  /** Xuất Excel theo file mẫu 143 / 357 / 362, cùng điều kiện lọc với danh sách. */
+  exportExcel(template: string, filter: ManageEmpPositionFilter): Promise<Blob> {
+    return firstValueFrom(this.http.get(EXPORT_URL, { params: { ...toParams(filter), template }, responseType: 'blob' }));
   }
 
   getCodeList(parentCodeNo: string): Promise<SyCodeOption[]> {

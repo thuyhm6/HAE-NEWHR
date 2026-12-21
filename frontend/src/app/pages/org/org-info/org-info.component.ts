@@ -7,7 +7,6 @@ import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzModalModule } from 'ng-zorro-antd/modal';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import { select } from 'd3-selection';
 import { ZoomBehavior, zoom, zoomIdentity } from 'd3-zoom';
 import 'd3-transition';
@@ -18,6 +17,7 @@ import { OrgLayoutLink, OrgLayoutNode, computeOrgChartLayout } from './org-chart
 import { OrgChangeProcessService } from '../org-change-process.service';
 import { OrgCurrentDeptDetailComponent } from '../org-current-info/org-current-dept-detail.component';
 import { OrgInfoService, OrgNodeRow } from './org-info.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 const SCALE_EXTENT: [number, number] = [0.2, 2.5];
 
@@ -62,7 +62,7 @@ function collectCollapsibleIds(nodes: OrgNodeRow[], predicate: (n: OrgNodeRow) =
     NzCheckboxModule,
     NzIconModule,
     NzModalModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     OrgChartCardComponent,
     OrgCurrentDeptDetailComponent,
   ],

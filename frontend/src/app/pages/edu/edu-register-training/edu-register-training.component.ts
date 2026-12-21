@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -28,6 +28,8 @@ import {
 } from './edu-register-training.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /** Model form thêm mới (RegisterForTrainingView.jsp bản gốc). */
 interface ErtForm {
   trainingContent: string;
@@ -80,6 +82,7 @@ function emptyForm(): ErtForm {
   selector: 'app-edu-register-training',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -119,6 +122,10 @@ export class EduRegisterTrainingComponent implements OnInit {
   protected readonly searchType = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly rows = signal<EduTrainingRegisterRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   // ===== Popup thêm mới =====
   protected readonly formVisible = signal(false);

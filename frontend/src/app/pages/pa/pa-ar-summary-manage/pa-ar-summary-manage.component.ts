@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
@@ -10,11 +10,9 @@ import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableFilterList, NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
-import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import { PaWorkFlowService } from '../pa-work-flow/pa-work-flow.service';
 import {
   PaArSummaryItemOption,
@@ -26,6 +24,10 @@ import {
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 type SortableKey = keyof Pick<
   PaArSummaryRow,
   'empId' | 'localName' | 'deptName' | 'postGrade' | 'itemName' | 'remark' | 'updatedBy'
@@ -58,6 +60,7 @@ function toNumber(v: unknown): number | null {
   selector: 'app-pa-ar-summary-manage',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -68,7 +71,7 @@ function toNumber(v: unknown): number | null {
     NzSelectModule,
     NzSpinModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './pa-ar-summary-manage.component.html',
   styleUrl: './pa-ar-summary-manage.component.scss',
@@ -80,7 +83,7 @@ export class PaArSummaryManageComponent implements OnInit {
   private readonly service = inject(PaArSummaryManageService);
   private readonly workFlowService = inject(PaWorkFlowService);
   private readonly deptService = inject(EvsAffirmorSetupService);
-  private readonly empService = inject(EmpSearchService);
+  private readonly empInput = viewChild(EmpSearchInputComponent);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -95,9 +98,6 @@ export class PaArSummaryManageComponent implements OnInit {
   protected readonly searchItemNos = signal<string[]>([]);
   protected readonly searchDeptNo = signal<string | null>(null);
   protected readonly searchIsSpecialFlag = signal('');
-
-  protected readonly empPickerVisible = signal(false);
-  protected readonly empOptions = signal<EmployeeSearchResult[]>([]);
 
   protected readonly rows = signal<PaArSummaryRow[]>([]);
   protected readonly loading = signal(false);
@@ -115,8 +115,12 @@ export class PaArSummaryManageComponent implements OnInit {
     return all.filter((r) => r.arSummaryManageNo != null && ids.has(r.arSummaryManageNo));
   });
 
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredDisplayRows = computed(() => quickFilterRows(this.displayRows(), this.quickFilter()));
+
   protected readonly allChecked = computed(() => {
-    const list = this.displayRows();
+    const list = this.filteredDisplayRows();
     const ids = this.checkedIds();
     return list.length > 0 && list.every((r) => r.arSummaryManageNo != null && ids.has(r.arSummaryManageNo));
   });
@@ -195,30 +199,14 @@ export class PaArSummaryManageComponent implements OnInit {
 
   // ── Tra cứu nhân viên (thay cho popup viewEmpForPopList) ───────────────────
 
+  /** Enter trong ô từ khóa: tìm như bấm kính lúp. */
   async lookupEmployee(): Promise<void> {
-    const kw = this.searchKey().trim();
-    if (!kw) {
-      this.searchEmpInfo.set('');
-      return;
-    }
-    try {
-      const results = await this.empService.searchEmployees(kw);
-      if (!results.length) {
-        this.searchEmpInfo.set('');
-        this.message.warning(this.i18n.t('esscal.msg.empNotFound', 'Không tìm thấy thông tin nhân viên.'));
-      } else if (results.length === 1) {
-        this.selectEmployee(results[0]);
-      } else {
-        this.empOptions.set(results);
-        this.empPickerVisible.set(true);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
+    this.searchEmpInfo.set('');
+    if (!this.searchKey().trim()) return;
+    await this.empInput()?.find();
   }
 
-  selectEmployee(emp: EmployeeSearchResult): void {
-    this.empPickerVisible.set(false);
+  selectEmployee(emp: EmpSearchRow): void {
     this.searchKey.set(emp.empId ?? '');
     this.searchEmpInfo.set([emp.empId, emp.localName, emp.deptName].filter((v) => !!v).join(' '));
   }
@@ -277,7 +265,7 @@ export class PaArSummaryManageComponent implements OnInit {
   /** Chọn tất cả: áp dụng cho mọi dòng (mọi trang) - giống bản gốc. */
   toggleAll(checked: boolean): void {
     const set = new Set(this.checkedIds());
-    for (const r of this.displayRows()) {
+    for (const r of this.filteredDisplayRows()) {
       if (r.arSummaryManageNo == null) continue;
       if (checked) set.add(r.arSummaryManageNo);
       else set.delete(r.arSummaryManageNo);

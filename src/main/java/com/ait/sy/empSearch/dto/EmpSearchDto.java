@@ -11,6 +11,7 @@ public class EmpSearchDto {
     private String deptNo;
     private String deptName;
     private String positionName;
+    private String postGradeName;
     /** EMP_OFFICE: 15119 = đang làm, 15120 = nghỉ việc. */
     private String empOffice;
     private String statusName;

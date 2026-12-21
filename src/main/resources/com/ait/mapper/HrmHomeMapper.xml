@@ -26,6 +26,17 @@
     </select>
 
     <!--
+        Loại nhân viên tạm nghỉ (TEMPORARY_LEAVE_START - TEMPORARY_LEAVE_END) tại ngày chốt số liệu refDate.
+        Chỉ áp dụng cho số liệu nhân sự đang làm việc; số vào mới / nghỉ việc tính theo sự kiện nên không loại.
+        refDate là biểu thức SQL cố định khai báo trong file này, không nhận từ request.
+    -->
+    <sql id="notTempLeaveCond">
+        AND NOT (HRE.TEMPORARY_LEAVE_START IS NOT NULL
+                 AND HRE.TEMPORARY_LEAVE_END IS NOT NULL
+                 AND ${refDate} BETWEEN TRUNC(HRE.TEMPORARY_LEAVE_START) AND TRUNC(HRE.TEMPORARY_LEAVE_END))
+    </sql>
+
+    <!--
         Điều kiện kỳ thống kê - port từ các select "getTotalEmpCountForMain",
         "getInCpnyTotalEmpCountForMain", "getLeftManTotalEmpCountForMain",
         "getNewManTotalEmpCountForMain" và "getPersonInfo" (sqlRolesGroup.xml) dự án cũ.
@@ -39,14 +50,17 @@
                     <when test="flag == 'lastYear'">
                         AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'YYYY')
                         AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'YYYY'), -12))
+                        <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE, 'YYYY') - 1"/></include>
                     </when>
                     <when test="flag == 'lastMonth'">
                         AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'MM')
                         AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1))
+                        <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE, 'MM') - 1"/></include>
                     </when>
                     <otherwise>
                         AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE) + 1
                         AND (HRE.DATE_LEFT IS NULL OR TRUNC(HRE.DATE_LEFT, 'MM') = TRUNC(SYSDATE, 'MM'))
+                        <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE)"/></include>
                     </otherwise>
                 </choose>
             </when>
@@ -55,14 +69,17 @@
                     <when test="flag == 'lastYear'">
                         AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'YYYY')
                         AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'YYYY'))
+                        <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE, 'YYYY') - 1"/></include>
                     </when>
                     <when test="flag == 'lastMonth'">
                         AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'MM')
                         AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'MM'))
+                        <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE, 'MM') - 1"/></include>
                     </when>
                     <otherwise>
                         AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE) + 1
                         AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE) + 1)
+                        <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE)"/></include>
                     </otherwise>
                 </choose>
             </when>
@@ -228,6 +245,7 @@
         <result column="CODE" property="code"/>
         <result column="LABEL" property="label"/>
         <result column="VALUE" property="value"/>
+        <result column="DEPT_LEVEL" property="deptLevel"/>
     </resultMap>
 
     <!-- Nhân viên đang làm việc hôm nay (cùng định nghĩa với INCUMBENCY/currMonth ở periodCond). -->
@@ -236,6 +254,7 @@
         AND HRE.EMPID NOT LIKE '11111%'
         AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE) + 1
         AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE) + 1)
+        <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE)"/></include>
     </sql>
 
     <!--
@@ -249,12 +268,16 @@
               WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
                 AND HRE.EMPID NOT LIKE '11111%'
                 AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'MM')
-                AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'MM'))) HEADCOUNT_MONTH_START,
+                AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'MM'))
+                <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE, 'MM') - 1"/></include>
+            ) HEADCOUNT_MONTH_START,
             (SELECT COUNT(1) FROM HR_EMPLOYEE HRE
               WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
                 AND HRE.EMPID NOT LIKE '11111%'
                 AND HRE.DATE_STARTED &lt; TRUNC(SYSDATE, 'YYYY')
-                AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'YYYY'))) HEADCOUNT_YEAR_START,
+                AND (HRE.DATE_LEFT IS NULL OR HRE.DATE_LEFT &gt;= TRUNC(SYSDATE, 'YYYY'))
+                <include refid="notTempLeaveCond"><property name="refDate" value="TRUNC(SYSDATE, 'YYYY') - 1"/></include>
+            ) HEADCOUNT_YEAR_START,
             (SELECT COUNT(1) FROM HR_EMPLOYEE HRE
               WHERE HRE.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
                 AND HRE.EMPID NOT LIKE '11111%'
@@ -276,7 +299,13 @@
                 AND EL.AFFIRM_FLAG = '14014308'
                 AND EL.PERSON_ID NOT LIKE '111111%'
                 AND EL.LEAVE_FROM_TIME &lt; TRUNC(SYSDATE) + 1
-                AND EL.LEAVE_TO_TIME &gt; TRUNC(SYSDATE)) ON_LEAVE_TODAY,
+                AND EL.LEAVE_TO_TIME &gt; TRUNC(SYSDATE)
+                <!-- Nhân viên tạm nghỉ không nằm trong HEADCOUNT nên cũng không tính vào số nghỉ phép hôm nay. -->
+                AND NOT EXISTS (SELECT 1
+                                  FROM HR_EMPLOYEE HRE
+                                 WHERE HRE.PERSON_ID = EL.PERSON_ID
+                                   AND TRUNC(SYSDATE) BETWEEN TRUNC(HRE.TEMPORARY_LEAVE_START)
+                                                          AND TRUNC(HRE.TEMPORARY_LEAVE_END))) ON_LEAVE_TODAY,
             (SELECT NVL(SUM(OT.OT_APPLY_HOUR), 0) FROM ESS_APPLY_OT OT
               WHERE OT.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
                 AND OT.ACTIVITY = '1'
@@ -294,17 +323,21 @@
         FROM DUAL
     </select>
 
-    <!-- Nhân sự đang làm theo phòng ban cấp 2 (team); không xác định được cấp 2 thì lấy DEPTNO gốc. -->
+    <!-- Nhân sự đang làm theo phòng ban cấp 1/2/3, sắp theo cây; bộ phận cha gồm cả nhân viên của bộ phận con. -->
     <select id="selectDeptHeadcount" resultMap="labelValueResultMap">
-        SELECT T.TEAM_NO CODE,
-               GET_DEPT_NAME(T.TEAM_NO, #{lang, jdbcType=VARCHAR}) LABEL,
-               T.CNT VALUE
-          FROM (SELECT NVL(GET_DEPT_NO_BY_LEVEL(HRE.DEPTNO, HRE.CPNY_ID, '2'), HRE.DEPTNO) TEAM_NO,
-                       COUNT(1) CNT
-                  FROM HR_EMPLOYEE HRE
-                 WHERE <include refid="activeEmpCond"/>
-                 GROUP BY NVL(GET_DEPT_NO_BY_LEVEL(HRE.DEPTNO, HRE.CPNY_ID, '2'), HRE.DEPTNO)) T
-         ORDER BY T.CNT DESC
+        SELECT O.DEPTNO CODE,
+               GET_DEPT_NAME(O.DEPTNO, #{lang, jdbcType=VARCHAR}) LABEL,
+               O.DEPT_LEVEL,
+               C.CNT VALUE
+          FROM <include refid="com.ait.ess.viewDept.mapper.ManageCountInfoMapper.deptLevelOrder"/> O,
+               (SELECT X.ANCESTOR_NO, COUNT(1) CNT
+                  FROM HR_EMPLOYEE HRE,
+                       <include refid="com.ait.ess.viewDept.mapper.ManageCountInfoMapper.deptLevelClosure"/> X
+                 WHERE X.DEPTNO = HRE.DEPTNO
+                   AND <include refid="activeEmpCond"/>
+                 GROUP BY X.ANCESTOR_NO) C
+         WHERE C.ANCESTOR_NO = O.DEPTNO
+         ORDER BY O.RN
     </select>
 
     <select id="selectGender" resultMap="labelValueResultMap">

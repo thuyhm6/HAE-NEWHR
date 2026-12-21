@@ -21,11 +21,14 @@ public class EmpSearchServiceImpl implements EmpSearchService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<EmpSearchDto> getEmployeeList(String keyword, String deptNo, String status, boolean includeAdmin) {
+    public List<EmpSearchDto> getEmployeeList(String keyword, String deptNo, String status, boolean includeAdmin,
+                                              boolean authorizedOnly) {
         try {
-            return mapper.selectEmployeeList(trimToNull(keyword), trimToNull(deptNo), trimToNull(status), includeAdmin);
+            return mapper.selectEmployeeList(trimToNull(keyword), trimToNull(deptNo), trimToNull(status), includeAdmin,
+                    authorizedOnly);
         } catch (Exception e) {
-            log.error("Lỗi tìm nhân viên keyword={}, deptNo={}, status={}", keyword, deptNo, status, e);
+            log.error("Lỗi tìm nhân viên keyword={}, deptNo={}, status={}, authorizedOnly={}", keyword, deptNo, status,
+                    authorizedOnly, e);
             throw e;
         }
     }

@@ -27,17 +27,15 @@
       </div>
       <div class="psc-field">
         <label class="psc-label">{{ i18n.t('ess.infoApply.DEPT', 'Phòng ban') }}</label>
-        <nz-tree-select
+        <app-dept-tree-select
           id="prcDept"
+          csv
           class="psc-select-wide"
-          [nzNodes]="deptTreeNodes()"
+          [nodes]="deptTreeNodes()"
           [ngModel]="deptNo()"
           (ngModelChange)="deptNo.set($event)"
-          nzAllowClear
-          nzShowSearch
-          [nzDropdownStyle]="{ 'max-height': '320px' }"
-          [nzPlaceHolder]="i18n.t('pa.payStub.deptPlaceholder', 'Mã / Tên phòng ban')"
-        ></nz-tree-select>
+          [placeholder]="i18n.t('pa.payStub.deptPlaceholder', 'Mã / Tên phòng ban')"
+        ></app-dept-tree-select>
       </div>
       <div class="psc-actions">
         <button id="prcBtnSearch" nz-button nzType="primary" [nzLoading]="loading()" (click)="search()">
@@ -106,10 +104,13 @@
 
     <!-- 3. Thống kê tăng ca (currentIndex=2) + chi tiết theo ngày (viewResultConfirmList2Bottom) -->
     <nz-tab [nzTitle]="'3. ' + i18n.t('pa.viewResultConfirmList.JIABANTONGJI.b', 'Thống kê tăng ca')">
-      <div class="psc-total">{{ i18n.t('common.total', 'Tổng') }}: {{ overtimeRows().length }}</div>
+      <div class="app-toolbar">
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredOvertimeRows().length }}</span>
+        <app-quick-filter inputId="prc-overtime-quick-filter" [(value)]="quickFilter" />
+      </div>
       <nz-table
         id="prcOvertimeTable"
-        [nzData]="overtimeRows()"
+        [nzData]="filteredOvertimeRows()"
         [nzLoading]="loading()"
         [nzFrontPagination]="false"
         [nzShowPagination]="false"
@@ -133,7 +134,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of overtimeRows(); track $index) {
+          @for (row of filteredOvertimeRows(); track $index) {
             <tr class="psc-row" [class.psc-row-selected]="overtimeSelected() === row" (click)="selectOvertime(row)">
               <td class="psc-center">{{ $index + 1 }}</td>
               <td class="psc-center">{{ row.empId }}</td>
@@ -205,10 +206,13 @@
 
     <!-- 5. Chi tiết bảo hiểm (currentIndex=6) -->
     <nz-tab [nzTitle]="'5. ' + i18n.t('pa.viewResultConfirmList.BAOXIANMINGXI.b', 'Chi tiết bảo hiểm')">
-      <div class="psc-total">{{ i18n.t('common.total', 'Tổng') }}: {{ insuranceRows().length }}</div>
+      <div class="app-toolbar">
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredInsuranceRows().length }}</span>
+        <app-quick-filter inputId="prc-insurance-quick-filter" [(value)]="quickFilter" />
+      </div>
       <nz-table
         id="prcInsuranceTable"
-        [nzData]="insuranceRows()"
+        [nzData]="filteredInsuranceRows()"
         [nzLoading]="loading()"
         [nzFrontPagination]="false"
         [nzShowPagination]="false"
@@ -233,7 +237,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of insuranceRows(); track $index) {
+          @for (row of filteredInsuranceRows(); track $index) {
             <tr>
               <td nzLeft class="psc-center">{{ $index + 1 }}</td>
               <td nzLeft class="psc-center">{{ row.empId }}</td>
@@ -254,10 +258,13 @@
 
     <!-- 6. Thuế (currentIndex=5) -->
     <nz-tab [nzTitle]="'6. ' + i18n.t('display.pa.tax', 'Tiền thuế')">
-      <div class="psc-total">{{ i18n.t('common.total', 'Tổng') }}: {{ taxRows().length }}</div>
+      <div class="app-toolbar">
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredTaxRows().length }}</span>
+        <app-quick-filter inputId="prc-tax-quick-filter" [(value)]="quickFilter" />
+      </div>
       <nz-table
         id="prcTaxTable"
-        [nzData]="taxRows()"
+        [nzData]="filteredTaxRows()"
         [nzLoading]="loading()"
         [nzFrontPagination]="false"
         [nzShowPagination]="false"
@@ -290,7 +297,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of taxRows(); track $index) {
+          @for (row of filteredTaxRows(); track $index) {
             <tr>
               <td nzLeft class="psc-center">{{ $index + 1 }}</td>
               <td nzLeft class="psc-center">{{ row.empId }}</td>

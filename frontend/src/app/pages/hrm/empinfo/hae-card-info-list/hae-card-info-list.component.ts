@@ -1,12 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzEmptyModule } from 'ng-zorro-antd/empty';
@@ -17,7 +16,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../../i18n/i18n.service';
 import { ArPersonalListService } from '../../../ess/ar-personal-list/ar-personal-list.service';
@@ -36,6 +34,9 @@ import { buildSqlMasterExportUrl } from '../../../../shared/ess-list-utils';
 import { HaeCardSheetComponent } from './hae-card-sheet.component';
 import { printHaeCards } from './hae-card-sheet.styles';
 import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 
 /**
  * Thẻ nhân sự HAE (/hrm/empinfo/viewHAECardInfoList) - port lại từ
@@ -50,13 +51,13 @@ import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp
   selector: 'app-hae-card-info-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzAlertModule,
     NzButtonModule,
     NzCardModule,
-    NzCheckboxModule,
     NzDatePickerModule,
     NzEmptyModule,
     NzFormModule,
@@ -65,7 +66,7 @@ import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp
     NzInputModule,
     NzSelectModule,
     NzSpinModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     HaeCardSheetComponent,
   ],
   templateUrl: './hae-card-info-list.component.html',
@@ -87,7 +88,6 @@ export class HaeCardInfoListComponent implements OnInit {
   protected readonly leftDateFrom = signal<Date | null>(null);
   protected readonly leftDateTo = signal<Date | null>(null);
   protected readonly selectedDeptCodes = signal<string[]>([]);
-  protected readonly includeSubDept = signal(false);
   protected readonly empOffices = signal<string[]>([HCV_EMP_OFFICE_DEFAULT_CODE]);
   protected readonly gradeNos = signal<string[]>([]);
   protected readonly empTypeCodes = signal<string[]>([]);
@@ -102,6 +102,9 @@ export class HaeCardInfoListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly searched = signal(false);
   protected readonly cards = signal<HaeCard[]>([]);
+  /** Lọc nhanh theo thông tin cơ bản của các thẻ đã tải (In cũng chỉ in các thẻ đang hiển thị). */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredCards = computed(() => quickFilterRows(this.cards(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly truncated = signal(false);
   protected readonly maxCards = signal(0);
@@ -141,7 +144,6 @@ export class HaeCardInfoListComponent implements OnInit {
     return {
       keyword: this.keyword().trim() || undefined,
       deptNos: this.selectedDeptCodes().join(',') || undefined,
-      sonFlag: this.includeSubDept() ? '1' : '0',
       joinDateFrom: formatDmy(this.joinDateFrom()) || undefined,
       joinDateTo: formatDmy(this.joinDateTo()) || undefined,
       leftDateFrom: formatDmy(this.leftDateFrom()) || undefined,
@@ -179,7 +181,7 @@ export class HaeCardInfoListComponent implements OnInit {
   }
 
   print(): void {
-    if (!this.cards().length) {
+    if (!this.filteredCards().length) {
       this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
       return;
     }
@@ -200,8 +202,7 @@ export class HaeCardInfoListComponent implements OnInit {
       EMP_ID: '',
       START_DATE_JOIN: f.joinDateFrom,
       END_DATE_JOIN: f.joinDateTo,
-      DEPTNO: this.selectedDeptCodes()[0],
-      SON_FLAG: this.includeSubDept() ? '1' : '',
+      DEPTNO: this.selectedDeptCodes().join(','),
       EMP_OFFICE: f.empOffices,
       START_DATE_LEFT: f.leftDateFrom,
       END_DATE_LEFT: f.leftDateTo,

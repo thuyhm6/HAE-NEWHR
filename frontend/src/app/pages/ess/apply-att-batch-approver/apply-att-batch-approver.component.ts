@@ -13,8 +13,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -28,7 +26,7 @@ import {
   MyLeaveApplyListService,
   SyCodeOption,
 } from '../my-leave-apply-list/my-leave-apply-list.service';
-import { APPROV_TYPE_APPROVAL, APPROV_TYPE_NOTICE, EmployeeSearchResult, SstOtApplyService } from '../sst-ot-apply/sst-ot-apply.service';
+import { APPROV_TYPE_APPROVAL, APPROV_TYPE_NOTICE } from '../sst-ot-apply/sst-ot-apply.service';
 import {
   ApplyAttBatchApproverService,
   AttBatchAffirmor,
@@ -37,6 +35,10 @@ import {
   AttBatchApproverSaveItem,
 } from './apply-att-batch-approver.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 interface ApproverVm {
   key: string;
@@ -79,7 +81,6 @@ interface RowVm {
   storedApprovers: boolean;
 }
 
-type PickerTarget = 'searchFilter' | 'rowEmployee' | 'approver';
 
 /** Mã trạng thái phê duyệt (parent 14014304) */
 const AFFIRM_FLAG_APPROVED = '14014308';
@@ -148,6 +149,7 @@ function toNumber(value: string | number | undefined | null): number {
   selector: 'app-apply-att-batch-approver',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -162,8 +164,7 @@ function toNumber(value: string | number | undefined | null): number {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTooltipModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './apply-att-batch-approver.component.html',
   styleUrl: './apply-att-batch-approver.component.scss',
@@ -183,7 +184,6 @@ export class ApplyAttBatchApproverComponent implements OnInit {
   private readonly importService = inject(ApplyAttBatchService);
   private readonly codeService = inject(MyLeaveApplyListService);
   private readonly deptService = inject(AttendanceExForBatchService);
-  private readonly empService = inject(SstOtApplyService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -214,18 +214,15 @@ export class ApplyAttBatchApproverComponent implements OnInit {
 
   // ── Dữ liệu bảng ──
   protected readonly rows = signal<RowVm[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly deleting = signal(false);
 
   // ── Popup tìm nhân viên (dùng chung: ô tìm kiếm / mã NV dòng mới / người duyệt) ──
-  protected readonly pickerVisible = signal(false);
-  protected readonly pickerResults = signal<EmployeeSearchResult[]>([]);
-  protected readonly pickerSearching = signal(false);
-  private pickerTarget: PickerTarget = 'searchFilter';
-  private pickerRowKey: string | null = null;
-  private pickerApproverKey: string | null = null;
-  private pickerTimer: ReturnType<typeof setTimeout> | undefined;
 
   // ── Import Excel ──
   protected readonly importVisible = signal(false);
@@ -236,7 +233,7 @@ export class ApplyAttBatchApproverComponent implements OnInit {
   private readonly timeOptionsCache = new Map<string, string[]>();
   private loadToken = 0;
 
-  protected readonly selectableRows = computed(() => this.rows().filter((r) => !this.isRowDisabled(r)));
+  protected readonly selectableRows = computed(() => this.filteredRows().filter((r) => !this.isRowDisabled(r)));
   protected readonly allChecked = computed(() => {
     const list = this.selectableRows();
     return list.length > 0 && list.every((r) => r.checked);
@@ -507,11 +504,13 @@ export class ApplyAttBatchApproverComponent implements OnInit {
 
   // ── Toolbar ──────────────────────────────────────────────────────────────
   addRow(): void {
+    this.quickFilter.set(''); // bỏ lọc để dòng mới (còn trống) không bị ẩn
     this.rows.update((rows) => [this.newEmptyRow(), ...rows]);
   }
 
   toggleAll(checked: boolean): void {
-    this.rows.update((rows) => rows.map((r) => (this.isRowDisabled(r) ? r : { ...r, checked })));
+    const visible = new Set(this.filteredRows());
+    this.rows.update((rows) => rows.map((r) => (this.isRowDisabled(r) || !visible.has(r) ? r : { ...r, checked })));
   }
 
   toggleRow(rowKey: string, checked: boolean): void {
@@ -637,21 +636,11 @@ export class ApplyAttBatchApproverComponent implements OnInit {
   }
 
   // ── Mã nhân viên ở dòng mới (lookUp + getPersonCntByEmpid) ───────────────
-  async onRowEmpEnter(rowKey: string, event: Event): Promise<void> {
-    event.preventDefault();
-    const keyword = (event.target as HTMLInputElement).value.trim();
-    if (!keyword) {
-      this.patchRow(rowKey, { personId: '', empId: '', localName: '', deptName: '' });
-      return;
-    }
-    await this.lookupEmployee(keyword, (emp) => this.selectRowEmployee(rowKey, emp), 'rowEmployee', rowKey, null);
+  clearRowEmployee(rowKey: string): void {
+    this.patchRow(rowKey, { personId: '', empId: '', localName: '', deptName: '' });
   }
 
-  openRowEmployeePicker(rowKey: string): void {
-    this.openPicker('rowEmployee', rowKey, null, []);
-  }
-
-  private async selectRowEmployee(rowKey: string, emp: EmployeeSearchResult): Promise<void> {
+  async selectRowEmployee(rowKey: string, emp: EmpSearchRow): Promise<void> {
     this.patchRowModified(rowKey, {
       personId: emp.personId ?? '',
       empId: emp.empId ?? '',
@@ -689,26 +678,11 @@ export class ApplyAttBatchApproverComponent implements OnInit {
     this.patchApprover(rowKey, key, { approvType });
   }
 
-  onApproverEmpChange(rowKey: string, key: string, empId: string): void {
-    // Đổi mã -> xóa người duyệt cũ cho tới khi Enter tra cứu lại
-    this.patchApprover(rowKey, key, { empId, personId: '', info: '', localName: '' });
+  clearApprover(rowKey: string, key: string): void {
+    this.patchApprover(rowKey, key, { empId: '', personId: '', info: '', localName: '' });
   }
 
-  async onApproverEnter(rowKey: string, key: string, event: Event): Promise<void> {
-    event.preventDefault();
-    const keyword = (event.target as HTMLInputElement).value.trim();
-    if (!keyword) {
-      this.openPicker('approver', rowKey, key, []);
-      return;
-    }
-    await this.lookupEmployee(keyword, async (emp) => this.selectApprover(rowKey, key, emp), 'approver', rowKey, key);
-  }
-
-  openApproverPicker(rowKey: string, key: string): void {
-    this.openPicker('approver', rowKey, key, []);
-  }
-
-  private selectApprover(rowKey: string, key: string, emp: EmployeeSearchResult): void {
+  selectApprover(rowKey: string, key: string, emp: EmpSearchRow): void {
     this.patchApprover(rowKey, key, {
       personId: emp.personId ?? '',
       empId: emp.empId ?? '',
@@ -717,75 +691,6 @@ export class ApplyAttBatchApproverComponent implements OnInit {
     });
   }
 
-  // ── Popup tìm nhân viên ──────────────────────────────────────────────────
-
-  private openPicker(target: PickerTarget, rowKey: string | null, approverKey: string | null, results: EmployeeSearchResult[]): void {
-    this.pickerTarget = target;
-    this.pickerRowKey = rowKey;
-    this.pickerApproverKey = approverKey;
-    this.pickerResults.set(results);
-    this.pickerVisible.set(true);
-  }
-
-  closePicker(): void {
-    this.pickerVisible.set(false);
-    this.pickerRowKey = null;
-    this.pickerApproverKey = null;
-  }
-
-  /** Tìm theo mã/tên: đúng 1 kết quả -> chọn luôn, nhiều kết quả -> mở popup chọn */
-  private async lookupEmployee(
-    keyword: string,
-    onSingle: (emp: EmployeeSearchResult) => Promise<void> | void,
-    target: PickerTarget,
-    rowKey: string | null,
-    approverKey: string | null,
-  ): Promise<void> {
-    try {
-      const results = await this.empService.searchEmployees(keyword);
-      if (results.length === 1) {
-        await onSingle(results[0]);
-      } else if (!results.length) {
-        this.message.warning(this.i18n.t('vpie.search.noResult', 'Không tìm thấy nhân viên phù hợp.'));
-      } else {
-        this.openPicker(target, rowKey, approverKey, results);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
-  }
-
-  onPickerSearch(keyword: string): void {
-    if (this.pickerTimer) clearTimeout(this.pickerTimer);
-    const kw = keyword.trim();
-    if (!kw) return;
-    this.pickerTimer = setTimeout(async () => {
-      this.pickerSearching.set(true);
-      try {
-        this.pickerResults.set(await this.empService.searchEmployees(kw));
-      } catch {
-        this.pickerResults.set([]);
-      } finally {
-        this.pickerSearching.set(false);
-      }
-    }, 300);
-  }
-
-  async onPickerSelected(personId: string | null): Promise<void> {
-    const emp = this.pickerResults().find((e) => e.personId === personId);
-    if (!emp) return;
-    const target = this.pickerTarget;
-    const rowKey = this.pickerRowKey;
-    const approverKey = this.pickerApproverKey;
-    this.closePicker();
-    if (target === 'searchFilter') {
-      this.searchKeyword.set(emp.empId ?? '');
-    } else if (target === 'rowEmployee' && rowKey) {
-      await this.selectRowEmployee(rowKey, emp);
-    } else if (target === 'approver' && rowKey && approverKey) {
-      this.selectApprover(rowKey, approverKey, emp);
-    }
-  }
 
   // ── Xem chi tiết đơn (changeURL_ess3469) ─────────────────────────────────
   openDetail(row: RowVm): void {

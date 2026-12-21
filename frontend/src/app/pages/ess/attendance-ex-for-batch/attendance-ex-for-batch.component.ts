@@ -13,7 +13,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -29,6 +28,9 @@ import {
   AuthorizedDeptNode,
 } from './attendance-ex-for-batch.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 interface ExRowVm {
   raw: AttendanceExRow;
@@ -85,6 +87,7 @@ function isIntInRange(value: string, min: number, max: number): boolean {
   selector: 'app-attendance-ex-for-batch',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -100,7 +103,7 @@ function isIntInRange(value: string, min: number, max: number): boolean {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './attendance-ex-for-batch.component.html',
   styleUrl: './attendance-ex-for-batch.component.scss',
@@ -137,11 +140,15 @@ export class AttendanceExForBatchComponent implements OnInit {
 
   // ── Dữ liệu bảng ──
   protected readonly rows = signal<ExRowVm[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
   private loadToken = 0;
 
-  protected readonly selectableRows = computed(() => this.rows().filter((r) => r.selectable));
+  protected readonly selectableRows = computed(() => this.filteredRows().filter((r) => r.selectable));
   protected readonly allChecked = computed(() => {
     const list = this.selectableRows();
     return list.length > 0 && list.every((r) => r.checked);
@@ -287,7 +294,8 @@ export class AttendanceExForBatchComponent implements OnInit {
   }
 
   toggleAll(checked: boolean): void {
-    this.rows.update((rows) => rows.map((r) => (r.selectable ? { ...r, checked } : r)));
+    const visible = new Set(this.filteredRows());
+    this.rows.update((rows) => rows.map((r) => (r.selectable && visible.has(r) ? { ...r, checked } : r)));
   }
 
   /** "Thực hiện tất cả" - áp thẻ vào/ra cho các dòng đã chọn (ex_fillItem) */

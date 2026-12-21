@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
@@ -8,7 +8,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
@@ -16,6 +15,9 @@ import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pa
 import { PaSalaryDetailPanelComponent } from '../shared/pa-salary-detail-panel/pa-salary-detail-panel.component';
 import { PaSalaryDetailItem, PaSalaryEmpRow, PaSalaryResultService } from '../shared/pa-salary-result.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 type PdmcSortKey = keyof Pick<PaSalaryEmpRow, 'empId' | 'localName' | 'deptName' | 'postFamilyName' | 'postGradeName' | 'positionName'>;
 type PdmcNumKey = keyof Pick<PaSalaryEmpRow, 'incomeBeforeTax' | 'withholdTotal' | 'realWages'>;
@@ -29,6 +31,7 @@ type PdmcNumKey = keyof Pick<PaSalaryEmpRow, 'incomeBeforeTax' | 'withholdTotal'
   selector: 'app-pa-detail-month-count',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -37,7 +40,7 @@ type PdmcNumKey = keyof Pick<PaSalaryEmpRow, 'incomeBeforeTax' | 'withholdTotal'
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     PaSalaryDetailPanelComponent,
   ],
   templateUrl: './pa-detail-month-count.component.html',
@@ -59,6 +62,10 @@ export class PaDetailMonthCountComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<PaSalaryEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selected = signal<PaSalaryEmpRow | null>(null);
   protected readonly detailLoading = signal(false);
   protected readonly detailItems = signal<PaSalaryDetailItem[]>([]);

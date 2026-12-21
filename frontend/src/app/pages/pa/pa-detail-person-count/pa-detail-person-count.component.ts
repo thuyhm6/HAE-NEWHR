@@ -1,18 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import {
   PaSalaryCheckEmpRow,
@@ -22,6 +19,7 @@ import {
   paScheduleLabel,
 } from '../shared/pa-salary-check.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
 
 /** 3 bảng theo ITEM_TYPE giống bản gốc: chi trả / khấu trừ / bảo hiểm công ty */
 const PDPC_GROUPS = [
@@ -39,14 +37,14 @@ const PDPC_GROUPS = [
 @Component({
   selector: 'app-pa-detail-person-count',
   standalone: true,
-  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-detail-person-count.component.html',
   styleUrl: './pa-detail-person-count.component.scss',
 })
 export class PaDetailPersonCountComponent implements OnInit {
   private readonly service = inject(PaSalaryCheckService);
   private readonly payScheduleService = inject(PaPayScheduleService);
-  private readonly empService = inject(EmpSearchService);
+  private readonly empInput = viewChild(EmpSearchInputComponent);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly message = inject(NzMessageService);
@@ -56,9 +54,6 @@ export class PaDetailPersonCountComponent implements OnInit {
   protected readonly payScheduleNo = signal<string | null>(null);
   protected readonly searchKey = signal('');
   protected readonly selectedPersonId = signal<string | null>(null);
-
-  protected readonly empPickerVisible = signal(false);
-  protected readonly empOptions = signal<EmployeeSearchResult[]>([]);
 
   protected readonly loading = signal(false);
   protected readonly empInfo = signal<PaSalaryCheckEmpRow | null>(null);
@@ -94,27 +89,14 @@ export class PaDetailPersonCountComponent implements OnInit {
 
   // ── Tra cứu nhân viên (thay cho popup viewEmpForPopList) ───────────────────
 
+  /** Enter trong ô từ khóa: tìm như bấm kính lúp. */
   async lookupEmployee(): Promise<void> {
-    const kw = this.searchKey().trim();
     this.selectedPersonId.set(null);
-    if (!kw) return;
-    try {
-      const results = await this.empService.searchEmployees(kw);
-      if (!results.length) {
-        this.message.warning(this.i18n.t('esscal.msg.empNotFound', 'Không tìm thấy thông tin nhân viên.'));
-      } else if (results.length === 1) {
-        this.selectEmployee(results[0]);
-      } else {
-        this.empOptions.set(results);
-        this.empPickerVisible.set(true);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
+    if (!this.searchKey().trim()) return;
+    await this.empInput()?.find();
   }
 
-  selectEmployee(emp: EmployeeSearchResult): void {
-    this.empPickerVisible.set(false);
+  selectEmployee(emp: EmpSearchRow): void {
     this.selectedPersonId.set(emp.personId ?? null);
     this.searchKey.set(emp.localName ?? emp.empId ?? '');
     this.search();

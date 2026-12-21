@@ -81,15 +81,9 @@
                 <if test="empOffice != null and empOffice != ''">
                   AND HRE.EMP_OFFICE = #{empOffice, jdbcType=VARCHAR}
                 </if>
-                <!-- Chọn phòng ban: lấy cả phòng ban con (giống dự án cũ). -->
+                <!-- Đúng các phòng ban được tick (app-dept-tree-select đã gồm sẵn phòng ban con). -->
                 <if test="deptNo != null and deptNo != ''">
-                  AND EXISTS (
-                      SELECT B1.DEPTNO
-                      FROM HR_DEPARTMENT B1
-                      WHERE B1.DEPTNO = HRE.DEPTNO
-                      START WITH B1.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-                      CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO
-                  )
+                  AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || HRE.DEPTNO || ',') &gt; 0
                 </if>
                 <!-- Luôn giới hạn theo phòng ban được phân quyền (kể cả khi đã chọn phòng ban)
                      để API không trả dữ liệu phòng ban ngoài quyền. -->

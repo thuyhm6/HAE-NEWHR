@@ -298,6 +298,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/pa/workManagement/viewPaParamDownloud': '/pa/workManagement/viewPaParamDownloud',
     '/pa/salaryCanShu/viewHaoFengSetList': '/pa/salaryCanShu/viewHaoFengSetList',
     '/report/ar/viewArReportsList': '/report/ar/viewArReportsList',
+    '/report/ar/viewArDeptShiftList': '/report/ar/viewArDeptShiftList',
     '/sys/basicMaintenance/viewCodeManage': '/sys/basicMaintenance/viewCodeManage',
     '/sys/basicMaintenance/viewCodePamers': '/sys/basicMaintenance/viewCodePamers',
     '/sys/basicMaintenance/viewCompany': '/sys/basicMaintenance/viewCompany',

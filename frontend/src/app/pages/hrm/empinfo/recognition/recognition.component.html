@@ -24,6 +24,7 @@
             <span nz-icon nzType="export"></span>
             {{ i18n.t('common.exportExcel', 'Xuất Excel') }}
           </button>
+          <app-quick-filter inputId="rew-quick-filter" [(value)]="quickFilter" />
         </div>
       </div>
     </div>
@@ -31,7 +32,7 @@
     <nz-table
       id="rew-data-table"
       #rewTable
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="listLoading()"
       [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
@@ -102,24 +103,16 @@
           <nz-form-item>
             <nz-form-label nzRequired>{{ i18n.t('common.employee', 'Nhân viên') }}</nz-form-label>
             <nz-form-control>
-              <nz-select
-                id="rew-form-emp"
-                [ngModel]="formPersonId()"
-                (ngModelChange)="onEmployeeSelected($event)"
+              <app-emp-search-input
+                pickMode
+                authorizedOnly
+                inputId="rew-form-emp"
                 name="rewFormEmp"
-                nzShowSearch
-                [nzServerSearch]="true"
-                (nzOnSearch)="onEmployeeSearch($event)"
-                [nzPlaceHolder]="i18n.t('hrm.editContract.placeholder.selectEmployee', 'Tìm và chọn nhân viên...')"
-                [nzLoading]="employeeSearching()"
-              >
-                @if (formEmpLabel() && formPersonId()) {
-                  <nz-option [nzValue]="formPersonId()" [nzLabel]="formEmpLabel()!"></nz-option>
-                }
-                @for (emp of employeeOptions(); track emp.personId) {
-                  <nz-option [nzValue]="emp.personId" [nzLabel]="emp.empId + ' - ' + emp.localName"></nz-option>
-                }
-              </nz-select>
+                [placeholder]="i18n.t('hrm.editContract.placeholder.selectEmployee', 'Tìm và chọn nhân viên...')"
+                [ngModel]="formEmpLabel() ?? ''"
+                (picked)="onEmployeeSelected($event)"
+                (cleared)="onEmployeeSelected(null)"
+              />
             </nz-form-control>
           </nz-form-item>
         </div>

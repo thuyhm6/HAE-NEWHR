@@ -1,26 +1,27 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
-import { NzSelectModule } from 'ng-zorro-antd/select';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { ChangeUserService, EmployeeSearchResult } from './change-user.service';
+import { ChangeUserService } from './change-user.service';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 /**
  * Đổi người dùng đang thao tác (giả lập đăng nhập bằng người khác, dùng cho
  * hỗ trợ/ kiểm thử) - port lại từ ess/change/changeUser.html (Thymeleaf, đã
- * xoá) sang Angular + NG-ZORRO. Thay EmployeeSearchModal (jQuery) bằng
- * nz-select tìm kiếm server-side gọi lại nguyên vẹn API JSON sẵn có.
+ * xoá) sang Angular + NG-ZORRO. Chọn nhân viên bằng
+ * app-emp-search-input dùng chung.
  */
 @Component({
   selector: 'app-change-user',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzCardModule, NzIconModule, NzModalModule, NzSelectModule],
+  imports: [CommonModule, FormsModule, NzButtonModule, NzCardModule, NzIconModule, NzModalModule, EmpSearchInputComponent],
   templateUrl: './change-user.component.html',
   styleUrl: './change-user.component.scss',
 })
@@ -30,40 +31,25 @@ export class ChangeUserComponent {
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly searching = signal(false);
   protected readonly changing = signal(false);
-  protected readonly options = signal<EmployeeSearchResult[]>([]);
-  protected readonly selectedPersonId = signal<string | null>(null);
-
-  async onSearch(keyword: string): Promise<void> {
-    const trimmed = keyword?.trim();
-    if (!trimmed) {
-      this.options.set([]);
-      return;
-    }
-    this.searching.set(true);
-    try {
-      this.options.set(await this.service.searchEmployees(trimmed));
-    } catch {
-      this.options.set([]);
-    } finally {
-      this.searching.set(false);
-    }
-  }
+  protected readonly selected = signal<EmpSearchRow | null>(null);
+  protected readonly selectedLabel = computed(() => {
+    const emp = this.selected();
+    return emp ? `${emp.empId} - ${emp.localName}${emp.deptName ? ' (' + emp.deptName + ')' : ''}` : '';
+  });
 
   confirmChange(): void {
-    const personId = this.selectedPersonId();
-    if (!personId) {
+    const selected = this.selected();
+    if (!selected) {
       this.message.warning(this.i18n.t('ess.changeUser.noEmpSelected', 'Vui lòng chọn nhân viên!'));
       return;
     }
-    const selected = this.options().find((opt) => opt.personId === personId);
-    const label = selected ? `${selected.empId} - ${selected.localName}` : personId;
+    const label = `${selected.empId} - ${selected.localName}`;
 
     this.modal.confirm({
       nzTitle: this.i18n.t('ess.changeUser.confirm', 'Bạn có chắc chắn muốn thay đổi người dùng?'),
       nzContent: label,
-      nzOnOk: () => this.doChange(personId),
+      nzOnOk: () => this.doChange(selected.personId),
     });
   }
 

@@ -21,8 +21,6 @@ public class EmpInfoSearchRequest {
     /** Mã NV / Họ tên (ô app-emp-search-input; bản cũ: PERSON_ID chọn qua popup). */
     private String keyword;
     private String deptNo;
-    /** Y = gồm phòng ban cấp dưới (checkbox "lowerDepart"). */
-    private String lowerDept;
     private String postFamily;
     private String gradeNo;
     private String mainBusiness;

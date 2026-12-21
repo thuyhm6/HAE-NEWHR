@@ -3,7 +3,6 @@ import { Component, OnInit, computed, inject, signal, viewChild } from '@angular
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -11,7 +10,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
@@ -22,6 +20,7 @@ import { ArPersonalListService } from '../../../ess/ar-personal-list/ar-personal
 import { InfoRecordModalComponent } from '../info-search/info-record-modal.component';
 import { RecordSelection } from '../info-search/record-selection';
 import { ESS_FILE_DOWNLOAD_URL, InfoSearchRow, InfoSearchService } from '../info-search/info-search.service';
+import { DeptTreeSelectComponent } from '../../../../shared/dept-tree-select/dept-tree-select.component';
 
 interface FlsColumn {
   key: keyof InfoSearchRow;
@@ -53,12 +52,11 @@ interface FlsColumn {
     InfoRecordModalComponent,
     NzButtonModule,
     NzCardModule,
-    NzCheckboxModule,
     NzDatePickerModule,
     NzIconModule,
     NzInputModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './foreign-language-search.component.html',
 })
@@ -96,7 +94,6 @@ export class ForeignLanguageSearchComponent implements OnInit {
   // ----- Bộ lọc -----
   protected readonly keyword = signal('');
   protected readonly deptNo = signal<string | null>(null);
-  protected readonly lowerDept = signal(false);
   protected readonly startDate = signal<Date | null>(null);
   protected readonly endDate = signal<Date | null>(null);
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
@@ -132,7 +129,6 @@ export class ForeignLanguageSearchComponent implements OnInit {
         kind: 'language',
         keyword: this.keyword().trim() || undefined,
         deptNo: this.deptNo() || undefined,
-        lowerDept: this.lowerDept() ? 'Y' : undefined,
         periodStart: toDdMmYyyy(this.startDate()),
         periodEnd: toDdMmYyyy(this.endDate()),
       });
@@ -149,7 +145,6 @@ export class ForeignLanguageSearchComponent implements OnInit {
   protected clearFilter(): void {
     this.keyword.set('');
     this.deptNo.set(null);
-    this.lowerDept.set(false);
     this.startDate.set(null);
     this.endDate.set(null);
     this.quickFilter.set('');

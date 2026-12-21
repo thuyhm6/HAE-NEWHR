@@ -27,7 +27,6 @@ export interface ExperienceFilter {
   transCodes?: string[];
   transReasons?: string[];
   deptNo?: string | null;
-  sonFlag?: string;
   postFamilies?: string[];
   empTypeCodes?: string[];
   empOffices?: string[];
@@ -35,17 +34,7 @@ export interface ExperienceFilter {
   endDateJoin?: string;
 }
 
-export interface EmpLookupRow {
-  personId?: string;
-  empId?: string;
-  localName?: string;
-  deptName?: string;
-  postGradeNoName?: string;
-  empOfficeName?: string;
-}
-
 const LIST_URL = '/hrm/recruitManage/api/experience/list';
-const EMP_LOOKUP_URL = '/hrm/recruitManage/api/experience/empLookup';
 
 /**
  * Tra cứu quyết định (viewExperienceList) - port từ RecruitManageCtroller#viewExperienceList
@@ -59,7 +48,4 @@ export class ExperienceListService {
     return firstValueFrom(this.http.post<ExperienceRow[]>(LIST_URL, filter));
   }
 
-  lookupEmployees(keyword: string): Promise<EmpLookupRow[]> {
-    return firstValueFrom(this.http.get<EmpLookupRow[]>(EMP_LOOKUP_URL, { params: { keyword } }));
-  }
 }

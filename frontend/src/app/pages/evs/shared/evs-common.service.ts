@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { ArPersonalListService } from '../../ess/ar-personal-list/ar-personal-list.service';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
 
 /** Đợt đánh giá (EVS_RESUME_INFO) - xem EvsResumeMapper#selectEvsResumeList. */
 export interface EvsResumeOption {
@@ -30,10 +31,20 @@ export interface EvsEmployeeOption {
   postGradeName?: string;
 }
 
+/** Đổi nhân viên chọn từ app-emp-search-input sang kiểu dùng chung của các trang EVS. */
+export function toEvsEmployee(emp: EmpSearchRow): EvsEmployeeOption {
+  return {
+    personId: emp.personId,
+    empid: emp.empId,
+    localName: emp.localName,
+    deptname: emp.deptName,
+    postGradeName: emp.postGradeName,
+  };
+}
+
 const RESUME_LIST_URL = '/evs/manage/api/resume/evsResumeList';
 const PARAM_CODES_URL = '/evs/manage/api/common/paramCodes';
 const AFFIRM_DEPTS_URL = '/evs/manage/api/common/affirmDepts';
-const SEARCH_EMPLOYEE_URL = '/evs/manage/api/affirmorSetup/searchEmployee';
 /** Khóa lưu đợt đánh giá đang chọn - tương đương session RESUME_SEQ_SESSION của EvsManageCtroller#getResumeSeq. */
 const RESUME_SEQ_STORAGE_KEY = 'evs.manage.resumeSeq';
 
@@ -81,7 +92,4 @@ export class EvsCommonService {
     return buildDeptTree(await this.deptService.getAuthorizedDepartments());
   }
 
-  searchEmployee(keyword: string, resumeSeq: string): Promise<EvsEmployeeOption[]> {
-    return firstValueFrom(this.http.get<EvsEmployeeOption[]>(SEARCH_EMPLOYEE_URL, { params: { keyword, resumeSeq } }));
-  }
 }

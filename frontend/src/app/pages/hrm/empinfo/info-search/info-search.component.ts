@@ -14,7 +14,6 @@ import { NzModalService } from 'ng-zorro-antd/modal';
 import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableSortFn } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
@@ -39,6 +38,7 @@ import { InfoRecordModalComponent } from './info-record-modal.component';
 import { INFO_RECORD_FORMS, InfoRecordKind } from './info-record.config';
 import { InfoSearchFilter, InfoSearchRow, InfoSearchService } from './info-search.service';
 import { RecordSelection } from './record-selection';
+import { DeptTreeSelectComponent } from '../../../../shared/dept-tree-select/dept-tree-select.component';
 
 /**
  * Tra cứu thông tin nhân viên theo nhóm - 1 component dùng chung cho 10 trang /hrm/empinfo/*Search
@@ -73,7 +73,7 @@ import { RecordSelection } from './record-selection';
     NzRadioModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './info-search.component.html',
   styleUrl: './info-search.component.scss',
@@ -101,7 +101,6 @@ export class InfoSearchComponent implements OnInit {
   // ----- Bộ lọc chung -----
   protected readonly keyword = signal('');
   protected readonly deptNo = signal<string | null>(null);
-  protected readonly lowerDept = signal(false);
   protected readonly startDate = signal<Date | null>(null);
   protected readonly endDate = signal<Date | null>(null);
   protected readonly postFamily = signal<string[]>([]);
@@ -222,7 +221,6 @@ export class InfoSearchComponent implements OnInit {
       kind: this.cfg.kind,
       keyword: text(this.keyword()),
       deptNo: this.deptNo() || undefined,
-      lowerDept: this.lowerDept() ? 'Y' : undefined,
       postFamily: join(this.postFamily()),
       gradeNo: join(this.gradeNo()),
       mainBusiness: join(this.mainBusiness()),
@@ -262,7 +260,6 @@ export class InfoSearchComponent implements OnInit {
   protected clearFilter(): void {
     this.keyword.set('');
     this.deptNo.set(null);
-    this.lowerDept.set(false);
     this.startDate.set(null);
     this.endDate.set(null);
     this.postFamily.set([]);

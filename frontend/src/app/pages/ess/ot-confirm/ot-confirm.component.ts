@@ -14,7 +14,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
@@ -23,6 +22,9 @@ import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { ArPersonalListService, SyCodeOption } from '../ar-personal-list/ar-personal-list.service';
 import { EMP_OFFICE_PARENT_CODE, OT_TYPE_PARENT_CODE, OtConfirmFilter, OtConfirmRow, OtConfirmService } from './ot-confirm.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 interface EditableRow extends OtConfirmRow {
   checked: boolean;
@@ -45,6 +47,7 @@ function firstDayOfPrevMonth(): Date {
   selector: 'app-ot-confirm',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -59,7 +62,7 @@ function firstDayOfPrevMonth(): Date {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     ApplyDetailModalComponent,
   ],
   templateUrl: './ot-confirm.component.html',
@@ -92,11 +95,15 @@ export class OtConfirmComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<EditableRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
   protected readonly total = signal(0);
 
-  protected readonly selectableRows = computed(() => this.rows().filter((r) => this.isPending(r)));
+  protected readonly selectableRows = computed(() => this.filteredRows().filter((r) => this.isPending(r)));
   protected readonly checkAll = signal(false);
 
   private drawCounter = 0;
@@ -192,7 +199,7 @@ export class OtConfirmComponent implements OnInit {
   }
 
   batchAction(flag: '1' | '2'): void {
-    const selected = (this.selectableRows() as EditableRow[]).filter((r) => r.checked && r.applyNo);
+    const selected = this.rows().filter((r) => this.isPending(r) && r.checked && r.applyNo);
     if (!selected.length) {
       this.message.info(this.i18n.t('ar.viewPOtApplyInfoConfirmList.QINGXIANGOUXUANCAOZUOSHUJU.b', 'Xin chọn dữ liệu thực hiện'));
       return;

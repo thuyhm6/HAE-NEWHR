@@ -2160,6 +2160,15 @@ export const routes: Routes = [
           ),
       },
       {
+        // /report/ar/viewArDeptShiftList - xem ArReportController#viewArDeptShiftList(). Bảng chấm công
+        // (Excel) theo phòng ban, mở trong trung tâm báo cáo (viewArReportsList).
+        path: 'report/ar/viewArDeptShiftList',
+        loadComponent: () =>
+          import('./pages/ar/ar-dept-shift-list/ar-dept-shift-list.component').then(
+            (m) => m.ArDeptShiftListComponent,
+          ),
+      },
+      {
         // /report/ar/viewArReportsList - xem ArReportController#viewArReportsList(). Trung tâm báo
         // cáo (lương / nhân sự / chấm công / đào tạo theo menuNo).
         path: 'report/ar/viewArReportsList',

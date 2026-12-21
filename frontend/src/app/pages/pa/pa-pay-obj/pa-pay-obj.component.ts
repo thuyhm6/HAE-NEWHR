@@ -1,21 +1,22 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PaPayObjRow, PaPayObjService, SyCodeOption } from './pa-pay-obj.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 interface DirtyRow {
   payScheduleNo: string;
   empId: string;
@@ -30,7 +31,7 @@ interface DirtyRow {
 @Component({
   selector: 'app-pa-pay-obj',
   standalone: true,
-  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzModalModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-pay-obj.component.html',
   styleUrl: './pa-pay-obj.component.scss',
 })
@@ -40,7 +41,6 @@ export class PaPayObjComponent implements OnInit {
 
   private readonly service = inject(PaPayObjService);
   private readonly payScheduleService = inject(PaPayScheduleService);
-  private readonly empService = inject(EmpSearchService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -54,6 +54,10 @@ export class PaPayObjComponent implements OnInit {
   protected readonly searchEmpOffice = signal<string | null>(null);
 
   protected readonly rows = signal<PaPayObjRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly recordsTotal = signal(0);
   protected readonly pageIndex = signal(1);
@@ -69,7 +73,6 @@ export class PaPayObjComponent implements OnInit {
   protected readonly formEmpId = signal('');
   protected readonly formEmpDisplay = signal('');
   protected readonly formIncludeType = signal(1);
-  protected readonly formEmployeeOptions = signal<EmployeeSearchResult[]>([]);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -153,8 +156,13 @@ export class PaPayObjComponent implements OnInit {
     this.checkedKeys.set(set);
   }
 
+  /** Đã tick hết các dòng đang hiển thị (sau lọc nhanh). */
+  protected readonly allChecked = computed(
+    () => this.filteredRows().length > 0 && this.filteredRows().every((r) => this.checkedKeys().has(this.rowKey(r))),
+  );
+
   toggleAll(checked: boolean): void {
-    this.checkedKeys.set(checked ? new Set(this.rows().map((r) => this.rowKey(r))) : new Set());
+    this.checkedKeys.set(checked ? new Set(this.filteredRows().map((r) => this.rowKey(r))) : new Set());
   }
 
   onIncludeTypeChange(row: PaPayObjRow, value: number): void {
@@ -173,25 +181,12 @@ export class PaPayObjComponent implements OnInit {
     this.formEmpId.set('');
     this.formEmpDisplay.set('');
     this.formIncludeType.set(1);
-    this.formEmployeeOptions.set([]);
     this.formVisible.set(true);
   }
 
-  async onEmployeeSearch(keyword: string): Promise<void> {
-    const kw = keyword.trim();
-    if (!kw) {
-      this.formEmployeeOptions.set([]);
-      return;
-    }
-    try {
-      this.formEmployeeOptions.set(await this.empService.searchEmployees(kw));
-    } catch {
-      this.formEmployeeOptions.set([]);
-    }
-  }
-
-  onEmployeeSelect(empId: string | null): void {
-    this.formEmpId.set(empId ?? '');
+  onEmployeeSelect(emp: EmpSearchRow | null): void {
+    this.formEmpId.set(emp?.empId ?? '');
+    this.formEmpDisplay.set(emp ? `${emp.empId} - ${emp.localName}` : '');
   }
 
   async saveNew(): Promise<void> {

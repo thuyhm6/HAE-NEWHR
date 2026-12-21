@@ -10,7 +10,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -28,6 +27,7 @@ import {
   OT_TYPE_PARENT_CODE,
 } from './coord-apply-ot-info-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 /** Dòng hiển thị: thêm cột tính sẵn (thứ, thời gian làm việc, thời lượng) để lọc nhanh / sắp xếp / xuất Excel. */
 interface ViewRow extends CoordApplyOtInfoRow {
@@ -56,7 +56,7 @@ interface ViewRow extends CoordApplyOtInfoRow {
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './coord-apply-ot-info-list.component.html',
   styleUrl: './coord-apply-ot-info-list.component.scss',

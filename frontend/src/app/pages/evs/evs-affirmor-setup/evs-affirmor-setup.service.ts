@@ -30,7 +30,6 @@ export interface EvsAffirmorFilter {
   resumeSeq: string;
   evsType: string;
   searchDeptNo: string;
-  sonFlag: string;
   /** 0 = tra cứu đối tượng chưa đăng ký (EVS_OBJECT_BAK), 1 = bình thường */
   searchType: string;
 }

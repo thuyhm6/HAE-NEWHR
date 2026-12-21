@@ -14,7 +14,6 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import { NzTimePickerModule } from 'ng-zorro-antd/time-picker';
 import * as XLSX from 'xlsx';
 
@@ -30,10 +29,15 @@ import {
   OtBatchRow,
   OtBatchSavePayload,
 } from './apply-ot-batch.service';
-import { EmployeeSearchResult, SstOtApplyService, SyCodeOption } from '../sst-ot-apply/sst-ot-apply.service';
+import { SstOtApplyService, SyCodeOption } from '../sst-ot-apply/sst-ot-apply.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchModalComponent } from '../../../shared/emp-search-input/emp-search-modal.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 interface OtRowVm {
   rowKey: string;
   isNew: boolean;
@@ -80,7 +84,6 @@ interface OtRowVm {
   approvers: ApproverInput[];
 }
 
-type PickerTarget = 'searchFilter' | 'rowEmployee' | 'approver';
 
 /** Đơn bị từ chối / đã hủy: JSP cũ khóa checkbox. */
 const LOCKED_FLAGS = ['14014309', '14014310'];
@@ -148,6 +151,7 @@ function newRowId(): string {
   selector: 'app-apply-ot-batch',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -163,8 +167,9 @@ function newRowId(): string {
     NzSelectModule,
     NzTableModule,
     NzTagModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     NzTimePickerModule,
+    EmpSearchModalComponent,
   ],
   templateUrl: './apply-ot-batch.component.html',
   styleUrl: './apply-ot-batch.component.scss',
@@ -208,12 +213,12 @@ export class ApplyOtBatchComponent implements OnInit {
   protected readonly deleting = signal(false);
   protected readonly rows = signal<OtRowVm[]>([]);
 
-  protected readonly pickerVisible = signal(false);
-  protected readonly pickerSearchResults = signal<EmployeeSearchResult[]>([]);
-  protected readonly pickerSearching = signal(false);
-  private pickerTarget: PickerTarget = 'searchFilter';
-  private activeRowKey: string | null = null;
-  private pickerSearchTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+
+  /** Dòng đang mở popup thêm người duyệt; null = đóng. */
+  protected readonly approverRowKey = signal<string | null>(null);
 
   protected readonly importModalVisible = signal(false);
   protected readonly importFile = signal<File | null>(null);
@@ -225,7 +230,7 @@ export class ApplyOtBatchComponent implements OnInit {
   private resolveTokens = new Map<string, number>();
 
   protected readonly allChecked = computed(() => {
-    const selectable = this.rows().filter((r) => this.isSelectable(r));
+    const selectable = this.filteredRows().filter((r) => this.isSelectable(r));
     return selectable.length > 0 && selectable.every((r) => r.checked);
   });
 
@@ -453,6 +458,7 @@ export class ApplyOtBatchComponent implements OnInit {
   }
 
   addEmptyRow(): void {
+    this.quickFilter.set(''); // bỏ lọc để dòng mới (còn trống) không bị ẩn
     this.rows.update((rows) => [this.newEmptyRow(), ...rows]);
   }
 
@@ -460,80 +466,20 @@ export class ApplyOtBatchComponent implements OnInit {
     this.rows.update((rows) => rows.filter((r) => r.rowKey !== rowKey));
   }
 
-  // ── Employee picker (dùng chung cho lọc tìm kiếm / chọn NV dòng mới / thêm người duyệt) ──
+  // ── Chọn nhân viên / người duyệt cho dòng mới ──
 
-  openRowEmployeePicker(rowKey: string): void {
-    this.pickerTarget = 'rowEmployee';
-    this.activeRowKey = rowKey;
-    this.pickerSearchResults.set([]);
-    this.pickerVisible.set(true);
+  addApprover(rowKey: string, emp: EmpSearchRow): void {
+    this.rows.update((rows) =>
+      rows.map((r) =>
+        r.rowKey === rowKey
+          ? { ...r, approvers: [...r.approvers, { personId: emp.personId, localName: emp.localName, empId: emp.empId }] }
+          : r,
+      ),
+    );
+    this.approverRowKey.set(null);
   }
 
-  openApproverModal(rowKey: string): void {
-    this.pickerTarget = 'approver';
-    this.activeRowKey = rowKey;
-    this.pickerSearchResults.set([]);
-    this.pickerVisible.set(true);
-  }
-
-  closePicker(): void {
-    this.pickerVisible.set(false);
-    this.activeRowKey = null;
-  }
-
-  onPickerSearch(keyword: string): void {
-    if (this.pickerSearchTimer) {
-      clearTimeout(this.pickerSearchTimer);
-    }
-    const kw = keyword.trim();
-    if (!kw) {
-      this.pickerSearchResults.set([]);
-      return;
-    }
-    this.pickerSearchTimer = setTimeout(async () => {
-      this.pickerSearching.set(true);
-      try {
-        this.pickerSearchResults.set(await this.otService.searchEmployees(kw));
-      } catch {
-        this.pickerSearchResults.set([]);
-      } finally {
-        this.pickerSearching.set(false);
-      }
-    }, 300);
-  }
-
-  async onPickerSelected(personId: string | null): Promise<void> {
-    if (!personId) return;
-    const emp = this.pickerSearchResults().find((e) => e.personId === personId);
-    if (!emp) return;
-
-    if (this.pickerTarget === 'searchFilter') {
-      this.searchKeyword.set(emp.empId ?? '');
-      this.closePicker();
-      return;
-    }
-
-    if (this.pickerTarget === 'rowEmployee' && this.activeRowKey) {
-      const rowKey = this.activeRowKey;
-      this.closePicker();
-      await this.selectRowEmployee(rowKey, emp);
-      return;
-    }
-
-    if (this.pickerTarget === 'approver' && this.activeRowKey) {
-      const rowKey = this.activeRowKey;
-      this.rows.update((rows) =>
-        rows.map((r) =>
-          r.rowKey === rowKey
-            ? { ...r, approvers: [...r.approvers, { personId: emp.personId ?? '', localName: emp.localName ?? '', empId: emp.empId ?? '' }] }
-            : r,
-        ),
-      );
-      this.closePicker();
-    }
-  }
-
-  private async selectRowEmployee(rowKey: string, emp: EmployeeSearchResult): Promise<void> {
+  async selectRowEmployee(rowKey: string, emp: EmpSearchRow): Promise<void> {
     this.updateRow(rowKey, {
       personId: emp.personId ?? '',
       empId: emp.empId ?? '',
@@ -545,27 +491,6 @@ export class ApplyOtBatchComponent implements OnInit {
       const applyOtDate = this.toApiDate(row.applyOtDate) || this.toApiDate(new Date());
       await this.autoFillByEmp(rowKey, emp.personId ?? '', applyOtDate);
       await this.fetchOtTotals(rowKey, emp.personId ?? '', applyOtDate);
-    }
-  }
-
-  async onRowEmpKeywordEnter(rowKey: string, event: Event): Promise<void> {
-    event.preventDefault();
-    const keyword = (event.target as HTMLInputElement).value.trim();
-    if (!keyword) return;
-    try {
-      const results = await this.otService.searchEmployees(keyword);
-      if (results.length === 1) {
-        await this.selectRowEmployee(rowKey, results[0]);
-      } else if (results.length === 0) {
-        this.message.warning(this.i18n.t('vpie.search.noResult', 'Không tìm thấy nhân viên phù hợp.'));
-      } else {
-        this.pickerTarget = 'rowEmployee';
-        this.activeRowKey = rowKey;
-        this.pickerSearchResults.set(results);
-        this.pickerVisible.set(true);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     }
   }
 
@@ -714,7 +639,8 @@ export class ApplyOtBatchComponent implements OnInit {
 
   // ── Chọn dòng ────────────────────────────────────────────────────────────
   toggleAll(checked: boolean): void {
-    this.rows.update((rows) => rows.map((r) => (this.isSelectable(r) ? { ...r, checked } : r)));
+    const visible = new Set(this.filteredRows());
+    this.rows.update((rows) => rows.map((r) => (this.isSelectable(r) && visible.has(r) ? { ...r, checked } : r)));
   }
 
   openDetail(row: OtRowVm): void {

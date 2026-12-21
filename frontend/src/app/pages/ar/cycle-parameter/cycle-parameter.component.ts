@@ -1,5 +1,5 @@
 import { formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -17,6 +17,8 @@ import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/
 import { I18nService } from '../../../i18n/i18n.service';
 import { CycleRow, CycleService } from '../cycle/cycle.service';
 import { CycleParameterRow, CycleParameterService } from './cycle-parameter.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Tham số khoảng thời gian - port từ ar/attendanceSettings/viewCycleParameter.jsp,
@@ -30,6 +32,7 @@ import { CycleParameterRow, CycleParameterService } from './cycle-parameter.serv
   selector: 'app-cycle-parameter',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -58,6 +61,10 @@ export class CycleParameterComponent implements OnInit {
   protected readonly aliasName = signal('');
   protected readonly loading = signal(false);
   protected readonly rows = signal<CycleParameterRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedNo = signal<string | null>(null);
 
   protected readonly cycleOptions = signal<CycleRow[]>([]);

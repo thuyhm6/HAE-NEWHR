@@ -7,8 +7,10 @@ import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
+import { NzTagModule } from 'ng-zorro-antd/tag';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { ShiftEmpPickerComponent } from '../../../shared/shift-emp-picker/shift-emp-picker.component';
@@ -29,6 +31,8 @@ interface DayEdit {
  * - Tháng trước / sau, chọn năm / tháng, tra cứu 1 nhân viên, "Chọn tất cả", Lưu.
  * - "Sửa cho nhiều NV": lịch không gắn nhân viên, chọn nhiều người rồi lưu cho tất cả.
  * - Danh sách file đính kèm lịch công ty.
+ * - Tiện ích giao diện (mới, không đổi nghiệp vụ lưu): chọn nhanh ngày làm việc / ngày nghỉ, gán loại ngày + ca
+ *   cho các ngày đã chọn, đánh dấu ô đã thay đổi, hoàn tác, đổi giá trị trong ô thì tự chọn ngày đó.
  */
 @Component({
   selector: 'app-emp-calendar-maint',
@@ -41,7 +45,9 @@ interface DayEdit {
     NzCheckboxModule,
     NzIconModule,
     NzSelectModule,
+    NzRadioModule,
     NzSpinModule,
+    NzTagModule,
     ShiftEmpPickerComponent,
   ],
   templateUrl: './emp-calendar-maint.component.html',
@@ -55,7 +61,17 @@ export class EmpCalendarMaintComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly downloadUrl = CALENDAR_FILE_DOWNLOAD_URL;
-  protected readonly weekHeaders = ['Sun', 'Mon', 'Tues', 'Wed', 'Thur', 'Fri', 'Sat'];
+  /** Tiêu đề thứ CN..T7 - dùng lại key adm.week.0..6. */
+  protected readonly weekHeaders = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'].map((fallback, i) => ({
+    key: `adm.week.${i}`,
+    fallback,
+  }));
+  /** Ngày hôm nay dạng YYYY/MM/DD (cùng định dạng ddateStr). */
+  protected readonly todayStr = (() => {
+    const d = new Date();
+    const pad = (n: number) => (n < 10 ? '0' : '') + n;
+    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+  })();
   protected readonly monthOptions = Array.from({ length: 12 }, (_, i) => i + 1);
   protected readonly yearOptions = (() => {
     const y = new Date().getFullYear();
@@ -77,6 +93,11 @@ export class EmpCalendarMaintComponent implements OnInit {
   protected readonly dateTypeOptions = signal<CalendarOption[]>([]);
   protected readonly days = signal<EmpCalendarDay[]>([]);
   protected readonly edits = signal<Record<string, DayEdit>>({});
+  /** Giá trị ban đầu khi tải lịch - để đánh dấu ô đã thay đổi / hoàn tác. */
+  private readonly originalEdits = signal<Record<string, DayEdit>>({});
+  /** Giá trị gán nhanh cho các ngày đã chọn (trống = giữ nguyên). */
+  protected readonly fillDateType = signal<string | null>(null);
+  protected readonly fillShiftNo = signal<string | null>(null);
   protected readonly checked = signal<Set<string>>(new Set());
   protected readonly files = signal<CalendarFile[]>([]);
   protected readonly loading = signal(false);
@@ -103,6 +124,15 @@ export class EmpCalendarMaintComponent implements OnInit {
   protected readonly allChecked = computed(() => {
     const days = this.days();
     return days.length > 0 && days.every((d) => this.checked().has(d.ddateStr));
+  });
+
+  protected readonly checkedCount = computed(() => this.days().filter((d) => this.checked().has(d.ddateStr)).length);
+
+  protected readonly changedCount = computed(() => this.days().filter((d) => this.isChanged(d)).length);
+
+  protected readonly isCurrentMonth = computed(() => {
+    const now = new Date();
+    return this.year() === now.getFullYear() && this.month() === now.getMonth() + 1;
   });
 
   async ngOnInit(): Promise<void> {
@@ -133,6 +163,7 @@ export class EmpCalendarMaintComponent implements OnInit {
         };
       });
       this.edits.set(edits);
+      this.originalEdits.set(edits);
       this.days.set(days);
       this.checked.set(new Set());
     } catch {
@@ -160,6 +191,13 @@ export class EmpCalendarMaintComponent implements OnInit {
     void this.load();
   }
 
+  protected goCurrentMonth(): void {
+    const now = new Date();
+    this.year.set(now.getFullYear());
+    this.month.set(now.getMonth() + 1);
+    void this.load();
+  }
+
   protected onYearMonthChange(): void {
     void this.load();
   }
@@ -168,6 +206,18 @@ export class EmpCalendarMaintComponent implements OnInit {
   protected search(): void {
     this.noEmp.set(false);
     void this.load();
+  }
+
+  /** Nút gạt chế độ: false = 1 nhân viên (như "Tìm kiếm" bản cũ), true = "Sửa cho nhiều NV". */
+  protected changeMode(multi: boolean): void {
+    if (multi === this.noEmp()) {
+      return;
+    }
+    if (multi) {
+      this.switchToMultiEmp();
+    } else {
+      this.search();
+    }
   }
 
   /** "Sửa cho nhiều NV". */
@@ -225,12 +275,46 @@ export class EmpCalendarMaintComponent implements OnInit {
     this.checked.set(value ? new Set(this.days().map((d) => d.ddateStr)) : new Set());
   }
 
+  /** Chọn nhanh: rest=true chọn các ngày nghỉ theo ca, false chọn ngày làm việc. */
+  protected pickByRest(rest: boolean): void {
+    this.checked.set(new Set(this.days().filter((d) => (d.isxiuxi === 'Y') === rest).map((d) => d.ddateStr)));
+  }
+
+  /** Gán loại ngày / ca (ô nào trống thì giữ nguyên) cho tất cả ngày đã chọn. */
+  protected applyFill(): void {
+    const dateType = this.fillDateType();
+    const shiftNo = this.fillShiftNo();
+    const next = { ...this.edits() };
+    this.days()
+      .filter((d) => this.checked().has(d.ddateStr))
+      .forEach((d) => {
+        const cur = next[d.ddateStr] ?? { shiftNo: null, dateType: null };
+        next[d.ddateStr] = { dateType: dateType ?? cur.dateType, shiftNo: shiftNo ?? cur.shiftNo };
+      });
+    this.edits.set(next);
+  }
+
+  /** Trả các ô về giá trị lúc tải lịch. */
+  protected undoChanges(): void {
+    this.edits.set({ ...this.originalEdits() });
+  }
+
+  protected isChanged(day: EmpCalendarDay): boolean {
+    const cur = this.edits()[day.ddateStr];
+    const org = this.originalEdits()[day.ddateStr];
+    return !!cur && !!org && (cur.shiftNo !== org.shiftNo || cur.dateType !== org.dateType);
+  }
+
   protected edit(day: EmpCalendarDay): DayEdit {
     return this.edits()[day.ddateStr] ?? { shiftNo: null, dateType: null };
   }
 
   protected setEdit(day: EmpCalendarDay, field: keyof DayEdit, value: string | null): void {
     this.edits.set({ ...this.edits(), [day.ddateStr]: { ...this.edit(day), [field]: value } });
+    // Đổi giá trị trong ô => tự chọn ngày đó để không bị bỏ sót khi Lưu.
+    if (!this.isChecked(day)) {
+      this.toggleDay(day, true);
+    }
   }
 
   // ── Lưu ─────────────────────────────────────────────────────────────

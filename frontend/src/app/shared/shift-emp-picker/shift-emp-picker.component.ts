@@ -9,13 +9,15 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../core/config/table-pagination.config';
 import { I18nService } from '../../i18n/i18n.service';
 import { buildDeptTree } from '../../pages/hrm/contract/contract-info.util';
 import { ArPersonalListService } from '../../pages/ess/ar-personal-list/ar-personal-list.service';
 import { ShiftEmpPickerService, ShiftEmpRow } from './shift-emp-picker.service';
+import { DeptTreeSelectComponent } from '../dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../quick-filter/quick-filter.component';
+import { quickFilterRows } from '../ess-list-utils';
 
 /**
  * Popup chọn nhân viên - port ar/attendanceMintenance/viewShiftEmpList.jsp (supervisor=1) dự án cũ.
@@ -26,6 +28,7 @@ import { ShiftEmpPickerService, ShiftEmpRow } from './shift-emp-picker.service';
   selector: 'app-shift-emp-picker',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -34,7 +37,7 @@ import { ShiftEmpPickerService, ShiftEmpRow } from './shift-emp-picker.service';
     NzInputModule,
     NzModalModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './shift-emp-picker.component.html',
   styleUrl: './shift-emp-picker.component.scss',
@@ -63,16 +66,20 @@ export class ShiftEmpPickerComponent {
 
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
   protected readonly rows = signal<ShiftEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly checkedIds = signal<Set<string>>(new Set());
 
   protected readonly allChecked = computed(() => {
-    const rows = this.rows();
+    const rows = this.filteredRows();
     return rows.length > 0 && rows.every((r) => this.checkedIds().has(r.personId));
   });
   protected readonly indeterminate = computed(() => {
-    const count = this.rows().filter((r) => this.checkedIds().has(r.personId)).length;
-    return count > 0 && count < this.rows().length;
+    const count = this.filteredRows().filter((r) => this.checkedIds().has(r.personId)).length;
+    return count > 0 && count < this.filteredRows().length;
   });
 
   private deptLoaded = false;
@@ -143,7 +150,7 @@ export class ShiftEmpPickerComponent {
   }
 
   protected toggleAll(checked: boolean): void {
-    this.checkedIds.set(checked ? new Set(this.rows().map((r) => r.personId)) : new Set());
+    this.checkedIds.set(checked ? new Set(this.filteredRows().map((r) => r.personId)) : new Set());
   }
 
   /** "Lựa chọn" - trả người đã chọn và đóng popup. */

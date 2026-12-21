@@ -8,14 +8,12 @@
         <app-emp-search-input
           inputId="pie-keyword"
           class="app-w-lg"
+          authorizedOnly
           [ngModel]="keyword()"
           (ngModelChange)="keyword.set($event)"
           (keydown.enter)="searchEmployee()"
-          (picked)="searchEmployee()"
+          (picked)="pickEmployee($event)"
         />
-        @if (searchLoading()) {
-          <span nz-icon nzType="loading"></span>
-        }
       </div>
       <div class="app-filter-actions">
         <button id="pie-btn-search" nz-button nzType="primary" (click)="reload()">
@@ -157,13 +155,13 @@
                 <table class="pie-info-table pie-grid-8">
                   <tbody>
                     <tr>
-                      <td class="pie-th">{{ i18n.t('pa.insurance.title.idNumber', 'Số CMND/CCCD') }}</td>
+                      <td class="pie-th">{{ i18n.t('pie.idcardNo', 'Số CMND/CCCD') }}</td>
                       <td class="pie-td">{{ p?.idcardNo }}</td>
                       <td class="pie-th">{{ i18n.t('hrm.empinfo.award_date', 'Ngày cấp') }}</td>
                       <td class="pie-td">{{ p?.idcardStartDate }}</td>
                       <td class="pie-th">{{ i18n.t('hr.viewCredential.title.CREDENTIAL_SOURCE', 'Nơi cấp') }}</td>
                       <td class="pie-td">{{ p?.issuingAuthority }}</td>
-                      <td class="pie-th">{{ i18n.t('hrm.empinfo.HUJIDIZHI', 'Hộ khẩu thường trú') }}</td>
+                      <td class="pie-th">{{ i18n.t('pie.birthRegPlace', 'Nơi khai sinh') }}</td>
                       <td class="pie-td">{{ p?.regPlace }}</td>
                     </tr>
                     <tr>
@@ -177,9 +175,8 @@
                           {{ p.ageMonth }} {{ i18n.t('liang.hr.viewWorkInfo.title.MONTH', 'Tháng') }}
                         }
                       </td>
-                      <td class="pie-th">
-                        {{ isHrm ? i18n.t('hr.viewCondSql.title.XIANZHUZHIYOUBIAN', 'Địa chỉ tạm trú') : i18n.t('hrm.empinfo.ORIGIN.Z', 'Nơi sinh') }}
-                      </td>
+                      <!-- Cột ORIGIN: thống nhất nhãn "Địa chỉ thường trú" cho cả HRM và ESS (theo yêu cầu 21/12/2026). -->
+                      <td class="pie-th">{{ i18n.t('pie.permanentAddress', 'Địa chỉ thường trú') }}</td>
                       <td class="pie-td">{{ p?.origin }}</td>
                       <td class="pie-th">{{ i18n.t('hrm.empinfo.SEXCODE', 'Giới tính') }}</td>
                       <td class="pie-td">{{ p?.sexName }}</td>
@@ -248,6 +245,17 @@
                         <td class="pie-td">{{ p?.residentialDistinctionName }}</td>
                       </tr>
                     }
+                    <!-- Tài khoản ngân hàng (PA_EMP_ACCOUNT). -->
+                    <tr>
+                      <td class="pie-th">{{ i18n.t('pa.empAccount.bank', 'Ngân hàng') }}</td>
+                      <td class="pie-td">{{ p?.bankName }}</td>
+                      <td class="pie-th">{{ i18n.t('pa.empAccount.accountNo', 'Tài khoản ngân hàng') }}</td>
+                      <td class="pie-td">{{ p?.bankAccountNo }}</td>
+                      <td class="pie-th">{{ i18n.t('pa.empAccount.bankBranch', 'Chi nhánh ngân hàng') }}</td>
+                      <td class="pie-td">{{ p?.bankBranch }}</td>
+                      <td class="pie-th"></td>
+                      <td class="pie-td"></td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -753,35 +761,4 @@
     <app-info-record-modal kind="basicInfo" idPrefix="pie" (saved)="reload()" />
   }
 
-  <!-- Popup chọn nhân viên (thay viewEmpInfoListTanchu) -->
-  <nz-modal
-    [nzVisible]="searchVisible()"
-    (nzOnCancel)="searchVisible.set(false)"
-    [nzTitle]="i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã NV/Họ tên')"
-    [nzFooter]="null"
-    nzWidth="800px"
-  >
-    <ng-container *nzModalContent>
-      <nz-table #empTable id="pie-emp-table" nzSize="small" nzBordered [nzData]="searchResults()" [nzPageSize]="10">
-        <thead>
-          <tr>
-            <th>{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</th>
-            <th>{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
-            <th>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</th>
-            <th>{{ i18n.t('hrm.contract.POSITION_NO', 'Chức vụ') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (e of empTable.data; track e.personId) {
-            <tr class="pie-emp-row" (click)="pickEmployee(e)">
-              <td>{{ e.empId }}</td>
-              <td>{{ e.localName }}</td>
-              <td>{{ e.deptName }}</td>
-              <td>{{ e.positionName || e.position }}</td>
-            </tr>
-          }
-        </tbody>
-      </nz-table>
-    </ng-container>
-  </nz-modal>
 </div>

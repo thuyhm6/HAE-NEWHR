@@ -13,15 +13,17 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzFormatEmitEvent, NzTreeModule } from 'ng-zorro-antd/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { ArPersonalListService, SyCodeOption } from '../../ess/ar-personal-list/ar-personal-list.service';
-import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { AttendanceKeeperRow, AttendanceKeeperService, KeeperDeptNode } from './attendance-keeper.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Trạng thái làm việc (SY_CODE) - seach_EMP_OFFICE của JSP cũ. */
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -38,6 +40,7 @@ const EMP_OFFICE_PARENT_CODE = '15118';
   selector: 'app-attendance-keeper',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     FormsModule,
     NzButtonModule,
@@ -51,7 +54,7 @@ const EMP_OFFICE_PARENT_CODE = '15118';
     NzSpinModule,
     NzTableModule,
     NzTreeModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './attendance-keeper.component.html',
   styleUrl: './attendance-keeper.component.scss',
@@ -59,7 +62,6 @@ const EMP_OFFICE_PARENT_CODE = '15118';
 export class AttendanceKeeperComponent implements OnInit {
   private readonly service = inject(AttendanceKeeperService);
   private readonly commonService = inject(ArPersonalListService);
-  private readonly empService = inject(SstOtApplyService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   protected readonly i18n = inject(I18nService);
@@ -76,6 +78,10 @@ export class AttendanceKeeperComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<AttendanceKeeperRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedId = signal<string | null>(null);
 
   // ── Modal Thêm/Sửa ──────────────────────────────────────────────────
@@ -87,8 +93,6 @@ export class AttendanceKeeperComponent implements OnInit {
   protected readonly formEmpId = signal('');
   protected readonly formEmpName = signal('');
   protected readonly formDeptName = signal('');
-  protected readonly empOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly empSearching = signal(false);
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
   protected readonly checkedKeys = signal<string[]>([]);
   protected readonly modalTitle = computed(() =>
@@ -97,7 +101,6 @@ export class AttendanceKeeperComponent implements OnInit {
 
   /** deptNo → danh sách deptNo con trực tiếp (dùng để lan tick xuống con). */
   private childMap = new Map<string, string[]>();
-  private empSearchSeq = 0;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -140,7 +143,6 @@ export class AttendanceKeeperComponent implements OnInit {
     this.formEmpId.set('');
     this.formEmpName.set('');
     this.formDeptName.set('');
-    this.empOptions.set([]);
     this.editVisible.set(true);
     await this.loadDeptTree(null);
   }
@@ -162,27 +164,8 @@ export class AttendanceKeeperComponent implements OnInit {
     await this.loadDeptTree(row.personId);
   }
 
-  async onEmpSearch(kw: string): Promise<void> {
-    const keyword = (kw ?? '').trim();
-    if (!keyword) {
-      this.empOptions.set([]);
-      return;
-    }
-    const seq = ++this.empSearchSeq;
-    this.empSearching.set(true);
-    try {
-      const list = await this.empService.searchEmployees(keyword);
-      if (seq === this.empSearchSeq) this.empOptions.set(list);
-    } catch {
-      if (seq === this.empSearchSeq) this.empOptions.set([]);
-    } finally {
-      if (seq === this.empSearchSeq) this.empSearching.set(false);
-    }
-  }
-
-  onEmpSelected(personId: string | null): void {
-    const emp = this.empOptions().find((e) => e.personId === personId);
-    this.formPersonId.set(personId);
+  onEmpSelected(emp: EmpSearchRow | null): void {
+    this.formPersonId.set(emp?.personId ?? null);
     this.formEmpId.set(emp?.empId ?? '');
     this.formEmpName.set(emp?.localName ?? '');
     this.formDeptName.set(emp?.deptName ?? '');

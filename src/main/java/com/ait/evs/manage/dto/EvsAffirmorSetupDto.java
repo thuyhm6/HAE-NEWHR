@@ -75,7 +75,6 @@ public class EvsAffirmorSetupDto {
     private String evsItemCnt;      // số chỉ tiêu đã đăng ký (EVS_ITEM_SST)
     private String evsScoreSum;     // tổng tỷ trọng chỉ tiêu
     private String searchDeptNo;    // seach_DEPTNO
-    private String sonFlag;         // seach_SON_FLAG = 1: gồm phòng ban cấp dưới
     private String searchType;      // 0 = tra cứu đối tượng chưa đăng ký (EVS_OBJECT_BAK)
     private String keyword;         // seach_KEY - mã NV / họ tên
     private String evsGroups;       // seach_EVS_GROUP - danh sách mã nhóm ĐG, phân cách dấu phẩy

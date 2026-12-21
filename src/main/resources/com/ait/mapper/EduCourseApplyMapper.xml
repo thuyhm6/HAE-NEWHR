@@ -153,10 +153,7 @@
                  OR UPPER(H.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%')
         </if>
         <if test="deptNo != null and deptNo != ''">
-            AND EXISTS (SELECT 1 FROM HR_DEPARTMENT D
-                         WHERE D.DEPTNO = H.DEPTNO
-                         START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-                         CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+            AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || H.DEPTNO || ',') &gt; 0
         </if>
         ORDER BY H.EMPID
     </select>
@@ -237,9 +234,7 @@
 
     <sql id="recordFilters">
         <if test="deptNo != null and deptNo != ''">
-            AND H.DEPTNO IN (SELECT D.DEPTNO FROM HR_DEPARTMENT D
-                              START WITH D.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-                              CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO)
+            AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || H.DEPTNO || ',') &gt; 0
         </if>
         <!-- Loại tài khoản admin (EMPID 1111*). -->
         AND H.EMPID NOT LIKE '1111%'

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -13,6 +13,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { TabService } from '../../../shell/tab.service';
 import { ExperienceRow, OrgChangeProcessService, ResumeOption } from '../org-change-process.service';
 import { exportRowsToXlsx } from '../org-table-export.util';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Lịch sử thay đổi - cá nhân (/org/orgManage/viewEmpChangeInfoList) - port viewEmpChangeInfoList.jsp dự án
@@ -21,7 +23,7 @@ import { exportRowsToXlsx } from '../org-table-export.util';
 @Component({
   selector: 'app-org-emp-change-info-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './org-emp-change-info-list.component.html',
   styleUrl: './org-emp-change-info-list.component.scss',
 })
@@ -38,6 +40,10 @@ export class OrgEmpChangeInfoListComponent implements OnInit {
   protected readonly resumes = signal<ResumeOption[]>([]);
   protected readonly resumeNo = signal<string | null>(null);
   protected readonly rows = signal<ExperienceRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
 
   async ngOnInit(): Promise<void> {

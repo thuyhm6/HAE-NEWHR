@@ -5,15 +5,12 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
-import { NzFormModule } from 'ng-zorro-antd/form';
-import { NzGridModule } from 'ng-zorro-antd/grid';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
@@ -33,6 +30,7 @@ import {
   toEditRow,
 } from '../contract-info.util';
 import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../../shared/dept-tree-select/dept-tree-select.component';
 
 /** JSP cũ chỉ tự tính ngày kết thúc cho HĐ 1 năm và HĐ 3 năm (HĐ 2 năm bị comment). */
 const RENEW_AUTO_END_TYPES = new Set(['14014303', '14015544']);
@@ -56,14 +54,12 @@ const RENEW_AUTO_END_TYPES = new Set(['14014303', '14015544']);
     NzButtonModule,
     NzCardModule,
     NzDatePickerModule,
-    NzFormModule,
-    NzGridModule,
     NzIconModule,
     NzInputModule,
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './expired-contract.component.html',
   styleUrl: './expired-contract.component.scss',

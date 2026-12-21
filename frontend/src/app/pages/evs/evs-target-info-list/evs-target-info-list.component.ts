@@ -1,22 +1,22 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
-import { buildSqlMasterExportUrl } from '../../../shared/ess-list-utils';
+import { buildSqlMasterExportUrl, quickFilterRows } from '../../../shared/ess-list-utils';
 import { EvsCodeOption, EvsCommonService, EvsResumeOption } from '../shared/evs-common.service';
 import { EvsTargetInfoModalComponent } from '../shared/evs-target-info-modal/evs-target-info-modal.component';
 import { EvsTargetInfoFilter, EvsTargetInfoListService, EvsTargetInfoRow } from './evs-target-info-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
 
 /**
  * Tình trạng đăng ký mục tiêu - port evs/manage/viewEvsTargetInfoList.jsp dự án cũ
@@ -28,15 +28,15 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
   selector: 'app-evs-target-info-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     FormsModule,
     NzButtonModule,
-    NzCheckboxModule,
     NzIconModule,
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     EvsTargetInfoModalComponent,
   ],
   templateUrl: './evs-target-info-list.component.html',
@@ -59,11 +59,14 @@ export class EvsTargetInfoListComponent implements OnInit {
   protected readonly keyword = signal('');
   protected readonly deptTree = signal<NzTreeNodeOptions[]>([]);
   protected readonly deptNo = signal<string | null>(null);
-  protected readonly sonFlag = signal(false);
   protected readonly groupOptions = signal<EvsCodeOption[]>([]);
   protected readonly evsGroups = signal<string[]>([]);
 
   protected readonly rows = signal<EvsTargetInfoRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
 
   protected readonly detailVisible = signal(false);
@@ -96,7 +99,6 @@ export class EvsTargetInfoListComponent implements OnInit {
       resumeSeq: this.resumeSeq() ?? '',
       keyword: this.keyword().trim(),
       searchDeptNo: this.deptNo() ?? '',
-      sonFlag: this.sonFlag() ? '1' : '',
       evsGroups: this.evsGroups().join(','),
     };
   }
@@ -124,7 +126,6 @@ export class EvsTargetInfoListComponent implements OnInit {
       evsType: this.evsType,
       KEY: f.keyword,
       DEPTNO: f.searchDeptNo,
-      SON_FLAG: f.sonFlag,
       EVS_GROUP: this.evsGroups().map((g) => `'${g}'`).join(','),
     });
   }

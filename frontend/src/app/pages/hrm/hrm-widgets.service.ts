@@ -57,6 +57,8 @@ export interface HrmHomeLabelValue {
   code: string | null;
   label: string | null;
   value: number;
+  /** Chỉ có ở deptHeadcount: cấp phòng ban DEPT_LEVEL 1, 2, 3. */
+  deptLevel?: number | null;
 }
 
 export interface HrmHomeKpi {

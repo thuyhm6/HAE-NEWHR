@@ -4,11 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzSelectModule } from 'ng-zorro-antd/select';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { ArEmpCalenderRow, EmpCalendarService } from './emp-calendar.service';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
 
 interface CalendarCell {
   isEmpty: boolean;
@@ -38,13 +38,12 @@ function toDateKey(d: Date): string {
 @Component({
   selector: 'app-emp-calendar',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule],
+  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, EmpSearchInputComponent],
   templateUrl: './emp-calendar.component.html',
   styleUrl: './emp-calendar.component.scss',
 })
 export class EmpCalendarComponent implements OnInit {
   private readonly service = inject(EmpCalendarService);
-  private readonly employeeService = inject(SstOtApplyService);
   private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
@@ -63,34 +62,15 @@ export class EmpCalendarComponent implements OnInit {
 
   protected readonly selectedPersonId = signal<string | null>(null);
   protected readonly selectedEmpLabel = signal<string | null>(null);
-  protected readonly employeeOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly employeeSearching = signal(false);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
   }
 
-  async onEmployeeSearch(keyword: string): Promise<void> {
-    const kw = (keyword || '').trim();
-    if (!kw) {
-      this.employeeOptions.set([]);
-      return;
-    }
-    this.employeeSearching.set(true);
-    try {
-      this.employeeOptions.set(await this.employeeService.searchEmployees(kw));
-    } catch {
-      this.employeeOptions.set([]);
-    } finally {
-      this.employeeSearching.set(false);
-    }
-  }
-
-  onEmployeeSelected(personId: string | null): void {
-    const found = this.employeeOptions().find((e) => e.personId === personId);
-    this.selectedPersonId.set(personId);
-    this.selectedEmpLabel.set(found ? `${found.empId} - ${found.localName}` : null);
-    this.load();
+  onEmployeeSelected(emp: EmpSearchRow): void {
+    this.selectedPersonId.set(emp.personId);
+    this.selectedEmpLabel.set(`${emp.empId} - ${emp.localName}`);
+    void this.load();
   }
 
   clearEmployee(): void {

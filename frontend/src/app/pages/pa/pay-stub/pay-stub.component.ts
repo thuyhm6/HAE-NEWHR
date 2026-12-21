@@ -10,7 +10,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { PayStubSheetComponent } from '../../../shared/pay-stub-sheet/pay-stub-sheet.component';
@@ -20,6 +19,7 @@ import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirm
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PayStubService } from './pay-stub.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 /**
  * Phiếu lương (/pa/workManagement/payStub) - port payStub.jsp dự án cũ.
@@ -39,7 +39,7 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
     NzModalModule,
     NzSelectModule,
     NzSpinModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     PayStubSheetComponent,
   ],
   templateUrl: './pay-stub.component.html',

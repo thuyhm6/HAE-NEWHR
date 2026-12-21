@@ -35,4 +35,17 @@ public class ArOvertimeImportTempDto {
     private String specialYn;
     private String offsetYn;
     private String deductYn;
+    private String usecarYn;
+    private String carAddress;
+    private String carAddressName;
+    private String carAddressDetail;
+    private String carAddressDetailName;
+    private String affirmorId1;
+    private String affirmorName1;
+    private String affirmorId2;
+    private String affirmorName2;
+    private String affirmorId3;
+    private String affirmorName3;
+    private String affirmorId4;
+    private String affirmorName4;
 }

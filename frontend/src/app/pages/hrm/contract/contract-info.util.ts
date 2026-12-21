@@ -93,18 +93,36 @@ export function monthsBetween(d1: Date, d2: Date): number {
   return months + (d1.getDate() - d2.getDate()) / 31;
 }
 
+/** Cộng tháng kiểu "cùng ngày của tháng đích" (vượt quá thì lấy ngày cuối tháng), KHÔNG snap ngày cuối tháng như Oracle. */
+function addMonthsClamp(date: Date, months: number): Date {
+  const total = date.getFullYear() * 12 + date.getMonth() + months;
+  const year = Math.floor(total / 12);
+  const month = total - year * 12;
+  return new Date(year, month, Math.min(date.getDate(), lastDayOfMonth(year, month)));
+}
+
+/** Số tháng tròn của khoảng [start, end] (tính cả ngày end): n lớn nhất mà start + n tháng <= end + 1 ngày. */
+export function fullMonthsBetween(start: Date, end: Date): number {
+  const limit = addDays(end, 1).getTime();
+  let n = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
+  while (n > 0 && addMonthsClamp(start, n).getTime() > limit) n--;
+  return n;
+}
+
 /**
- * Thời hạn hợp đồng - port từ calContractLength() JSP cũ:
- * MONTHS_BETWEEN(end + 1, start) -> "x Năm" hoặc "x Năm y Tháng" (bỏ "0 Năm").
+ * Thời hạn hợp đồng - port từ calContractLength() JSP cũ: "x Năm" hoặc "x Năm y Tháng" (bỏ "0 Năm").
+ * Bản cũ dùng TRUNC(MONTHS_BETWEEN(end + 1, start)) nên lệch khi ngày bắt đầu là cuối tháng
+ * (vd. HĐ 31/10 -> 30/11 hay 31/01 -> 28/02 ra "0 Năm" thay vì "1 Tháng")
+ * -> đổi sang đếm số tháng tròn theo lịch (fullMonthsBetween).
  */
 export function contractLength(start: Date | null, end: Date | null, yearLabel: string, monthLabel: string): string {
-  if (!start || !end) return '';
-  const total = monthsBetween(addDays(end, 1), start);
-  if (total < 0) return '';
+  if (!start || !end || end.getTime() < start.getTime()) return '';
+  const total = fullMonthsBetween(start, end);
   const years = Math.trunc(total / 12);
-  const months = Math.trunc(total % 12);
+  const months = total % 12;
+  if (years === 0) return `${months} ${monthLabel}`;
   if (months === 0) return `${years} ${yearLabel}`;
-  return years > 0 ? `${years} ${yearLabel} ${months} ${monthLabel}` : `${months} ${monthLabel}`;
+  return `${years} ${yearLabel} ${months} ${monthLabel}`;
 }
 
 /**

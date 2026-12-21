@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -12,6 +12,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { EvsCodeOption, EvsCommonService, EvsResumeOption } from '../shared/evs-common.service';
 import { EvsTargetInfoModalComponent } from '../shared/evs-target-info-modal/evs-target-info-modal.component';
 import { ConfirmTargetRow, ConfirmTargetService } from './confirm-target.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 export interface ConfirmTargetConfig {
   apiBase: 'confirmTarget1' | 'confirmTarget2';
@@ -36,6 +38,7 @@ const NOT_REGISTERED_ACTIVITY = '14015354';
   selector: 'app-confirm-target',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCheckboxModule,
@@ -68,6 +71,10 @@ export class ConfirmTargetComponent implements OnInit {
   protected readonly evsGroups = signal<string[]>([]);
 
   protected readonly rows = signal<ConfirmTargetRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly recordsTotal = signal(0);
   protected readonly recordsFiltered = signal(0);
@@ -187,10 +194,10 @@ export class ConfirmTargetComponent implements OnInit {
   }
 
   allChecked(): boolean {
-    return this.rows().length > 0 && this.rows().every((r) => this.isChecked(r.seq));
+    return this.filteredRows().length > 0 && this.filteredRows().every((r) => this.isChecked(r.seq));
   }
 
   toggleAll(value: boolean): void {
-    this.checked.set(value ? new Set(this.rows().map((r) => r.seq!).filter(Boolean)) : new Set());
+    this.checked.set(value ? new Set(this.filteredRows().map((r) => r.seq!).filter(Boolean)) : new Set());
   }
 }

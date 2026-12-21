@@ -6,13 +6,10 @@
       <label for="exl-keyword">{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</label>
       <div class="exl-control exl-emp">
         <app-emp-search-input inputId="exl-keyword" class="exl-keyword"
-          [ngModel]="keyword()" (ngModelChange)="onKeywordChange($event)" (keydown.enter)="onKeywordEnter()" />
-        <button id="exl-lookup-btn" nz-button nzSize="small" (click)="openLookup()">
-          <span nz-icon nzType="search"></span>
-        </button>
+          [ngModel]="keyword()" (ngModelChange)="onKeywordChange($event)" (keydown.enter)="onKeywordEnter()" (picked)="pickEmployee($event)" />
         @if (selectedEmp(); as emp) {
           <span id="exl-emp-info" class="exl-emp-info">
-            {{ emp.localName }} / {{ emp.empId }} / {{ emp.postGradeNoName }} / {{ emp.empOfficeName }}
+            {{ emp.localName }} / {{ emp.empId }} / {{ emp.postGradeName }} / {{ emp.statusName }}
           </span>
           <button id="exl-clear-emp-btn" nz-button nzType="text" nzSize="small" (click)="clearEmployee()">
             <span nz-icon nzType="close-circle"></span>
@@ -57,13 +54,16 @@
     <div class="exl-field">
       <label for="exl-dept">{{ i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban') }}</label>
       <div class="exl-control">
-        <nz-tree-select id="exl-dept" nzSize="small" class="exl-dept" nzShowSearch nzAllowClear
-          [nzNodes]="deptTreeNodes()" [nzDropdownMatchSelectWidth]="false"
-          [nzPlaceHolder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
-          [ngModel]="deptNo()" (ngModelChange)="deptNo.set($event)"></nz-tree-select>
-        <label id="exl-son-flag" nz-checkbox class="exl-nowrap" [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)">
-          {{ i18n.t('hrm.empinfo.Department_include', 'Gồm phòng ban dưới') }}
-        </label>
+        <app-dept-tree-select
+          id="exl-dept"
+          csv
+          size="small"
+          class="exl-dept"
+          [nodes]="deptTreeNodes()"
+          [placeholder]="i18n.t('hr.viewCondSql.title.QINGXUANZE', 'Lựa chọn')"
+          [ngModel]="deptNo()"
+          (ngModelChange)="deptNo.set($event)"
+        ></app-dept-tree-select>
       </div>
     </div>
     <div class="exl-field">
@@ -118,12 +118,13 @@
     <button id="exl-export-btn" nz-button nzSize="small" (click)="exportExcel()">
       <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
     </button>
+    <app-quick-filter inputId="exl-quick-filter" [(value)]="quickFilter" />
   </div>
 
-  <div class="exl-total">Total: {{ rows().length }}</div>
+  <div class="exl-total">Total: {{ filteredRows().length }}</div>
 
   <nz-table id="exl-table" #exlTable nzSize="small" nzBordered
-    [nzData]="rows()" [nzLoading]="loading()"
+    [nzData]="filteredRows()" [nzLoading]="loading()"
     [nzPageSize]="defaultPageSize" [nzPageSizeOptions]="pageSizeOptions" [nzShowSizeChanger]="true"
     [nzNoResult]="i18n.t('common.noData', 'Không có dữ liệu')"
     [nzScroll]="{ x: '1500px', y: 'calc(100vh - 420px)' }">
@@ -161,41 +162,4 @@
     </tbody>
   </nz-table>
 
-  <!-- ════ Popup tra cứu nhân viên (thay viewEmpInfoListTanchu) ════ -->
-  <nz-modal [nzVisible]="lookupVisible()" (nzOnCancel)="lookupVisible.set(false)" [nzFooter]="null" nzWidth="720px"
-    [nzTitle]="i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên')">
-    <ng-container *nzModalContent>
-      <div class="exl-lookup-bar">
-        <input id="exl-lookup-keyword" nz-input nzSize="small"
-          [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keydown.enter)="runLookup()" />
-        <button id="exl-lookup-search-btn" nz-button nzType="primary" nzSize="small" (click)="runLookup()">
-          <span nz-icon nzType="search"></span> {{ i18n.t('common.search', 'Tìm kiếm') }}
-        </button>
-      </div>
-      <nz-table id="exl-lookup-table" #lkTable nzSize="small" nzBordered
-        [nzData]="lookupRows()" [nzLoading]="lookupLoading()" [nzPageSize]="10"
-        [nzNoResult]="i18n.t('common.noData', 'Không có dữ liệu')">
-        <thead>
-          <tr>
-            <th nzWidth="110px">{{ i18n.t('hrm.empinfo.empid', 'Mã nhân viên') }}</th>
-            <th>{{ i18n.t('hrm.empinfo.name', 'Họ tên') }}</th>
-            <th>{{ i18n.t('hrm.empinfo.ORG_NAME_LOCAL', 'Phòng ban') }}</th>
-            <th nzWidth="110px">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
-            <th nzWidth="110px">{{ i18n.t('ess.infoApply.renzhizhuangtai', 'Trạng thái') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (emp of lkTable.data; track emp.personId) {
-            <tr class="exl-lookup-row" (click)="pickEmployee(emp)">
-              <td>{{ emp.empId }}</td>
-              <td>{{ emp.localName }}</td>
-              <td>{{ emp.deptName }}</td>
-              <td>{{ emp.postGradeNoName }}</td>
-              <td>{{ emp.empOfficeName }}</td>
-            </tr>
-          }
-        </tbody>
-      </nz-table>
-    </ng-container>
-  </nz-modal>
 </div>

@@ -8,7 +8,7 @@ import com.ait.ar.attendanceSettings.dto.ArDepartmentManageUnifyRequest;
 
 public interface ArDepartmentManageService {
 
-    List<ArDepartmentManageDto> getList(String lockDate, String deptNo, boolean sonFlag);
+    List<ArDepartmentManageDto> getList(String lockDate, String deptNo);
 
     int saveFlags(List<ArDepartmentManageSaveItem> items);
 

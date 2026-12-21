@@ -147,7 +147,7 @@
 
     <!-- ── Dữ liệu PA_SUMMARY_HAE để xuất Excel (viewPaResult) ──────────────────
          Giống /pa/excelExport/exportResult bản cũ: lọc theo kế hoạch trả lương,
-         phòng ban (gồm phòng ban con) và quyền quản lý lương PA_SUPERVISOR_INFO.
+         các phòng ban được tick và quyền quản lý lương PA_SUPERVISOR_INFO.
          Lấy S.* rồi chọn cột ở service để tránh ghép SQL động từ tham số client. -->
     <select id="selectSummaryHaeData" resultType="java.util.LinkedHashMap">
         SELECT S.*
@@ -155,11 +155,7 @@
          WHERE S.CPNY_ID         = #{cpnyId, jdbcType=VARCHAR}
            AND S.PAY_SCHEDULE_NO = #{payScheduleNo, jdbcType=VARCHAR}
            <if test="deptNo != null and deptNo != ''">
-           AND EXISTS (SELECT 1
-                         FROM HR_DEPARTMENT B1
-                        WHERE B1.DEPTNO = S.DEPTNO
-                        START WITH B1.DEPTNO = #{deptNo, jdbcType=VARCHAR}
-                      CONNECT BY PRIOR B1.DEPTNO = B1.PARENT_DEPT_NO)
+           AND INSTR(',' || #{deptNo, jdbcType=VARCHAR} || ',', ',' || S.DEPTNO || ',') &gt; 0
            </if>
            AND EXISTS (SELECT 1
                          FROM PA_SUPERVISOR_INFO PS

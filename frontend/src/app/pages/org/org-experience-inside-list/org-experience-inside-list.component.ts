@@ -26,6 +26,9 @@ import {
 } from '../org-change-process.service';
 import { exportRowsToXlsx, printElement } from '../org-table-export.util';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Mã cha + danh sách mã "Phân loại quyết định" - đúng tag ait:SelectSyCodeByCpnyID parentNo/include bản cũ. */
 const EXPERIENCE_TYPE_PARENT = '14013956';
@@ -50,6 +53,7 @@ interface DetailForm {
   selector: 'app-org-experience-inside-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -59,7 +63,7 @@ interface DetailForm {
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    NzTreeSelectModule, DeptTreeSelectComponent,
   ],
   templateUrl: './org-experience-inside-list.component.html',
   styleUrl: './org-experience-inside-list.component.scss',
@@ -89,6 +93,10 @@ export class OrgExperienceInsideListComponent implements OnInit {
   protected experienceType: string | null = null;
 
   protected readonly rows = signal<ExperienceRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly checked = signal<Set<string>>(new Set());
@@ -102,7 +110,7 @@ export class OrgExperienceInsideListComponent implements OnInit {
     () => this.resumes().find((r) => r.no === this.resumeNo())?.activity === RESUME_CONFIRMED,
   );
   protected readonly allChecked = computed(
-    () => this.rows().length > 0 && this.rows().every((r) => this.checked().has(r.seq)),
+    () => this.filteredRows().length > 0 && this.filteredRows().every((r) => this.checked().has(r.seq)),
   );
   protected readonly someChecked = computed(() => this.checked().size > 0 && !this.allChecked());
 
@@ -201,7 +209,7 @@ export class OrgExperienceInsideListComponent implements OnInit {
   }
 
   protected toggleAll(value: boolean): void {
-    this.checked.set(value ? new Set(this.rows().map((r) => r.seq)) : new Set());
+    this.checked.set(value ? new Set(this.filteredRows().map((r) => r.seq)) : new Set());
   }
 
   protected deleteChecked(): void {

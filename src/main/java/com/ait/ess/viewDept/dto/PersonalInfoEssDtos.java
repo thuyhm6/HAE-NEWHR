@@ -91,6 +91,12 @@ public final class PersonalInfoEssDtos {
         private String workAsName;
         /** Ngày thăng chức tiêu chuẩn (HR_EMPLOYEE.PROMOTION_DAY - VARCHAR2 DD/MM/YYYY). */
         private String promotionDay;
+        /** Ngân hàng (tên mã PA_EMP_ACCOUNT.ACCOUNT_TYPE). */
+        private String bankName;
+        /** Tài khoản ngân hàng (PA_EMP_ACCOUNT.ACCOUNT_NO). */
+        private String bankAccountNo;
+        /** Chi nhánh ngân hàng (PA_EMP_ACCOUNT.ACCOUNT_NAME). */
+        private String bankBranch;
     }
 
     /** Tab (menu cấp 3 dưới SY_MENU 2539). */

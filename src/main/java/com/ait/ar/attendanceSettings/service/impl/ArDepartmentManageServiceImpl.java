@@ -27,10 +27,10 @@ public class ArDepartmentManageServiceImpl implements ArDepartmentManageService 
 
     @Override
     @Transactional(readOnly = true)
-    public List<ArDepartmentManageDto> getList(String lockDate, String deptNo, boolean sonFlag) {
-        log.debug("getList lockDate={}, deptNo={}, sonFlag={}", lockDate, deptNo, sonFlag);
+    public List<ArDepartmentManageDto> getList(String lockDate, String deptNo) {
+        log.debug("getList lockDate={}, deptNo={}", lockDate, deptNo);
         try {
-            return mapper.selectList(blankToNull(lockDate), blankToNull(deptNo), sonFlag);
+            return mapper.selectList(blankToNull(lockDate), blankToNull(deptNo));
         } catch (Exception e) {
             log.error("Lỗi lấy danh sách khóa chấm công phòng ban lockDate={}, deptNo={}", lockDate, deptNo, e);
             throw e;
@@ -58,8 +58,8 @@ public class ArDepartmentManageServiceImpl implements ArDepartmentManageService 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int saveUnify(ArDepartmentManageUnifyRequest request) {
-        log.info("saveUnify deptNo={}, {}~{}, flag={}, sonFlag={}", request.getDeptNo(), request.getStartDate(),
-                request.getEndDate(), request.getFlag(), request.isSonFlag());
+        log.info("saveUnify deptNo={}, {}~{}, flag={}", request.getDeptNo(), request.getStartDate(),
+                request.getEndDate(), request.getFlag());
         try {
             return mapper.updateUnify(request);
         } catch (Exception e) {

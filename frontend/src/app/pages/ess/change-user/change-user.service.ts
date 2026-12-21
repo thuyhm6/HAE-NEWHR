@@ -2,16 +2,6 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface EmployeeSearchResult {
-  personId?: string;
-  empId?: string;
-  localName?: string;
-  deptNo?: string;
-  deptName?: string;
-  position?: string;
-}
-
-const SEARCH_URL = '/hrm/empinfo/api/employee/search';
 const CHANGE_USER_URL = '/ess/change/api/changeUser';
 
 /**
@@ -24,10 +14,6 @@ const CHANGE_USER_URL = '/ess/change/api/changeUser';
 @Injectable({ providedIn: 'root' })
 export class ChangeUserService {
   private readonly http = inject(HttpClient);
-
-  searchEmployees(keyword: string): Promise<EmployeeSearchResult[]> {
-    return firstValueFrom(this.http.get<EmployeeSearchResult[]>(SEARCH_URL, { params: { keyword } }));
-  }
 
   changeUser(personId: string): Promise<{ message?: string; error?: string }> {
     const body = new URLSearchParams();

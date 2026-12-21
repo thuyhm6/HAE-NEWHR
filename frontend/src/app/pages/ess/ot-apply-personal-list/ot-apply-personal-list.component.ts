@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -12,7 +12,6 @@ import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../i18n/i18n.service';
@@ -28,6 +27,9 @@ import {
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const EMP_TYPE_PARENT_CODE = '13864';
 /** Nhóm tăng ca dùng để lọc AR_ITEM (khác viewArPersonalList dùng '!1433' = tất cả trừ nhóm nghỉ phép). */
 const OT_ITEM_GROUP = '1433';
@@ -45,6 +47,7 @@ const STICKY_COLUMN_COUNT = 4;
   selector: 'app-ot-apply-personal-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -57,7 +60,7 @@ const STICKY_COLUMN_COUNT = 4;
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './ot-apply-personal-list.component.html',
   styleUrl: './ot-apply-personal-list.component.scss',
@@ -74,6 +77,10 @@ export class OtApplyPersonalListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly items = signal<ArPersonalListItem[]>([]);
   protected readonly rows = signal<ArPersonalListSummaryRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   protected readonly keyword = signal('');
   protected readonly selectedDeptCodes = signal<string[]>([]);

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
@@ -14,6 +14,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { PaPayScheduleRow, PaPayScheduleService, SyCodeOption } from './pa-pay-schedule.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 function parseYyyyMmDd(s?: string | null): Date | null {
   if (!s) return null;
   const [y, m, d] = s.split('-').map(Number);
@@ -38,7 +40,7 @@ function toYyyyMmDd(d: Date | null): string {
 @Component({
   selector: 'app-pa-pay-schedule',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzDatePickerModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzDatePickerModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-pay-schedule.component.html',
   styleUrl: './pa-pay-schedule.component.scss',
 })
@@ -58,6 +60,10 @@ export class PaPayScheduleComponent implements OnInit {
   protected readonly salaryDistinOptions = signal<SyCodeOption[]>([]);
 
   protected readonly rows = signal<PaPayScheduleRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
 
   protected readonly formVisible = signal(false);

@@ -575,7 +575,6 @@ public class EvsManageController {
             @RequestParam(required = false) String affirmorKeyword,
             @RequestParam(required = false) String evsType,
             @RequestParam(required = false) String searchDeptNo,
-            @RequestParam(required = false) String sonFlag,
             @RequestParam(required = false) String searchType) {
         EvsAffirmorSetupDto params = new EvsAffirmorSetupDto();
         params.setResumeSeq(resumeSeq);
@@ -583,7 +582,6 @@ public class EvsManageController {
         params.setAffirmorKeyword(affirmorKeyword);
         params.setEvsType(evsType);
         params.setSearchDeptNo(searchDeptNo);
-        params.setSonFlag(sonFlag);
         params.setSearchType(searchType);
         return ResponseEntity.ok(evsAffirmorSetupService.getList(params));
     }
@@ -633,12 +631,10 @@ public class EvsManageController {
     @ResponseBody
     public ResponseEntity<List<EvsAffirmorSetupDto>> getConfirmSetupList(
             @RequestParam(required = false) String resumeSeq,
-            @RequestParam(required = false) String searchDeptNo,
-            @RequestParam(required = false) String sonFlag) {
+            @RequestParam(required = false) String searchDeptNo) {
         EvsAffirmorSetupDto params = new EvsAffirmorSetupDto();
         params.setResumeSeq(resumeSeq);
         params.setSearchDeptNo(searchDeptNo);
-        params.setSonFlag(sonFlag);
         return ResponseEntity.ok(evsAffirmorSetupService.getConfirmList(params));
     }
 
@@ -668,14 +664,12 @@ public class EvsManageController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String personId,
             @RequestParam(required = false) String searchDeptNo,
-            @RequestParam(required = false) String sonFlag,
             @RequestParam(required = false) String evsGroups) {
         EvsAffirmorSetupDto params = new EvsAffirmorSetupDto();
         params.setResumeSeq(resumeSeq);
         params.setKeyword(keyword);
         params.setPersonId(personId);
         params.setSearchDeptNo(searchDeptNo);
-        params.setSonFlag(sonFlag);
         params.setEvsGroups(evsGroups);
         return ResponseEntity.ok(evsAffirmorSetupService.getTargetInfoList(params));
     }

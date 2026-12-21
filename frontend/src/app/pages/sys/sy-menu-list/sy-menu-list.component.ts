@@ -17,6 +17,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { SyMenuListService, SyMenuRow } from './sy-menu-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Quản lý Menu hệ thống (viewMenuList) - xem ghi chú trong
  * sy-menu-list.service.ts.
@@ -25,6 +27,7 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.c
   selector: 'app-sy-menu-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -51,6 +54,10 @@ export class SyMenuListComponent implements OnInit {
 
   protected readonly searchKeyword = signal('');
   protected readonly rows = signal<SyMenuRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
 
   /** Menu cha dùng làm điều kiện tìm kiếm (lọc mọi cấp con). */

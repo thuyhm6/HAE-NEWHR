@@ -21,16 +21,14 @@
           <nz-form-item>
             <nz-form-label>{{ i18n.t('common.deptName', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
-              <nz-tree-select
+              <app-dept-tree-select
                 id="hes-dept-select"
-                [nzNodes]="deptTreeNodes()"
-                [nzCheckable]="true"
-                [nzShowSearch]="true"
+                [nodes]="deptTreeNodes()"
                 [ngModel]="selectedDeptCodes()"
                 (ngModelChange)="selectedDeptCodes.set($event)"
                 name="hesDeptNos"
-                [nzPlaceHolder]="i18n.t('vdp.search.dept.placeholder', 'Chọn phòng ban')"
-              ></nz-tree-select>
+                [placeholder]="i18n.t('vdp.search.dept.placeholder', 'Chọn phòng ban')"
+              ></app-dept-tree-select>
             </nz-form-control>
           </nz-form-item>
         </div>
@@ -176,7 +174,8 @@
 
   <div nz-row [nzGutter]="16" class="hes-stats-row">
     <div nz-col [nzSpan]="16">
-      <nz-card [nzTitle]="i18n.t('mci.stats.byDept', 'Theo phòng ban')" class="hes-chart-card">
+      <nz-card [nzTitle]="i18n.t('mci.stats.byDept', 'Theo phòng ban')" [nzExtra]="deptLegend" class="hes-chart-card">
+        <ng-template #deptLegend><app-dept-level-legend /></ng-template>
         <apx-chart
           [series]="deptChart().series"
           [chart]="deptChart().chart"
@@ -187,6 +186,7 @@
           [tooltip]="deptChart().tooltip"
           [fill]="deptChart().fill"
           [colors]="deptChart().colors"
+          [legend]="deptChart().legend"
         ></apx-chart>
       </nz-card>
     </div>
@@ -239,9 +239,12 @@
   </div>
 
   <nz-card class="hes-table-card" [nzTitle]="i18n.t('mci.detail.title', 'Danh sách nhân viên chi tiết')">
+    <div class="app-toolbar">
+      <app-quick-filter inputId="hes-quick-filter" [(value)]="quickFilter" currentPageOnly />
+    </div>
     <nz-table
       id="hes-data-table"
-      [nzData]="empRows()"
+      [nzData]="filteredEmpRows()"
       [nzLoading]="listLoading()"
       [nzFrontPagination]="false"
       [nzTotal]="total()"
@@ -269,7 +272,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of empRows(); track $index; let idx = $index) {
+        @for (row of filteredEmpRows(); track $index; let idx = $index) {
           <tr>
             <td class="hes-col-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
             <td class="hes-col-center">{{ row.empId }}</td>

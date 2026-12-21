@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
@@ -7,7 +7,7 @@ import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalService } from 'ng-zorro-antd/modal';
+import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
@@ -17,6 +17,8 @@ import { AttendanceExForBatchService, SyCodeOption } from '../../ess/attendance-
 import { RESUME_CONFIRMED, WriteResponse } from '../org-change-process.service';
 import { exportRowsToXlsx } from '../org-table-export.util';
 import { OrgResumeFile, OrgResumeListService, OrgResumeRow } from './org-resume-list.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Mã cha "Loại hình thay đổi" (EXPERIENCE_TYPE) và "Trạng thái" (ACTIVITY) - đúng parentNo bản cũ. */
 const EXPERIENCE_TYPE_PARENT = '14013935';
@@ -48,6 +50,8 @@ interface ResumeForm {
   selector: 'app-org-resume-list',
   standalone: true,
   imports: [
+    NzModalModule,
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -72,6 +76,10 @@ export class OrgResumeListComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly rows = signal<OrgResumeRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly experienceTypes = signal<SyCodeOption[]>([]);

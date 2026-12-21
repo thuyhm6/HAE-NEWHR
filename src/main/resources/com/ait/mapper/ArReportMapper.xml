@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ait.ar.report.mapper.ArReportMapper">
+
+    <resultMap id="ArDeptShiftRowMap" type="com.ait.ar.report.dto.ArDeptShiftRowDto">
+        <result property="empId" column="EMPID"/>
+        <result property="localName" column="LOCAL_NAME"/>
+        <result property="deptName" column="DEPTNAME"/>
+        <result property="shiftName" column="SHIFT_NAME"/>
+        <result property="arDateStr" column="AR_DATE_STR"/>
+    </resultMap>
+
+    <!-- Port từ select "getArDeptShiftList" (sqlArReport.xml) dự án cũ.
+         Khác bản gốc: lọc theo danh sách phòng ban đã tick (app-dept-tree-select trả đủ phòng ban con)
+         thay cho START WITH 1 phòng ban + CONNECT BY; tên ca/phòng ban lấy qua hàm (bản gốc join
+         SY_GLOBAL_NAME với điều kiện language nên ca không có tên bị loại -> Java lấy ca lịch công ty). -->
+    <select id="selectDeptShiftList" parameterType="map" resultMap="ArDeptShiftRowMap">
+        SELECT HE.EMPID,
+               HE.LOCAL_NAME,
+               GET_DEPT_NAME(HE.DEPTNO, #{lang, jdbcType=VARCHAR}) DEPTNAME,
+               GET_GLOBAL_NAME(AR.SHIFT_NO, #{lang, jdbcType=VARCHAR}) SHIFT_NAME,
+               TO_CHAR(TO_DATE(AR.AR_DATE_STR, 'YYYY-MM-DD'), 'YYYY-MM-DD') AR_DATE_STR
+          FROM AR_SCHEDULE_C11 AR,
+               HR_EMPLOYEE HE
+         WHERE AR.PERSON_ID = HE.PERSON_ID
+           AND SUBSTR(AR.AR_DATE_STR, 1, 7) = SUBSTR(#{arMonth, jdbcType=VARCHAR}, 1, 4) || '-' || SUBSTR(#{arMonth, jdbcType=VARCHAR}, 5, 2)
+           AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || HE.DEPTNO || ',') &gt; 0
+         ORDER BY HE.EMPID, AR.AR_DATE_STR
+    </select>
+
+    <!-- Port từ select "getArCompanyCalendarShiftList" (sqlArReport.xml) dự án cũ. -->
+    <select id="selectCompanyCalendarShiftList" parameterType="map" resultMap="ArDeptShiftRowMap">
+        SELECT TO_CHAR(AC.DDATE, 'YYYY-MM-DD') AR_DATE_STR,
+               GET_GLOBAL_NAME(AC.SHIFT_NO, #{lang, jdbcType=VARCHAR}) SHIFT_NAME
+          FROM AR_CALENDER AC
+         WHERE AC.DDATE BETWEEN GET_AR_START_DATE(#{arMonth, jdbcType=VARCHAR}, #{cpnyId, jdbcType=VARCHAR}, '23692')
+                            AND GET_AR_END_DATE(#{arMonth, jdbcType=VARCHAR}, #{cpnyId, jdbcType=VARCHAR}, '23692')
+           AND AC.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
+    </select>
+</mapper>

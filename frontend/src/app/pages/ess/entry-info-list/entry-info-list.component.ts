@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -12,7 +12,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../i18n/i18n.service';
@@ -26,6 +25,9 @@ import {
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Danh sách dữ liệu quẹt thẻ ca làm - port lại từ
  * ess/viewDept/viewEntryInfoList.html (Thymeleaf + DataTables server-side, đã
@@ -38,6 +40,7 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
   selector: 'app-entry-info-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -50,7 +53,7 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './entry-info-list.component.html',
   styleUrl: './entry-info-list.component.scss',
@@ -75,6 +78,10 @@ export class EntryInfoListComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<EntryInfoRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(50);
   protected readonly total = signal(0);

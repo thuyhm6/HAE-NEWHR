@@ -28,6 +28,8 @@ import {
 } from './evs-param-panel.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const GRADE_TYPE_PARENT = '14015137';
 const GRADE_PARENT = '14015161';
 const START_STEP_PARENT = '14015351';
@@ -48,6 +50,7 @@ type AnyRow = { seq?: string };
   selector: 'app-evs-param-panel',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -95,12 +98,22 @@ export class EvsParamPanelComponent implements OnInit {
   protected readonly groupOptions = signal<SyCodeOption[]>([]);
 
   protected readonly gradeRows = signal<EvsGrade[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredGradeRows = computed(() => quickFilterRows(this.gradeRows(), this.quickFilter()));
   protected readonly itemRows = signal<EvsParamRow[]>([]);
+  protected readonly filteredItemRows = computed(() => quickFilterRows(this.itemRows(), this.quickFilter()));
   protected readonly objectRows = signal<EvsParamObject[]>([]);
+  protected readonly filteredObjectRows = computed(() => quickFilterRows(this.objectRows(), this.quickFilter()));
   protected readonly listRows = signal<EvsParamRow[]>([]);
+  protected readonly filteredListRows = computed(() => quickFilterRows(this.listRows(), this.quickFilter()));
   protected readonly groupRows = signal<EvsParamRow[]>([]);
+  protected readonly filteredGroupRows = computed(() => quickFilterRows(this.groupRows(), this.quickFilter()));
   protected readonly familyRows = signal<EvsParamRow[]>([]);
+  protected readonly filteredFamilyRows = computed(() => quickFilterRows(this.familyRows(), this.quickFilter()));
   protected readonly affirmRows = signal<EvsAffirmRule[]>([]);
+  protected readonly filteredAffirmRows = computed(() => quickFilterRows(this.affirmRows(), this.quickFilter()));
   protected readonly tabLoading = signal(false);
 
   // ── Sửa trực tiếp trên lưới: khóa "tab|seq" ──
@@ -443,18 +456,18 @@ export class EvsParamPanelComponent implements OnInit {
   }
 
   allChecked(tab: ParamTab): boolean {
-    const rows = this.rowsOf(tab)();
+    const rows = quickFilterRows<object>(this.rowsOf(tab)(), this.quickFilter());
     return rows.length > 0 && rows.every((r) => this.isChecked(tab, r));
   }
 
   someChecked(tab: ParamTab): boolean {
-    const rows = this.rowsOf(tab)();
+    const rows = quickFilterRows<object>(this.rowsOf(tab)(), this.quickFilter());
     return rows.some((r) => this.isChecked(tab, r)) && !this.allChecked(tab);
   }
 
   setAllChecked(tab: ParamTab, checked: boolean): void {
     const set = new Set(this.checkedKeys());
-    for (const r of this.rowsOf(tab)()) {
+    for (const r of quickFilterRows<object>(this.rowsOf(tab)(), this.quickFilter())) {
       if (checked) set.add(this.key(tab, r));
       else set.delete(this.key(tab, r));
     }

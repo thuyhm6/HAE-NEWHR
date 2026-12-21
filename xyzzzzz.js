@@ -236,28 +236,7 @@ Chỉnh sửa lại cho tôi giao diện /hrm/empinfo/viewWorkInformation, /hrm/
 ở giao diện /hrm/empinfo/viewPersonalInfo, thêm chức năng sửa cho tôi ở từng phần. Phần Thông tin cơ bản và Thông tin cá nhân thì có nút Sửa để sửa dữ liệu, khi bấm vào thì hiện ra modal để sửa dữ liệu, sau khi sửa xong thì bấm Lưu để lưu lại, Phần Thoogn tin cơ bản thì thêm cho tôi trường "Ngày thăng chức tiêu chuẩn", trường này chính là PROMOTION_DAY của bảng hr_employee, nó đang ở dang VARCHAR2, và định dang đang là DD/MM/YYYY. các phần khác thì hieenjt hoogn tin theo dòng, khi bấm vào 1 dòng thì hiện ra modal để sửa dữ liệu, sau khi sửa xong thì bấm Lưu để lưu lại.
 
 
-khi vào gfiao diện /hrm/empinfo/viewPersonalInfo thì có lỗi 19:04:06.528 ERROR [c.a.config.SqlOnlyInterceptor] SQL Failed  | mapper=com.ait.ess.viewDept.mapper.PersonalInfoEssMapper.selectBasicInfo | caller=com.ait.ess.viewDept.service.impl.PersonalInfoEssServiceImpl.getDetail(PersonalInfoEssServiceImpl.java:34) | command=SELECT | took=327 ms | params=[lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', lang='vi', personId='11111112', cpnyId='HAE'] | sql=SELECT H.PERSON_ID, H.EMPID, H.LOCAL_NAME, H.ENGLISH_NAME, D.ORG_NAME_LOCAL DEPTNO_NAME, GET_GLOBAL_NAME(H.POST_GRADE_NO, 'vi') POST_GRADE_NO_NAME, GET_GLOBAL_NAME(H.MAIN_BUSINESS, 'vi') MAIN_BUSINESS_NAME, GET_GLOBAL_NAME(H.POSITION_NO, 'vi') POSITION_NO_NAME, GET_GLOBAL_NAME(H.COST_CENTER, 'vi') COST_CENTER_NAME, GET_GLOBAL_NAME(H.PAY_STEP_NO, 'vi') PAY_STEP_NO_NAME, GET_GLOBAL_NAME(H.EMP_TYPE_CODE, 'vi') EMP_TYPE_NAME, GET_UPDATED_INFO(D.MANAGER_EMP_ID) HEAD_DEPARTMENT, TO_CHAR(H.DATE_STARTED, 'DD/MM/YYYY') DATE_STARTED, GET_GLOBAL_NAME(H.EMP_OFFICE, 'vi') EMP_OFFICE_NAME, H.EXPERIENCE, TRUNC(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), H.DATE_STARTED) / 12) WORK_TIME, TRUNC(MOD(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), H.DATE_STARTED), 12)) WORK_TIME_MONTH, NVL(P.PHOTO_PATH, '/resources/photo/default.jpg') PHOTO_PATH, P.IDCARD_NO, P.IDCARD_START_DATE AS IDCARD_START_DATE, P.ISSUING_AUTHORITY, P.REG_PLACE, TO_CHAR(P.DOB, 'DD/MM/YYYY') DOB, TRUNC(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), P.DOB) / 12) AGE, TRUNC(MOD(MONTHS_BETWEEN(NVL(H.DATE_LEFT, SYSDATE), P.DOB), 12)) AGE_MONTH, P.ORIGIN, GET_GLOBAL_NAME(P.SEXCODE, 'vi') SEXCODE_NAME, (SELECT A.INSTITUTION_NAME FROM (SELECT E.INSTITUTION_NAME FROM HR_EDUCATION E WHERE E.PERSON_ID = H.PERSON_ID AND E.ACTIVITY = 1 ORDER BY E.END_DATE DESC) A WHERE ROWNUM = 1) INSTITUTION_NAME, GET_GLOBAL_NAME((SELECT MAX(HE.DEGREE_CODE) FROM HR_EDUCATION HE WHERE HE.PERSON_ID = H.PERSON_ID), 'vi') DEGREE_CODE, GET_GLOBAL_NAME(P.NATIONALITY_CODE, 'vi') NATIONALITY_NAME, GET_GLOBAL_NAME(P.NATION_CODE, 'vi') NATION_NAME, P.CELLPHONE, P.EMAIL_SECOND, GET_GLOBAL_NAME(P.MARITAL_STATUS_CODE, 'vi') MARITAL_STATUS_NAME, TO_CHAR(P.WEDDING_DATE, 'DD/MM/YYYY') WEDDING_DATE, GET_GLOBAL_NAME(P.EXIST_SINGLE, 'vi') EXIST_SINGLE_NAME, P.SING_ID, P.OFFICE_PHONE, P.EMAIL, P.HOME_PHONE, P.HEIGHT, P.WEIGHT, GET_GLOBAL_NAME(P.RESIDENTIAL_DISTINCTION, 'vi') RESIDENTIAL_DISTINCTION_NAME, H.TAX_CODE, GET_GLOBAL_NAME(H.WORK_SHIFT, 'vi') WORK_SHIFT_NAME, GET_GLOBAL_NAME(H.WORK_AS, 'vi') WORK_AS_NAME FROM HR_EMPLOYEE H, HR_PERSONAL_INFO P, HR_DEPARTMENT D WHERE H.PERSON_ID = P.PERSON_ID(+) AND H.PERSON_ID = '11111112' AND H.ACTIVITY = '1' AND H.CPNY_ID = 'HAE' AND H.CPNY_ID = D.CPNY_ID AND H.DEPTNO = D.DEPTNO | errorType=java.lang.reflect.InvocationTargetException | error=null
-Caused by: oracle.jdbc.OracleDatabaseException: ORA-00904: "H"."PERSON_ID": invalid identifier
-
-	at at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:636)
-T4CTTIoer11.java:636
-Caused by: java.sql.SQLSyntaxErrorException: ORA-00904: "H"."PERSON_ID": invalid identifier
-
-	at at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:629)
-T4CTTIoer11.java:629
-java.lang.reflect.InvocationTargetException
-	at at jdk.internal.reflect.GeneratedMethodAccessor25.invoke(Unknown Source)
-19:04:06.535 ERROR [c.a.e.v.s.i.PersonalInfoEssServiceImpl] Loi lay ho so tong hop, personId=11111112
-Caused by: oracle.jdbc.OracleDatabaseException: ORA-00904: "H"."PERSON_ID": invalid identifier
-
-	at at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:636)
-T4CTTIoer11.java:636
-Caused by: java.sql.SQLSyntaxErrorException: ORA-00904: "H"."PERSON_ID": invalid identifier
-
-	at at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:629)
-T4CTTIoer11.java:629
-org.springframework.jdbc.BadSqlGrammarException: 
-### Error querying database.  Cause: java.sql.SQLSyntaxErrorException: ORA-00904: "H"."PERSON_ID": invalid identifier
+khi vào gfiao diện /hrm/empinfo/viewPersonalInfo 
 
 ### The error may exist in file [D:\AIT\NEW_HR\HAE-VHR\src\main\webapp\WEB-INF\classes\com\ait\mapper\PersonalInfoEssMapper.xml]
 ### The error may involve defaultParameterMap
@@ -267,3 +246,7 @@ org.springframework.jdbc.BadSqlGrammarException:
 Ở app-emp-search-input popup tìm kiếm nhân viên khi bấm vào biểu tượng kính lúp để ra danh sách nhân viên, hãy sắp xếp Mã nhân viên (EMPID) theo thứ tự tăng dần giúp tôi.
 
 Ở chức năng đọc dữ liệu quẹt thẻ, nếu tôi bấm vào Đọc dữ liệu quẹt thẻ thì dữ liệu đọc được về, nhưng việc tự động đọc lại có vẻ không chạy được, hãy xem lại giúp tôi việc đọc tự động dữ liệu quẹt thẻ.
+
+Ở giao diện sick-leave-proof-confirm, khi lầm vào giao diện menu này, thì mặc định phần Trạng thái sẽ được chọn là "Chưa nộp", và khi bấm vào nút tìm kiếm thì sẽ hiện ra danh sách những đơn chưa nộp giấy khám bệnh.
+
+Ở giao diện personal-info-ess, hãy hiển thị thêm cho tôi trường "Ngân hàng", "Tài khoản ngân hàng", "Chi nhánh ngân hàng" trong phần Thông tin cá nhân. Dữ liệu lấy từ bảng pa_emp_account với các trường tương ứng ACCOUNT_TYPE - Ngân hàng, ACCOUNT_NO - Tài khoản ngân hàng, ACCOUNT_NAME - Chi nhánh ngân hàng. ở giao diện pa-emp-account cũng đang hiển thị sai các trường tương ứng, hãy fix lại giúp tôi. Ngoài ra hãy chỉnh sửa lại giúp tôi tên các tiêu đề. CMND thành "Số CMND/CCCD", Đại chỉ tạm trú thành "Địa chỉ thường trú", Hộ khẩu thành "Nơi khai sinh".

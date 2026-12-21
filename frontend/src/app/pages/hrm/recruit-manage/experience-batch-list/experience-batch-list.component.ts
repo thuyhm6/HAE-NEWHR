@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
@@ -20,12 +20,16 @@ import { RecruitCodeService, SyCodeOption } from '../shared/recruit-code.service
 import { ExpBatchRegister, ExpBatchRow, ExperienceBatchListService } from './experience-batch-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 const TRANS_CODE_PARENT = '14013956';
 const EMP_TYPE_PARENT = '13864';
 const POST_FAMILY_PARENT = '14015812';
 const DEFAULT_POST_GRADE_PARENT = '400001';
 const POSITION_NO_PARENT = '14014036';
 const MAIN_BUSINESS_PARENT = '400098';
+// Bậc lương – port importExperienceTempHAE (PAY_STEP_NO) dự án cũ
+const PAY_STEP_PARENT = '14016325';
 const TEMPLATE_DOWNLOAD_URL = '/sy/excel/api/downloadTemplate?templateName=StartPoint_add_Template';
 
 /**
@@ -38,6 +42,7 @@ const TEMPLATE_DOWNLOAD_URL = '/sy/excel/api/downloadTemplate?templateName=Start
   selector: 'app-experience-batch-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -68,6 +73,10 @@ export class ExperienceBatchListComponent implements OnInit {
   protected readonly selectedRegisterSeq = signal<string | null>(null);
 
   protected readonly rows = signal<ExpBatchRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(50);
@@ -82,6 +91,7 @@ export class ExperienceBatchListComponent implements OnInit {
   protected readonly postFamilyOptions = signal<SyCodeOption[]>([]);
   protected readonly positionNoOptions = signal<SyCodeOption[]>([]);
   protected readonly mainBusinessOptions = signal<SyCodeOption[]>([]);
+  protected readonly payStepOptions = signal<SyCodeOption[]>([]);
   protected readonly transReasonOptions = signal<SyCodeOption[]>([]);
   protected readonly postGradeOptions = signal<SyCodeOption[]>([]);
 
@@ -108,6 +118,7 @@ export class ExperienceBatchListComponent implements OnInit {
   protected readonly formEditMainBusiness = signal<string | null>(null);
   protected readonly formEditCostCenter = signal('');
   protected readonly formEditRemarks = signal('');
+  protected readonly formEditPayStepNo = signal<string | null>(null);
 
   // ── Modal: Chèn file (Import Excel) ──
   protected readonly importModalVisible = signal(false);
@@ -131,6 +142,7 @@ export class ExperienceBatchListComponent implements OnInit {
       this.postFamilyOptions.set(postFamilyList);
       this.positionNoOptions.set(positionNoList);
       this.mainBusinessOptions.set(mainBusinessList);
+      this.payStepOptions.set(await this.codeService.getCodeList(PAY_STEP_PARENT));
     } catch {
       // im lặng bỏ qua - danh sách tùy chọn trống không chặn chức năng chính
     }
@@ -210,7 +222,7 @@ export class ExperienceBatchListComponent implements OnInit {
   }
 
   toggleSelectAll(checked: boolean): void {
-    const eligible = this.rows().filter((r) => r.activity !== '1').map((r) => r.seq!).filter(Boolean);
+    const eligible = this.filteredRows().filter((r) => r.activity !== '1').map((r) => r.seq!).filter(Boolean);
     this.selectedSeqs.set(checked ? new Set(eligible) : new Set());
   }
 
@@ -353,6 +365,7 @@ export class ExperienceBatchListComponent implements OnInit {
         this.i18n.t('ebl.col.job', 'Công việc'),
         this.i18n.t('ebl.col.costCenter', 'Mã chi phí'),
         this.i18n.t('ar.viewarcardrecord.title.beizhu', 'Ghi chú'),
+        this.i18n.t('hmci.col.payStep', 'Bậc lương'),
       ];
       const data = allRows.map((r, idx) => [
         idx + 1,
@@ -369,6 +382,7 @@ export class ExperienceBatchListComponent implements OnInit {
         r.mainBusinessName ?? '',
         r.costCenter ?? '',
         r.remarks ?? '',
+        r.payStepName ?? '',
       ]);
       const worksheet = XLSX.utils.aoa_to_sheet([header, ...data]);
       const workbook = XLSX.utils.book_new();
@@ -387,6 +401,7 @@ export class ExperienceBatchListComponent implements OnInit {
     this.formEditStartDate.set(row.startDate ?? '');
     this.formEditCostCenter.set(row.costCenter ?? '');
     this.formEditRemarks.set(row.remarks ?? '');
+    this.formEditPayStepNo.set(row.payStepNo ?? null);
     this.formEditDeptno.set(row.deptno ?? null);
     this.formEditTransCode.set(row.transCode ?? null);
     this.transReasonOptions.set(row.transCode ? await this.codeService.getCodeList(row.transCode) : []);
@@ -430,6 +445,7 @@ export class ExperienceBatchListComponent implements OnInit {
         mainBusiness: this.formEditMainBusiness() ?? undefined,
         costCenter: this.formEditCostCenter().trim() || undefined,
         remarks: this.formEditRemarks().trim() || undefined,
+        payStepNo: this.formEditPayStepNo() ?? undefined,
       });
       if (res.success) {
         this.editModalVisible.set(false);

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -13,6 +13,8 @@ import { SyLoginUserRow, SyLoginUserService, SyRoleGroupOption } from './sy-logi
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const DEFAULT_PASSWORD = '123456A@';
 
 /**
@@ -22,7 +24,7 @@ const DEFAULT_PASSWORD = '123456A@';
 @Component({
   selector: 'app-sy-login-user',
   standalone: true,
-  imports: [EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTableModule],
+  imports: [QuickFilterComponent, EmpSearchInputComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTableModule],
   templateUrl: './sy-login-user.component.html',
   styleUrl: './sy-login-user.component.scss',
 })
@@ -37,6 +39,10 @@ export class SyLoginUserComponent implements OnInit {
 
   protected readonly searchKeyword = signal('');
   protected readonly rows = signal<SyLoginUserRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
 
   protected readonly allRoleGroups = signal<SyRoleGroupOption[]>([]);

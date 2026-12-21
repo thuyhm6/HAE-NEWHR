@@ -6,20 +6,22 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { TabService } from '../../../shell/tab.service';
-import { EmpSearchService, EmployeeSearchResult } from '../../hrm/empinfo/shared/emp-search.service';
 import { OrgChangeProcessService, RESUME_CONFIRMED, ResumeOption } from '../org-change-process.service';
 import { exportRowsToXlsx, printElement } from '../org-table-export.util';
 import { DeptManagerCheckRow, OrgDeptManagerCheckService } from './org-dept-manager-check.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchModalComponent } from '../../../shared/emp-search-input/emp-search-modal.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Dòng đang sửa trên màn hình (giữ giá trị gốc để biết dòng nào đã đổi). */
 interface EditRow extends DeptManagerCheckRow {
@@ -41,16 +43,16 @@ interface EditRow extends DeptManagerCheckRow {
   selector: 'app-org-dept-manager-check',
   standalone: true,
   imports: [
-    EmpSearchInputComponent,
+    QuickFilterComponent, EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
     NzCheckboxModule,
     NzIconModule,
-    NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
+    EmpSearchModalComponent,
   ],
   templateUrl: './org-dept-manager-check.component.html',
   styleUrl: './org-dept-manager-check.component.scss',
@@ -59,7 +61,6 @@ export class OrgDeptManagerCheckComponent implements OnInit {
   private readonly api = inject(OrgChangeProcessService);
   private readonly service = inject(OrgDeptManagerCheckService);
   private readonly route = inject(ActivatedRoute);
-  private readonly employeeService = inject(EmpSearchService);
   private readonly tabs = inject(TabService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
@@ -83,17 +84,19 @@ export class OrgDeptManagerCheckComponent implements OnInit {
   protected readonly treeMode = signal(true);
 
   /** Dòng đang mở ô tìm nhân viên. */
-  protected readonly editingDeptNo = signal<string | null>(null);
-  protected readonly employeeOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly employeeSearching = signal(false);
+  protected readonly editingRow = signal<EditRow | null>(null);
 
   protected readonly confirmed = computed(
     () => this.resumeOptions().find((r) => r.no === this.selectedResumeNo())?.activity === RESUME_CONFIRMED,
   );
 
-  /** Ẩn các dòng có tổ tiên đang thu gọn (thay treeTable bản cũ). */
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+
+  /** Ẩn các dòng có tổ tiên đang thu gọn (thay treeTable bản cũ); khi lọc nhanh thì tìm cả trong nhánh thu gọn. */
   protected readonly visibleRows = computed(() => {
     const rows = this.rows();
+    if (this.quickFilter().trim()) return quickFilterRows(rows, this.quickFilter());
     if (!this.treeMode()) return rows;
     const collapsed = this.collapsed();
     const parentOf = new Map(rows.map((r) => [r.deptNo, r.parentDeptNo ?? null]));
@@ -146,7 +149,7 @@ export class OrgDeptManagerCheckComponent implements OnInit {
 
   protected async loadRows(): Promise<void> {
     this.loadingRows.set(true);
-    this.editingDeptNo.set(null);
+    this.editingRow.set(null);
     try {
       const list =
         (await this.service.getList({
@@ -194,45 +197,20 @@ export class OrgDeptManagerCheckComponent implements OnInit {
 
   protected startEdit(row: EditRow): void {
     if (this.confirmed()) return;
-    this.employeeOptions.set([]);
-    this.editingDeptNo.set(row.deptNo);
-  }
-
-  protected async onEmployeeSearch(keyword: string): Promise<void> {
-    const kw = (keyword || '').trim();
-    if (!kw) {
-      this.employeeOptions.set([]);
-      return;
-    }
-    this.employeeSearching.set(true);
-    try {
-      this.employeeOptions.set((await this.employeeService.searchEmployees(kw)) ?? []);
-    } catch {
-      this.employeeOptions.set([]);
-    } finally {
-      this.employeeSearching.set(false);
-    }
-  }
-
-  /** Đóng dropdown (bấm ra ngoài / Esc) thì thoát chế độ sửa - trễ 1 nhịp để ngModelChange chạy trước. */
-  protected onEmpOpenChange(open: boolean): void {
-    if (!open) setTimeout(() => this.editingDeptNo.set(null), 150);
+    this.editingRow.set(row);
   }
 
   /** Bản cũ (submitKeyClick_org): chọn được 1 NV thì điền mã/tên và bỏ tick Vacancy. */
-  protected onEmployeeSelected(row: EditRow, personId: string | null): void {
-    const found = this.employeeOptions().find((e) => e.personId === personId);
-    if (found) {
-      row.managerEmpId = found.personId ?? null;
-      row.localName = found.localName ?? null;
-      row.empId = found.empId ?? null;
-      row.positionNoName = found.positionName ?? null;
-      row.postGradeName = null;
-      row.statusCodeName = null;
-      row.vacancy = false;
-      row.modified = true;
-    }
-    this.editingDeptNo.set(null);
+  protected onEmployeeSelected(row: EditRow, emp: EmpSearchRow): void {
+    row.managerEmpId = emp.personId;
+    row.localName = emp.localName;
+    row.empId = emp.empId;
+    row.positionNoName = emp.positionName ?? null;
+    row.postGradeName = emp.postGradeName ?? null;
+    row.statusCodeName = emp.statusName ?? null;
+    row.vacancy = false;
+    row.modified = true;
+    this.editingRow.set(null);
     this.rows.set([...this.rows()]);
   }
 

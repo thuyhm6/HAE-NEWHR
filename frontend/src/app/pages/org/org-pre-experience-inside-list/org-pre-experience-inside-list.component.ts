@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalService } from 'ng-zorro-antd/modal';
+import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
@@ -19,6 +19,8 @@ import {
   RESUME_CONFIRMED,
   ResumeOption,
 } from '../org-change-process.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Kiểm tra quyết định dự kiến (/org/orgManage/viewOrgPreExperirnceInsideList) - port
@@ -30,7 +32,8 @@ import {
 @Component({
   selector: 'app-org-pre-experience-inside-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
+  imports: [
+    NzModalModule,QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './org-pre-experience-inside-list.component.html',
   styleUrl: './org-pre-experience-inside-list.component.scss',
 })
@@ -49,6 +52,10 @@ export class OrgPreExperienceInsideListComponent implements OnInit {
   protected readonly resumeNo = signal<string | null>(null);
   protected readonly depts = signal<CodeOption[]>([]);
   protected readonly rows = signal<PreExperienceRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly checked = signal<Set<string>>(new Set());
@@ -59,7 +66,7 @@ export class OrgPreExperienceInsideListComponent implements OnInit {
     () => this.resumes().find((r) => r.no === this.resumeNo())?.activity === RESUME_CONFIRMED,
   );
   protected readonly allChecked = computed(
-    () => this.rows().length > 0 && this.rows().every((r) => this.checked().has(r.seq)),
+    () => this.filteredRows().length > 0 && this.filteredRows().every((r) => this.checked().has(r.seq)),
   );
   protected readonly someChecked = computed(() => this.checked().size > 0 && !this.allChecked());
 
@@ -107,7 +114,7 @@ export class OrgPreExperienceInsideListComponent implements OnInit {
   }
 
   protected toggleAll(value: boolean): void {
-    this.checked.set(value ? new Set(this.rows().map((r) => r.seq)) : new Set());
+    this.checked.set(value ? new Set(this.filteredRows().map((r) => r.seq)) : new Set());
   }
 
   /** Chọn phòng ban "Hiện tại" thì tự tick dòng đó cho tiện (bản cũ phải tick tay). */

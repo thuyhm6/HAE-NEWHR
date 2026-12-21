@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -13,7 +13,6 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -24,6 +23,9 @@ import { AttendanceSearchFilter, AttendanceSearchRow, weekLabel } from '../atten
 import { CardRecordDayService, ShiftOption } from '../card-record-day/card-record-day.service';
 import { AttendanceOtSearchService } from './attendance-ot-search.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 function addDays(days: number): Date {
   const now = new Date();
@@ -40,6 +42,7 @@ function addDays(days: number): Date {
   selector: 'app-attendance-ot-search',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -53,7 +56,7 @@ function addDays(days: number): Date {
     NzInputNumberModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './attendance-ot-search.component.html',
   styleUrl: './attendance-ot-search.component.scss',
@@ -82,6 +85,10 @@ export class AttendanceOtSearchComponent implements OnInit {
   // Danh sách (backend trả toàn bộ, phân trang phía client như JSP cũ)
   protected readonly listLoading = signal(false);
   protected readonly rows = signal<AttendanceSearchRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();

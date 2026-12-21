@@ -21,6 +21,8 @@ import {
   SummaryFormulaService,
   formulaToDisplay,
 } from './summary-formula.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Ô soạn công thức đang nhận ký tự chèn từ công cụ. */
 type FormulaTarget = 'condition' | 'formular';
@@ -35,6 +37,7 @@ type FormulaTarget = 'condition' | 'formular';
   selector: 'app-summary-formula',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -80,6 +83,10 @@ export class SummaryFormulaComponent implements OnInit {
       formularText: formulaToDisplay(f.formular, this.codeMap()),
     })),
   );
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredDisplayRows = computed(() => quickFilterRows(this.displayRows(), this.quickFilter()));
 
   // ===== Modal thêm/sửa =====
   protected readonly editVisible = signal(false);

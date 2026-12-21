@@ -9,6 +9,26 @@ export type { AuthorizedDeptNode, DataTablesResponse };
 
 const LIST_URL = '/hrm/approve/api/hrManageCountInfo/list';
 const DEPARTMENTS_URL = '/hrm/approve/api/hrManageCountInfo/departments';
+const TEMPLATES_URL = '/hrm/approve/api/hrManageCountInfo/templates';
+const TEMPLATE_SAVE_URL = '/hrm/approve/api/hrManageCountInfo/templates/save';
+const TEMPLATE_DELETE_URL = '/hrm/approve/api/hrManageCountInfo/templates/delete';
+
+/** Biểu mẫu cột đã lưu - khớp HrManageCountInfoDtos.ColumnTemplate. */
+export interface HmciColumnTemplate {
+  templateNo: number;
+  templateName: string;
+  /** Key cột tùy chọn "a,b,c". */
+  columnKeys: string;
+  /** DD/MM/YYYY HH24:MI */
+  updateDate?: string;
+}
+
+export interface HmciActionResponse {
+  success: boolean;
+  messageKey?: string;
+  message?: string;
+  template?: HmciColumnTemplate;
+}
 
 /** Một dòng nhân viên - khớp HrManageCountInfoDtos.Row (cột tùy chọn không chọn sẽ null). */
 export interface HmciRow {
@@ -184,6 +204,22 @@ export class HrManageCountInfoListService {
   /** Toàn bộ phòng ban của công ty. */
   getDepartments(): Promise<AuthorizedDeptNode[]> {
     return firstValueFrom(this.http.get<AuthorizedDeptNode[]>(DEPARTMENTS_URL));
+  }
+
+  /** Biểu mẫu cột của người dùng đăng nhập. */
+  getTemplates(): Promise<HmciColumnTemplate[]> {
+    return firstValueFrom(this.http.get<HmciColumnTemplate[]>(TEMPLATES_URL));
+  }
+
+  /** Trùng tên (không phân biệt hoa/thường) thì backend ghi đè danh sách cột. */
+  saveTemplate(templateName: string, columnKeys: string[]): Promise<HmciActionResponse> {
+    return firstValueFrom(
+      this.http.post<HmciActionResponse>(TEMPLATE_SAVE_URL, { templateName, columnKeys: columnKeys.join(',') }),
+    );
+  }
+
+  deleteTemplate(templateNo: number): Promise<HmciActionResponse> {
+    return firstValueFrom(this.http.post<HmciActionResponse>(TEMPLATE_DELETE_URL, { templateNo }));
   }
 
   private toHttpParams(filter: Record<string, string | undefined>): Record<string, string> {

@@ -6,6 +6,8 @@ export interface ManageCountItem {
   code?: string;
   label?: string;
   count?: number;
+  /** Chỉ có ở byDept: cấp phòng ban DEPT_LEVEL 1, 2, 3. */
+  deptLevel?: number;
 }
 
 export interface ManageCountInfoSummary {

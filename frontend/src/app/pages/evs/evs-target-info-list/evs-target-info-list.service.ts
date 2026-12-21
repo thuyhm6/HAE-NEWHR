@@ -22,7 +22,6 @@ export interface EvsTargetInfoFilter {
   resumeSeq: string;
   keyword: string;
   searchDeptNo: string;
-  sonFlag: string;
   /** Mã nhóm ĐG, phân cách dấu phẩy */
   evsGroups: string;
 }

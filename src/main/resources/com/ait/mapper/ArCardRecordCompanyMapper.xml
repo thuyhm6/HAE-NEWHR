@@ -41,15 +41,9 @@
                   LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%'
            )
         </if>
-        <!-- Bao gồm cả phòng ban con của các phòng ban được chọn (giống START WITH/CONNECT BY bản cũ) -->
+        <!-- Đúng các phòng ban được tick (app-dept-tree-select đã gồm sẵn phòng ban con) -->
         <if test="deptNos != null and deptNos != ''">
-           AND EXISTS (
-               SELECT 1
-                 FROM HR_DEPARTMENT D
-                WHERE D.DEPTNO = B.DEPTNO
-                START WITH INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || D.DEPTNO || ',') &gt; 0
-              CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
-           )
+           AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || B.DEPTNO || ',') &gt; 0
         </if>
         <if test="fromDate != null and fromDate != ''">
            AND A.R_TIME &gt;= TO_DATE(#{fromDate, jdbcType=VARCHAR}, 'YYYY-MM-DD')

@@ -12,6 +12,8 @@ import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/
 import { I18nService } from '../../../i18n/i18n.service';
 import { ArItemParamFormComponent } from '../ar-item-param-list/ar-item-param-form.component';
 import { ArItemParamListService, ArItemParamRow, ITEM_PARAM_DATE_TYPES, ITEM_PARAM_UNITS } from '../ar-item-param-list/ar-item-param-list.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 interface TreeItem {
   itemNo: string;
@@ -28,7 +30,7 @@ interface TreeItem {
 @Component({
   selector: 'app-item-parameter',
   standalone: true,
-  imports: [NzButtonModule, NzCardModule, NzEmptyModule, NzIconModule, NzSpinModule, NzTableModule, ArItemParamFormComponent],
+  imports: [QuickFilterComponent, NzButtonModule, NzCardModule, NzEmptyModule, NzIconModule, NzSpinModule, NzTableModule, ArItemParamFormComponent],
   templateUrl: './item-parameter.component.html',
   styleUrl: './item-parameter.component.scss',
 })
@@ -48,6 +50,10 @@ export class ItemParameterComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<ArItemParamRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedNo = signal<string | null>(null);
   protected readonly formVisible = signal(false);
 

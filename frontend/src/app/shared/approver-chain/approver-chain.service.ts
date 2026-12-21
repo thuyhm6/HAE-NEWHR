@@ -24,14 +24,6 @@ export interface ApproverSaveItem {
   approvType: string;
 }
 
-export interface ApproverEmployee {
-  personId?: string;
-  empId?: string;
-  localName?: string;
-  deptName?: string;
-  positionName?: string;
-}
-
 interface DefaultAffirmor {
   affirmorId?: string;
   affirmPersonId?: string;
@@ -46,7 +38,6 @@ export const APPROV_TYPE_APPROVAL = '1';
 export const APPROV_TYPE_NOTICE = '3';
 
 const DEFAULT_APPROVERS_URL = '/ar/attendanceMintenance/api/leaveApply/approvers';
-const EMPLOYEE_SEARCH_URL = '/hrm/empinfo/api/employee/search';
 
 let keySeq = 0;
 export function newApproverKey(): string {
@@ -56,8 +47,7 @@ export function newApproverKey(): string {
 
 /**
  * API cho bảng người duyệt dùng chung: dây chuyền duyệt mặc định
- * (viewAffirmorList ở bản cũ - GET_AFFIRMOR_LIST_IMPROVE) và tìm nhân viên
- * khi nhập mã + Enter (getPersonCntByEmpid / viewAddAffirmList ở bản cũ).
+ * (viewAffirmorList ở bản cũ - GET_AFFIRMOR_LIST_IMPROVE).
  */
 @Injectable({ providedIn: 'root' })
 export class ApproverChainService {
@@ -88,10 +78,6 @@ export class ApproverChainService {
         approvType: APPROV_TYPE_APPROVAL,
         fromDefault: true,
       }));
-  }
-
-  searchEmployees(keyword: string): Promise<ApproverEmployee[]> {
-    return firstValueFrom(this.http.get<ApproverEmployee[]>(EMPLOYEE_SEARCH_URL, { params: { keyword } }));
   }
 
   /** Trả về message key lỗi (giống JSP cũ) hoặc null nếu hợp lệ */

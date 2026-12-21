@@ -14,12 +14,10 @@ import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableQueryParams } from 'ng-zorro-antd/table';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { ArPersonalListService, AuthorizedDeptNode } from '../../ess/ar-personal-list/ar-personal-list.service';
-import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { ImportFromDeviceResponse } from '../card-record-for-self/card-record-for-self.service';
 import { CardRecordDayService, ShiftOption } from '../card-record-day/card-record-day.service';
 import {
@@ -32,6 +30,10 @@ import {
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 interface RowVm {
   raw: CardRecordRow;
   checked: boolean;
@@ -63,6 +65,7 @@ function isAutoSource(insertBy: string | undefined): boolean {
   selector: 'app-card-record',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -77,7 +80,7 @@ function isAutoSource(insertBy: string | undefined): boolean {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './card-record.component.html',
   styleUrl: './card-record.component.scss',
@@ -88,7 +91,6 @@ export class CardRecordComponent implements OnInit {
 
   private readonly service = inject(CardRecordService);
   private readonly deptService = inject(ArPersonalListService);
-  private readonly empService = inject(SstOtApplyService);
   private readonly shiftService = inject(CardRecordDayService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
@@ -105,6 +107,10 @@ export class CardRecordComponent implements OnInit {
 
   protected readonly listLoading = signal(false);
   protected readonly rows = signal<RowVm[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly total = signal(0);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
@@ -112,7 +118,7 @@ export class CardRecordComponent implements OnInit {
   private drawCounter = 0;
 
   protected readonly allChecked = computed(() => {
-    const selectable = this.rows().filter((r) => r.selectable);
+    const selectable = this.filteredRows().filter((r) => r.selectable);
     return selectable.length > 0 && selectable.every((r) => r.checked);
   });
 
@@ -128,11 +134,6 @@ export class CardRecordComponent implements OnInit {
   protected readonly formSwipeDateTime = signal<Date | null>(null);
   protected readonly formDoorType = signal<string | null>(null);
   protected readonly formRemark = signal('');
-
-  protected readonly empPickerVisible = signal(false);
-  protected readonly empPickerSearchResults = signal<EmployeeSearchResult[]>([]);
-  protected readonly empPickerSearching = signal(false);
-  private empPickerSearchTimer: ReturnType<typeof setTimeout> | undefined;
 
   // ── Modal Đọc dữ liệu quẹt thẻ từ máy chủ ───────────────────────────────
   protected readonly importModalVisible = signal(false);
@@ -257,7 +258,8 @@ export class CardRecordComponent implements OnInit {
   }
 
   toggleAll(checked: boolean): void {
-    this.rows.update((rows) => rows.map((r) => (r.selectable ? { ...r, checked } : r)));
+    const visible = new Set(this.filteredRows());
+    this.rows.update((rows) => rows.map((r) => (r.selectable && visible.has(r) ? { ...r, checked } : r)));
   }
 
   toggleRow(recordNo: number | undefined, checked: boolean): void {
@@ -402,45 +404,10 @@ export class CardRecordComponent implements OnInit {
     }
   }
 
-  openEmpPicker(): void {
-    this.empPickerSearchResults.set([]);
-    this.empPickerVisible.set(true);
-  }
-
-  closeEmpPicker(): void {
-    this.empPickerVisible.set(false);
-  }
-
-  onEmpPickerSearch(keyword: string): void {
-    if (this.empPickerSearchTimer) {
-      clearTimeout(this.empPickerSearchTimer);
-    }
-    const kw = keyword.trim();
-    if (!kw) {
-      this.empPickerSearchResults.set([]);
-      return;
-    }
-    this.empPickerSearchTimer = setTimeout(async () => {
-      this.empPickerSearching.set(true);
-      try {
-        this.empPickerSearchResults.set(await this.empService.searchEmployees(kw));
-      } catch {
-        this.empPickerSearchResults.set([]);
-      } finally {
-        this.empPickerSearching.set(false);
-      }
-    }, 300);
-  }
-
-  onEmpPickerSelected(personId: string | null): void {
-    if (!personId) return;
-    const emp = this.empPickerSearchResults().find((e) => e.personId === personId);
-    if (emp) {
-      this.formPersonId.set(emp.personId ?? '');
-      this.formEmpId.set(emp.empId ?? '');
-      this.formEmpNameDisplay.set(`${emp.empId ?? ''} - ${emp.localName ?? ''}`);
-    }
-    this.closeEmpPicker();
+  onEmpPicked(emp: EmpSearchRow | null): void {
+    this.formPersonId.set(emp?.personId ?? '');
+    this.formEmpId.set(emp?.empId ?? '');
+    this.formEmpNameDisplay.set(emp ? `${emp.empId} - ${emp.localName}` : '');
   }
 
   // ── Xóa ────────────────────────────────────────────────────────────

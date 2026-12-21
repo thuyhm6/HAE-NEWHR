@@ -129,7 +129,6 @@ public class HrEmpInfoSearchServiceImpl implements HrEmpInfoSearchService {
         }
         r.setKeyword(trim(r.getKeyword()));
         r.setDeptNo(trim(r.getDeptNo()));
-        r.setLowerDept("Y".equals(r.getLowerDept()) ? "Y" : null);
         r.setPostFamily(trim(r.getPostFamily()));
         r.setGradeNo(trim(r.getGradeNo()));
         r.setMainBusiness(trim(r.getMainBusiness()));

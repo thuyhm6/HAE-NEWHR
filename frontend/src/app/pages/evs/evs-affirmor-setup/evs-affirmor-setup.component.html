@@ -13,18 +13,14 @@
       <div class="app-filter-item">
         <label class="app-filter-label" for="veas-dept">{{ i18n.t('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</label>
         <div class="app-inline">
-          <nz-tree-select
+          <app-dept-tree-select
             id="veas-dept"
+            csv
             class="app-w-lg"
-            nzShowSearch
-            nzAllowClear
-            [nzNodes]="deptTree()"
-            [nzDropdownMatchSelectWidth]="false"
+            [nodes]="deptTree()"
             [ngModel]="deptNo()"
             (ngModelChange)="deptNo.set($event)"
-          ></nz-tree-select>
-          <!-- seach_SON_FLAG: gồm cả phòng ban cấp dưới -->
-          <label id="veas-son-flag" nz-checkbox [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)"></label>
+          ></app-dept-tree-select>
         </div>
       </div>
       <div class="app-filter-actions app-filter-bar">
@@ -60,6 +56,7 @@
           </button>
         }
         <span class="app-toolbar-spacer"></span>
+        <app-quick-filter inputId="veas-quick-filter" [(value)]="quickFilter" />
         <button id="veas-template-btn" nz-button (click)="downloadTemplate()">
           <span nz-icon nzType="download"></span> {{ i18n.t('common.downloadTemplate', 'Tải File Mẫu') }}
         </button>
@@ -87,16 +84,14 @@
       <div class="app-filter-item">
         <label class="app-filter-label" for="veas-affirmor">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAREN.a', 'Người đánh giá') }}</label>
         <div class="app-inline">
-          <input
-            id="veas-affirmor"
-            nz-input
-            class="app-w-md"
-            [placeholder]="i18n.t('org.title.INPUT_KEY_SELECT', 'Nhập từ khóa rồi Enter')"
+          <app-emp-search-input
+            class="app-w-lg"
+            pickMode
+            inputId="veas-affirmor"
             [ngModel]="bulkKeyword()"
-            (ngModelChange)="bulkKeyword.set($event)"
-            (keydown.enter)="lookupBulk()"
+            (picked)="setBulkEmp($event)"
+            (cleared)="clearBulk()"
           />
-          <button id="veas-lookup-btn" nz-button (click)="lookupBulk()"><span nz-icon nzType="search"></span></button>
           <input id="veas-affirmor-info" nz-input class="app-w-xl" disabled [value]="bulkInfo()" />
         </div>
       </div>
@@ -113,7 +108,7 @@
     <nz-table
       id="veas-table"
       #table
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzPageSize]="defaultPageSize"
       [nzPageSizeOptions]="pageSizeOptions"
@@ -205,12 +200,10 @@
   </td>
 </ng-template>
 
-<app-evs-employee-picker
-  [(visible)]="pickerVisible"
-  [initialKeyword]="pickerKeyword()"
-  [resumeSeq]="resumeSeq()"
-  (picked)="onPicked($event)"
-></app-evs-employee-picker>
+<!-- Popup chọn nhân viên cho ô đang bấm -->
+@if (pickerVisible()) {
+  <app-emp-search-modal (picked)="onPicked($event)" (closed)="pickerVisible.set(false)" />
+}
 
 <!-- Popup thêm đối tượng - viewAddEvsObject.jsp -->
 <nz-modal

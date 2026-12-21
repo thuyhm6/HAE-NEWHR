@@ -18,6 +18,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { SyCodeParamRow, SyCodeParamService, SyCodeTreeSource, SyCompanyOption } from './sy-code-param.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Quản lý tham số Code theo công ty (viewCodePamers) - xem ghi chú trong
  * sy-code-param.service.ts. Checkbox từng dòng chỉ cập nhật trạng thái cục
@@ -28,6 +30,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   selector: 'app-sy-code-param',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -64,12 +67,16 @@ export class SyCodeParamComponent implements OnInit {
   protected readonly expandedKeys = signal<NzTreeNodeKey[]>([]);
 
   protected readonly rows = signal<SyCodeParamRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly uiChecked = signal<Map<string, boolean>>(new Map());
   protected readonly saving = signal(false);
 
   protected readonly allChecked = computed(() => {
-    const list = this.rows();
+    const list = this.filteredRows();
     return list.length > 0 && list.every((r) => this.isChecked(r));
   });
 
@@ -170,7 +177,7 @@ export class SyCodeParamComponent implements OnInit {
 
   toggleAll(checked: boolean): void {
     const map = new Map(this.uiChecked());
-    for (const row of this.rows()) {
+    for (const row of this.filteredRows()) {
       if (row.codeNo) map.set(row.codeNo, checked);
     }
     this.uiChecked.set(map);

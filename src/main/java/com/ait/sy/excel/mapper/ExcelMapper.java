@@ -10,6 +10,7 @@ import java.util.Map;
 public interface ExcelMapper {
     String getPersonIdByEmpId(@Param("empId") String empId);
     List<Map<String, Object>> getDeptList(Map<String, Object> params);
+    List<Map<String, Object>> getCostCenterList(Map<String, Object> params);
     void insertScheduleHae(Map<String, Object> row);
     void deleteAttendanceApplyTempByUploader(Map<String, Object> params);
     void insertAttendanceApplyTemp(Map<String, Object> row);

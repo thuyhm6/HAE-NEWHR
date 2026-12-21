@@ -3,17 +3,15 @@
     <form class="app-filter" (ngSubmit)="search()">
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
-        <nz-tree-select
+        <app-dept-tree-select
           id="slpc-dept"
+          csv
           name="slpcDept"
-          [nzNodes]="deptTreeNodes()"
+          [nodes]="deptTreeNodes()"
           [ngModel]="deptNo()"
           (ngModelChange)="deptNo.set($event)"
-          nzShowSearch
-          nzAllowClear
-          [nzDropdownStyle]="{ 'max-height': '360px' }"
-          [nzPlaceHolder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
-        ></nz-tree-select>
+          [placeholder]="i18n.t('hrm.empinfo.ALL', 'Tất cả')"
+        ></app-dept-tree-select>
       </div>
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('hrm.empinfo.nameAndEmpid', 'Mã nhân viên/Họ tên') }}</label>
@@ -51,6 +49,7 @@
         <button type="button" id="slpc-confirm-btn" nz-button nzType="primary" (click)="confirmSelected()">
           <span nz-icon nzType="check-circle"></span>{{ i18n.t('ar.viewSickLeaveProof.QUERENTIJIAO.b', 'Xác nhận') }}
         </button>
+        <app-quick-filter inputId="slpc-quick-filter" [(value)]="quickFilter" currentPageOnly />
       </div>
     </form>
   </nz-card>
@@ -58,7 +57,7 @@
   <nz-card class="slpc-table-card app-table-card">
     <nz-table
       id="slpc-data-table"
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzFrontPagination]="false"
       [nzTotal]="total()"
@@ -94,7 +93,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track row.applyNo; let idx = $index) {
+        @for (row of filteredRows(); track row.applyNo; let idx = $index) {
           <tr>
             <td class="app-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
             <td class="app-center">

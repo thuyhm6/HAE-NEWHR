@@ -6,7 +6,6 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
@@ -16,9 +15,12 @@ import { NzTabsModule } from 'ng-zorro-antd/tabs';
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { ArPersonalListService } from '../../ess/ar-personal-list/ar-personal-list.service';
-import { EvsCommonService, EvsEmployeeOption, EvsResumeOption } from '../shared/evs-common.service';
-import { EvsEmployeePickerComponent } from '../shared/evs-employee-picker/evs-employee-picker.component';
+import { EvsCommonService, EvsResumeOption } from '../shared/evs-common.service';
 import { EvsSchedulePanelService, EvsScheduleRow, ScheduleType, SyCodeOption } from './evs-schedule-panel.service';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 const TYPES: ScheduleType[] = ['CPNY', 'DEPT', 'EMP'];
 
@@ -31,7 +33,6 @@ interface EditRow extends EvsScheduleRow {
   end: Date | null;
   active: boolean;
   /** Ô "Họ tên" tab Cá nhân: từ khóa đang gõ để tra nhân viên. */
-  empKeyword: string;
 }
 
 interface DeptOption {
@@ -64,18 +65,17 @@ function formatDdMmYyyy(value: Date | null): string {
   selector: 'app-evs-schedule-panel',
   standalone: true,
   imports: [
-    CommonModule,
+    QuickFilterComponent, CommonModule,
     FormsModule,
     NzButtonModule,
     NzCheckboxModule,
     NzDatePickerModule,
     NzIconModule,
-    NzInputModule,
     NzModalModule,
     NzSelectModule,
     NzTableModule,
     NzTabsModule,
-    EvsEmployeePickerComponent,
+    EmpSearchInputComponent,
   ],
   templateUrl: './evs-schedule-panel.component.html',
   styleUrl: './evs-schedule-panel.component.scss',
@@ -103,6 +103,13 @@ export class EvsSchedulePanelComponent implements OnInit {
   protected readonly tabIndex = signal(0);
 
   protected readonly rows = signal<Record<ScheduleType, EditRow[]>>({ CPNY: [], DEPT: [], EMP: [] });
+  /** Lọc nhanh trên dữ liệu đã tải (dùng chung cho các tab). */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed<Record<ScheduleType, EditRow[]>>(() => {
+    const { CPNY, DEPT, EMP } = this.rows();
+    const kw = this.quickFilter();
+    return { CPNY: quickFilterRows(CPNY, kw), DEPT: quickFilterRows(DEPT, kw), EMP: quickFilterRows(EMP, kw) };
+  });
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
 
@@ -112,9 +119,6 @@ export class EvsSchedulePanelComponent implements OnInit {
   );
 
   // ── Popup chọn nhân viên (tab Cá nhân) ──
-  protected readonly pickerVisible = signal(false);
-  protected readonly pickerKeyword = signal('');
-  private pickerRow: EditRow | null = null;
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -183,7 +187,6 @@ export class EvsSchedulePanelComponent implements OnInit {
       start: parseDdMmYyyy(r.startDate),
       end: parseDdMmYyyy(r.endDate),
       active: r.activity === '1',
-      empKeyword: r.name ?? '',
     };
   }
 
@@ -198,23 +201,23 @@ export class EvsSchedulePanelComponent implements OnInit {
   }
 
   protected allChecked(type: ScheduleType): boolean {
-    const list = this.rows()[type];
+    const list = this.filteredRows()[type];
     return list.length > 0 && list.every((r) => r.checked);
   }
 
   protected setAllChecked(type: ScheduleType, checked: boolean): void {
-    this.rows()[type].forEach((r) => (r.checked = checked));
+    this.filteredRows()[type].forEach((r) => (r.checked = checked));
     this.refresh(type);
   }
 
   protected allActive(type: ScheduleType): boolean {
-    const list = this.rows()[type];
+    const list = this.filteredRows()[type];
     return list.length > 0 && list.every((r) => r.active);
   }
 
   /** Checkbox "Sử dụng" ở tiêu đề cột - chọn/bỏ chọn cả cột. */
   protected setAllActive(type: ScheduleType, active: boolean): void {
-    this.rows()[type].forEach((r) => {
+    this.filteredRows()[type].forEach((r) => {
       if (r.active !== active) {
         r.active = active;
         r.modified = true;
@@ -236,38 +239,11 @@ export class EvsSchedulePanelComponent implements OnInit {
 
   // ── Tab Cá nhân: tra nhân viên theo mã/tên (submitKeyClick_affirmorPEvsSch bản cũ) ──
 
-  protected async lookupEmployee(row: EditRow): Promise<void> {
-    const keyword = (row.empKeyword ?? '').trim();
-    if (keyword === (row.name ?? '')) return;
-    if (!keyword) {
-      this.applyEmployee(row, null);
-      return;
-    }
-    try {
-      const list = await this.common.searchEmployee(keyword, this.resumeSeq() ?? '');
-      if (list.length === 1) {
-        this.applyEmployee(row, list[0]);
-        return;
-      }
-    } catch {
-      // Lỗi tra cứu: mở popup để người dùng tìm lại.
-    }
-    this.pickerRow = row;
-    this.pickerKeyword.set(keyword);
-    this.pickerVisible.set(true);
-  }
-
-  protected onPicked(emp: EvsEmployeeOption): void {
-    if (this.pickerRow) this.applyEmployee(this.pickerRow, emp);
-    this.pickerRow = null;
-  }
-
-  private applyEmployee(row: EditRow, emp: EvsEmployeeOption | null): void {
-    row.no = emp?.empid ?? '';
+  protected applyEmployee(row: EditRow, emp: EmpSearchRow | null): void {
+    row.no = emp?.empId ?? '';
     row.name = emp?.localName ?? '';
     row.personId = emp?.personId ?? '';
     row.postGradeName = emp?.postGradeName ?? '';
-    row.empKeyword = row.name;
     this.touch('EMP', row);
   }
 
@@ -276,6 +252,7 @@ export class EvsSchedulePanelComponent implements OnInit {
   protected addRow(type: ScheduleType): void {
     const row = this.toEditRow({ scheduleType: type, resumeSeq: this.resumeSeq() ?? '', activity: '1' });
     row.modified = true;
+    this.quickFilter.set(''); // bỏ lọc để dòng mới (còn trống) không bị ẩn
     this.rows.update((all) => ({ ...all, [type]: [...all[type], row] }));
   }
 

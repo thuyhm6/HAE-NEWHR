@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -11,12 +11,11 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { DeptPersonInfoModalComponent } from '../../../shared/dept-person-info-modal/dept-person-info-modal.component';
-import { buildDeptTreeNodes, buildSqlMasterExportUrl, sortByText } from '../../../shared/ess-list-utils';
+import { buildDeptTreeNodes, buildSqlMasterExportUrl, sortByText, quickFilterRows } from '../../../shared/ess-list-utils';
 import {
   ManageEvsResultEmpDto,
   ManageEvsResultEmpFilter,
@@ -24,6 +23,8 @@ import {
   SyCodeOption,
 } from './manage-evs-result-emp-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
 
 /** Trạng thái làm việc (SY_CODE 15118), lần đầu mở mặc định "Đang làm việc" (15119) như JSP cũ. */
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -40,6 +41,7 @@ const EMP_OFFICE_ACTIVE_CODE = '15119';
   selector: 'app-manage-evs-result-emp-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -51,7 +53,7 @@ const EMP_OFFICE_ACTIVE_CODE = '15119';
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     DeptPersonInfoModalComponent,
   ],
   templateUrl: './manage-evs-result-emp-list.component.html',
@@ -66,6 +68,10 @@ export class ManageEvsResultEmpListComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly list = signal<ManageEvsResultEmpDto[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredList = computed(() => quickFilterRows(this.list(), this.quickFilter()));
 
   protected readonly keyword = signal('');
   protected readonly deptNo = signal<string | null>(null);

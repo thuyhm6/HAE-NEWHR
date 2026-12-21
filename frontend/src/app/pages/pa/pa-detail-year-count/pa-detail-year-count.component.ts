@@ -1,19 +1,20 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, viewChild, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, EmpSearchService } from '../../hrm/empinfo/shared/emp-search.service';
 import { PaSalaryDetailPanelComponent } from '../shared/pa-salary-detail-panel/pa-salary-detail-panel.component';
 import { PaSalaryDetailItem, PaSalaryEmpRow, PaSalaryResultService } from '../shared/pa-salary-result.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Lương năm chi tiết (/pa/workManagement/detailYearCountInfoLeft) - port từ
@@ -26,6 +27,7 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
   selector: 'app-pa-detail-year-count',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -33,7 +35,6 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
     NzDatePickerModule,
     NzIconModule,
     NzInputModule,
-    NzModalModule,
     NzTableModule,
     PaSalaryDetailPanelComponent,
   ],
@@ -42,20 +43,21 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
 })
 export class PaDetailYearCountComponent implements OnInit {
   private readonly service = inject(PaSalaryResultService);
-  private readonly empService = inject(EmpSearchService);
+  private readonly empInput = viewChild(EmpSearchInputComponent);
   private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
   protected readonly searchKey = signal('');
-  protected readonly selectedEmp = signal<EmployeeSearchResult | null>(null);
+  protected readonly selectedEmp = signal<EmpSearchRow | null>(null);
   protected readonly startMonth = signal<Date | null>(null);
   protected readonly endMonth = signal<Date | null>(null);
 
-  protected readonly empPickerVisible = signal(false);
-  protected readonly empOptions = signal<EmployeeSearchResult[]>([]);
-
   protected readonly loading = signal(false);
   protected readonly rows = signal<PaSalaryEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selected = signal<PaSalaryEmpRow | null>(null);
   protected readonly detailLoading = signal(false);
   protected readonly detailItems = signal<PaSalaryDetailItem[]>([]);
@@ -70,27 +72,14 @@ export class PaDetailYearCountComponent implements OnInit {
 
   // ── Tra cứu nhân viên (thay cho popup viewEmpForPopList) ───────────────────
 
+  /** Enter trong ô từ khóa: tìm như bấm kính lúp. */
   async lookupEmployee(): Promise<void> {
-    const kw = this.searchKey().trim();
     this.selectedEmp.set(null);
-    if (!kw) return;
-    try {
-      const results = await this.empService.searchEmployees(kw);
-      if (!results.length) {
-        this.message.warning(this.i18n.t('esscal.msg.empNotFound', 'Không tìm thấy thông tin nhân viên.'));
-      } else if (results.length === 1) {
-        this.selectEmployee(results[0]);
-      } else {
-        this.empOptions.set(results);
-        this.empPickerVisible.set(true);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
+    if (!this.searchKey().trim()) return;
+    await this.empInput()?.find();
   }
 
-  selectEmployee(emp: EmployeeSearchResult): void {
-    this.empPickerVisible.set(false);
+  selectEmployee(emp: EmpSearchRow): void {
     this.selectedEmp.set(emp);
     this.searchKey.set(emp.localName ?? emp.empId ?? '');
     this.search();

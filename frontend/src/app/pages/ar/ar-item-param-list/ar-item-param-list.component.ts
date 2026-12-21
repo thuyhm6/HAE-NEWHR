@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, OnInit, inject, signal, viewChild, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -13,6 +13,8 @@ import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/
 import { I18nService } from '../../../i18n/i18n.service';
 import { ArItemParamFormComponent } from './ar-item-param-form.component';
 import { ArItemParamListService, ArItemParamRow, ITEM_PARAM_UNITS } from './ar-item-param-list.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Tham số hạng mục chấm công theo công ty - port từ
@@ -24,6 +26,7 @@ import { ArItemParamListService, ArItemParamRow, ITEM_PARAM_UNITS } from './ar-i
   selector: 'app-ar-item-param-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -49,6 +52,10 @@ export class ArItemParamListComponent implements OnInit {
   protected readonly itemName = signal('');
   protected readonly loading = signal(false);
   protected readonly rows = signal<ArItemParamRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedNo = signal<string | null>(null);
   protected readonly formVisible = signal(false);
   protected readonly policyRow = signal<ArItemParamRow | null>(null);

@@ -17,6 +17,8 @@ import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/
 import { I18nService } from '../../../i18n/i18n.service';
 import { PersonalDataConfirmListService, PersonalDataConfirmRow } from './personal-data-confirm-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Nội dung mục 3 (10 mục đích) / mục 5 (3 ý) của phiếu - key có sẵn personalDataConfirm.* (popup xác nhận ở app-shell). */
 const SECTION3_ITEMS = [
@@ -117,6 +119,7 @@ const PRINT_SCRIPT = `
   selector: 'app-personal-data-confirm-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -152,17 +155,21 @@ export class PersonalDataConfirmListComponent implements OnInit {
   protected readonly searchToDate = signal<Date | null>(null);
 
   protected readonly rows = signal<PersonalDataConfirmRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly pageIndex = signal(1);
   protected readonly pageSize = signal(TABLE_DEFAULT_PAGE_SIZE);
   protected readonly checkedIds = signal<Set<string>>(new Set());
   protected readonly allChecked = computed(() => {
-    const rows = this.rows();
+    const rows = this.filteredRows();
     return rows.length > 0 && rows.every((r) => this.checkedIds().has(r.personId));
   });
   protected readonly indeterminate = computed(() => {
-    const n = this.rows().filter((r) => this.checkedIds().has(r.personId)).length;
-    return n > 0 && n < this.rows().length;
+    const n = this.filteredRows().filter((r) => this.checkedIds().has(r.personId)).length;
+    return n > 0 && n < this.filteredRows().length;
   });
 
   protected readonly detailVisible = signal(false);
@@ -207,7 +214,7 @@ export class PersonalDataConfirmListComponent implements OnInit {
   }
 
   protected onAllChecked(checked: boolean): void {
-    this.checkedIds.set(checked ? new Set(this.rows().map((r) => r.personId)) : new Set());
+    this.checkedIds.set(checked ? new Set(this.filteredRows().map((r) => r.personId)) : new Set());
   }
 
   protected onItemChecked(personId: string, checked: boolean): void {

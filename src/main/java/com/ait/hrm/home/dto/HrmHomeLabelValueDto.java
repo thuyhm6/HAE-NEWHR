@@ -8,4 +8,6 @@ public class HrmHomeLabelValueDto {
     private String code;
     private String label;
     private Double value;
+    /** Cấp phòng ban (DEPT_LEVEL 1, 2, 3) - chỉ có ở biểu đồ phòng ban. */
+    private Integer deptLevel;
 }

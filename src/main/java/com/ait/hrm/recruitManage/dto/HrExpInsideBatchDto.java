@@ -37,6 +37,9 @@ public class HrExpInsideBatchDto {
     private String mainBusiness;
     private String costCenter;
     private String remarks;
+    /** PAY_STEP_NO – bậc lương (SY_CODE 14016325), port importExperienceTempHAE dự án cũ. */
+    private String payStepNo;
+    private String payStepName;
     private String activity;
     private String lineId;
     private String personId;

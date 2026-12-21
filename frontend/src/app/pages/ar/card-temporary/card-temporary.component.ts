@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -15,9 +15,11 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
-import { EmployeeSearchResult, SstOtApplyService } from '../../ess/sst-ot-apply/sst-ot-apply.service';
 import { CardTemporaryRow, CardTemporaryService } from './card-temporary.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Thẻ chấm công tạm thời - port lại từ
@@ -27,12 +29,13 @@ import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-se
  * - Thêm: chọn nhân viên + mã thẻ + trạng thái; thẻ đang dùng của NV đó tự chuyển
  *   về "không sử dụng" (giống bản cũ).
  * - Sửa: chỉ đổi trạng thái sử dụng.
- * Tái sử dụng: tìm nhân viên qua SstOtApplyService#searchEmployees.
+ * Tái sử dụng: chọn nhân viên qua app-emp-search-input.
  */
 @Component({
   selector: 'app-card-temporary',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -56,7 +59,6 @@ export class CardTemporaryComponent implements OnInit {
   protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
 
   private readonly service = inject(CardTemporaryService);
-  private readonly empService = inject(SstOtApplyService);
   private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
@@ -68,6 +70,10 @@ export class CardTemporaryComponent implements OnInit {
   protected readonly listLoading = signal(false);
   protected readonly rows = signal<CardTemporaryRow[]>([]);
 
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+
   // ── Modal thêm / sửa ─────────────────────────────────────────────────
   protected readonly formVisible = signal(false);
   protected readonly formSaving = signal(false);
@@ -77,9 +83,8 @@ export class CardTemporaryComponent implements OnInit {
   protected readonly formCardNo = signal('');
   protected readonly formActivity = signal<string>('1');
 
-  protected readonly empSearchResults = signal<EmployeeSearchResult[]>([]);
-  protected readonly empSearching = signal(false);
-  private empSearchTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Nhãn "Mã NV - Họ tên" của nhân viên đang chọn. */
+  protected readonly formEmpLabel = signal('');
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
@@ -119,7 +124,7 @@ export class CardTemporaryComponent implements OnInit {
     this.formPersonId.set(null);
     this.formCardNo.set('');
     this.formActivity.set('1');
-    this.empSearchResults.set([]);
+    this.formEmpLabel.set('');
     this.formVisible.set(true);
   }
 
@@ -135,25 +140,9 @@ export class CardTemporaryComponent implements OnInit {
     this.formVisible.set(false);
   }
 
-  onEmpSearch(keyword: string): void {
-    if (this.empSearchTimer) {
-      clearTimeout(this.empSearchTimer);
-    }
-    const kw = keyword.trim();
-    if (!kw) {
-      this.empSearchResults.set([]);
-      return;
-    }
-    this.empSearchTimer = setTimeout(async () => {
-      this.empSearching.set(true);
-      try {
-        this.empSearchResults.set(await this.empService.searchEmployees(kw));
-      } catch {
-        this.empSearchResults.set([]);
-      } finally {
-        this.empSearching.set(false);
-      }
-    }, 300);
+  onEmpSelected(emp: EmpSearchRow | null): void {
+    this.formPersonId.set(emp?.personId ?? null);
+    this.formEmpLabel.set(emp ? `${emp.empId} - ${emp.localName}` : '');
   }
 
   async submitForm(): Promise<void> {

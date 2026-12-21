@@ -1,42 +1,36 @@
-import { Component, inject, input, model, signal } from '@angular/core';
+import { Component, inject, input, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
 
 import { I18nService } from '../../i18n/i18n.service';
 import {
   APPROV_TYPE_APPROVAL,
   APPROV_TYPE_NOTICE,
   ApproverChainItem,
-  ApproverChainService,
-  ApproverEmployee,
   newApproverKey,
 } from './approver-chain.service';
+import { EmpSearchRow } from '../emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../emp-search-input/emp-search-input.component';
 
 /**
  * Bảng dây chuyền người duyệt dùng chung cho các form xin phép ESS - port
  * bảng addApply*Affirm_list ở các JSP Hanwha_HAE (viewSSTApplyAttendance,
  * viewSSTOtApplyInfo(Tx), viewAbnormalApplyByAnyApprover): cột STT / Người
  * duyệt / Mã NV / Phòng ban / Chức trách / Loại duyệt / (+)(-). Dòng thêm tay
- * nhập mã NV rồi Enter: đúng 1 kết quả thì điền luôn, không có/nhiều kết quả
- * hoặc ô trống thì mở popup tìm nhân viên (thay viewAddAffirmList).
+ * chọn nhân viên bằng app-emp-search-input (thay viewAddAffirmList).
  */
 @Component({
   selector: 'app-approver-chain',
   standalone: true,
-  imports: [FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTableModule, NzTooltipModule],
+  imports: [FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, NzTableModule, EmpSearchInputComponent],
   templateUrl: './approver-chain.component.html',
   styleUrl: './approver-chain.component.scss',
 })
 export class ApproverChainComponent {
-  private readonly service = inject(ApproverChainService);
-  private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
   /** Danh sách người duyệt (two-way binding: [(approvers)]) */
@@ -46,12 +40,6 @@ export class ApproverChainComponent {
 
   protected readonly APPROV_TYPE_APPROVAL = APPROV_TYPE_APPROVAL;
   protected readonly APPROV_TYPE_NOTICE = APPROV_TYPE_NOTICE;
-
-  protected readonly pickerVisible = signal(false);
-  protected readonly pickerResults = signal<ApproverEmployee[]>([]);
-  protected readonly pickerSearching = signal(false);
-  private pickerKey: string | null = null;
-  private pickerTimer: ReturnType<typeof setTimeout> | undefined;
 
   private emptyRow(): ApproverChainItem {
     return {
@@ -91,66 +79,11 @@ export class ApproverChainComponent {
     this.patch(key, { approvType });
   }
 
-  onEmpChange(key: string, empId: string): void {
-    // Đổi mã -> xóa người duyệt cũ cho tới khi Enter tra cứu lại
-    this.patch(key, { empId, personId: '', localName: '', deptName: '', positionName: '' });
+  clear(key: string): void {
+    this.patch(key, { empId: '', personId: '', localName: '', deptName: '', positionName: '' });
   }
 
-  async onEmpEnter(key: string, event: Event): Promise<void> {
-    event.preventDefault();
-    const keyword = (event.target as HTMLInputElement).value.replace(/ /g, '');
-    if (!keyword) {
-      this.openPicker(key, []);
-      return;
-    }
-    try {
-      const results = await this.service.searchEmployees(keyword);
-      if (results.length === 1) {
-        this.select(key, results[0]);
-      } else {
-        this.openPicker(key, results);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
-  }
-
-  openPicker(key: string, results: ApproverEmployee[]): void {
-    this.pickerKey = key;
-    this.pickerResults.set(results);
-    this.pickerVisible.set(true);
-  }
-
-  closePicker(): void {
-    this.pickerVisible.set(false);
-    this.pickerKey = null;
-  }
-
-  onPickerSearch(keyword: string): void {
-    if (this.pickerTimer) clearTimeout(this.pickerTimer);
-    const kw = keyword.trim();
-    if (!kw) return;
-    this.pickerTimer = setTimeout(async () => {
-      this.pickerSearching.set(true);
-      try {
-        this.pickerResults.set(await this.service.searchEmployees(kw));
-      } catch {
-        this.pickerResults.set([]);
-      } finally {
-        this.pickerSearching.set(false);
-      }
-    }, 300);
-  }
-
-  onPickerSelected(personId: string | null): void {
-    const emp = this.pickerResults().find((e) => e.personId === personId);
-    const key = this.pickerKey;
-    if (!emp || !key) return;
-    this.closePicker();
-    this.select(key, emp);
-  }
-
-  private select(key: string, emp: ApproverEmployee): void {
+  select(key: string, emp: EmpSearchRow): void {
     this.patch(key, {
       personId: emp.personId ?? '',
       empId: emp.empId ?? '',

@@ -53,6 +53,26 @@ public class HrRecruitBatchDto {
     private String telephone;
     private String addressContent;
     private String regPlace;
+    // Port importRecruitTempHAE / addRecruitBatchInfo (dự án cũ): các trường HAE bổ sung
+    private String promotionDate;          // PROMOTION_DATE (yyyy/MM/dd)
+    private String testNot;                // TEST_NOT – hưởng full lương (Y/N)
+    private String payStepNo;              // PAY_STEP_NO – bậc lương (SY_CODE 14016325)
+    private String startDate;              // START_DATE – tháng nhập học (MM/yyyy)
+    private String institutionNameEng;     // INSTITUTION_NAME_ENG
+    private String subjectNameEng;         // SUBJECT_NAME_ENG
+    private String graduationAchievement;  // GRADUATION_ACHIEVEMENT – xếp loại TN (14014324)
+    private String averageScore;           // AVERAGE_SCORE
+    private String languageAbility;        // LANGUAGE_ABILITY – ngoại ngữ (14015514)
+    private String email;                  // EMAIL – email công ty
+    private String singId;                 // SING_ID – EagleM ID
+    private String workShift;              // WORK_SHIFT – ca làm việc (400216)
+    private String workAs;                 // WORK_AS – vị trí làm việc (14015313)
+    private String profileNumber;          // PROFILE_NUMBER – số hồ sơ
+    private String payStepName;
+    private String graduationAchievementName;
+    private String languageAbilityName;
+    private String workShiftName;
+    private String workAsName;
     private String activity;
     private String lineId;
     private String personId;

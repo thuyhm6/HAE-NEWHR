@@ -13,6 +13,8 @@ import { TabService } from '../../../shell/tab.service';
 import { PaImportExcelTempPaParamListService, PaParamDataTempRow } from './pa-import-excel-temp-pa-param-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Kết quả nhập Excel dữ liệu tiêu chuẩn (viewImportExcelTempPaParamList) -
  * xem ghi chú trong pa-import-excel-temp-pa-param-list.service.ts.
@@ -20,7 +22,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
 @Component({
   selector: 'app-pa-import-excel-temp-pa-param-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-import-excel-temp-pa-param-list.component.html',
   styleUrl: './pa-import-excel-temp-pa-param-list.component.scss',
 })
@@ -38,6 +40,10 @@ export class PaImportExcelTempPaParamListComponent implements OnInit {
   private paramNo = '';
 
   protected readonly rows = signal<PaParamDataTempRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly errorOnly = signal('');

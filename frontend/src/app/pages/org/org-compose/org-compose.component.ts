@@ -18,7 +18,6 @@ import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import { I18nService } from '../../../i18n/i18n.service';
 import { TabService } from '../../../shell/tab.service';
 import { AttendanceExForBatchService, SyCodeOption } from '../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
-import { EmpSearchService, EmployeeSearchResult } from '../../hrm/empinfo/shared/emp-search.service';
 import {
   CodeOption,
   ComposeEmp,
@@ -28,6 +27,10 @@ import {
   WriteResponse,
 } from '../org-change-process.service';
 import { OrgDeptTreePanelComponent } from '../org-dept-tree-panel/org-dept-tree-panel.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Mã cha "Loại tổ chức" (DEPT_TYPE) - ait:SelectSyCodeByCpnyID parentNo="14013950" bản cũ. */
 const DEPT_TYPE_PARENT = '14013950';
@@ -55,6 +58,8 @@ interface ComposeForm {
   /** true = Vacancy (không có trưởng phòng). */
   vacancy: boolean;
   managerPersonId: string | null;
+  /** "Mã NV - Họ tên" hiển thị trong ô chọn trưởng phòng. */
+  managerLabel: string;
   managerInfo: string;
   isPartTime: boolean;
   dateCreated: Date | null;
@@ -75,6 +80,7 @@ interface ComposeForm {
   selector: 'app-org-compose',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -88,6 +94,7 @@ interface ComposeForm {
     NzTreeModule,
     NzTreeSelectModule,
     OrgDeptTreePanelComponent,
+    EmpSearchInputComponent,
   ],
   templateUrl: './org-compose.component.html',
   styleUrl: './org-compose.component.scss',
@@ -95,7 +102,6 @@ interface ComposeForm {
 export class OrgComposeComponent implements OnInit {
   private readonly service = inject(OrgChangeProcessService);
   private readonly codeService = inject(AttendanceExForBatchService);
-  private readonly employeeService = inject(EmpSearchService);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   private readonly tabs = inject(TabService);
@@ -122,12 +128,13 @@ export class OrgComposeComponent implements OnInit {
   protected readonly saving = signal(false);
 
   protected readonly employees = signal<ComposeEmp[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredEmployees = computed(() => quickFilterRows(this.employees(), this.quickFilter()));
   protected readonly loadingEmployees = signal(false);
   protected readonly checkedEmp = signal<Set<string>>(new Set());
   protected moveTargetDeptNo: string | null = null;
-
-  protected readonly managerOptions = signal<EmployeeSearchResult[]>([]);
-  protected readonly managerSearching = signal(false);
 
   // ----- Popup sắp xếp -----
   protected readonly orderVisible = signal(false);
@@ -155,7 +162,7 @@ export class OrgComposeComponent implements OnInit {
   protected readonly modalTreeNodes = computed(() => this.buildCheckableTree(this.treeNodes()));
 
   protected readonly allEmpChecked = computed(
-    () => this.employees().length > 0 && this.employees().every((e) => this.checkedEmp().has(e.personId ?? '')),
+    () => this.filteredEmployees().length > 0 && this.filteredEmployees().every((e) => this.checkedEmp().has(e.personId ?? '')),
   );
 
   async ngOnInit(): Promise<void> {
@@ -245,16 +252,12 @@ export class OrgComposeComponent implements OnInit {
         orgLevel: d.orgLevel ?? '',
         vacancy,
         managerPersonId: vacancy ? null : (d.managerEmpId ?? null),
+        managerLabel: vacancy || !d.managerEmpId ? '' : `${d.empId ?? ''} - ${d.localName ?? ''}`,
         managerInfo: vacancy ? '' : `${d.empId ?? ''}/${d.empTypeName ?? ''}/${d.empOfficeName ?? ''}`,
         isPartTime: d.isPartTime === '1',
         dateCreated: this.parseDate(d.dateCreated),
         costCenter: d.costCenter ?? null,
       });
-      this.managerOptions.set(
-        vacancy || !d.managerEmpId
-          ? []
-          : [{ personId: d.managerEmpId, empId: d.empId ?? '', localName: d.localName ?? '' } as EmployeeSearchResult],
-      );
     } catch {
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
     } finally {
@@ -274,12 +277,12 @@ export class OrgComposeComponent implements OnInit {
       orgLevel: '',
       vacancy: false,
       managerPersonId: null,
+      managerLabel: '',
       managerInfo: '',
       isPartTime: false,
       dateCreated: new Date(),
       costCenter: null,
     });
-    this.managerOptions.set([]);
     this.employees.set([]);
     this.checkedEmp.set(new Set());
   }
@@ -292,31 +295,15 @@ export class OrgComposeComponent implements OnInit {
   protected setVacancy(f: ComposeForm): void {
     f.vacancy = true;
     f.managerPersonId = null;
+    f.managerLabel = '';
     f.managerInfo = '';
   }
 
-  protected async searchManager(keyword: string): Promise<void> {
-    const kw = keyword?.trim();
-    if (!kw || kw.length < 2) return;
-    this.managerSearching.set(true);
-    try {
-      this.managerOptions.set((await this.employeeService.searchEmployees(kw)) ?? []);
-    } catch {
-      this.managerOptions.set([]);
-    } finally {
-      this.managerSearching.set(false);
-    }
-  }
-
-  protected onManagerChange(f: ComposeForm, personId: string | null): void {
-    f.managerPersonId = personId;
+  protected onManagerChange(f: ComposeForm, emp: EmpSearchRow | null): void {
+    f.managerPersonId = emp?.personId ?? null;
+    f.managerLabel = emp ? `${emp.empId} - ${emp.localName}` : '';
     f.vacancy = false;
-    const e = this.managerOptions().find((o) => o.personId === personId);
-    f.managerInfo = e ? `${e.empId ?? ''}/${e.deptName ?? ''}/${e.positionName ?? e.position ?? ''}` : '';
-  }
-
-  protected managerLabel(e: EmployeeSearchResult): string {
-    return `${e.empId ?? ''} - ${e.localName ?? ''}`;
+    f.managerInfo = emp ? `${emp.empId}/${emp.deptName ?? ''}/${emp.positionName ?? ''}` : '';
   }
 
   /** Đúng validateModifyOrgInfoCallback / viewAddOrgInfo_saveOrgInfo bản cũ. */
@@ -437,7 +424,7 @@ export class OrgComposeComponent implements OnInit {
   }
 
   protected toggleAllEmp(checked: boolean): void {
-    this.checkedEmp.set(checked ? new Set(this.employees().map((e) => e.personId ?? '').filter((p) => !!p)) : new Set());
+    this.checkedEmp.set(checked ? new Set(this.filteredEmployees().map((e) => e.personId ?? '').filter((p) => !!p)) : new Set());
   }
 
   protected moveEmployees(): void {

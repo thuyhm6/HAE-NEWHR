@@ -9,7 +9,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
@@ -25,6 +24,9 @@ import {
   paPayDatesOf,
 } from '../shared/pa-salary-check.service';
 import { PrcItemDifComponent } from './prc-item-dif/prc-item-dif.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Thứ tự tab giống bản gốc: 1 biến động, 2 đối chiếu hạng mục chi trả, 3 tăng ca, 4 đối chiếu BH, 5 chi tiết BH, 6 thuế */
 type PrcTab = 'summary' | 'payItem' | 'overtime' | 'insItem' | 'insDetail' | 'tax';
@@ -57,6 +59,7 @@ interface PrcQuery {
   selector: 'app-pa-result-confirm',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NgApexchartsModule,
@@ -65,7 +68,7 @@ interface PrcQuery {
     NzSelectModule,
     NzTableModule,
     NzTabsModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     PrcItemDifComponent,
   ],
   templateUrl: './pa-result-confirm.component.html',
@@ -111,6 +114,12 @@ export class PaResultConfirmComponent implements OnInit {
   // Tab 5 / 6 - Chi tiết bảo hiểm / Thuế
   protected readonly insuranceRows = signal<PaSalaryCheckAmountRow[]>([]);
   protected readonly taxRows = signal<PaSalaryCheckAmountRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải (dùng chung cho tab tăng ca / bảo hiểm / thuế). */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredOvertimeRows = computed(() => quickFilterRows(this.overtimeRows(), this.quickFilter()));
+  protected readonly filteredInsuranceRows = computed(() => quickFilterRows(this.insuranceRows(), this.quickFilter()));
+  protected readonly filteredTaxRows = computed(() => quickFilterRows(this.taxRows(), this.quickFilter()));
 
   protected readonly fmt = paFormatNumber;
   protected readonly displayDate = paDisplayDate;

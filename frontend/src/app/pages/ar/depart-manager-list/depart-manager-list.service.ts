@@ -28,7 +28,6 @@ export interface DeptManageUnifyRequest {
   startDate: string;
   endDate: string;
   flag: 0 | 1;
-  sonFlag: boolean;
 }
 
 export interface DeptManageResponse {
@@ -46,8 +45,8 @@ const UNIFY_URL = '/ar/attendanceSettings/api/departmentManage/unify';
 export class DepartManagerListService {
   private readonly http = inject(HttpClient);
 
-  getList(lockDate: string, deptNo: string | null, sonFlag: boolean): Promise<DeptManageRow[]> {
-    const params: Record<string, string> = { lockDate, sonFlag: String(sonFlag) };
+  getList(lockDate: string, deptNo: string | null): Promise<DeptManageRow[]> {
+    const params: Record<string, string> = { lockDate };
     if (deptNo) params['deptNo'] = deptNo;
     return firstValueFrom(this.http.get<DeptManageRow[]>(LIST_URL, { params }));
   }

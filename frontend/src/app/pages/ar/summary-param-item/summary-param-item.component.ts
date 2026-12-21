@@ -20,6 +20,8 @@ import {
   SummaryParamItemRow,
   SummaryParamItemService,
 } from './summary-param-item.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Thông số hạng mục tổng hợp - port từ ar/attendanceSettings/viewSummaryParamItem.jsp,
@@ -32,6 +34,7 @@ import {
   selector: 'app-summary-param-item',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -59,6 +62,10 @@ export class SummaryParamItemComponent implements OnInit {
   protected readonly itemName = signal('');
   protected readonly loading = signal(false);
   protected readonly rows = signal<SummaryParamItemRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedNo = signal<string | null>(null);
   protected readonly moving = signal(false);
 
@@ -102,9 +109,10 @@ export class SummaryParamItemComponent implements OnInit {
 
   /** Đổi thứ tự với dòng liền trên/dưới (updateSummaryParamItemOrder bản cũ). */
   async move(index: number, step: -1 | 1): Promise<void> {
+    // index là vị trí trên bảng (có thể đang lọc nhanh) -> quy về vị trí thật để đổi đúng dòng liền kề.
     const list = this.rows();
-    const a = list[index];
-    const b = list[index + step];
+    const a = this.filteredRows()[index];
+    const b = list[list.indexOf(a) + step];
     if (!a || !b || this.moving()) return;
     this.moving.set(true);
     try {

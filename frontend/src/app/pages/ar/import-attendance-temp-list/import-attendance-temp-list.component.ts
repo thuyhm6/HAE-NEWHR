@@ -13,6 +13,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { ImportAttendanceTempListService, ImportAttendanceTempRow } from './import-attendance-temp-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Kết quả import Excel đơn nghỉ phép hàng loạt - port lại từ
  * ar/attendanceMintenance/viewImportAttendanceTempList.html (đã xoá). Trang
@@ -24,7 +26,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
 @Component({
   selector: 'app-import-attendance-temp-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzCardModule, NzFormModule, NzIconModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzCardModule, NzFormModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './import-attendance-temp-list.component.html',
   styleUrl: './import-attendance-temp-list.component.scss',
 })
@@ -41,6 +43,10 @@ export class ImportAttendanceTempListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly rows = signal<ImportAttendanceTempRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   protected readonly totalRows = computed(() => this.rows().length);
   protected readonly errorRows = computed(() => this.rows().filter((r) => (r.uploadErrorMsg ?? '').trim() !== '').length);

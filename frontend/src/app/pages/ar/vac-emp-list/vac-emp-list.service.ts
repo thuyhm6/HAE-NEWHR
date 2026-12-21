@@ -36,8 +36,6 @@ export interface VacEmpFilter {
   keyword?: string;
   /** Phòng ban chọn trên cây */
   deptNo?: string;
-  /** '1' = gồm phòng ban con */
-  sonFlag?: string;
   vacId?: string;
   empOffice?: string;
   postGradeNo?: string;

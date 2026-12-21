@@ -6,9 +6,7 @@ import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
@@ -18,13 +16,13 @@ import { TabService } from '../../../shell/tab.service';
 import {
   PersonalInfoEssService,
   PieDetail,
-  PieEmployeeSearchResult,
   PieMenuTab,
   PieMode,
 } from './personal-info-ess.service';
 import { InfoRecordModalComponent } from '../../hrm/empinfo/info-search/info-record-modal.component';
 import { InfoRecordKind } from '../../hrm/empinfo/info-search/info-record.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../shared/emp-search-input/emp-search-input.service';
 
 /** MENU_NO các tab của bản cũ (SY_MENU con của 2539) - dùng khi DB không trả menu. */
 const FALLBACK_TABS: { menuNo: string; key: string; fallback: string }[] = [
@@ -89,8 +87,6 @@ const EMPTY_DETAIL: PieDetail = {
     NzButtonModule,
     NzCheckboxModule,
     NzIconModule,
-    NzInputModule,
-    NzModalModule,
     NzSpinModule,
     NzTableModule,
     NzTabsModule,
@@ -115,10 +111,7 @@ export class PersonalInfoEssComponent implements OnInit {
   protected readonly detail = signal<PieDetail>(EMPTY_DETAIL);
   protected readonly selectedTab = signal(0);
 
-  /** Popup chọn nhân viên khi tìm ra nhiều kết quả. */
-  protected readonly searchVisible = signal(false);
-  protected readonly searchLoading = signal(false);
-  protected readonly searchResults = signal<PieEmployeeSearchResult[]>([]);
+  private readonly empInput = viewChild(EmpSearchInputComponent);
 
   private readonly recordModal = viewChild(InfoRecordModalComponent);
 
@@ -184,38 +177,17 @@ export class PersonalInfoEssComponent implements OnInit {
     void this.recordModal()?.openEdit(recordNo, kind);
   }
 
-  /** Enter / kính lúp: tìm nhân viên theo mã hoặc tên; 1 kết quả thì mở luôn, nhiều thì hiện popup chọn. */
+  /** Enter: ô trống thì xem hồ sơ của mình, có từ khóa thì tìm như bấm kính lúp. */
   protected async searchEmployee(): Promise<void> {
-    const kw = this.keyword().trim();
-    if (!kw) {
+    if (!this.keyword().trim()) {
       await this.loadDetail(null);
       return;
     }
-    this.searchLoading.set(true);
-    try {
-      const list = (await this.service.searchEmployees(kw)) ?? [];
-      if (list.length === 1 && list[0].personId) {
-        await this.loadDetail(list[0].personId);
-        return;
-      }
-      if (!list.length) {
-        this.message.warning(this.i18n.t('common.noData', 'Không có dữ liệu'));
-        return;
-      }
-      this.searchResults.set(list);
-      this.searchVisible.set(true);
-    } catch {
-      this.message.error(this.i18n.t('common.loadFail', 'Tải dữ liệu thất bại'));
-    } finally {
-      this.searchLoading.set(false);
-    }
+    await this.empInput()?.find();
   }
 
-  protected async pickEmployee(row: PieEmployeeSearchResult): Promise<void> {
-    this.searchVisible.set(false);
-    if (row.personId) {
-      await this.loadDetail(row.personId);
-    }
+  protected async pickEmployee(row: EmpSearchRow): Promise<void> {
+    await this.loadDetail(row.personId);
   }
 
   /** HRM - nút "Thẻ nhân sự": mở tab thẻ nhân sự của nhân viên đang xem (giống navTabNum bản cũ). */

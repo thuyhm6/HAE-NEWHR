@@ -32,16 +32,10 @@
         <result column="SIGNED_DATE" property="signedDate" jdbcType="VARCHAR"/>
     </resultMap>
 
-    <!-- Lọc phòng ban: các phòng ban đã chọn + toàn bộ phòng ban con (bản cũ: START WITH DEPTNO CONNECT BY). -->
+    <!-- Lọc phòng ban: đúng các phòng ban được tick (app-dept-tree-select đã gồm sẵn phòng ban con). -->
     <sql id="deptSubtreeFilter">
         <if test="deptNos != null and deptNos != ''">
-            AND ${deptColumn} IN (
-                SELECT D.DEPTNO
-                  FROM HR_DEPARTMENT D
-                 WHERE D.ACTIVITY = 1
-                 START WITH INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || D.DEPTNO || ',') &gt; 0
-               CONNECT BY PRIOR D.DEPTNO = D.PARENT_DEPT_NO
-            )
+            AND INSTR(',' || #{deptNos, jdbcType=VARCHAR} || ',', ',' || ${deptColumn} || ',') &gt; 0
         </if>
     </sql>
 

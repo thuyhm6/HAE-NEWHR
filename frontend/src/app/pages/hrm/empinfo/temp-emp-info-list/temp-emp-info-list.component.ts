@@ -12,7 +12,6 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
@@ -35,6 +34,7 @@ import {
   TempEmpInfoRow,
   TempEmpInfoSaveItem,
 } from './temp-emp-info-list.service';
+import { DeptTreeSelectComponent } from '../../../../shared/dept-tree-select/dept-tree-select.component';
 
 /** Form modal Thêm/Sửa (addTempEmpInfoList.jsp / updateTempEmpInfo.jsp bản cũ). */
 interface TeiForm {
@@ -89,7 +89,7 @@ const EMPTY_FORM: TeiForm = {
     NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './temp-emp-info-list.component.html',
   styleUrl: './temp-emp-info-list.component.scss',

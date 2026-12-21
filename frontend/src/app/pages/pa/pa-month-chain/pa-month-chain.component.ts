@@ -19,6 +19,8 @@ import {
   paFormatNumber,
   paPayDatesOf,
 } from '../shared/pa-salary-check.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** SELECT_TYPE bản gốc - cột số có thể bấm để xem danh sách NV */
 type PmchSelectType = 'PERSON_NUM_PRO' | 'PERSON_NUM' | 'COUNT_UP' | 'COUNT_LOW' | 'PERSON_UP' | 'PERSON_LOW';
@@ -32,7 +34,7 @@ type PmchSelectType = 'PERSON_NUM_PRO' | 'PERSON_NUM' | 'COUNT_UP' | 'COUNT_LOW'
 @Component({
   selector: 'app-pa-month-chain',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzModalModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-month-chain.component.html',
   styleUrl: './pa-month-chain.component.scss',
 })
@@ -53,9 +55,15 @@ export class PaMonthChainComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly rows = signal<PaMonthChainRow[]>([]);
 
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+
   protected readonly empVisible = signal(false);
   protected readonly empLoading = signal(false);
   protected readonly empRows = signal<PaSalaryCheckEmpRow[]>([]);
+  protected readonly empQuickFilter = signal('');
+  protected readonly filteredEmpRows = computed(() => quickFilterRows(this.empRows(), this.empQuickFilter()));
   protected readonly empTitle = signal('');
 
   protected readonly fmt = paFormatNumber;
@@ -110,6 +118,7 @@ export class PaMonthChainComponent implements OnInit {
     if (!this.lastQuery || !row.itemId) return;
     this.empTitle.set(row.itemName ?? '');
     this.empRows.set([]);
+    this.empQuickFilter.set('');
     this.empVisible.set(true);
     this.empLoading.set(true);
     try {

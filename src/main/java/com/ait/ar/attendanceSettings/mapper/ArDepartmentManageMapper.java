@@ -16,8 +16,7 @@ import com.ait.ar.attendanceSettings.dto.ArDepartmentManageUnifyRequest;
 public interface ArDepartmentManageMapper {
 
     List<ArDepartmentManageDto> selectList(@Param("lockDate") String lockDate,
-                                           @Param("deptNo") String deptNo,
-                                           @Param("sonFlag") boolean sonFlag);
+                                           @Param("deptNo") String deptNo);
 
     int updateFlags(@Param("item") ArDepartmentManageSaveItem item);
 

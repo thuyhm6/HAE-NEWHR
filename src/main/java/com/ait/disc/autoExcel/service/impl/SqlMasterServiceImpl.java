@@ -34,6 +34,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class SqlMasterServiceImpl implements SqlMasterService {
@@ -41,6 +43,10 @@ public class SqlMasterServiceImpl implements SqlMasterService {
     private static final DateTimeFormatter INPUT_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     /** Độ rộng cột cố định (đơn vị 1/256 ký tự) cho file xuất mặc định. */
     private static final int DEFAULT_COLUMN_WIDTH = 20 * 256;
+    /** Điều kiện phòng ban trong SQL_STMT: "cột = :DEPTNO" / "cột IN (:DEPT_NO)" / "cột = :seach_DEPTNO"... */
+    private static final Pattern DEPT_CONDITION = Pattern.compile(
+            "([A-Za-z_][\\w.]*)\\s*(?:=\\s*:(\\w*DEPT_?NO\\w*)|IN\\s*\\(\\s*:(\\w*DEPT_?NO\\w*)\\s*\\))",
+            Pattern.CASE_INSENSITIVE);
 
     @Autowired
     private ExcelTemplateEngine templateEngine;
@@ -200,7 +206,7 @@ public class SqlMasterServiceImpl implements SqlMasterService {
 
             int[] rowIdx = {0};
 
-            namedParameterJdbcTemplate.query(master.getSqlStmt(), paramSource, (ResultSet rs) -> {
+            namedParameterJdbcTemplate.query(expandMultiDept(master.getSqlStmt(), paramSource), paramSource, (ResultSet rs) -> {
                 ResultSetMetaData meta = rs.getMetaData();
                 int columns = meta.getColumnCount();
                 if (rowIdx[0] == 0) {
@@ -251,7 +257,7 @@ public class SqlMasterServiceImpl implements SqlMasterService {
     private byte[] exportByTemplate(SqlMaster master, MapSqlParameterSource paramSource, Map<String, String> paramValues) {
         String sqlSeq = master.getSqlSeq();
         try {
-            List<Map<String, Object>> rows = namedParameterJdbcTemplate.queryForList(master.getSqlStmt(), paramSource);
+            List<Map<String, Object>> rows = namedParameterJdbcTemplate.queryForList(expandMultiDept(master.getSqlStmt(), paramSource), paramSource);
             List<String> nameList = new ArrayList<>();
             if (!rows.isEmpty()) {
                 for (String key : rows.get(0).keySet()) {
@@ -280,6 +286,25 @@ public class SqlMasterServiceImpl implements SqlMasterService {
             log.error("Loi khi xuat Excel theo file mau, sqlSeq={}", sqlSeq, e);
             throw new RuntimeException("Loi he thong khi xuat Excel theo file mau.", e);
         }
+    }
+
+    /**
+     * Ô chọn bộ phận nay tick được nhiều nên tham số phòng ban có thể là chuỗi "a,b,c", trong khi SQL lưu ở
+     * SYS_SQL_MASTER viết cho 1 phòng ban (cột = :DEPTNO). Khi giá trị có nhiều phòng ban thì đổi điều kiện đó
+     * thành so khớp danh sách; giá trị 1 phòng ban giữ nguyên câu SQL.
+     */
+    static String expandMultiDept(String sql, MapSqlParameterSource params) {
+        Matcher m = DEPT_CONDITION.matcher(sql);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String name = m.group(2) != null ? m.group(2) : m.group(3);
+            Object value = params.hasValue(name) ? params.getValue(name) : null;
+            String replacement = value instanceof String && ((String) value).indexOf(',') >= 0
+                    ? "INSTR(',' || :" + name + " || ',', ',' || " + m.group(1) + " || ',') > 0"
+                    : m.group();
+            m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        return m.appendTail(sb).toString();
     }
 
     private Object convertParamValue(String raw, String type) {

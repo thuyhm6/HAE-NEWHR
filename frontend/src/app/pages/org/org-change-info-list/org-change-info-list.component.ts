@@ -7,10 +7,9 @@ import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalService } from 'ng-zorro-antd/modal';
+import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
@@ -18,6 +17,9 @@ import { TabService } from '../../../shell/tab.service';
 import { AttendanceExForBatchService, SyCodeOption } from '../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { DeptChangeRow, OrgChangeProcessService, RESUME_CONFIRMED, ResumeOption } from '../org-change-process.service';
 import { exportRowsToXlsx } from '../org-table-export.util';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Mã cha "Loại thay đổi" - đúng tag ait:SelectSyCodeByCpnyID parentNo="14013935" bản cũ. */
 const CHANGE_TYPE_PARENT = '14013935';
@@ -31,6 +33,8 @@ const CHANGE_TYPE_PARENT = '14013935';
   selector: 'app-org-change-info-list',
   standalone: true,
   imports: [
+    NzModalModule,
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -38,7 +42,7 @@ const CHANGE_TYPE_PARENT = '14013935';
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './org-change-info-list.component.html',
   styleUrl: './org-change-info-list.component.scss',
@@ -65,6 +69,10 @@ export class OrgChangeInfoListComponent implements OnInit {
   protected experienceType: string | null = null;
 
   protected readonly rows = signal<DeptChangeRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
 

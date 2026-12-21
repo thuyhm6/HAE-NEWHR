@@ -52,7 +52,15 @@ export const sortByDate = <T extends Row>(key: keyof T) => (a: T, b: T) =>
 export function quickFilterRows<T extends Row>(rows: T[], keyword: string): T[] {
   const kw = keyword.trim().toLowerCase();
   if (!kw) return rows;
-  return rows.filter((r) => Object.values(r).some((v) => v != null && typeof v !== 'object' && String(v).toLowerCase().includes(kw)));
+  return rows.filter((r) => matchKeyword(r, kw, 2));
+}
+
+/** So khớp từ khóa với giá trị, kể cả dữ liệu lồng (dòng dạng { raw: ... }) và ngày theo định dạng hiển thị. */
+function matchKeyword(v: unknown, kw: string, depth: number): boolean {
+  if (v == null || typeof v === 'boolean' || typeof v === 'function') return false;
+  if (v instanceof Date) return !isNaN(v.getTime()) && formatDate(v, 'dd/MM/yyyy HH:mm', 'en-US').includes(kw);
+  if (typeof v === 'object') return depth > 0 && Object.values(v).some((x) => matchKeyword(x, kw, depth - 1));
+  return String(v).toLowerCase().includes(kw);
 }
 
 export function toDdMmYyyy(value: Date | null | undefined): string | undefined {
@@ -102,6 +110,16 @@ export function buildDeptTreeNodes(flatList: FlatDeptNode[]): { key: string; tit
 /** Date -> 'yyyy/MM/dd' (định dạng WdatePicker bản cũ, các SQL cũ so sánh TO_CHAR(..., 'YYYY/MM/DD')). */
 export function toYyyyMmDdSlash(value: Date | null | undefined): string | undefined {
   return value ? formatDate(value, 'yyyy/MM/dd', 'en-US') : undefined;
+}
+
+/** Tải blob về máy dạng `<baseName>_yyyyMMddHHmmss.xlsx`. */
+export function downloadXlsx(blob: Blob, baseName: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${baseName}_${formatDate(new Date(), 'yyyyMMddHHmmss', 'en-US')}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /**

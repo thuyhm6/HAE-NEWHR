@@ -36,13 +36,14 @@
         <button nz-button nzSize="small" (click)="exportExcel()">
           <span nz-icon nzType="file-excel"></span>{{ i18n.t('pa.payObj.exportExcel', 'Xuất Excel') }}
         </button>
+        <app-quick-filter inputId="vppo-quick-filter" [(value)]="quickFilter" currentPageOnly />
       </div>
     </div>
   </div>
 
   <div class="vppo-table-card">
     <nz-table
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzFrontPagination]="false"
       [nzTotal]="recordsTotal()"
@@ -59,7 +60,7 @@
       <thead>
         <tr>
           <th nzWidth="36px" class="vppo-col-center">
-            <input type="checkbox" [checked]="rows().length > 0 && checkedKeys().size === rows().length" (change)="toggleAll($any($event.target).checked)" />
+            <input type="checkbox" [checked]="allChecked()" (change)="toggleAll($any($event.target).checked)" />
           </th>
           <th nzWidth="48px" class="vppo-col-center">{{ i18n.t('pa.payObj.no', 'No.') }}</th>
           <th>{{ i18n.t('pa.payObj.empName', 'Họ tên') }}</th>
@@ -73,7 +74,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let row of rows(); let idx = index" [class.vppo-dirty-row]="isDirty(row)">
+        <tr *ngFor="let row of filteredRows(); let idx = index" [class.vppo-dirty-row]="isDirty(row)">
           <td class="vppo-col-center">
             <input type="checkbox" [checked]="isChecked(rowKey(row))" (change)="toggleChecked(rowKey(row), $any($event.target).checked)" />
           </td>
@@ -115,16 +116,14 @@
     </div>
     <div class="vppo-form-row">
       <label class="vppo-form-label vppo-required">{{ i18n.t('pa.payObj.empId', 'Mã nhân viên') }}</label>
-      <nz-select
-        style="width: 100%"
-        [ngModel]="formEmpId()"
-        (ngModelChange)="onEmployeeSelect($event)"
-        nzShowSearch
-        [nzPlaceHolder]="i18n.t('pa.payObj.empSearch.placeholder', 'Nhập mã NV hoặc họ tên, bấm Enter để tìm...')"
-        (nzOnSearch)="onEmployeeSearch($event)"
-      >
-        <nz-option *ngFor="let emp of formEmployeeOptions()" [nzValue]="emp.empId" [nzLabel]="(emp.empId ?? '') + ' - ' + (emp.localName ?? '')"></nz-option>
-      </nz-select>
+      <app-emp-search-input
+        pickMode
+        authorizedOnly
+        inputId="vppo-f-employee"
+        [ngModel]="formEmpDisplay()"
+        (picked)="onEmployeeSelect($event)"
+        (cleared)="onEmployeeSelect(null)"
+      />
     </div>
     <div class="vppo-form-row">
       <label class="vppo-form-label">{{ i18n.t('pa.payObj.includeType', 'Phân biệt') }}</label>

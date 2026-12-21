@@ -12,7 +12,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
@@ -24,6 +23,7 @@ import {
   MonthDetailRow,
 } from './month-detail-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 /** Mã báo cáo theo bản gốc: 306 = Xuất Excel, 367 = Xuất Excel Days (SQL Master), 314 = Công tính lương */
 const EXCEL_REPORT_CODE = '306';
@@ -248,7 +248,7 @@ const NO_COLUMN_WIDTH = 50;
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './month-detail-list.component.html',
   styleUrl: './month-detail-list.component.scss',

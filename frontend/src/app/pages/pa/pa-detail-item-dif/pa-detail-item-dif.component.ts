@@ -19,6 +19,8 @@ import {
   paFormatNumber,
   paPayDatesOf,
 } from '../shared/pa-salary-check.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** Bản gốc loại 3 hạng mục lương OT khỏi danh sách chọn (so theo tên hiển thị) */
 const PDID_EXCLUDED_ITEM_KEYS = [
@@ -36,7 +38,7 @@ const PDID_EXCLUDED_ITEM_KEYS = [
 @Component({
   selector: 'app-pa-detail-item-dif',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './pa-detail-item-dif.component.html',
   styleUrl: './pa-detail-item-dif.component.scss',
 })
@@ -64,6 +66,10 @@ export class PaDetailItemDifComponent implements OnInit {
 
   protected readonly loading = signal(false);
   protected readonly rows = signal<PaSalaryCheckEmpRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   protected readonly fmt = paFormatNumber;
   protected readonly displayDate = paDisplayDate;

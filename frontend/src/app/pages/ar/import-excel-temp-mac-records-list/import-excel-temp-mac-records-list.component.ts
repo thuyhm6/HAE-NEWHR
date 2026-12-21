@@ -14,6 +14,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { ImportExcelTempMacRecordsListService, MacRecordTempRow } from './import-excel-temp-mac-records-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Xem/xác nhận kết quả import Excel dữ liệu quẹt thẻ - port lại từ
  * ar/attendanceMintenance/viewImportExcelTempMacRecordsList.html (đã xoá).
@@ -24,7 +26,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
 @Component({
   selector: 'app-import-excel-temp-mac-records-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzCardModule, NzFormModule, NzIconModule, NzModalModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzCardModule, NzFormModule, NzIconModule, NzModalModule, NzSelectModule, NzTableModule],
   templateUrl: './import-excel-temp-mac-records-list.component.html',
   styleUrl: './import-excel-temp-mac-records-list.component.scss',
 })
@@ -42,6 +44,10 @@ export class ImportExcelTempMacRecordsListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly confirming = signal(false);
   protected readonly rows = signal<MacRecordTempRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   protected readonly totalRows = computed(() => this.rows().length);
   protected readonly errorRows = computed(() => this.rows().filter((r) => (r.uploadErrorMsg ?? '').trim() !== '').length);

@@ -10,15 +10,15 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
 import { I18nService } from '../../../i18n/i18n.service';
 import { EmpPositionHistoryModalComponent } from '../../../shared/emp-position-history-modal/emp-position-history-modal.component';
-import { buildDeptTreeNodes, buildSqlMasterExportUrl, quickFilterRows } from '../../../shared/ess-list-utils';
+import { buildDeptTreeNodes, downloadXlsx, quickFilterRows } from '../../../shared/ess-list-utils';
 import { ManageEmpPositionInfoService, SyCodeOption } from '../manage-emp-position-info-list/manage-emp-position-info-list.service';
 import { DeptPersonalInfoFilter, DeptPersonalInfoManageListService, DeptPersonalInfoRow } from './dept-personal-info-manage-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 const EMP_TYPE_PARENT_CODE = '13864';
 const EMP_OFFICE_PARENT_CODE = '15118';
@@ -29,7 +29,7 @@ const NATIONALITY_PARENT_CODE = '870';
  * ess/viewDept/viewDeptPersonalInfoManageList.jsp (viewDeptPerCtroller#viewDeptPersonalInfoManageList):
  * lọc Phòng ban / Mã NV-Họ tên / Loại NV / Trạng thái / Quốc tịch, tự tra cứu khi mở trang,
  * mỗi nhân viên 1 thẻ (ảnh + thông tin), lọc nhanh, 50 thẻ/trang; bấm Họ tên mở popup quá trình điều động;
- * Excel qua SQL Master 141 (tiếng Hàn: 321) như bản cũ.
+ * Excel theo file mẫu 141 (tiếng Hàn: 321) kèm ảnh như bản cũ.
  */
 @Component({
   selector: 'app-dept-personal-info-manage-list',
@@ -45,7 +45,7 @@ const NATIONALITY_PARENT_CODE = '870';
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     EmpPositionHistoryModalComponent,
   ],
   templateUrl: './dept-personal-info-manage-list.component.html',
@@ -72,6 +72,7 @@ export class DeptPersonalInfoManageListComponent implements OnInit {
   protected readonly nationalityOptions = signal<SyCodeOption[]>([]);
 
   protected readonly loading = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly rows = signal<DeptPersonalInfoRow[]>([]);
   protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly historyPersonId = signal<string | null>(null);
@@ -120,17 +121,18 @@ export class DeptPersonalInfoManageListComponent implements OnInit {
     };
   }
 
-  /** Bản cũ: tiếng Hàn dùng SQL_SEQMEAN=321, còn lại 141. */
-  exportUrl(): string {
-    const f = this.buildFilter();
-    return buildSqlMasterExportUrl(this.i18n.lang().startsWith('ko') ? '321' : '141', {
-      defaultRoleGroupName: '',
-      DEPT_NO: f.deptNo,
-      KEY: f.keyword,
-      EMP_TYPE_CODE: f.empTypeCode,
-      EMP_OFFICE: f.empOffice,
-      NATIONALITY_CODE: f.nationalityCode,
-    });
+  /** Bản cũ: tiếng Hàn dùng file mẫu 321, còn lại 141. */
+  async exportExcel(): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const template = this.i18n.lang().startsWith('ko') ? '321' : '141';
+      downloadXlsx(await this.service.exportExcel(template, this.buildFilter()), 'DeptPersonalInfo');
+    } catch {
+      this.message.error(this.i18n.t('pa.insurance.title.exportFaild', 'Kết xuất thất bại!'));
+    } finally {
+      this.exporting.set(false);
+    }
   }
 
   photoUrl(path?: string): string | null {

@@ -1,25 +1,25 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
 import { I18nService } from '../../../../i18n/i18n.service';
 import { RecruitCodeService, SyCodeOption } from '../shared/recruit-code.service';
 import { formatDdMmYyyy, monthsAgo } from '../shared/recruit-date.util';
-import { EmpLookupRow, ExperienceListService, ExperienceRow } from './experience-list.service';
+import { ExperienceListService, ExperienceRow } from './experience-list.service';
 import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
+import { EmpSearchRow } from '../../../../shared/emp-search-input/emp-search-input.service';
+import { DeptTreeSelectComponent } from '../../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../../shared/ess-list-utils';
 
 /** Mã cha SY_CODE - giữ nguyên parentNo ở viewExperienceList.jsp cũ. */
 const TRANS_CODE_PARENT = '14013956';
@@ -45,18 +45,16 @@ const EMP_OFFICE_DEFAULT = '15119';
   selector: 'app-experience-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
-    NzCheckboxModule,
     NzDatePickerModule,
     NzIconModule,
-    NzInputModule,
-    NzModalModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './experience-list.component.html',
   styleUrl: './experience-list.component.scss',
@@ -72,10 +70,8 @@ export class ExperienceListComponent implements OnInit {
 
   // ── Nhân viên (ô Mã nhân viên/Họ tên) ──
   protected readonly keyword = signal('');
-  protected readonly selectedEmp = signal<EmpLookupRow | null>(null);
-  protected readonly lookupVisible = signal(false);
-  protected readonly lookupLoading = signal(false);
-  protected readonly lookupRows = signal<EmpLookupRow[]>([]);
+  protected readonly selectedEmp = signal<EmpSearchRow | null>(null);
+  private readonly empInput = viewChild(EmpSearchInputComponent);
 
   // ── Bộ lọc ──
   protected readonly startDate = signal<Date | null>(monthsAgo(3));
@@ -83,7 +79,6 @@ export class ExperienceListComponent implements OnInit {
   protected readonly transCodes = signal<string[]>([]);
   protected readonly transReasons = signal<string[]>([]);
   protected readonly deptNo = signal<string | null>(null);
-  protected readonly sonFlag = signal(false);
   protected readonly postFamilies = signal<string[]>([]);
   protected readonly empTypeCodes = signal<string[]>([]);
   protected readonly empOffices = signal<string[]>([EMP_OFFICE_DEFAULT]);
@@ -117,6 +112,10 @@ export class ExperienceListComponent implements OnInit {
   });
 
   protected readonly rows = signal<ExperienceRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
 
   async ngOnInit(): Promise<void> {
@@ -168,23 +167,6 @@ export class ExperienceListComponent implements OnInit {
 
   // ── Tra cứu nhân viên ──
 
-  async openLookup(): Promise<void> {
-    this.lookupVisible.set(true);
-    await this.runLookup();
-  }
-
-  async runLookup(): Promise<void> {
-    this.lookupLoading.set(true);
-    try {
-      this.lookupRows.set((await this.service.lookupEmployees(this.keyword().trim())) || []);
-    } catch {
-      this.lookupRows.set([]);
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    } finally {
-      this.lookupLoading.set(false);
-    }
-  }
-
   /** Sửa ô từ khoá sau khi đã chọn nhân viên thì bỏ chọn (lọc lại theo từ khoá như bản cũ). */
   onKeywordChange(value: string): void {
     this.keyword.set(value);
@@ -194,13 +176,12 @@ export class ExperienceListComponent implements OnInit {
 
   /** Enter trong ô từ khoá: giống bản cũ - mở popup tra cứu nhân viên. */
   async onKeywordEnter(): Promise<void> {
-    await this.openLookup();
+    await this.empInput()?.find();
   }
 
-  async pickEmployee(emp: EmpLookupRow): Promise<void> {
+  async pickEmployee(emp: EmpSearchRow): Promise<void> {
     this.selectedEmp.set(emp);
-    this.keyword.set(emp.empId ?? '');
-    this.lookupVisible.set(false);
+    this.keyword.set(emp.empId);
     await this.search();
   }
 
@@ -223,7 +204,6 @@ export class ExperienceListComponent implements OnInit {
         transCodes: this.transCodes(),
         transReasons: this.transReasons(),
         deptNo: this.deptNo(),
-        sonFlag: this.sonFlag() ? '1' : '',
         postFamilies: this.postFamilies(),
         empTypeCodes: this.empTypeCodes(),
         empOffices: this.empOffices(),

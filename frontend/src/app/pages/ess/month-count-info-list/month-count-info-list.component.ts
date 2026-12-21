@@ -26,7 +26,6 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -45,6 +44,9 @@ import {
   MonthCountType,
   SyCodeOption,
 } from './month-count-info-list.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /** SY_CODE cha của loại nhân viên (giống trang cũ: empInfoSer.getCodeList("13864")). */
 const EMP_TYPE_PARENT_CODE = '13864';
@@ -82,7 +84,8 @@ export const MONTH_COUNT_IMPORTS = [
   NzSpinModule,
   NzTableModule,
   NzTabsModule,
-  NzTreeSelectModule,
+  DeptTreeSelectComponent,
+  QuickFilterComponent,
 ];
 
 /**
@@ -127,6 +130,10 @@ export class MonthCountInfoListComponent implements OnInit {
   protected readonly monthRows = computed<MonthCountMonthRow[]>(() => this.summary()?.months ?? []);
   protected readonly deptRows = computed<MonthCountDeptRow[]>(() => this.summary()?.depts ?? []);
 
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredDeptRows = computed(() => quickFilterRows(this.deptRows(), this.quickFilter()));
+
   /** Nhân sự tại tháng gần nhất đã có số liệu (tháng hiện tại nếu là năm nay). */
   protected readonly latestHead = computed<{ month: number; count: number } | null>(() => {
     const rows = this.monthRows().filter((r) => r.headcount !== null && r.headcount !== undefined);
@@ -169,6 +176,8 @@ export class MonthCountInfoListComponent implements OnInit {
   protected readonly detailTitle = signal('');
   protected readonly detailType = signal<MonthCountType>('JOIN');
   protected readonly detailRows = signal<MonthCountEmpRow[]>([]);
+  protected readonly detailQuickFilter = signal('');
+  protected readonly filteredDetailRows = computed(() => quickFilterRows(this.detailRows(), this.detailQuickFilter()));
   private detailSeq = 0;
 
   async ngOnInit(): Promise<void> {
@@ -305,6 +314,7 @@ export class MonthCountInfoListComponent implements OnInit {
     this.detailType.set(type);
     this.detailTitle.set(this.buildDetailTitle(type, this.lastFilter.year, month, dept?.deptName));
     this.detailRows.set([]);
+    this.detailQuickFilter.set('');
     this.detailVisible.set(true);
     this.detailLoading.set(true);
     const seq = ++this.detailSeq;

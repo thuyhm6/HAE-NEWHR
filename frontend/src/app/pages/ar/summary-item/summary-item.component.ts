@@ -15,6 +15,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { SyLanguageNamesComponent } from '../../../shared/sy-language-names/sy-language-names.component';
 import { SyLanguageName, SyLanguageNamesService } from '../../../shared/sy-language-names/sy-language-names.service';
 import { SummaryItemRow, SummaryItemService } from './summary-item.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Hạng mục tổng hợp - port từ ar/attendanceSettings/viewSummaryItem.jsp, addSummaryItemView.jsp,
@@ -24,6 +26,7 @@ import { SummaryItemRow, SummaryItemService } from './summary-item.service';
   selector: 'app-summary-item',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -51,6 +54,10 @@ export class SummaryItemComponent implements OnInit {
   protected readonly itemName = signal('');
   protected readonly loading = signal(false);
   protected readonly rows = signal<SummaryItemRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedNo = signal<string | null>(null);
 
   protected readonly editVisible = signal(false);

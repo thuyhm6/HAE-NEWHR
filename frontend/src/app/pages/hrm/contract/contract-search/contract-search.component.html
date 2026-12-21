@@ -1,123 +1,96 @@
-<div class="csc-page">
-  <nz-card class="csc-search-card">
-    <form nz-form [nzLayout]="'vertical'">
-      <div nz-row [nzGutter]="12">
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</nz-form-label>
-            <nz-form-control>
-              <app-emp-search-input inputId="csc-keyword" name="cscKeyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" (keydown.enter)="search()" />
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="7">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.contract.seach_S_END_DATE', 'Ngày kết thúc') }}</nz-form-label>
-            <nz-form-control>
-              <div class="csc-range">
-                <nz-date-picker id="csc-end-from" name="cscEndFrom" nzFormat="dd/MM/yyyy" [ngModel]="endDateFrom()" (ngModelChange)="endDateFrom.set($event)"></nz-date-picker>
-                <span>-</span>
-                <nz-date-picker id="csc-end-to" name="cscEndTo" nzFormat="dd/MM/yyyy" [ngModel]="endDateTo()" (ngModelChange)="endDateTo.set($event)"></nz-date-picker>
-              </div>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="7">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.empinfo.Contract_start_date', 'Ngày bắt đầu') }}</nz-form-label>
-            <nz-form-control>
-              <div class="csc-range">
-                <nz-date-picker id="csc-start-from" name="cscStartFrom" nzFormat="dd/MM/yyyy" [ngModel]="startDateFrom()" (ngModelChange)="startDateFrom.set($event)"></nz-date-picker>
-                <span>-</span>
-                <nz-date-picker id="csc-start-to" name="cscStartTo" nzFormat="dd/MM/yyyy" [ngModel]="startDateTo()" (ngModelChange)="startDateTo.set($event)"></nz-date-picker>
-              </div>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.CONTRACT_TYPE', 'Loại hợp đồng') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="csc-contract-type" name="cscContractType" [ngModel]="contractType()" (ngModelChange)="contractType.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                @for (opt of contractTypeOptions(); track opt.codeNo) {
-                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
-                }
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="7">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</nz-form-label>
-            <nz-form-control>
-              <nz-tree-select
-                id="csc-dept"
-                name="cscDept"
-                [nzNodes]="deptTreeNodes()"
-                [ngModel]="selectedDeptCodes()"
-                (ngModelChange)="selectedDeptCodes.set($event)"
-                nzMultiple
-                nzCheckable
-                nzShowSearch
-                [nzMaxTagCount]="2"
-                [nzPlaceHolder]="i18n.t('common.select', 'Chọn')"
-                style="width: 100%"
-              ></nz-tree-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hr.viewExpiredContract.title.TOTALPERIOD', 'Số lần') }}</nz-form-label>
-            <nz-form-control>
-              <div class="csc-range">
-                <nz-select id="csc-eq-or-more" name="cscEqOrMore" class="csc-eq-select" [ngModel]="eqOrMore()" (ngModelChange)="eqOrMore.set($event)">
-                  <nz-option nzValue="0" [nzLabel]="i18n.t('hrm.contract.GREATER_EQUAL', 'Lớn hơn hoặc bằng')"></nz-option>
-                  <nz-option nzValue="1" [nzLabel]="i18n.t('hrm.contract.equal', 'Bằng')"></nz-option>
-                </nz-select>
-                <nz-select id="csc-con-count" name="cscConCount" class="csc-count-select" [ngModel]="conCount()" (ngModelChange)="conCount.set($event)">
-                  @for (c of countOptions; track c) {
-                    <nz-option [nzValue]="c" [nzLabel]="c"></nz-option>
-                  }
-                </nz-select>
-              </div>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="5">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('hrm.contract.Job_status', 'Trạng thái') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="csc-status" name="cscStatus" [ngModel]="statusCode()" (ngModelChange)="statusCode.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
-                @for (opt of statusOptions(); track opt.codeNo) {
-                  <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
-                }
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
-        </div>
-        <div nz-col [nzSpan]="4">
-          <nz-form-item>
-            <nz-form-label>{{ i18n.t('cti.title.currentContract', 'Hợp đồng hiện tại') }}</nz-form-label>
-            <nz-form-control>
-              <nz-select id="csc-show-all" name="cscShowAll" [ngModel]="showAllFlag()" (ngModelChange)="showAllFlag.set($event)">
-                <nz-option nzValue="N" nzLabel="N"></nz-option>
-                <nz-option nzValue="Y" nzLabel="Y"></nz-option>
-              </nz-select>
-            </nz-form-control>
-          </nz-form-item>
+<div class="csc-page app-page">
+  <nz-card class="csc-search-card app-search-card" nzSize="small">
+    <form class="app-filter" (ngSubmit)="search()">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="csc-keyword">{{ i18n.t('hr.viewContractByInsert.title.EMPIDANDLOCALNAME', 'Mã nhân viên/Họ tên') }}</label>
+        <app-emp-search-input inputId="csc-keyword" name="cscKeyword" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="csc-dept">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
+        <app-dept-tree-select
+          id="csc-dept"
+          name="cscDept"
+          [nodes]="deptTreeNodes()"
+          [ngModel]="selectedDeptCodes()"
+          (ngModelChange)="selectedDeptCodes.set($event)"
+          [placeholder]="i18n.t('common.select', 'Chọn')"
+        ></app-dept-tree-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="csc-end-from">{{ i18n.t('hrm.contract.seach_S_END_DATE', 'Ngày kết thúc') }}</label>
+        <div class="app-range">
+          <nz-date-picker id="csc-end-from" name="cscEndFrom" nzFormat="dd/MM/yyyy" [ngModel]="endDateFrom()" (ngModelChange)="endDateFrom.set($event)"></nz-date-picker>
+          <span class="app-range-sep">-</span>
+          <nz-date-picker id="csc-end-to" name="cscEndTo" nzFormat="dd/MM/yyyy" [ngModel]="endDateTo()" (ngModelChange)="endDateTo.set($event)"></nz-date-picker>
         </div>
       </div>
-      <div class="csc-toolbar-actions">
-        <button id="csc-search-btn" nz-button nzType="primary" (click)="search()" [nzLoading]="loading()">
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="csc-start-from">{{ i18n.t('hrm.empinfo.Contract_start_date', 'Ngày bắt đầu') }}</label>
+        <div class="app-range">
+          <nz-date-picker id="csc-start-from" name="cscStartFrom" nzFormat="dd/MM/yyyy" [ngModel]="startDateFrom()" (ngModelChange)="startDateFrom.set($event)"></nz-date-picker>
+          <span class="app-range-sep">-</span>
+          <nz-date-picker id="csc-start-to" name="cscStartTo" nzFormat="dd/MM/yyyy" [ngModel]="startDateTo()" (ngModelChange)="startDateTo.set($event)"></nz-date-picker>
+        </div>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="csc-contract-type">{{ i18n.t('hr.viewPersonalInfo.title.CONTRACT_TYPE', 'Loại hợp đồng') }}</label>
+        <nz-select id="csc-contract-type" name="cscContractType" [ngModel]="contractType()" (ngModelChange)="contractType.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
+          @for (opt of contractTypeOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="csc-eq-or-more">{{ i18n.t('hr.viewExpiredContract.title.TOTALPERIOD', 'Số lần') }}</label>
+        <div class="app-inline">
+          <nz-select id="csc-eq-or-more" name="cscEqOrMore" class="app-w-md" [ngModel]="eqOrMore()" (ngModelChange)="eqOrMore.set($event)">
+            <nz-option nzValue="0" [nzLabel]="i18n.t('hrm.contract.GREATER_EQUAL', 'Lớn hơn hoặc bằng')"></nz-option>
+            <nz-option nzValue="1" [nzLabel]="i18n.t('hrm.contract.equal', 'Bằng')"></nz-option>
+          </nz-select>
+          <nz-select id="csc-con-count" name="cscConCount" class="csc-count-select" [ngModel]="conCount()" (ngModelChange)="conCount.set($event)">
+            @for (c of countOptions; track c) {
+              <nz-option [nzValue]="c" [nzLabel]="c"></nz-option>
+            }
+          </nz-select>
+        </div>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="csc-status">{{ i18n.t('hrm.contract.Job_status', 'Trạng thái') }}</label>
+        <nz-select id="csc-status" name="cscStatus" [ngModel]="statusCode()" (ngModelChange)="statusCode.set($event)" nzAllowClear [nzPlaceHolder]="i18n.t('attSearch.all', '-- Tất cả --')">
+          @for (opt of statusOptions(); track opt.codeNo) {
+            <nz-option [nzValue]="opt.codeNo" [nzLabel]="opt.codeName || opt.nameVi || opt.codeNo"></nz-option>
+          }
+        </nz-select>
+      </div>
+      <div class="app-filter-item">
+        <label class="app-filter-label" for="csc-show-all">{{ i18n.t('cti.title.currentContract', 'Hợp đồng hiện tại') }}</label>
+        <nz-select id="csc-show-all" name="cscShowAll" class="app-w-xs" [ngModel]="showAllFlag()" (ngModelChange)="showAllFlag.set($event)">
+          <nz-option nzValue="N" nzLabel="N"></nz-option>
+          <nz-option nzValue="Y" nzLabel="Y"></nz-option>
+        </nz-select>
+      </div>
+
+      <div class="app-filter-actions app-filter-bar">
+        <button id="csc-search-btn" nz-button nzType="primary" type="submit" [nzLoading]="loading()">
           <span nz-icon nzType="search"></span>
           {{ i18n.t('public.title.search', 'Tra cứu') }}
         </button>
-        <button id="csc-clear-btn" nz-button (click)="clearSearch()">
+        <button id="csc-clear-btn" nz-button type="button" (click)="clearSearch()">
           <span nz-icon nzType="close"></span>
           {{ i18n.t('common.clearFilter', 'Xóa lọc') }}
         </button>
-        <button id="csc-export-btn" nz-button (click)="exportExcel()">
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}</span>
+        <span class="app-toolbar-spacer"></span>
+        <input
+          id="csc-quick-filter"
+          nz-input
+          class="app-quick-filter"
+          [placeholder]="i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh')"
+          [ngModel]="quickFilter()"
+          (ngModelChange)="quickFilter.set($event)"
+          [ngModelOptions]="{ standalone: true }"
+        />
+        <button id="csc-export-btn" nz-button type="button" (click)="exportExcel()">
           <span nz-icon nzType="file-excel"></span>
           {{ i18n.t('hrm.contract.Extract_data', 'Xuất Excel') }}
         </button>
@@ -125,11 +98,8 @@
     </form>
   </nz-card>
 
-  <nz-card class="csc-table-card">
-    <div class="csc-quick-filter">
-      <span>{{ i18n.t('hrm.alert.contractInfo.Rapid_screening', 'Lọc nhanh') }}</span>
-      <input id="csc-quick-filter" nz-input nzSize="small" [ngModel]="quickFilter()" (ngModelChange)="quickFilter.set($event)" />
-    </div>
+  <nz-card class="csc-table-card app-table-card" nzSize="small">
+    <!-- Mọi cột đều khai báo nzWidth (table-layout: fixed) để header và nội dung thẳng cột. -->
     <nz-table
       #cscTable
       id="csc-table"
@@ -138,60 +108,58 @@
       [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
       [nzPageSizeOptions]="pageSizeOptions"
-      [nzShowTotal]="cscTotalTpl"
-      [nzScroll]="{ x: 'max-content', y: '100%' }"
+      [nzScroll]="{ x: '2480px', y: '100%' }"
       nzBordered
       nzSize="small"
     >
       <thead>
         <tr>
-          <th nzLeft nzWidth="50px" class="csc-col-center">{{ i18n.t('hrm.contract.NO', 'STT') }}</th>
-          <th nzLeft class="csc-col-center">{{ i18n.t('hr.viewPersonalInfo.title.TOTAL_PERIOD', 'Số lần') }}</th>
-          <th nzLeft class="csc-col-center">{{ i18n.t('display.emp.ben.serviceno', 'Mã nhân viên') }}</th>
-          <th nzLeft class="csc-col-center">{{ i18n.t('inct.salesman.Name', 'Họ tên') }}</th>
-          <th>{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
-          <th>{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
-          <th>{{ i18n.t('ess.infoApply.title.dutyName', 'Chức danh') }}</th>
-          <th class="csc-col-center">{{ i18n.t('hrm.empinfo.DATE_STARTED', 'Ngày vào làm') }}</th>
-          <th>{{ i18n.t('hrm.contract.CONTRACT_TYPE', 'Loại hợp đồng') }}</th>
-          <th class="csc-col-center">{{ i18n.t('hrm.empinfo.Contract_start_date', 'Ngày bắt đầu') }}</th>
-          <th class="csc-col-center">{{ i18n.t('hrm.empinfo.Contract_end_date', 'Ngày kết thúc') }}</th>
-          <th class="csc-col-center">{{ i18n.t('ess.empInfo.age', 'Thời hạn') }}</th>
-          <th>{{ i18n.t('ess.infoApply.title.workContent', 'Nội dung công việc') }}</th>
-          <th>{{ i18n.t('hrm.contractInfo.CONTRACT_ID', 'Mã hợp đồng') }}</th>
-          <th class="csc-col-center">{{ i18n.t('edu.trainAgreement.XIEYIQIANDINGRIQI.a', 'Ngày ký') }}</th>
-          <th class="csc-col-right">{{ i18n.t('sys.mainHub.GONGZI.b', 'Lương') }}</th>
-          <th class="csc-col-center">{{ i18n.t('hrm.empinfo.REMARK', 'Ghi chú') }}</th>
-          <th>{{ i18n.t('hrm.contractInfo.QIANDING_REN.Z', 'Người ký') }}</th>
-          <th class="csc-col-center">{{ i18n.t('hrm.contractInfo.QIANDING_DATE.Z', 'Thời gian') }}</th>
+          <th nzWidth="50px" nzLeft class="app-center">{{ i18n.t('hrm.contract.NO', 'STT') }}</th>
+          <th nzWidth="70px" nzLeft class="app-center">{{ i18n.t('hr.viewPersonalInfo.title.TOTAL_PERIOD', 'Số lần') }}</th>
+          <th nzWidth="100px" nzLeft class="app-center">{{ i18n.t('display.emp.ben.serviceno', 'Mã nhân viên') }}</th>
+          <th nzWidth="160px" nzLeft class="app-center">{{ i18n.t('inct.salesman.Name', 'Họ tên') }}</th>
+          <th nzWidth="200px">{{ i18n.t('public.title.deptName', 'Phòng ban') }}</th>
+          <th nzWidth="120px">{{ i18n.t('hrm.contract.Rank', 'Chức vụ') }}</th>
+          <th nzWidth="140px">{{ i18n.t('ess.infoApply.title.dutyName', 'Chức danh') }}</th>
+          <th nzWidth="110px" class="app-center">{{ i18n.t('hrm.empinfo.DATE_STARTED', 'Ngày vào làm') }}</th>
+          <th nzWidth="180px">{{ i18n.t('hrm.contract.CONTRACT_TYPE', 'Loại hợp đồng') }}</th>
+          <th nzWidth="110px" class="app-center">{{ i18n.t('hrm.empinfo.Contract_start_date', 'Ngày bắt đầu') }}</th>
+          <th nzWidth="110px" class="app-center">{{ i18n.t('hrm.empinfo.Contract_end_date', 'Ngày kết thúc') }}</th>
+          <th nzWidth="120px" class="app-center">{{ i18n.t('ess.empInfo.age', 'Thời hạn') }}</th>
+          <th nzWidth="200px">{{ i18n.t('ess.infoApply.title.workContent', 'Nội dung công việc') }}</th>
+          <th nzWidth="140px">{{ i18n.t('hrm.contractInfo.CONTRACT_ID', 'Mã hợp đồng') }}</th>
+          <th nzWidth="110px" class="app-center">{{ i18n.t('edu.trainAgreement.XIEYIQIANDINGRIQI.a', 'Ngày ký') }}</th>
+          <th nzWidth="120px" class="app-right">{{ i18n.t('sys.mainHub.GONGZI.b', 'Lương') }}</th>
+          <th nzWidth="160px" class="app-center">{{ i18n.t('hrm.empinfo.REMARK', 'Ghi chú') }}</th>
+          <th nzWidth="140px">{{ i18n.t('hrm.contractInfo.QIANDING_REN.Z', 'Người ký') }}</th>
+          <th nzWidth="140px" class="app-center">{{ i18n.t('hrm.contractInfo.QIANDING_DATE.Z', 'Thời gian') }}</th>
         </tr>
       </thead>
       <tbody>
         @for (r of cscTable.data; track r.contractNo; let idx = $index) {
           <tr>
-            <td nzLeft class="csc-col-center">{{ (cscTable.nzPageIndex - 1) * cscTable.nzPageSize + idx + 1 }}</td>
-            <td nzLeft class="csc-col-center">{{ r.totalPeriod }}</td>
-            <td nzLeft class="csc-col-center">{{ r.empId }}</td>
-            <td nzLeft class="csc-col-center">{{ r.localName }}</td>
+            <td nzLeft class="app-center">{{ (cscTable.nzPageIndex - 1) * cscTable.nzPageSize + idx + 1 }}</td>
+            <td nzLeft class="app-center">{{ r.totalPeriod }}</td>
+            <td nzLeft class="app-center">{{ r.empId }}</td>
+            <td nzLeft class="app-center">{{ r.localName }}</td>
             <td>{{ r.deptName }}</td>
             <td>{{ r.postGrade }}</td>
             <td>{{ r.positionNoName }}</td>
-            <td class="csc-col-center">{{ r.dateStarted }}</td>
+            <td class="app-center">{{ r.dateStarted }}</td>
             <td>{{ r.contractTypeCodeName }}</td>
-            <td class="csc-col-center">{{ r.startContractDate }}</td>
-            <td class="csc-col-center">{{ r.endContractDate }}</td>
-            <td class="csc-col-center">{{ r.contractLen }}</td>
+            <td class="app-center">{{ r.startContractDate }}</td>
+            <td class="app-center">{{ r.endContractDate }}</td>
+            <td class="app-center">{{ r.contractLen }}</td>
             <td>{{ r.workContent }}</td>
             <td>{{ r.contractId }}</td>
-            <td class="csc-col-center">{{ r.signDate }}</td>
-            <td class="csc-col-right">{{ r.salary }}</td>
-            <td class="csc-col-center" [title]="r.remark || ''">{{ shortRemark(r.remark) }}</td>
+            <td class="app-center">{{ r.signDate }}</td>
+            <td class="app-right">{{ r.salary }}</td>
+            <td class="app-center" [title]="r.remark || ''">{{ shortRemark(r.remark) }}</td>
             <td>{{ r.signerName }}</td>
-            <td class="csc-col-center">{{ r.signedDate }}</td>
+            <td class="app-center">{{ r.signedDate }}</td>
           </tr>
         }
       </tbody>
     </nz-table>
-    <ng-template #cscTotalTpl let-total>{{ i18n.t('common.total', 'Tổng') }}: {{ total }}</ng-template>
   </nz-card>
 </div>

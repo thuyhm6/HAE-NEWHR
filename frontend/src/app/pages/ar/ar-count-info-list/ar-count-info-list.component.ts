@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -12,7 +12,6 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { I18nService } from '../../../i18n/i18n.service';
@@ -29,6 +28,9 @@ import { ArCountInfoListOtFilter, ArCountInfoListOtRow, ArCountInfoListService }
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const EMP_TYPE_PARENT_CODE = '13864';
 
 /** 1 tháng trong tab "Tăng ca" - key khớp hậu tố field otM{n}... của ArCountInfoListOtRow. */
@@ -68,6 +70,7 @@ const OT_SUB_COLUMNS: OtSubColumn[] = [
   selector: 'app-ar-count-info-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     EmpSearchInputComponent,
     CommonModule,
     FormsModule,
@@ -80,7 +83,7 @@ const OT_SUB_COLUMNS: OtSubColumn[] = [
     NzSelectModule,
     NzTableModule,
     NzTabsModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './ar-count-info-list.component.html',
   styleUrl: './ar-count-info-list.component.scss',
@@ -111,8 +114,13 @@ export class ArCountInfoListComponent implements OnInit {
   protected readonly leaveItems = signal<ArPersonalListItem[]>([]);
   protected readonly leaveRows = signal<ArPersonalListSummaryRow[]>([]);
 
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredLeaveRows = computed(() => quickFilterRows(this.leaveRows(), this.quickFilter()));
+
   protected readonly otLoading = signal(false);
   protected readonly otRows = signal<ArCountInfoListOtRow[]>([]);
+  protected readonly filteredOtRows = computed(() => quickFilterRows(this.otRows(), this.quickFilter()));
 
   protected readonly otMonths = OT_MONTHS;
   protected readonly otSubColumns = OT_SUB_COLUMNS;

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -21,6 +21,8 @@ import { AffirmContext, AffirmExecuteItem, ApplyDetailModalService } from '../..
 import { ApprovalEmailListService, ApprovalEmailRow } from './approval-email-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const STATUS_COLOR: Record<string, string> = {
   '14014309': 'success',
   '14014310': 'error',
@@ -41,6 +43,7 @@ const STATUS_COLOR: Record<string, string> = {
   selector: 'app-approval-email-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     ApplyDetailModalComponent,
@@ -81,6 +84,10 @@ export class ApprovalEmailListComponent implements OnInit {
   protected readonly syncing = signal(false);
   protected readonly allRows = signal<ApprovalEmailRow[]>([]);
   protected readonly filteredRows = signal<ApprovalEmailRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly quickFilteredRows = computed(() => quickFilterRows(this.filteredRows(), this.quickFilter()));
   protected readonly checkedApplyNos = signal<Set<string>>(new Set());
   protected readonly checkAll = signal(false);
 
@@ -157,7 +164,7 @@ export class ApprovalEmailListComponent implements OnInit {
       return;
     }
     const set = new Set<string>();
-    this.filteredRows().forEach((row) => row.applyNo && set.add(row.applyNo));
+    this.quickFilteredRows().forEach((row) => row.applyNo && set.add(row.applyNo));
     this.checkedApplyNos.set(set);
   }
 

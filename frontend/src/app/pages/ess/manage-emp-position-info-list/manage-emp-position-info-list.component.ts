@@ -11,7 +11,6 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { AuthService } from '../../../auth/auth.service';
 import { TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -19,7 +18,7 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { EmpPositionHistoryModalComponent } from '../../../shared/emp-position-history-modal/emp-position-history-modal.component';
 import {
   buildDeptTreeNodes,
-  buildSqlMasterExportUrl,
+  downloadXlsx,
   quickFilterRows,
   sortByDate,
   sortByText,
@@ -32,21 +31,22 @@ import {
   SyCodeOption,
 } from './manage-emp-position-info-list.service';
 import { EmpSearchInputComponent } from '../../../shared/emp-search-input/emp-search-input.component';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 const EMP_TYPE_PARENT_CODE = '13864';
 const EMP_OFFICE_PARENT_CODE = '15118';
 const NATIONALITY_PARENT_CODE = '870';
 
-/** Các nút Excel bản cũ (SQL Master) - nút phụ chỉ hiện cho một số tài khoản giống điều kiện LoginUser.adminID của JSP. */
+/** Các nút Excel bản cũ (template = file mẫu templates/report/<template>.xlsx) - nút phụ chỉ hiện cho một số tài khoản giống điều kiện LoginUser.adminID của JSP. */
 interface ExportButton {
-  sqlSeq: string;
+  template: string;
   suffix: string;
   adminIds?: string[];
 }
 const EXPORT_BUTTONS: ExportButton[] = [
-  { sqlSeq: '143', suffix: '' },
-  { sqlSeq: '357', suffix: ' - Promotion Standard', adminIds: ['35450796', '11111112', '35452578', '35452465', '35452073'] },
-  { sqlSeq: '362', suffix: ' - Education', adminIds: ['35453590', '11111112'] },
+  { template: '143', suffix: '' },
+  { template: '357', suffix: ' - Promotion Standard', adminIds: ['35450796', '11111112', '35452578', '35452465', '35452073'] },
+  { template: '362', suffix: ' - Education', adminIds: ['35453590', '11111112'] },
 ];
 
 /**
@@ -55,7 +55,7 @@ const EXPORT_BUTTONS: ExportButton[] = [
  * - Lọc: Phòng ban (gồm cấp dưới), Mã NV/Họ tên, Loại NV, Trạng thái, Ngày (từ~đến), Quốc tịch, Tại thời điểm.
  * - Tự tra cứu khi mở trang; bảng 24 cột, cố định 3 cột trái, lọc nhanh, sắp xếp, 50 dòng/trang.
  * - Bấm Họ tên mở popup quá trình điều động (ManageEmpPositionSinglList).
- * - Xuất Excel qua SQL Master 143 (+357/362 cho tài khoản được chỉ định) như bản cũ.
+ * - Xuất Excel theo file mẫu 143 (+357/362 cho tài khoản được chỉ định), dữ liệu lấy từ select danh sách như bản cũ.
  */
 @Component({
   selector: 'app-manage-emp-position-info-list',
@@ -72,7 +72,7 @@ const EXPORT_BUTTONS: ExportButton[] = [
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
     EmpPositionHistoryModalComponent,
   ],
   templateUrl: './manage-emp-position-info-list.component.html',
@@ -102,6 +102,8 @@ export class ManageEmpPositionInfoListComponent implements OnInit {
   protected readonly nationalityOptions = signal<SyCodeOption[]>([]);
 
   protected readonly loading = signal(false);
+  /** File mẫu đang xuất (null = không xuất). */
+  protected readonly exporting = signal<string | null>(null);
   protected readonly rows = signal<ManageEmpPositionInfoDto[]>([]);
   protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
@@ -169,22 +171,18 @@ export class ManageEmpPositionInfoListComponent implements OnInit {
     };
   }
 
-  /** Bản cũ submit form sang /disc/autoExcel/exportLOtImportExcel?SQL_SEQMEAN=... (tham số = tên field bỏ "seach_"). */
-  exportUrl(sqlSeq: string): string {
-    const f = this.buildFilter();
-    return buildSqlMasterExportUrl(sqlSeq, {
-      CODE_NO: '',
-      defaultRoleGroupName: '',
-      DEPT_NO: f.deptNo,
-      KEY: f.keyword,
-      EMP_TYPE_CODE: f.empTypeCode,
-      EMP_OFFICE: f.empOffice,
-      DATE_FROM_STARTED: f.dateFromStarted,
-      DATE_TO_STARTED: f.dateToStarted,
-      NATIONALITY_CODE: f.nationalityCode,
-      AT_THE_DATE: f.atTheDate,
-      COMPANY_NAME: '',
-    });
+  /** Tải file Excel theo điều kiện lọc hiện tại; lỗi thì báo message thay vì mở trang lỗi của trình duyệt. */
+  async exportExcel(btn: ExportButton): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(btn.template);
+    try {
+      const blob = await this.service.exportExcel(btn.template, this.buildFilter());
+      downloadXlsx(blob, `ManageEmpPositionInfoList${btn.suffix.replace(/[\s-]+/g, '_')}`);
+    } catch {
+      this.message.error(this.i18n.t('pa.insurance.title.exportFaild', 'Kết xuất thất bại!'));
+    } finally {
+      this.exporting.set(null);
+    }
   }
 
   codeLabel(opt: SyCodeOption): string {

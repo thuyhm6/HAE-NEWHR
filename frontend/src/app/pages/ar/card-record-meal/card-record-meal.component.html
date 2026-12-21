@@ -26,17 +26,15 @@
           <nz-form-item>
             <nz-form-label>{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</nz-form-label>
             <nz-form-control>
-              <nz-tree-select
+              <app-dept-tree-select
                 id="acrm-dept"
+                csv
                 name="acrmDept"
-                [nzNodes]="deptTreeNodes()"
+                [nodes]="deptTreeNodes()"
                 [ngModel]="deptNo()"
                 (ngModelChange)="deptNo.set($event)"
-                nzShowSearch
-                nzAllowClear
-                [nzDropdownStyle]="{ 'max-height': '360px' }"
-                [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')"
-              ></nz-tree-select>
+                [placeholder]="i18n.t('org.title.ALL', 'Tất cả')"
+              ></app-dept-tree-select>
             </nz-form-control>
           </nz-form-item>
         </div>
@@ -54,13 +52,14 @@
       <button id="acrm-export-btn" nz-button (click)="exportExcel()" [nzLoading]="exporting()">
         <span nz-icon nzType="file-excel"></span>{{ i18n.t('org.title.exportLOtImportExcel', 'Xuất Excel') }}
       </button>
+      <app-quick-filter inputId="acrm-quick-filter" [(value)]="quickFilter" currentPageOnly />
     </div>
   </nz-card>
 
   <nz-card class="acrm-table-card">
     <nz-table
       id="acrm-data-table"
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzFrontPagination]="false"
       [nzTotal]="total()"
@@ -90,7 +89,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track $index; let idx = $index) {
+        @for (row of filteredRows(); track $index; let idx = $index) {
           <tr>
             <td class="acrm-center">{{ (pageIndex() - 1) * pageSize() + idx + 1 }}</td>
             <td>{{ row.cardNo }}</td>

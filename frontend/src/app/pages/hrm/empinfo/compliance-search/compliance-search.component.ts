@@ -3,14 +3,12 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
-import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzTreeNodeOptions } from 'ng-zorro-antd/core/tree';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../../core/config/table-pagination.config';
@@ -20,6 +18,7 @@ import { buildDeptTreeNodes, quickFilterRows, sortByText } from '../../../../sha
 import { ArPersonalListService } from '../../../ess/ar-personal-list/ar-personal-list.service';
 import { AttendanceExForBatchService, SyCodeOption } from '../../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { InfoSearchRow, InfoSearchService } from '../info-search/info-search.service';
+import { DeptTreeSelectComponent } from '../../../../shared/dept-tree-select/dept-tree-select.component';
 
 /** SY_CODE cha của Loại cam kết (ait:SelectSyCodeByCpnyID parentNo="123221" bản cũ). */
 const ACTIVITY_PARENT = '123221';
@@ -53,12 +52,11 @@ interface CpsColumn {
     EmpSearchInputComponent,
     NzButtonModule,
     NzCardModule,
-    NzCheckboxModule,
     NzIconModule,
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './compliance-search.component.html',
 })
@@ -103,7 +101,6 @@ export class ComplianceSearchComponent implements OnInit {
   // ----- Bộ lọc -----
   protected readonly keyword = signal('');
   protected readonly deptNo = signal<string | null>(null);
-  protected readonly lowerDept = signal(false);
   protected readonly activity = signal<string | null>(null);
   protected readonly year = signal<string>(String(new Date().getFullYear()));
   protected readonly deptTreeNodes = signal<NzTreeNodeOptions[]>([]);
@@ -145,7 +142,6 @@ export class ComplianceSearchComponent implements OnInit {
         kind: 'compliance',
         keyword: this.keyword().trim() || undefined,
         deptNo: this.deptNo() || undefined,
-        lowerDept: this.lowerDept() ? 'Y' : undefined,
         activity: this.activity() || undefined,
         year: this.year() || undefined,
       });
@@ -161,7 +157,6 @@ export class ComplianceSearchComponent implements OnInit {
   protected clearFilter(): void {
     this.keyword.set('');
     this.deptNo.set(null);
-    this.lowerDept.set(false);
     this.activity.set(null);
     this.year.set(String(new Date().getFullYear()));
     this.quickFilter.set('');

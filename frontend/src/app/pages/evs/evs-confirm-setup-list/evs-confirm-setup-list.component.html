@@ -13,18 +13,14 @@
       <div class="app-filter-item">
         <label class="app-filter-label" for="ecs-dept">{{ i18n.t('ar.attendanceView.viewNoSwipingCard.deptName', 'Phòng ban') }}</label>
         <div class="app-inline">
-          <nz-tree-select
+          <app-dept-tree-select
             id="ecs-dept"
+            csv
             class="app-w-lg"
-            nzShowSearch
-            nzAllowClear
-            [nzNodes]="deptTree()"
-            [nzDropdownMatchSelectWidth]="false"
+            [nodes]="deptTree()"
             [ngModel]="deptNo()"
             (ngModelChange)="deptNo.set($event)"
-          ></nz-tree-select>
-          <!-- seach_SON_FLAG: gồm cả phòng ban cấp dưới -->
-          <label id="ecs-son-flag" nz-checkbox [ngModel]="sonFlag()" (ngModelChange)="sonFlag.set($event)"></label>
+          ></app-dept-tree-select>
         </div>
       </div>
       <div class="app-filter-actions app-filter-bar">
@@ -35,8 +31,9 @@
         <button id="ecs-save-btn" nz-button (click)="save()">
           <span nz-icon nzType="save"></span> {{ i18n.t('button.sys.affirm.save', 'Lưu') }}
         </button>
-        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ rows().length }}</span>
+        <span class="app-toolbar-info">{{ i18n.t('common.total', 'Tổng') }}: {{ filteredRows().length }}</span>
         <span class="app-toolbar-spacer"></span>
+        <app-quick-filter inputId="ecs-confirm-quick-filter" [(value)]="quickFilter" />
         <a id="ecs-export-btn" nz-button [href]="exportUrl()">
           <span nz-icon nzType="file-excel"></span> {{ i18n.t('hrm.empinfo.EXPORT', 'Xuất Excel') }}
         </a>
@@ -59,18 +56,14 @@
       <div class="app-filter-item">
         <label class="app-filter-label" for="ecs-affirmor">{{ i18n.t('evs.viewEvsAffirmorSetup.PINGJIAREN.a', 'Người đánh giá') }}</label>
         <div class="app-inline">
-          <input
-            id="ecs-affirmor"
-            nz-input
-            class="app-w-md"
-            [placeholder]="i18n.t('org.title.INPUT_KEY_SELECT', 'Nhập từ khóa rồi Enter')"
+          <app-emp-search-input
+            class="app-w-lg"
+            pickMode
+            inputId="ecs-affirmor"
             [ngModel]="bulkKeyword()"
-            (ngModelChange)="bulkKeyword.set($event)"
-            (keydown.enter)="lookupBulk()"
+            (picked)="setBulkEmp($event)"
+            (cleared)="clearBulk()"
           />
-          <button id="ecs-lookup-btn" nz-button (click)="lookupBulk()">
-            <span nz-icon nzType="search"></span>
-          </button>
           <input id="ecs-affirmor-info" nz-input class="app-w-xl" disabled [value]="bulkInfo()" />
         </div>
       </div>
@@ -89,7 +82,7 @@
     <nz-table
       id="ecs-table"
       #table
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzPageSize]="defaultPageSize"
       [nzPageSizeOptions]="pageSizeOptions"
@@ -148,9 +141,7 @@
   </div>
 </div>
 
-<app-evs-employee-picker
-  [(visible)]="pickerVisible"
-  [initialKeyword]="pickerKeyword()"
-  [resumeSeq]="resumeSeq()"
-  (picked)="onPicked($event)"
-></app-evs-employee-picker>
+<!-- Popup chọn nhân viên cho ô đang bấm -->
+@if (pickerVisible()) {
+  <app-emp-search-modal (picked)="onPicked($event)" (closed)="pickerVisible.set(false)" />
+}

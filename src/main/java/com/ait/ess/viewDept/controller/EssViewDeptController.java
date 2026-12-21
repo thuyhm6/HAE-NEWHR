@@ -61,10 +61,13 @@ import com.ait.hrm.empinfo.service.HrSpecialMatterService;
 import com.ait.hrm.empinfo.service.HrWorkExperienceService;
 import com.ait.sy.sys.dto.DataTablesResponse;
 import com.ait.util.AngularIndexService;
+import com.ait.util.excel.ExcelTemplateEngine;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -82,6 +85,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 
 @Controller
 @RequestMapping("/ess/viewDept")
@@ -214,6 +218,44 @@ public class EssViewDeptController {
         params.setAtTheDate(atTheDate);
         params.setNationalityCode(nationalityCode);
         return ResponseEntity.ok(service.getList(params));
+    }
+
+    /**
+     * Xuất Excel danh sách trên - port /disc/autoExcel/exportLOtImportExcel?SQL_SEQMEAN=143|357|362.
+     * Điều kiện lọc giống API list (Spring bind query string vào DTO).
+     */
+    @GetMapping("/api/manageEmpPositionInfo/export")
+    public ResponseEntity<byte[]> exportManageEmpPositionInfoList(@RequestParam String template,
+            ManageEmpPositionInfoDto params) {
+        params.setKeyword(trimToNull(params.getKeyword()));
+        return exportXlsx("ManageEmpPositionInfoList_" + template, () -> service.exportExcel(template, params));
+    }
+
+    /**
+     * Xuất Excel thẻ nhân sự phòng ban (kèm ảnh) - port /disc/autoExcel/exportLOtImportExcel?SQL_SEQMEAN=141|321.
+     */
+    @GetMapping("/api/deptPersonalInfoManage/export")
+    public ResponseEntity<byte[]> exportDeptPersonalInfoManageList(@RequestParam String template,
+            ManageEmpPositionInfoDto params) {
+        params.setKeyword(trimToNull(params.getKeyword()));
+        return exportXlsx("DeptPersonalInfo_" + template, () -> service.exportDeptPersonalInfo(template, params));
+    }
+
+    /** Trả file .xlsx; tham số sai -> 400, lỗi khác -> 500 (frontend hiện thông báo). */
+    private static ResponseEntity<byte[]> exportXlsx(String fileName, Callable<byte[]> exporter) {
+        try {
+            byte[] bytes = exporter.call();
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ExcelTemplateEngine.contentDisposition(fileName))
+                    .contentType(MediaType.parseMediaType(ExcelTemplateEngine.XLSX_CONTENT_TYPE))
+                    .body(bytes);
+        } catch (IllegalArgumentException e) {
+            log.warn("Yeu cau xuat Excel {} khong hop le: {}", fileName, e.getMessage());
+            return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            log.error("Loi xuat Excel {}", fileName, e);
+            return ResponseEntity.internalServerError().build();
+        }
     }
 
     /** Thông tin nhân sự phòng ban dạng thẻ (viewDeptPersonalInfoManageList) - port viewDeptPerCtroller#viewDeptPersonalInfoManageList. */

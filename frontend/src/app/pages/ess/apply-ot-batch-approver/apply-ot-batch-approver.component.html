@@ -8,17 +8,16 @@
       </div>
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
-        <nz-tree-select
+        <app-dept-tree-select
           id="aoba-search-dept"
+          csv
           name="aobaSearchDept"
           class="aoba-full"
-          [nzNodes]="deptTreeNodes()"
+          [nodes]="deptTreeNodes()"
           [ngModel]="searchDeptNo()"
           (ngModelChange)="searchDeptNo.set($event)"
-          nzShowSearch
-          [nzAllowClear]="true"
-          [nzPlaceHolder]="i18n.t('org.title.ALL', 'Tất cả')"
-        ></nz-tree-select>
+          [placeholder]="i18n.t('org.title.ALL', 'Tất cả')"
+        ></app-dept-tree-select>
       </div>
       <div class="app-filter-item">
         <label class="app-filter-label">{{ i18n.t('org.title.DATE', 'Ngày') }}</label>
@@ -67,6 +66,7 @@
           <span nz-icon nzType="delete"></span>{{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
         </button>
         <span class="app-toolbar-spacer"></span>
+        <app-quick-filter inputId="aoba-quick-filter" [(value)]="quickFilter" />
         <button type="button" id="aoba-template-btn" nz-button (click)="downloadTemplate()">
           <span nz-icon nzType="download"></span>{{ i18n.t('ess.message.template_download', 'Bản mẫu') }}
         </button>
@@ -131,7 +131,7 @@
       #aobaTable
       nzSize="small"
       nzBordered
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
@@ -203,18 +203,14 @@
             </td>
             <td class="app-center">
               @if (row.isNew) {
-                <nz-input-group nzCompact class="aoba-flex">
-                  <input
-                    nz-input
-                    class="aoba-grow"
-                    [attr.id]="'aoba-row-emp-' + row.rowKey"
-                    [ngModel]="row.empId"
-                    (keydown.enter)="onRowEmpEnter(row.rowKey, $event)"
-                    nz-tooltip
-                    [nzTooltipTitle]="i18n.t('evs.affirm.please_input_enter.e', 'Chọn từ khóa sau đó Enter')"
-                  />
-                  <button nz-button type="button" (click)="openPicker(row.rowKey, [])"><span nz-icon nzType="search"></span></button>
-                </nz-input-group>
+                <app-emp-search-input
+                  pickMode
+                  authorizedOnly
+                  [inputId]="'aoba-row-emp-' + row.rowKey"
+                  [ngModel]="row.empId"
+                  (picked)="selectRowEmployee(row.rowKey, $event)"
+                  (cleared)="clearRowEmployee(row.rowKey)"
+                />
               } @else {
                 {{ row.empId }}
               }
@@ -326,27 +322,6 @@
 </div>
 
 <app-apply-detail-modal #aobaDetailModal [variant]="over ? 'otOver' : 'ot'"></app-apply-detail-modal>
-
-<!-- Popup tìm nhân viên cho mã NV dòng mới (thay viewAddAffirmEvsList ở bản cũ) -->
-<nz-modal [nzVisible]="pickerVisible()" [nzTitle]="i18n.t('empSearch.title', 'Tìm kiếm nhân viên')" [nzFooter]="null" (nzOnCancel)="closePicker()">
-  <ng-container *nzModalContent>
-    <nz-select
-      id="aoba-picker-select"
-      class="aoba-full"
-      nzShowSearch
-      [nzServerSearch]="true"
-      [nzLoading]="pickerSearching()"
-      [ngModel]="null"
-      (ngModelChange)="onPickerSelected($event)"
-      (nzOnSearch)="onPickerSearch($event)"
-      [nzPlaceHolder]="i18n.t('empSearch.placeholder.keyword', 'Nhập mã NV hoặc họ tên...')"
-    >
-      @for (emp of pickerResults(); track emp.personId) {
-        <nz-option [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '') + (emp.deptName ? ' / ' + emp.deptName : '')"></nz-option>
-      }
-    </nz-select>
-  </ng-container>
-</nz-modal>
 
 <!-- Import Excel -->
 <nz-modal [nzVisible]="importVisible()" [nzTitle]="i18n.t('ess.infoApply.EXCEL_IN', 'Chèn file')" (nzOnCancel)="closeImport()">

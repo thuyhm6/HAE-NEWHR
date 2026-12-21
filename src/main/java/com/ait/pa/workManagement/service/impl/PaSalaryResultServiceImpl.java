@@ -5,13 +5,16 @@ import com.ait.pa.workManagement.dto.PaSalaryEmpDto;
 import com.ait.pa.workManagement.dto.PaSalaryResultQueryDto;
 import com.ait.pa.workManagement.mapper.PaSalaryResultMapper;
 import com.ait.pa.workManagement.service.PaSalaryResultService;
+import com.ait.util.excel.ExcelTemplateEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +29,13 @@ public class PaSalaryResultServiceImpl implements PaSalaryResultService {
 
     @Autowired
     private PaSalaryResultMapper mapper;
+
+    @Autowired
+    private ExcelTemplateEngine templateEngine;
+
+    /** File mẫu xuất Excel bản HAE (SQL_SEQMEAN 270/271 bản gốc). */
+    private static final String PERSON_RESULT_TEMPLATE = "270";
+    private static final String DEPT_RESULT_TEMPLATE = "271";
 
     @Override
     @Transactional(readOnly = true)
@@ -131,6 +141,45 @@ public class PaSalaryResultServiceImpl implements PaSalaryResultService {
             return result(mapper.selectDeptResultList(query), mapper.selectDeptResultSum(query));
         } catch (Exception e) {
             log.error("Lỗi khi lấy tổng hợp lương (phòng ban) payScheduleNo={}", query.getPayScheduleNo(), e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] exportPersonResult(PaSalaryResultQueryDto query) throws IOException {
+        requireSchedule(query);
+        return exportResult(PERSON_RESULT_TEMPLATE, query,
+                mapper.selectPersonResultList(query), mapper.selectPersonResultSum(query));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] exportDeptResult(PaSalaryResultQueryDto query) throws IOException {
+        requireSchedule(query);
+        return exportResult(DEPT_RESULT_TEMPLATE, query,
+                mapper.selectDeptResultList(query), mapper.selectDeptResultSum(query));
+    }
+
+    private static void requireSchedule(PaSalaryResultQueryDto query) {
+        if (isBlank(query.getPayScheduleNo())) {
+            throw new IllegalArgumentException("Chưa chọn kế hoạch trả lương");
+        }
+    }
+
+    /** Tên biến viewPaResultList / viewPaResultListSum giữ nguyên theo file mẫu bản gốc. */
+    private byte[] exportResult(String template, PaSalaryResultQueryDto query, List<Map<String, Object>> list,
+                                Map<String, Object> sum) throws IOException {
+        log.info("Xuất Excel tổng hợp lương, template={}, payScheduleNo={}, số dòng={}",
+                template, query.getPayScheduleNo(), list.size());
+        try {
+            Map<String, Object> data = new HashMap<>();
+            data.put("viewPaResultList", list);
+            data.put("viewPaResultListSum", sum == null ? Collections.emptyList() : Collections.singletonList(sum));
+            return templateEngine.renderToBytes(template, data);
+        } catch (Exception e) {
+            log.error("Lỗi khi xuất Excel tổng hợp lương template={}, payScheduleNo={}",
+                    template, query.getPayScheduleNo(), e);
             throw e;
         }
     }

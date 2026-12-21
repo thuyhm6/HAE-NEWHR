@@ -1,22 +1,19 @@
-import { Component, inject, input, model, output, signal } from '@angular/core';
+import { Component, inject, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
 
 import { I18nService } from '../../i18n/i18n.service';
 import {
   APPROV_TYPE_APPROVAL,
   APPROV_TYPE_NOTICE,
   ApproverChainItem,
-  ApproverChainService,
-  ApproverEmployee,
   newApproverKey,
 } from './approver-chain.service';
+import { EmpSearchRow } from '../emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../emp-search-input/emp-search-input.component';
 
 /**
  * Dây chuyền người duyệt dạng gọn nằm trong 1 ô của bảng (mỗi dòng dữ liệu 1 dây
@@ -29,27 +26,23 @@ import {
 @Component({
   selector: 'app-row-approvers',
   standalone: true,
-  imports: [FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzSelectModule, NzTooltipModule],
+  imports: [FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, EmpSearchInputComponent],
   template: `
     <div class="rap-list">
       @for (a of approvers(); track a.key; let idx = $index) {
         <div class="rap-line">
           <span class="rap-level">{{ idx + 1 }}</span>
           <input nz-input nzSize="small" class="rap-info" [value]="infoText(a)" disabled />
-          <div class="rap-emp">
-            <input
-              nz-input
-              nzSize="small"
-              [attr.id]="idPrefix() + '-emp-' + idx"
-              [class.rap-required]="!a.personId"
-              [ngModel]="a.empId"
-              (ngModelChange)="onEmpChange(a.key, $event)"
-              (keydown.enter)="onEmpEnter(a.key, $event)"
-              nz-tooltip
-              [nzTooltipTitle]="i18n.t('evs.affirm.please_input_enter.e', 'Chọn từ khóa sau đó Enter')"
-            />
-            <button nz-button nzSize="small" type="button" (click)="openPicker(a.key, [])"><span nz-icon nzType="search"></span></button>
-          </div>
+          <app-emp-search-input
+            class="rap-emp"
+            pickMode
+            size="small"
+            [inputId]="idPrefix() + '-emp-' + idx"
+            [invalid]="!a.personId"
+            [ngModel]="a.empId"
+            (picked)="select(a.key, $event)"
+            (cleared)="clear(a.key)"
+          />
           <nz-select nzSize="small" class="rap-type" [attr.id]="idPrefix() + '-type-' + idx" [ngModel]="a.approvType" (ngModelChange)="patch(a.key, { approvType: $event })">
             <nz-option [nzValue]="APPROV_TYPE_APPROVAL" [nzLabel]="i18n.t('hr.contract.title.shenpi', 'Phê duyệt')"></nz-option>
             <nz-option [nzValue]="APPROV_TYPE_NOTICE" [nzLabel]="i18n.t('ess.infoApply.gonggao', 'Thông báo')"></nz-option>
@@ -67,29 +60,6 @@ import {
         </button>
       }
     </div>
-
-    <!-- Popup tìm nhân viên (thay /ar/attendanceMintenance/viewAddAffirmList ở bản cũ) -->
-    @if (pickerVisible()) {
-      <nz-modal [nzVisible]="true" [nzTitle]="i18n.t('empSearch.title', 'Tìm kiếm nhân viên')" [nzFooter]="null" (nzOnCancel)="closePicker()">
-        <ng-container *nzModalContent>
-          <nz-select
-            [attr.id]="idPrefix() + '-picker-select'"
-            class="rap-full"
-            nzShowSearch
-            [nzServerSearch]="true"
-            [nzLoading]="pickerSearching()"
-            [ngModel]="null"
-            (ngModelChange)="onPickerSelected($event)"
-            (nzOnSearch)="onPickerSearch($event)"
-            [nzPlaceHolder]="i18n.t('empSearch.placeholder.keyword', 'Nhập mã NV hoặc họ tên...')"
-          >
-            @for (emp of pickerResults(); track emp.personId) {
-              <nz-option [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '') + (emp.deptName ? ' / ' + emp.deptName : '')"></nz-option>
-            }
-          </nz-select>
-        </ng-container>
-      </nz-modal>
-    }
   `,
   styles: [
     `
@@ -112,24 +82,15 @@ import {
         min-width: 120px;
       }
       .rap-emp {
-        display: flex;
         flex: 0 0 120px;
       }
       .rap-type {
         flex: 0 0 105px;
       }
-      .rap-required {
-        border-color: #ff4d4f;
-      }
-      .rap-full {
-        width: 100%;
-      }
     `,
   ],
 })
 export class RowApproversComponent {
-  private readonly service = inject(ApproverChainService);
-  private readonly message = inject(NzMessageService);
   protected readonly i18n = inject(I18nService);
 
   /** Danh sách người duyệt của dòng (two-way binding: [(approvers)]) */
@@ -141,12 +102,6 @@ export class RowApproversComponent {
 
   protected readonly APPROV_TYPE_APPROVAL = APPROV_TYPE_APPROVAL;
   protected readonly APPROV_TYPE_NOTICE = APPROV_TYPE_NOTICE;
-
-  protected readonly pickerVisible = signal(false);
-  protected readonly pickerResults = signal<ApproverEmployee[]>([]);
-  protected readonly pickerSearching = signal(false);
-  private pickerKey: string | null = null;
-  private pickerTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Họ tên/Chức vụ/Phòng ban - giống ô InfoEMPINFO* ở JSP cũ */
   infoText(a: ApproverChainItem): string {
@@ -182,66 +137,11 @@ export class RowApproversComponent {
     this.update(this.approvers().map((a) => (a.key === key ? { ...a, ...patch } : a)));
   }
 
-  onEmpChange(key: string, empId: string): void {
-    // Đổi mã -> xóa người duyệt cũ cho tới khi Enter tra cứu lại
-    this.patch(key, { empId, personId: '', localName: '', deptName: '', positionName: '' });
+  clear(key: string): void {
+    this.patch(key, { empId: '', personId: '', localName: '', deptName: '', positionName: '' });
   }
 
-  async onEmpEnter(key: string, event: Event): Promise<void> {
-    event.preventDefault();
-    const keyword = (event.target as HTMLInputElement).value.replace(/ /g, '');
-    if (!keyword) {
-      this.openPicker(key, []);
-      return;
-    }
-    try {
-      const results = await this.service.searchEmployees(keyword);
-      if (results.length === 1) {
-        this.select(key, results[0]);
-      } else {
-        this.openPicker(key, results);
-      }
-    } catch {
-      this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
-    }
-  }
-
-  openPicker(key: string, results: ApproverEmployee[]): void {
-    this.pickerKey = key;
-    this.pickerResults.set(results);
-    this.pickerVisible.set(true);
-  }
-
-  closePicker(): void {
-    this.pickerVisible.set(false);
-    this.pickerKey = null;
-  }
-
-  onPickerSearch(keyword: string): void {
-    if (this.pickerTimer) clearTimeout(this.pickerTimer);
-    const kw = keyword.trim();
-    if (!kw) return;
-    this.pickerTimer = setTimeout(async () => {
-      this.pickerSearching.set(true);
-      try {
-        this.pickerResults.set(await this.service.searchEmployees(kw));
-      } catch {
-        this.pickerResults.set([]);
-      } finally {
-        this.pickerSearching.set(false);
-      }
-    }, 300);
-  }
-
-  onPickerSelected(personId: string | null): void {
-    const emp = this.pickerResults().find((e) => e.personId === personId);
-    const key = this.pickerKey;
-    if (!emp || !key) return;
-    this.closePicker();
-    this.select(key, emp);
-  }
-
-  private select(key: string, emp: ApproverEmployee): void {
+  select(key: string, emp: EmpSearchRow): void {
     this.patch(key, {
       personId: emp.personId ?? '',
       empId: emp.empId ?? '',

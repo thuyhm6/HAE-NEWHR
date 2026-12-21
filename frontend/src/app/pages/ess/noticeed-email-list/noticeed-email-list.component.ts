@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -18,6 +18,8 @@ import { ApplyDetailModalComponent } from '../../../shared/apply-detail-modal/ap
 import { NoticeedEmailListService, NoticeedEmailRow } from './noticeed-email-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 const STATUS_COLOR: Record<string, string> = {
   '14014309': 'success',
   '14014310': 'error',
@@ -41,6 +43,7 @@ const STATUS_COLOR: Record<string, string> = {
   selector: 'app-noticeed-email-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     ApplyDetailModalComponent,
@@ -77,6 +80,10 @@ export class NoticeedEmailListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly allRows = signal<NoticeedEmailRow[]>([]);
   protected readonly filteredRows = signal<NoticeedEmailRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly quickFilteredRows = computed(() => quickFilterRows(this.filteredRows(), this.quickFilter()));
 
   private apiBase = '';
 

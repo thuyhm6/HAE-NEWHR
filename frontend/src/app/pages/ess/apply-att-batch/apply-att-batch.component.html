@@ -7,15 +7,13 @@
       </div>
       <div class="app-filter-item">
         <label class="app-filter-label" for="ab-search-dept">{{ i18n.t('hr.viewPersonalInfo.title.DEPTNAME', 'Phòng ban') }}</label>
-        <nz-tree-select
+        <app-dept-tree-select
           id="ab-search-dept"
-          [nzNodes]="deptTreeNodes()"
-          nzShowSearch
-          nzAllowClear
-          [nzDropdownMatchSelectWidth]="false"
+          csv
+          [nodes]="deptTreeNodes()"
           [ngModel]="searchDeptNo()"
           (ngModelChange)="searchDeptNo.set($event)"
-        ></nz-tree-select>
+        ></app-dept-tree-select>
       </div>
       <div class="app-filter-item">
         <label class="app-filter-label" for="ab-search-post-family">{{ i18n.t('ess.empInfo.zhiqun', 'Nhóm nhân viên') }}</label>
@@ -85,6 +83,7 @@
           <span nz-icon nzType="delete"></span>{{ i18n.t('ess.empInfo.Delete', 'Xóa') }}
         </button>
         <span class="app-toolbar-spacer"></span>
+        <app-quick-filter inputId="ab-quick-filter" [(value)]="quickFilter" />
         <button id="ab-download-template-btn" nz-button (click)="downloadTemplate()">
           <span nz-icon nzType="download"></span>{{ i18n.t('common.downloadTemplate', 'Tải File Mẫu') }}
         </button>
@@ -134,7 +133,7 @@
       #abTable
       nzBordered
       nzSize="small"
-      [nzData]="rows()"
+      [nzData]="filteredRows()"
       [nzLoading]="loading()"
       [nzPageSize]="defaultPageSize"
       [nzShowSizeChanger]="true"
@@ -177,10 +176,13 @@
             </td>
             <td nzLeft>
               @if (row.isNew) {
-                <nz-input-group nzCompact>
-                  <input nz-input style="width: calc(100% - 32px)" [ngModel]="row.empId ? row.empId + ' - ' + row.localName : ''" (keydown.enter)="onRowEmpKeywordEnter(row.rowKey, $event)" [placeholder]="i18n.t('empSearch.placeholder.keyword', 'Nhập mã NV hoặc họ tên...')" />
-                  <button nz-button (click)="openRowEmployeePicker(row.rowKey)"><span nz-icon nzType="search"></span></button>
-                </nz-input-group>
+                <app-emp-search-input
+                  pickMode
+                  authorizedOnly
+                  [inputId]="'ab-row-emp-' + row.rowKey"
+                  [ngModel]="row.empId ? row.empId + ' - ' + row.localName : ''"
+                  (picked)="selectRowEmployee(row.rowKey, $event)"
+                />
               } @else {
                 <a class="app-link" (click)="openDetail(row)">{{ row.localName }}</a>
               }
@@ -222,7 +224,7 @@
                     </button>
                   </div>
                 }
-                <button nz-button nzSize="small" nzType="dashed" (click)="openApproverModal(row.rowKey)">
+                <button nz-button nzSize="small" nzType="dashed" (click)="approverRowKey.set(row.rowKey)">
                   <span nz-icon nzType="plus"></span>
                 </button>
               } @else {
@@ -254,29 +256,10 @@
 
 <app-apply-detail-modal #detailModal variant="leave"></app-apply-detail-modal>
 
-<nz-modal
-  [nzVisible]="pickerVisible()"
-  [nzTitle]="i18n.t('empSearch.title', 'Tìm nhân viên')"
-  (nzOnCancel)="closePicker()"
-  (nzVisibleChange)="pickerVisible.set($event)"
-  [nzFooter]="null"
->
-  <ng-container *nzModalContent>
-    <nz-select
-      id="ab-picker-search"
-      [ngModel]="null"
-      (ngModelChange)="onPickerSelected($event)"
-      [nzPlaceHolder]="i18n.t('empSearch.placeholder.keyword', 'Nhập mã hoặc tên nhân viên')"
-      nzShowSearch
-      [nzServerSearch]="true"
-      [nzLoading]="pickerSearching()"
-      (nzOnSearch)="onPickerSearch($event)"
-      style="width: 100%"
-    >
-      <nz-option *ngFor="let emp of pickerSearchResults()" [nzValue]="emp.personId" [nzLabel]="(emp.empId || '') + ' - ' + (emp.localName || '')"></nz-option>
-    </nz-select>
-  </ng-container>
-</nz-modal>
+<!-- Popup chọn người duyệt cho dòng đang thêm -->
+@if (approverRowKey(); as rowKey) {
+  <app-emp-search-modal (picked)="addApprover(rowKey, $event)" (closed)="approverRowKey.set(null)" />
+}
 
 <nz-modal
   [nzVisible]="importModalVisible()"

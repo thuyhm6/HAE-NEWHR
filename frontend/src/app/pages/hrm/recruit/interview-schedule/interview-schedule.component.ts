@@ -1,5 +1,5 @@
 import { CommonModule, formatDate } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -18,6 +18,8 @@ import { I18nService } from '../../../../i18n/i18n.service';
 import { AttendanceExForBatchService, SyCodeOption } from '../../../ess/attendance-ex-for-batch/attendance-ex-for-batch.service';
 import { REC_CODE, RecEmployeeRow, RecInterviewer, RecruitService, errorBody, quickFilterRows } from '../recruit.service';
 import { RecResumeDetailModalComponent } from '../shared/rec-resume-detail-modal.component';
+import { EmpSearchRow } from '../../../../shared/emp-search-input/emp-search-input.service';
+import { EmpSearchInputComponent } from '../../../../shared/emp-search-input/emp-search-input.component';
 
 /** Số người phỏng vấn tối đa (5 dòng AFFIRMOR_ID1..5 bản cũ). */
 const INTERVIEWER_SLOTS = 5;
@@ -49,11 +51,12 @@ const TIME_FORMAT = 'dd/MM/yyyy HH:mm';
     NzSelectModule,
     NzTableModule,
     RecResumeDetailModalComponent,
+    EmpSearchInputComponent,
   ],
   templateUrl: './interview-schedule.component.html',
   styleUrl: './interview-schedule.component.scss',
 })
-export class InterviewScheduleComponent implements OnInit, OnDestroy {
+export class InterviewScheduleComponent implements OnInit {
   protected readonly pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS;
   protected readonly defaultPageSize = TABLE_DEFAULT_PAGE_SIZE;
   protected readonly slotIndexes = Array.from({ length: INTERVIEWER_SLOTS }, (_, i) => i);
@@ -93,9 +96,6 @@ export class InterviewScheduleComponent implements OnInit, OnDestroy {
 
   /** Người phỏng vấn theo thứ tự (null = trống). */
   protected readonly interviewers = signal<(RecInterviewer | null)[]>(Array(INTERVIEWER_SLOTS).fill(null));
-  protected readonly slotOptions = signal<RecInterviewer[][]>(Array.from({ length: INTERVIEWER_SLOTS }, () => []));
-  protected readonly slotSearching = signal<boolean[]>(Array(INTERVIEWER_SLOTS).fill(false));
-  private readonly searchTimers: (ReturnType<typeof setTimeout> | undefined)[] = [];
 
   protected readonly detailNo = signal<string | null>(null);
   protected readonly detailName = signal<string | undefined>(undefined);
@@ -107,10 +107,6 @@ export class InterviewScheduleComponent implements OnInit, OnDestroy {
       .then((list) => this.eduOptions.set(list ?? []))
       .catch(() => this.eduOptions.set([]));
     await this.search();
-  }
-
-  ngOnDestroy(): void {
-    this.searchTimers.forEach((t) => t && clearTimeout(t));
   }
 
   protected optionLabel(opt: SyCodeOption): string {
@@ -186,48 +182,24 @@ export class InterviewScheduleComponent implements OnInit, OnDestroy {
 
   // ───────────── Người phỏng vấn ─────────────
 
-  protected onInterviewerSearch(slot: number, keyword: string): void {
-    const kw = (keyword ?? '').trim();
-    if (this.searchTimers[slot]) clearTimeout(this.searchTimers[slot]);
-    if (!kw) return;
-    this.searchTimers[slot] = setTimeout(async () => {
-      this.updateSlot(this.slotSearching, slot, true);
-      try {
-        const list = await this.service.searchInterviewer(kw);
-        this.updateSlot(this.slotOptions, slot, list ?? []);
-      } catch {
-        this.updateSlot(this.slotOptions, slot, []);
-      } finally {
-        this.updateSlot(this.slotSearching, slot, false);
-      }
-    }, 300);
+  /** Popup dùng chung không có số điện thoại -> lấy thêm từ API người phỏng vấn. */
+  protected async onInterviewerPicked(slot: number, emp: EmpSearchRow): Promise<void> {
+    this.updateInterviewer(slot, {
+      personId: emp.personId,
+      empid: emp.empId,
+      localName: emp.localName,
+      deptName: emp.deptName,
+      postGradeName: emp.postGradeName,
+    });
+    const list = await this.service.searchInterviewer(emp.empId).catch(() => [] as RecInterviewer[]);
+    const full = list?.find((i) => i.personId === emp.personId);
+    if (full && this.interviewers()[slot]?.personId === emp.personId) {
+      this.updateInterviewer(slot, full);
+    }
   }
 
-  protected onInterviewerChange(slot: number, personId: string | null): void {
-    const current = this.interviewers()[slot];
-    const found =
-      personId == null
-        ? null
-        : (this.slotOptions()[slot].find((o) => o.personId === personId) ??
-          (current?.personId === personId ? current : null));
-    this.updateSlot(this.interviewers, slot, found);
-  }
-
-  /** Option hiển thị trong ô chọn: kết quả tìm + người đang chọn (để giữ nhãn). */
-  protected slotOptionList(slot: number): RecInterviewer[] {
-    const opts = this.slotOptions()[slot];
-    const sel = this.interviewers()[slot];
-    return sel && !opts.some((o) => o.personId === sel.personId) ? [sel, ...opts] : opts;
-  }
-
-  protected interviewerLabel(o: RecInterviewer): string {
-    return `${o.empid ?? ''} - ${o.localName ?? ''}`;
-  }
-
-  private updateSlot<T>(sig: { (): T[]; set(v: T[]): void }, slot: number, value: T): void {
-    const next = [...sig()];
-    next[slot] = value;
-    sig.set(next);
+  protected updateInterviewer(slot: number, value: RecInterviewer | null): void {
+    this.interviewers.update((list) => list.map((i, idx) => (idx === slot ? value : i)));
   }
 
   // ───────────── Lưu ─────────────

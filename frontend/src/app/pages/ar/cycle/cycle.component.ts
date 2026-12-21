@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -17,6 +17,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { SyLanguageNamesComponent } from '../../../shared/sy-language-names/sy-language-names.component';
 import { SyLanguageName, SyLanguageNamesService } from '../../../shared/sy-language-names/sy-language-names.service';
 import { CycleRow, CycleService } from './cycle.service';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 /**
  * Khoảng thời gian chấm công - port từ ar/attendanceSettings/viewCycle.jsp,
@@ -29,6 +31,7 @@ import { CycleRow, CycleService } from './cycle.service';
   selector: 'app-cycle',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -58,6 +61,10 @@ export class CycleComponent implements OnInit {
   protected readonly statName = signal('');
   protected readonly loading = signal(false);
   protected readonly rows = signal<CycleRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly selectedNo = signal<string | null>(null);
 
   protected readonly editVisible = signal(false);

@@ -13,6 +13,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { ImportOtTempListService, ImportOtTempRow } from './import-ot-temp-list.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Kết quả import Excel đơn tăng ca hàng loạt - port lại từ
  * ar/attendanceMintenance/viewImportOtTempList.html (đã xoá). Mở trong tab
@@ -23,7 +25,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
 @Component({
   selector: 'app-import-ot-temp-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzButtonModule, NzCardModule, NzFormModule, NzIconModule, NzSelectModule, NzTableModule],
+  imports: [QuickFilterComponent, CommonModule, FormsModule, NzButtonModule, NzCardModule, NzFormModule, NzIconModule, NzSelectModule, NzTableModule],
   templateUrl: './import-ot-temp-list.component.html',
   styleUrl: './import-ot-temp-list.component.scss',
 })
@@ -41,11 +43,25 @@ export class ImportOtTempListComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly rows = signal<ImportOtTempRow[]>([]);
 
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
+
   protected readonly totalRows = computed(() => this.rows().length);
   protected readonly errorRows = computed(() => this.rows().filter((r) => (r.uploadErrorMsg ?? '').trim() !== '').length);
 
   async ngOnInit(): Promise<void> {
     await this.i18n.load();
+  }
+
+  /** Thứ tự người duyệt 1..4 trong file import (AFFIRMOR_ID_1..4). */
+  protected readonly approverNos = [1, 2, 3, 4] as const;
+
+  /** "Mã - Tên" người duyệt thứ n; chưa tra được tên thì chỉ hiện mã. */
+  approverText(row: ImportOtTempRow, n: 1 | 2 | 3 | 4): string {
+    const id = row[`affirmorId${n}`] ?? '';
+    const name = row[`affirmorName${n}`] ?? '';
+    return id && name ? `${id} - ${name}` : id || name;
   }
 
   flagText(value: string | undefined): string {

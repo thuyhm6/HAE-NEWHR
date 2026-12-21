@@ -8,18 +8,19 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 
 import { I18nService } from '../../../i18n/i18n.service';
+import { downloadXlsx } from '../../../shared/ess-list-utils';
 import { EvsAffirmorSetupService } from '../../evs/evs-affirmor-setup/evs-affirmor-setup.service';
 import { PaPayScheduleRow, PaPayScheduleService } from '../pa-pay-schedule/pa-pay-schedule.service';
 import { PA_RESULT_AMOUNT_COLUMNS, formatPaResultCell } from '../shared/pa-result-columns';
 import { PaResultRow, PaSalaryResultService } from '../shared/pa-salary-result.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
 
 /**
  * Tổng hợp lương (phòng ban) - /pa/workManagement/viewDeptPaResultList, port từ
  * viewDeptPaResultList.jsp (nhánh HAE) của dự án cũ Hanwha_HAE: tổng hợp các cột lương theo phòng
- * ban của 1 kỳ lương (kèm số người), có dòng tổng, xuất Excel qua SQL Master 271 giống bản gốc.
+ * ban của 1 kỳ lương (kèm số người), có dòng tổng, xuất Excel theo file mẫu 271 giống bản gốc.
  */
 @Component({
   selector: 'app-pa-dept-pay-result-list',
@@ -32,7 +33,7 @@ import { PaResultRow, PaSalaryResultService } from '../shared/pa-salary-result.s
     NzInputModule,
     NzSelectModule,
     NzTableModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './pa-dept-pay-result-list.component.html',
   styleUrl: './pa-dept-pay-result-list.component.scss',
@@ -57,6 +58,7 @@ export class PaDeptPayResultListComponent implements OnInit {
   protected readonly quickFilter = signal('');
 
   protected readonly loading = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly rows = signal<PaResultRow[]>([]);
   protected readonly sum = signal<PaResultRow | null>(null);
   protected readonly selectedRows = signal<Set<PaResultRow>>(new Set());
@@ -134,13 +136,21 @@ export class PaDeptPayResultListComponent implements OnInit {
     this.selectedRows.set(next);
   }
 
-  exportExcel(): void {
+  async exportExcel(): Promise<void> {
     const payScheduleNo = this.searchPayScheduleNo();
     if (!payScheduleNo) {
       this.message.warning(this.i18n.t('pa.payStub.msgSelectSchedule', 'Vui lòng chọn kế hoạch trả lương!'));
       return;
     }
-    const schedule = this.scheduleOptions().find((s) => s.payScheduleNo === payScheduleNo);
-    window.location.href = this.service.buildDeptResultExportUrl(payScheduleNo, this.searchDeptNos(), schedule?.salaryDistinName ?? '');
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const blob = await this.service.exportDeptResult(payScheduleNo, this.searchDeptNos());
+      downloadXlsx(blob, 'PaDeptResult');
+    } catch {
+      this.message.error(this.i18n.t('pa.insurance.title.exportFaild', 'Kết xuất thất bại!'));
+    } finally {
+      this.exporting.set(false);
+    }
   }
 }

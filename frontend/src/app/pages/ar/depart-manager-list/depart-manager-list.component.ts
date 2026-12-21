@@ -10,8 +10,6 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
-import { NzTreeSelectModule } from 'ng-zorro-antd/tree-select';
 import * as XLSX from 'xlsx';
 
 import { TABLE_DEFAULT_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from '../../../core/config/table-pagination.config';
@@ -19,6 +17,9 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { ArPersonalListService } from '../../ess/ar-personal-list/ar-personal-list.service';
 import { buildDeptTree } from '../../hrm/contract/contract-info.util';
 import { DeptManageRow, DepartManagerListService } from './depart-manager-list.service';
+import { DeptTreeSelectComponent } from '../../../shared/dept-tree-select/dept-tree-select.component';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 
 type FlagField = 'lockAttenFlag' | 'lockOtFlag' | 'lockAttenExFlag';
 
@@ -42,6 +43,7 @@ function formatDate(d: Date | null): string {
   selector: 'app-depart-manager-list',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     FormsModule,
     NzButtonModule,
     NzCardModule,
@@ -51,8 +53,7 @@ function formatDate(d: Date | null): string {
     NzIconModule,
     NzModalModule,
     NzTableModule,
-    NzTooltipModule,
-    NzTreeSelectModule,
+    DeptTreeSelectComponent,
   ],
   templateUrl: './depart-manager-list.component.html',
   styleUrl: './depart-manager-list.component.scss',
@@ -70,7 +71,6 @@ export class DepartManagerListComponent implements OnInit {
 
   protected readonly lockDate = signal<Date | null>(new Date());
   protected readonly deptNo = signal<string | null>(null);
-  protected readonly sonFlag = signal(false);
   protected readonly deptNodes = signal<NzTreeNodeOptions[]>([]);
 
   protected readonly startDate = signal<Date | null>(null);
@@ -80,6 +80,10 @@ export class DepartManagerListComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly unifying = signal(false);
   protected readonly rows = signal<DeptManageRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
 
   protected readonly allAtten = computed(() => this.columnState('lockAttenFlag'));
   protected readonly allOt = computed(() => this.columnState('lockOtFlag'));
@@ -95,7 +99,7 @@ export class DepartManagerListComponent implements OnInit {
   async search(): Promise<void> {
     this.loading.set(true);
     try {
-      this.rows.set(await this.service.getList(formatDate(this.lockDate()), this.deptNo(), this.sonFlag()));
+      this.rows.set(await this.service.getList(formatDate(this.lockDate()), this.deptNo()));
     } catch {
       this.rows.set([]);
       this.message.error(this.i18n.t('common.loadError', 'Lỗi tải dữ liệu'));
@@ -113,7 +117,8 @@ export class DepartManagerListComponent implements OnInit {
   }
 
   setColumn(field: FlagField, checked: boolean): void {
-    this.rows.update((list) => list.map((r) => ({ ...r, [field]: checked ? 1 : 0 })));
+    const visible = new Set(this.filteredRows());
+    this.rows.update((list) => list.map((r) => (visible.has(r) ? { ...r, [field]: checked ? 1 : 0 } : r)));
   }
 
   indent(row: DeptManageRow): number {
@@ -178,7 +183,6 @@ export class DepartManagerListComponent implements OnInit {
             startDate: formatDate(this.startDate()),
             endDate: formatDate(this.endDate()),
             flag,
-            sonFlag: this.sonFlag(),
           });
           this.notify(res.success, res.messageKey);
           if (res.success) await this.search();

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -16,6 +16,8 @@ import { I18nService } from '../../../i18n/i18n.service';
 import { SyCodeManageService, SyCodeRow } from './sy-code-manage.service';
 
 import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/config/table-pagination.config';
+import { QuickFilterComponent } from '../../../shared/quick-filter/quick-filter.component';
+import { quickFilterRows } from '../../../shared/ess-list-utils';
 /**
  * Quản lý danh mục Code (viewCodeManage) - xem ghi chú trong
  * sy-code-manage.service.ts. Dùng nz-tree (thay cho jstree bản gốc) cho cây
@@ -26,6 +28,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, TABLE_DEFAULT_PAGE_SIZE } from '../../../core/
   selector: 'app-sy-code-manage',
   standalone: true,
   imports: [
+    QuickFilterComponent,
     CommonModule,
     FormsModule,
     NzButtonModule,
@@ -58,6 +61,10 @@ export class SyCodeManageComponent implements OnInit {
   protected readonly expandedKeys = signal<NzTreeNodeKey[]>([]);
 
   protected readonly rows = signal<SyCodeRow[]>([]);
+
+  /** Lọc nhanh trên dữ liệu đã tải. */
+  protected readonly quickFilter = signal('');
+  protected readonly filteredRows = computed(() => quickFilterRows(this.rows(), this.quickFilter()));
   protected readonly loading = signal(false);
 
   protected readonly formVisible = signal(false);

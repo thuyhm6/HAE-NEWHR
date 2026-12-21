@@ -275,6 +275,12 @@ export const routes: Routes = [
           ),
       },
       {
+        // /ess/empinfo/viewBrithList - xem EssBirthListController#viewBrithList ("Xem thêm" tab Sinh nhật trang chủ).
+        path: 'ess/empinfo/viewBrithList',
+        loadComponent: () =>
+          import('./pages/ess/birth-list/birth-list.component').then((m) => m.BirthListComponent),
+      },
+      {
         // /ess/empinfo/viewQualificationInfo - xem EssEmpInfoController#viewQualificationInfo.
         path: 'ess/empinfo/viewQualificationInfo',
         loadComponent: () =>

@@ -1,6 +1,7 @@
 package com.ait.sy.dashboard.service.impl;
 
 import com.ait.exception.BusinessException;
+import com.ait.sy.dashboard.dto.DashboardBirthdayDto;
 import com.ait.sy.dashboard.dto.DashboardHomeDto;
 import com.ait.sy.dashboard.dto.DashboardNoticeDto;
 import com.ait.sy.dashboard.mapper.DashboardHomeMapper;
@@ -88,6 +89,23 @@ public class DashboardHomeServiceImpl implements DashboardHomeService {
             throw e;
         } catch (Exception e) {
             log.error("Lỗi khi lấy chi tiết thông báo id={}", id, e);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DashboardBirthdayDto> getBirthdayList(String month, String keyword) {
+        log.debug("Danh sách sinh nhật month={}, keyword={}", month, keyword);
+        try {
+            Map<String, Object> params = newParams();
+            String m = month == null ? "" : month.trim();
+            // Chỉ nhận tháng hợp lệ 1-12, ngược lại để trống -> SQL lấy tháng hiện tại.
+            params.put("month", m.matches("^(0?[1-9]|1[0-2])$") ? m : null);
+            params.put("keyword", keyword == null || keyword.trim().isEmpty() ? null : keyword.trim());
+            return mapper.selectBirthdayList(params);
+        } catch (Exception e) {
+            log.error("Lỗi khi lấy danh sách sinh nhật (month={}, keyword={})", month, keyword, e);
             throw e;
         }
     }

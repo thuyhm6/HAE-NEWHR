@@ -133,6 +133,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     '/ess/empinfo/viewPersonalInfoForEss': '/ess/empinfo/viewPersonalInfoForEss',
     '/ess/empinfo/viewEssPersonalInfo': '/ess/empinfo/viewEssPersonalInfo',
     '/ess/empinfo/viewQualificationInfo': '/ess/empinfo/viewQualificationInfo',
+    '/ess/empinfo/viewBrithList': '/ess/empinfo/viewBrithList',
     '/ess/infoApplyAttendance/viewAttendancePersonalInfoList':
       '/ess/infoApplyAttendance/viewAttendancePersonalInfoList',
     '/ess/infoApplyAttendance/viewCoordApplyAttendanceInfoList':

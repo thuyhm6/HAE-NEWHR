@@ -88,7 +88,9 @@
     </select>
 
     <!-- Port từ select "getBirthdayList" (sqlLogin.xml) dự án cũ - ESS_BIRTH luôn bật (sinh nhật tháng này),
-         phạm vi: phòng ban mình làm trưởng (cả cây con) hoặc phụ trách chấm công (AR_SUPERVISOR_INFO). -->
+         phạm vi: phòng ban mình làm trưởng (cả cây con) hoặc phụ trách chấm công (AR_SUPERVISOR_INFO).
+         Dùng chung cho trang "Xem thêm" (/ess/empinfo/viewBrithList): month (1-12, mặc định tháng hiện tại),
+         keyword (mã NV/họ tên) là tham số tùy chọn. -->
     <select id="selectBirthdayList" parameterType="map" resultMap="BirthdayResultMap">
         SELECT DISTINCT H.EMPID,
                H.PERSON_ID,
@@ -103,7 +105,18 @@
            AND H.DEPTNO = HD.DEPTNO
            AND (H.DATE_LEFT IS NULL OR H.DATE_LEFT &gt;= SYSDATE)
            AND H.PERSON_ID NOT LIKE '1111111%'
-           AND TO_CHAR(T.DOB, 'MM') = TO_CHAR(SYSDATE, 'MM')
+           <choose>
+               <when test="month != null and month != ''">
+                   AND TO_CHAR(T.DOB, 'MM') = LPAD(#{month, jdbcType=VARCHAR}, 2, '0')
+               </when>
+               <otherwise>
+                   AND TO_CHAR(T.DOB, 'MM') = TO_CHAR(SYSDATE, 'MM')
+               </otherwise>
+           </choose>
+           <if test="keyword != null and keyword != ''">
+               AND (UPPER(H.EMPID) LIKE '%' || UPPER(#{keyword, jdbcType=VARCHAR}) || '%'
+                    OR CONVERTTOUNSIGN(UPPER(H.LOCAL_NAME)) LIKE '%' || CONVERTTOUNSIGN(UPPER(#{keyword, jdbcType=VARCHAR})) || '%')
+           </if>
            AND H.CPNY_ID = #{cpnyId, jdbcType=VARCHAR}
            AND EXISTS (SELECT B1.DEPTID
                          FROM HR_DEPARTMENT B1
@@ -117,7 +130,7 @@
                          FROM AR_SUPERVISOR_INFO
                         WHERE AR_SUPERVISOR_INFO.DEPTNO = H.DEPTNO
                           AND AR_SUPERVISOR_INFO.PERSON_ID = #{adminID, jdbcType=VARCHAR})
-         ORDER BY DOB ASC
+         ORDER BY DOB ASC, EMPID ASC
     </select>
 
     <sql id="affirmColumns">
